@@ -1077,3 +1077,19 @@ def test_a_short_place_name_does_not_match_inside_another():
              "geography": "US", "citation": {}, "trade_area": False}
     other = {**count, "value": 5.0, "geography": "Houston"}
     assert sizing._first_market([count, other], "Houston first") == [other]
+
+
+def test_a_category_that_finds_nothing_is_searched_by_its_customers(monkeypatch):
+    # B2B: "scheduling" found no community, though physiotherapists have one.
+    asked = []
+
+    def archives(queries, _client, _session):
+        asked.append(queries)
+        return {}, []
+
+    monkeypatch.setattr(cd, "_search_archives", archives)
+    ctx = context({"product": "scheduling tool", "geography": "United States",
+                   "target_customer": "small physiotherapy clinics"})
+    data = cd.produce(ctx, env={})["data"]
+    assert asked[-1] == ["physiotherapy clinics"]
+    assert "physiotherapy clinics" in data["queries"]

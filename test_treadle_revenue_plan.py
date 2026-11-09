@@ -1,0 +1,112 @@
+"""Yearly revenue from what the founder stated, worked out in code."""
+from __future__ import annotations
+
+from packs.market_research_next.analysis import revenue_plan
+
+
+def context(figures=(), geography="", **facts):
+    facts = {**facts, **({"geography": geography} if geography else {})}
+    return {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}},
+            "market_size": {"metrics": {"figures": list(figures)}}}
+
+
+def count(value, unit="households", place="1.5 km around Lincoln Park", area=True):
+    return {"kind": "customer_count", "name": "Count", "value": value, "unit": unit,
+            "geography": place, "source_url": "https://data.census.gov/", "trade_area": area}
+
+
+CAFE = context(success_target="Around $450,000 in the first year, roughly 200 drinks a day.",
+               service_capacity="About 300 drinks a day at most with two baristas.",
+               business_model="Pay per item: drinks and pastries.",
+               unit_economics="A $6 latte costs about $1.40 in beans, milk and cup.")
+CLINICS = context([count(50883.0, "establishments", "United States", False)],
+                  geography="United States first, then Canada.",
+                  success_target="100 paying clinics in the first year.",
+                  business_model="Subscription: $39 per practitioner per month.",
+                  service_capacity="Software, so effectively unlimited clinics.")
+
+
+def rows(plan):
+    return [(r["year"], r["units"], r["price"], r["revenue"]) for r in plan["years"]]
+
+
+def test_a_daily_target_climbs_to_the_stated_capacity():
+    assert rows(revenue_plan.plan(CAFE)) == [("1", 73000, 6.0, 438000.0),
+                                             ("2", 91250, 6.0, 547500.0),
+                                             ("3", 109500, 6.0, 657000.0)]
+
+
+def test_the_same_answers_always_give_the_same_rows():
+    assert revenue_plan.plan(CAFE) == revenue_plan.plan(CAFE)
+
+
+def test_year_one_says_it_is_the_founders_and_later_years_say_they_are_assumed():
+    first, second, _ = revenue_plan.plan(CAFE)["years"]
+    assert "$450,000" in first["basis"]
+    assert "Assumed" in second["basis"]
+
+
+def test_a_customer_target_uses_the_yearly_price_and_states_the_floor():
+    plan = revenue_plan.plan(CLINICS)
+    assert rows(plan)[0] == ("1", 100, 468.0, 46800.0)
+    assert "one practitioner" in plan["years"][0]["basis"]
+
+
+def test_with_no_capacity_later_years_are_a_fixed_assumption():
+    assert [r[1] for r in rows(revenue_plan.plan(CLINICS))] == [100, 200, 300]
+    assert all("Assumed" in r["basis"] for r in revenue_plan.plan(CLINICS)["years"][1:])
+
+
+def test_later_years_never_pass_the_customers_there_are():
+    small = context([count(250.0, "establishments", "United States", False)],
+                    geography="United States", success_target="100 clinics in the first year.",
+                    business_model="$39 per clinic per month.")
+    assert [r[1] for r in rows(revenue_plan.plan(small))] == [100, 200, 250]
+
+
+def test_a_target_bigger_than_the_market_gives_no_rows_and_says_why():
+    plan = revenue_plan.plan(context([count(51962.0)],
+                                     success_target="10 million subscribers in the first year.",
+                                     business_model="Customers pay $5 per meal plan, one at a time."))
+    assert plan["years"] == []
+    assert "10,000,000" in plan["reason"] and "51,962" in plan["reason"]
+
+
+def test_a_daily_target_above_capacity_gives_no_rows_and_says_why():
+    plan = revenue_plan.plan(context(success_target="400 drinks a day.",
+                                     service_capacity="About 300 drinks a day at most.",
+                                     unit_economics="A $6 latte costs about $1.40."))
+    assert plan["years"] == []
+    assert "300" in plan["reason"]
+
+
+def test_no_target_gives_no_rows_and_names_what_is_missing():
+    plan = revenue_plan.plan(context(business_model="We take 20% of each booking."))
+    assert plan["years"] == []
+    assert "target" in plan["reason"]
+
+
+def test_a_money_target_divides_by_the_price():
+    plan = revenue_plan.plan(context(success_target="$120,000 in the first year.",
+                                     business_model="$10 per user per month."))
+    assert rows(plan)[0] == ("1", 1000, 120.0, 120000.0)
+
+
+def test_a_count_in_thousands_is_read_in_thousands():
+    plan = revenue_plan.plan(context(success_target="2k subscribers in year one.",
+                                     business_model="$10 a month."))
+    assert rows(plan)[0][1] == 2000
+
+
+def test_a_target_that_cannot_be_read_is_left_to_the_writer():
+    assert revenue_plan.plan(context(success_target="Be the best in town.")) is None
+    assert revenue_plan.plan(context(success_target="100 clinics, somehow.")) is None
+
+
+def test_a_cap_is_mentioned_only_on_a_year_it_held_back():
+    assert not any("Held" in r["basis"] for r in revenue_plan.plan(CLINICS)["years"])
+    small = context([count(250.0, "establishments", "United States", False)],
+                    geography="United States", success_target="100 clinics in the first year.",
+                    business_model="$39 per clinic per month.")
+    _, second, third = revenue_plan.plan(small)["years"]
+    assert "Held" not in second["basis"] and "Held" in third["basis"]

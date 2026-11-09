@@ -141,11 +141,46 @@ def _descendants(document: dict, node_id: str) -> set[str]:
         found.update(added)
 
 
-def tidy_patch(patch: Any) -> Any:
-    """A copy with pricing_unit, a fact key we send, moved to the qualifier it means.
+def _fit_root(patch: dict) -> None:
+    """Cut a root answer to its limits in place, with whatever rested on what was cut.
 
-    Models wrote it as a qualifier on most price facts, which failed PREP at random. The
-    value is unchanged and readiness reads qualifiers.unit, so nothing is invented.
+    The root is a first pass and branches add detail, so a map a little too long is worth
+    keeping: refusing it cost the whole report, and asking again gave the same answer.
+    """
+    lists = {key: patch.get(key) for key in ROOT_PATCH_LIMITS}
+    if not all(isinstance(v, list) and all(isinstance(i, (dict, str)) for i in v)
+               for v in lists.values() if v is not None):
+        return
+    if all(len(v or []) <= ROOT_PATCH_LIMITS[key] for key, v in lists.items()):
+        return
+    nodes = [n for n in lists["nodes"] or [] if isinstance(n, dict)][:ROOT_PATCH_LIMITS["nodes"]]
+    kept = {n.get("id") for n in nodes}
+    while orphans := [n for n in nodes if n.get("parent_id") not in kept | {"company", None}]:
+        nodes = [n for n in nodes if n not in orphans]
+        kept = {n.get("id") for n in nodes}
+    known = kept | {"company"}
+
+    def rests(record: Any, *fields: str) -> bool:
+        return isinstance(record, dict) and all(record.get(field) in known for field in fields)
+
+    facts = [f for f in lists["facts"] or [] if rests(f, "node_id")]
+    facts.sort(key=lambda fact: fact.get("basis") != "stated")
+    patch.update(
+        nodes=nodes, facts=facts[:ROOT_PATCH_LIMITS["facts"]],
+        relationships=[e for e in lists["relationships"] or [] if rests(e, "from_id", "to_id")
+                       ][:ROOT_PATCH_LIMITS["relationships"]],
+        gaps=[g for g in lists["gaps"] or [] if rests(g, "node_id")][:ROOT_PATCH_LIMITS["gaps"]],
+        expand_node_ids=[i for i in lists["expand_node_ids"] or [] if i in kept
+                         ][:ROOT_PATCH_LIMITS["expand_node_ids"]])
+
+
+def tidy_patch(patch: Any, *, root: bool = False) -> Any:
+    """A copy with pricing_unit, a fact key we send, moved to the qualifier it means, and a
+    root answer cut to its limits.
+
+    Models wrote pricing_unit as a qualifier on most price facts, which failed PREP at
+    random. The value is unchanged and readiness reads qualifiers.unit, so nothing is
+    invented.
     """
     if not isinstance(patch, dict):
         return patch
@@ -156,6 +191,8 @@ def tidy_patch(patch: Any) -> Any:
             if isinstance(qualifiers, dict) and "pricing_unit" in qualifiers:
                 qualifiers.setdefault("unit", qualifiers.pop("pricing_unit"))
                 qualifiers.pop("pricing_unit", None)
+    if root:
+        _fit_root(tidy)
     return tidy
 
 
@@ -345,7 +382,8 @@ def build_business_object(
             if failure is None:
                 try:
                     candidate, requested, changed = _merge_patch(
-                        document, tidy_patch(response), target=target, revision=revision,
+                        document, tidy_patch(response, root=target == "company"),
+                        target=target, revision=revision,
                         statements=statements, max_depth=max_depth,
                     )
                 except Exception as exc:

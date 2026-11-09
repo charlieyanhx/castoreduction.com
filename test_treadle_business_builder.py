@@ -6,7 +6,7 @@ import json
 import unittest
 
 from packs.market_research_next.business_object.builder import (
-    _merge_patch, build_business_object, tidy_patch,
+    ROOT_PATCH_LIMITS, _merge_patch, build_business_object, tidy_patch,
 )
 
 
@@ -236,6 +236,32 @@ class BusinessBuilder(unittest.TestCase):
         tidy = tidy_patch({"facts": [{"qualifiers": {"unit": "seat", "pricing_unit": "x"}}]})
         self.assertEqual(tidy["facts"][0]["qualifiers"], {"unit": "seat"})
 
+    def test_a_root_answer_over_its_limits_is_cut_to_them(self):
+        nodes = [node(f"n{i}") for i in range(20)] + [node("child", "n19")]
+        facts = [{"id": f"f{i}", "node_id": "n0", "basis": "inferred"} for i in range(8)]
+        facts.append({"id": "kept", "node_id": "n0", "basis": "stated"})
+        facts.append({"id": "orphan", "node_id": "n19", "basis": "stated"})
+        edges = [{"id": "e1", "from_id": "n0", "to_id": "n19"},
+                 {"id": "e2", "from_id": "n0", "to_id": "n1"}]
+        gaps = [{"id": "g1", "node_id": "n19"}, {"id": "g2", "node_id": "n1"}]
+        fitted = tidy_patch({"nodes": nodes, "facts": facts, "relationships": edges, "gaps": gaps,
+                             "expand_node_ids": ["n19", "n1"]}, root=True)
+        kept = {n["id"] for n in fitted["nodes"]}
+        self.assertEqual(len(kept), ROOT_PATCH_LIMITS["nodes"])
+        self.assertLessEqual(len(fitted["facts"]), ROOT_PATCH_LIMITS["facts"])
+        self.assertEqual(fitted["facts"][0]["id"], "kept")
+        self.assertEqual([e["id"] for e in fitted["relationships"]], ["e2"])
+        self.assertEqual([g["id"] for g in fitted["gaps"]], ["g2"])
+        self.assertEqual(fitted["expand_node_ids"], ["n1"])
+
+    def test_a_branch_answer_is_not_cut(self):
+        nodes = [node(f"n{i}") for i in range(20)]
+        self.assertEqual(len(tidy_patch({"nodes": nodes})["nodes"]), 20)
+
+    def test_a_root_answer_within_its_limits_is_unchanged(self):
+        given = {"nodes": [node("a"), node("b", "a")], "facts": [{"id": "f", "node_id": "a"}]}
+        self.assertEqual(tidy_patch(given, root=True), given)
+
     def test_tidying_leaves_the_answer_it_was_given_alone(self):
         given = {"facts": [{"qualifiers": {"pricing_unit": "x"}}]}
         tidy_patch(given)
@@ -392,7 +418,7 @@ class BusinessBuilder(unittest.TestCase):
         })
         self.assertEqual(request["budget_branch_slots"], 4)
 
-    def test_every_root_limit_is_enforced_with_atomic_rollback(self):
+    def test_every_root_limit_is_met_by_cutting_the_answer(self):
         cases = {
             "nodes": {"nodes": [node(f"offering_{index}") for index in range(17)]},
             "facts": {"facts": [fact(f"detail_{index}", "company") for index in range(7)]},
@@ -410,11 +436,11 @@ class BusinessBuilder(unittest.TestCase):
                 result = build_business_object(STATEMENTS, model=FakeModel(
                     lambda request: patch(request, **additions),
                 ))
-                self.assertEqual(result["stop_reason"], "invalid_patch")
-                self.assertEqual(result["revision"], 0)
-                self.assertEqual(len(result["candidate"]["nodes"]), 1)
-                self.assertEqual(result["pending"], ["company"])
-                self.assertIn(f"Root patch {collection} limit", result["history"][0]["error"])
+                self.assertGreaterEqual(result["revision"], 1)
+                self.assertIsNone(result["history"][0]["error"])
+                held = result["candidate"].get(collection, ())
+                extra = 1 if collection == "nodes" else 0  # The company itself.
+                self.assertLessEqual(len(held), ROOT_PATCH_LIMITS[collection] + extra)
 
     def test_complex_root_defers_detail_without_limiting_branch_patch_size(self):
         def expand(request):

@@ -14,15 +14,15 @@ from urllib.parse import urlparse
 
 from treadle.core import Evidence
 from treadle.execution_limits import charge_tool_call
-from treadle.harness.agent import AgentResult
+from treadle.harness.agent import AgentResult, Step
 
 from ..open_tools import HREF as _HREF, MAX_PAGE_CHARS, plain
 from . import base
 
-#: Tool calls for one section: a search and a read for each of five competitors, and two
-#: reads of a menu or plans page linked from a homepage. execution_limits leases a task
+#: Tool calls for one section: up to three searches and a read for four competitors, and
+#: two reads of a menu or plans page linked from a homepage. execution_limits leases a task
 #: at least this many.
-MAX_CALLS = 12
+MAX_CALLS = 18
 #: Companies whose name was taken buy these: usemotion.com, getbarista.ai.
 _DOMAIN_PREFIX = re.compile(r"^(?:get|use|try|my|the|go)(?=.)")
 _NOT_THE_NAME = frozenset({"the", "a", "an", "and", "of", "by", "co", "inc", "llc", "ltd"})
@@ -51,8 +51,8 @@ def own_site(name: str, url: Any) -> bool:
     key = brand(name)
     if not key or not isinstance(url, str):
         return False
-    label = _DOMAIN_PREFIX.sub("", base.registered_domain(url).split(".")[0])
-    return label.startswith(key)
+    label = base.registered_domain(url).split(".")[0]
+    return label.startswith(key) or _DOMAIN_PREFIX.sub("", label).startswith(key)
 
 
 def _rank(url: str, title: str = "") -> int:
@@ -91,29 +91,55 @@ def price_text(text: str, limit: int) -> str:
     return _GAP.join([head, *windows])[:limit]
 
 
+def _searches(name: str, category: Any, local: bool = False) -> list[str]:
+    """Ways to find a site, best first. The trade tells Rover from Land Rover, and one try
+    is not enough: results change between calls, and Jane App's site came back 1 time in 6."""
+    trade = [f"{name} {category} pricing"] if category else []
+    return [*trade, f"{name} pricing", f"{name} menu" if local else f"{name} official website"]
+
+
 def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentResult:
     """The pages for one pricing section, in the shape the agent loop returns.
 
     Only pages read count as evidence. Search results find a page and are dropped, so a
-    price seen in a snippet can never be cited as confirmed.
+    price seen in a snippet can never be cited as confirmed. A competitor left without
+    prices gets a failed step saying why.
     """
     if registry is None:
         from ..open_tools import research_tools
         registry = research_tools()
     result = AgentResult(goal=goal, answer="")
-    calls = 0
+    calls, failure = 0, ""
+    unread: dict[str, str] = {}
+    priced: set[str] = set()
 
     def call(tool: str, **args: Any) -> Any:
-        nonlocal calls
+        nonlocal calls, failure
         calls += 1
         charge_tool_call()
         evidence = registry[tool].fn(**args)
+        failure = evidence.error or ""
         return None if evidence.error else evidence.payload
+
+    def missed(name: str, why: str) -> None:
+        result.steps.append(Step(len(result.steps), "pricing_lookup", {"competitor": name},
+                                 False, "", why))
+
+    def site_of(name: str, venture: dict) -> str | None:
+        for query in _searches(name, venture.get("product"), bool(venture.get("local"))):
+            if calls + 2 > MAX_CALLS:
+                return None
+            if url := best_hit(name, call("web_search", query=query)):
+                return url
+        return None
 
     def read(name: str, url: str) -> list[str]:
         page = call("read_page", url=url, max_chars=MAX_PAGE_CHARS)
         if not isinstance(page, dict):
+            unread[name] = failure or "no page came back"
             return []
+        if _PRICE.search(page["content"]):
+            priced.add(name)
         result.evidence.append(Evidence(
             source="read_page", category="scrape", count=1,
             payload={"url": url, "competitor": name,
@@ -121,17 +147,30 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
         return page["links"]
 
     opened = []
-    for competitor in json.loads(context)["competitors"]:
+    brief = json.loads(context)
+    venture = brief.get("venture") or {}
+    for competitor in brief["competitors"]:
         name, url = competitor["name"], competitor.get("url")
         if not own_site(name, url):
-            if calls + 2 > MAX_CALLS:
-                break
-            url = best_hit(name, call("web_search", query=f"{name} pricing"))
+            url = site_of(name, venture)
         if url and calls < MAX_CALLS:
             opened.append((name, url, read(name, url)))
+        else:
+            missed(name, "no website of its own was found")
     for name, url, links in opened:
         link = price_link(links) if _rank(url) >= _IS_PRICE_PAGE else None
+        guess = not link and name not in priced and name not in unread
+        if guess:
+            parts = urlparse(url)
+            link = f"{parts.scheme}://{parts.netloc}/pricing"
         if link and base.norm_url(link) != base.norm_url(url) and calls < MAX_CALLS:
             read(name, link)
+            if guess:  # A site with no such page was still read.
+                unread.pop(name, None)
+    for name in dict.fromkeys(name for name, _, _ in opened):
+        if name in unread and name not in priced:
+            missed(name, f"its website could not be read ({unread[name]})")
+        elif name not in priced:
+            missed(name, "its pages show no prices without a browser")
     result.completed, result.stop_reason = True, "done"
     return result

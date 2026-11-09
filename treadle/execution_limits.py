@@ -33,9 +33,9 @@ class ExecutionLimits:
     task_timeout_s: float = 180
     review_timeout_s: float = 90
     max_model_calls: int = 120
-    max_tool_calls: int = 60
+    max_tool_calls: int = 100
     task_model_calls: int = 16
-    task_tool_calls: int = 14
+    task_tool_calls: int = 20
     review_model_calls: int = 3
 
     def __post_init__(self) -> None:
@@ -121,6 +121,11 @@ class _Budget:
                 raise BudgetExceeded(self.failure)
             self.counts[kind] += 1
 
+    def refund(self, kind: str) -> None:
+        """Give back an attempt the provider refused unserved. Deadlines still bound retries."""
+        with self.lock:
+            self.counts[kind] = max(0, self.counts[kind] - 1)
+
     def usage(self) -> dict[str, int]:
         """Actual admitted attempts; refused calls do not consume an extra allowance."""
         with self.lock:
@@ -175,6 +180,12 @@ def charge_model_call() -> None:
     scope = _active_budget
     if scope is not None:
         scope.charge("model_calls")
+
+
+def refund_model_call() -> None:
+    scope = _active_budget
+    if scope is not None:
+        scope.refund("model_calls")
 
 
 def charge_tool_call() -> None:

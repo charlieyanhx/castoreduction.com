@@ -111,15 +111,27 @@ def test_gemini_thinking_retry_is_a_separate_charged_attempt():
         assert 0 < options["timeout"] <= 30000
 
 
-@pytest.mark.parametrize("failure", ["400 INVALID_ARGUMENT", "429 RESOURCE_EXHAUSTED"])
-def test_gemini_budget_blocks_thinking_retry_and_model_fallback(failure):
+def test_gemini_budget_blocks_thinking_retry():
     client = Mock()
-    client.models.generate_content.side_effect = RuntimeError(failure)
+    client.models.generate_content.side_effect = RuntimeError("400 INVALID_ARGUMENT")
     with patch.object(llm, "_gemini_client", return_value=client), \
          patch.object(llm, "_gemini_rate_gate"), scope(models=1):
         with pytest.raises(BudgetExceeded):
             llm._call_gemini("system", "user", 100, "gemini-model")
     assert client.models.generate_content.call_count == 1
+
+
+@pytest.mark.parametrize("refusal", ["429 RESOURCE_EXHAUSTED", "503 UNAVAILABLE"])
+def test_a_call_the_provider_refused_is_not_charged(refusal):
+    # 2026-11-05: Gemini overload charged 24 calls for 10 answers and stopped four reports.
+    client = Mock()
+    client.models.generate_content.side_effect = [RuntimeError(refusal), RuntimeError(refusal),
+                                                  gemini_response()]
+    with patch.object(llm, "_gemini_client", return_value=client), \
+         patch.object(llm, "_gemini_rate_gate"), patch.object(llm, "GEMINI_BUSY_WAIT_S", 0), \
+         scope(models=1):
+        assert llm._call_gemini("system", "user", 100, "gemini-model")[0] == '{"ok":true}'
+    assert client.models.generate_content.call_count == 3
 
 
 def test_gemini_model_fallback_is_charged():

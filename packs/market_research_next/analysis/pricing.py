@@ -14,7 +14,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from . import base, pricing_pages
+from . import base, competitor_count, pricing_pages
 
 KEY = "pricing"
 LABEL = "Pricing"
@@ -24,6 +24,8 @@ MAX_COMPETITORS = 5
 #: A median needs a market: one company's own tiers say nothing about the category.
 MIN_COMPETITORS_FOR_MEDIAN = 2
 _URL_KEYS = frozenset({"url", "link", "href"})
+#: Charges on top of a service, not the price of the service.
+_ADD_ON = re.compile(r"add[- ]?on|addition|surcharge|supplement|deposit|\bextra\b|\bfee\b", re.I)
 _URL = re.compile(r"https?://\S+")
 #: An archived copy counts as its original site, or every Wayback citation would collapse
 #: into one archive.org domain.
@@ -54,7 +56,8 @@ recall a price from memory. source_urls may contain only URLs from allowed_sourc
 show this competitor's prices. A competitor whose pricing the evidence does not show gets
 an empty tiers list and a note saying so. "custom" means contact sales; "usage" is metered.
 Menu items and per-visit services are tiers too: billing_model per_unit, the item as the
-name, and unit such as "per drink" or "per visit".
+name, and unit such as "per drink" or "per visit". Record only what the venture sells or a
+direct substitute for it: a cafe's drinks, not retail bags of beans, merchandise or gift cards.
 billing_model is the period the price figure itself covers. A plan shown as "$5 per
 month, billed yearly" is monthly with price 5 (say "billed yearly" in the tier name);
 annual is only for a figure that is the whole year's price, such as "$60 per year"."""
@@ -125,8 +128,10 @@ def _selected(context: Mapping[str, Any]) -> list[dict]:
     listed = landscape.get("competitors") if isinstance(landscape.get("competitors"), list) else []
     picked = _select({"metrics": {"competitors": located + listed + places}}, sites)
     # The writer sometimes gives the article that named a competitor as its website.
-    return [{**c, "url": c["url"] if pricing_pages.own_site(c["name"], c["url"])
-             else _site_for(c["name"], sites)} for c in picked]
+    owned = [{**c, "url": c["url"] if pricing_pages.own_site(c["name"], c["url"])
+              else _site_for(c["name"], sites)} for c in picked]
+    # An alternative with no site is usually a habit, such as paper diaries: it has no price.
+    return [c for c in owned if c["kind"] != "indirect" or c["url"]] or owned
 
 
 def _local_levels(context: Mapping[str, Any]) -> dict | None:
@@ -286,7 +291,8 @@ def _score(chosen: dict, entry: dict | None) -> dict:
         confidence = "medium"
     return {"competitor": chosen["name"], "url": chosen["url"], **entry,
             "source_domains": sorted(domains), "confidence": confidence,
-            "conflict": conflict, "verified": bool(domains)}
+            "conflict": conflict,
+            "verified": bool(domains) and any(t["price"] is not None for t in entry["tiers"])}
 
 
 def _unwrap(url: str) -> str:
@@ -320,7 +326,8 @@ def _category(competitors: list[dict], warnings: list[str]) -> tuple:
 def _per_unit(competitors: list[dict]) -> dict | None:
     """The median of menu-style prices for the most common unit ("per drink")."""
     items = [(c, t) for c in competitors if c["verified"] for t in c["tiers"]
-             if t["price"] is not None and t["billing_model"] == "per_unit" and t["unit"]]
+             if t["price"] is not None and t["billing_model"] == "per_unit" and t["unit"]
+             and not _ADD_ON.search(t["name"] or "")]
     if not items:
         return None
     unit = Counter(t["unit"].strip().lower() for _, t in items).most_common(1)[0][0]
@@ -382,8 +389,11 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None,
     agent = agent or _default_agent()
     product = base.stated(context, "product")
     try:
+        # The category, never the description: these words go into a public search box.
+        category = competitor_count.category_phrase(context)
         result = agent(_GOAL, context=json.dumps(
-            {"competitors": selected, "venture": {"product": product, "pricing": founder}},
+            {"competitors": selected, "venture": {
+                "product": category, "local": not competitor_count.inapplicable(context)}},
             ensure_ascii=False))
     except Exception:  # provider text never reaches the report
         return _partial(founder, levels, "External research failed, so no competitor prices "
@@ -405,6 +415,13 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None,
     median, span, currency, excluded = _category(competitors, warnings)
     return _assemble(founder, levels, competitors, median, span, currency, excluded,
                      warnings, result)
+
+
+def _unpriced_reasons(result: Any, missing: list[str] | None = None) -> list[str]:
+    """Why a competitor has no price, in the reader's words."""
+    return [f"{step.args['competitor']}: {step.error}." for step in getattr(result, "steps", [])
+            if step.tool == "pricing_lookup"
+            and (missing is None or step.args["competitor"] in missing)]
 
 
 def _assemble(founder, levels, competitors, median, span, currency, excluded, warnings,
@@ -439,6 +456,7 @@ def _assemble(founder, levels, competitors, median, span, currency, excluded, wa
     missing = [c["competitor"] for c in competitors if c not in priced]
     if missing:
         why.append("No verified public pricing for: " + ", ".join(missing) + ".")
+    why += _unpriced_reasons(result, missing)
     why += [f"{c['competitor']} lists different prices for the same tier; its confidence is "
             "capped at medium." for c in competitors if c["conflict"]]
     unexplained = [e for e in excluded if not (per_unit and e["billing_model"] == "per_unit")]

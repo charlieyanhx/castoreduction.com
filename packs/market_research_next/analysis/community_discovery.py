@@ -99,6 +99,13 @@ def build_queries(context: dict) -> list[str]:
     return queries
 
 
+def customer_query(context: dict) -> str | None:
+    """The customers' words, for a category that found nothing: "scheduling" has no
+    community, and physiotherapy clinics do."""
+    target = base.attribute(context, "target_customer").get("value")
+    return " ".join(_words(target if isinstance(target, str) else None)[:MAX_TERMS]) or None
+
+
 # --------------------------------------------------------------------------- ranking
 def confidence(terms: list[str], name: str, title: str, description: str,
                subscribers: int) -> float:
@@ -170,6 +177,11 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     source = "reddit" if all(client) else "open_archive"
     search = _search_reddit if source == "reddit" else _search_archives
     results, failures = search(queries, client, session) if queries else ({}, [])
+    backup = customer_query(context)
+    if queries and not results and backup and backup not in queries:
+        queries = [*queries, backup]
+        results, more = search([backup], client, session)
+        failures += more
     subreddits, screened = _screen(rank(results, keep=SCREEN_POOL), context, model)
     subreddits = subreddits[:KEEP]
     if screened is False:

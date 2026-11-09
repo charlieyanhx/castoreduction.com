@@ -10,9 +10,11 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import logging
 from collections.abc import Callable, Mapping
 from typing import Any
 
+_log = logging.getLogger(__name__)
 SCHEMA_VERSION = "market_research.prep/1"
 PROMPT_VERSION = "market_research.prep.prompt/1"
 RECURSIVE_SCHEMA_VERSION = "market_research.prep/2"
@@ -137,13 +139,19 @@ def prepare_recursive(brief: dict, *, model: Callable[..., dict],
 
     The builder's expansion/support-review calls and the specification call all consume
     the task's existing shared execution allowance, re-asks included: each step asks a
-    failed call once more with the reason, inside that same allowance.
+    failed call once more with the reason, inside that same allowance. The object adds
+    detail, and the plan can be made from the founder's answers alone, so a model that
+    cannot produce a valid object loses that detail rather than the report.
     """
     from treadle.execution_limits import check_budget
     from .business_object.integration import build_context
 
-    context = build_context(brief, model=business_model if business_model is not None else model,
-                            max_calls=max_calls, max_depth=max_depth)
+    try:
+        context = build_context(brief, model=business_model if business_model is not None else model,
+                                max_calls=max_calls, max_depth=max_depth)
+    except ValueError as exc:
+        _log.warning("business object unavailable: %s", exc)
+        context = None
     check_budget()
     artifact = prepare(brief, model=model, business_context=context)
     check_budget()

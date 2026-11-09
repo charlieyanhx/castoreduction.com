@@ -92,8 +92,8 @@ def test_selection_puts_direct_first_and_caps_at_five():
              {"name": ""}]
     out, agent, _ = _run([], ["https://a.com/p"], competitors=comps)
     sent = json.loads(agent.calls[0]["context"])["competitors"]
-    assert [c["name"] for c in sent] == ["D1", "D2", "D3", "D4", "I1"]
-    assert [c["competitor"] for c in out["data"]["competitors"]] == ["D1", "D2", "D3", "D4", "I1"]
+    assert [c["name"] for c in sent] == ["D1", "D2", "D3", "D4"]
+    assert [c["competitor"] for c in out["data"]["competitors"]] == ["D1", "D2", "D3", "D4"]
 
 
 @pytest.mark.parametrize("competitors", [None, [], "not a list", [{"kind": "direct"}]])
@@ -514,3 +514,58 @@ def test_places_levels_are_ignored_when_no_search_ran():
     empty = {"competitor_count": {"data": {"available": True, "price_level_counts": zeros,
                                            "median_price_level": None}}}
     assert _local_levels(unavailable) is None and _local_levels(empty) is None
+
+
+def test_something_with_no_business_behind_it_is_not_priced():
+    landscape = {"metrics": {"competitors": [
+        {"name": "Jane App", "kind": "direct"},
+        {"name": "Paper diaries and phone calls", "kind": "indirect"},
+        {"name": "Square Appointments", "url": "https://squareup.com/", "kind": "indirect"}]}}
+    assert [c["name"] for c in pricing._selected({"competitive_landscape": landscape})] == [
+        "Jane App", "Square Appointments"]
+
+
+def test_only_a_list_of_alternatives_is_still_priced():
+    landscape = {"metrics": {"competitors": [{"name": "Google Calendar", "kind": "indirect"}]}}
+    assert [c["name"] for c in pricing._selected({"competitive_landscape": landscape})] == [
+        "Google Calendar"]
+
+
+def test_the_reader_is_told_why_a_competitor_has_no_price():
+    from treadle.harness.agent import Step
+
+    result = SimpleNamespace(steps=[Step(0, "pricing_lookup", {"competitor": "Barista"}, False, "",
+                                         "its website could not be read (page answered 402)")])
+    assert pricing._unpriced_reasons(result) == [
+        "Barista: its website could not be read (page answered 402)."]
+    assert pricing._unpriced_reasons(SimpleNamespace()) == []
+
+
+def test_the_writer_is_told_to_keep_to_what_the_venture_sells():
+    assert "retail" in pricing._SYSTEM
+
+
+def test_a_competitor_with_no_price_is_not_verified():
+    entry = {"tiers": [], "source_urls": ["https://acme.com/about"], "notes": None}
+    assert pricing._score({"name": "Acme", "url": "https://acme.com/"}, entry)["verified"] is False
+
+
+def test_add_ons_are_not_part_of_the_median_price():
+    def tier(name, price):
+        return {"name": name, "price": price, "billing_model": "per_unit", "unit": "per walk",
+                "currency": "CAD"}
+
+    rivals = [{"competitor": "A", "verified": True, "tiers": [tier("30 min walk", 20),
+                                                               tier("Night addition", 5)]},
+              {"competitor": "B", "verified": True, "tiers": [tier("30 min walk", 30),
+                                                               tier("Holiday surcharge", 15)]}]
+    assert pricing._per_unit(rivals)["range"] == [20, 30]
+
+
+def test_a_priced_competitor_gives_no_reason_for_having_no_price():
+    from treadle.harness.agent import Step
+
+    result = SimpleNamespace(steps=[
+        Step(0, "pricing_lookup", {"competitor": "A"}, False, "", "its pages show no prices"),
+        Step(1, "pricing_lookup", {"competitor": "B"}, False, "", "no website")])
+    assert pricing._unpriced_reasons(result, ["B"]) == ["B: no website."]

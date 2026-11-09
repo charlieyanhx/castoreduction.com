@@ -155,7 +155,10 @@ Rigor rules, each from a live report that broke it:
 - For revenue, do the arithmetic. Count each cost once: fixed_cost leaves out anything
   already in the unit cost, such as ingredients, and fixed_items lists what it does hold.
   When the request holds founder_fixed_costs, those lines are the monthly fixed costs:
-  use them all, and no others. From the founder's price, unit cost, fixed costs,
+  use them all, and no others. When the request holds revenue_plan, code worked out the
+  years: copy them into metrics.years unchanged, state them in the narrative and add no
+  other volumes or scenarios; when its years are empty, give no yearly revenue and state
+  its reason. Otherwise, from the founder's price, unit cost, fixed costs,
   capacity and targets, work out break-even volume in metrics.break_even and Year 1, 2
   and 3 figures in metrics.years, and state them in the narrative. Never say figures
   will be determined later when the inputs to compute them are given. A year's volume no
@@ -319,13 +322,26 @@ def arithmetic_problem(metrics: Any) -> str | None:
                           if (problem := _fixed_items_problem(row, price))), None)
 
 
+def _one_row_a_year(rows: list[dict]) -> list[dict]:
+    """The first row for each year; a writer's other scenarios are not more years."""
+    return list({str(row.get("year")): row for row in reversed(rows)}.values())[::-1]
+
+
+def _planned_revenue(section: dict, planned: dict) -> dict:
+    """Code's rows in place of the writer's, and the reason when there are none."""
+    metrics = section.get("metrics") if isinstance(section.get("metrics"), dict) else {}
+    told = [planned["reason"]] if not planned["years"] else []
+    return {**section, "metrics": {**metrics, "years": planned["years"]},
+            "uncertainties": [*section["uncertainties"], *told]}
+
+
 def _sound_revenue(metrics: Any) -> dict:
     """Only the revenue rows that multiply out: code checks these, the model does not."""
     metrics = metrics if isinstance(metrics, dict) else {}
     years, breaks = metrics.get("years"), metrics.get("break_even")
     price = _top_price(years if isinstance(years, list) else [])
     return {**metrics,
-            "years": [r for r in years or [] if not _year_problem(r)]
+            "years": _one_row_a_year([r for r in years or [] if not _year_problem(r)])
             if isinstance(years, list) else [],
             "break_even": [r for r in breaks or []
                            if not _break_even_problem(r) and not _fixed_items_problem(r, price)]
@@ -424,6 +440,13 @@ def _business_input(section_key: str, context: dict) -> tuple[dict | None, list[
     return selected, list(dict.fromkeys(notices))
 
 
+def _failed_tools(result: AgentResult) -> str:
+    """Which tools failed and how: the only record a run keeps of it."""
+    failed = {step.tool: step.error for step in result.steps if not step.ok}
+    failed.update({item.source: item.error for item in result.evidence if item.error})
+    return "; ".join(f"{tool}: {str(why)[:80]}" for tool, why in failed.items())
+
+
 def _research_material(section_key: str, result: AgentResult) -> tuple[dict, str, str]:
     if not isinstance(result, AgentResult):
         raise ResearchError(f"{section_key}: research agent returned an invalid result")
@@ -452,7 +475,7 @@ def _research_material(section_key: str, result: AgentResult) -> tuple[dict, str
     if not has_answer:
         note += " The research agent did not return a final answer."
     if failed_steps or failed_evidence:
-        note += f" Tool failures: {max(failed_steps, failed_evidence)}."
+        note += f" Tool failures: {failures} ({_failed_tools(result)})."
     return result.to_evidence().payload, status, note
 
 
@@ -564,12 +587,14 @@ class LocalResearchBackend:
     """
 
     def __init__(self, model: Callable[..., dict] | None = None, max_steps: int = 8,
-                 market_facts: Callable[[dict], list[dict]] | None = None):
+                 market_facts: Callable[[dict], list[dict]] | None = None,
+                 revenue_plan: Callable[[dict], dict | None] | None = None):
         if isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps < 1:
             raise ValueError("max_steps must be a positive integer")
         self.model = model if model is not None else _default_model
         self.max_steps = min(max_steps, MAX_STEPS_CEILING)
         self.market_facts = market_facts
+        self.revenue_plan = revenue_plan
 
     def __call__(self, section_key: str, context: dict, *, issues: Sequence = ()) -> dict:
         return self.research(section_key, context, issues=issues)
@@ -598,6 +623,9 @@ class LocalResearchBackend:
         area = self._trade_area(context) if section_key == "market_size" else []
         if area:
             request["trade_area_figures"] = area
+        planned = self._planned(context) if section_key == "revenue" else None
+        if planned:
+            request["revenue_plan"] = planned
         if section_key == "revenue" and (lines := fixed_lines(context)):
             request["founder_fixed_costs"] = {"lines": lines,
                                               "total_per_month": sum(l["amount"] for l in lines)}
@@ -652,7 +680,9 @@ class LocalResearchBackend:
             section["metrics"] = {**metrics, "figures": _with_area(area, metrics.get("figures"))}
         if section_key == "revenue":
             section["metrics"] = _sound_revenue(section.get("metrics"))
-            if not section["metrics"]["years"]:
+            if planned:
+                section = _planned_revenue(section, planned)
+            elif not section["metrics"]["years"]:
                 status = "partial"
                 section["uncertainties"].append(NO_YEARLY_REVENUE)
         section["research_status"] = status
@@ -667,6 +697,14 @@ class LocalResearchBackend:
             section["title"] += " (simulated)"
             section["narrative"] = SIMULATION_NOTICE + "\n\n" + section["narrative"]
         return section
+
+    def _planned(self, context: dict) -> dict | None:
+        """Code's yearly revenue; the writer's rows stand when it cannot be worked out."""
+        try:
+            return self.revenue_plan(context) if self.revenue_plan else None
+        except Exception as exc:
+            _log.warning("revenue plan failed: %s", type(exc).__name__)
+            return None
 
     def _trade_area(self, context: dict) -> list[dict]:
         """Code's figures for a local venture; the planner still works without them."""
@@ -687,7 +725,7 @@ class LocalResearchBackend:
         from treadle.execution_limits import BudgetExceeded
 
         problem, earlier = None, {}
-        for attempt in range(2):
+        for attempt in range(3):
             body = request if problem is None else {**request, "previous_answer_rejected": problem}
             try:
                 raw = self.model(
@@ -700,17 +738,19 @@ class LocalResearchBackend:
                 if attempt and not section.get("metrics") and earlier.get("metrics"):
                     section = {**section, "metrics": earlier["metrics"]}
                 earlier = section
-                problem = None if attempt else _section_problem(section_key, section)
+                # Figures are what later sections are built from, so they get a last ask.
+                problem = (_section_problem(section_key, section) if not attempt else
+                           _missing_metrics(section_key, section) if attempt == 1 else None)
                 if problem is None:
                     return section
             except BudgetExceeded:
                 raise
             except ResearchError as exc:
-                if attempt:
+                if attempt == 2:
                     raise
                 problem = str(exc)
             except Exception as exc:
-                if attempt:
+                if attempt == 2:
                     raise ResearchError(f"{section_key}: section structuring failed") from exc
                 problem = f"{type(exc).__name__}: the call failed"
         raise AssertionError("unreachable")

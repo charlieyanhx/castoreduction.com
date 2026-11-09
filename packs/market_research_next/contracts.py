@@ -107,12 +107,6 @@ def validate_prep_output(value: dict) -> None:
         raise ValueError("Recursive business context requires PREP version 2")
 
 
-def validate_recursive_prep_output(value: dict) -> None:
-    validate_prep_output(value)
-    if value["schema_version"] != RECURSIVE_SCHEMA_VERSION:
-        raise ValueError("This report path requires recursive business-object PREP")
-
-
 def validate_section_output(value: dict) -> None:
     _finite_json(value)
     if not isinstance(value, dict) or any(key in value for key in ("error", "_error", "_parse_error")):
@@ -138,14 +132,13 @@ def validate_analysis_output(section_key: str, value: dict) -> None:
     analysis_registry.module(section_key).validate_data(value["data"])
 
 
-def validate_section_input(section_key: str, context: dict, *, require_business=False) -> None:
+def validate_section_input(section_key: str, context: dict) -> None:
     _finite_json(context)
     if not isinstance(context, dict):
         raise ValueError("Research requires an input object")
     if section_key not in REPORT_SECTIONS and section_key not in analysis_registry.ANALYSIS:
         raise ValueError("Unknown report section")
-    validator = validate_recursive_prep_output if require_business else validate_prep_output
-    validator(context.get("prep"))
+    validate_prep_output(context.get("prep"))
     for name, value in context.items():
         if name == "prep":
             continue
@@ -160,11 +153,11 @@ def validate_section_input(section_key: str, context: dict, *, require_business=
 def task_contracts(analysis: tuple[str, ...] = ()) -> dict[str, TaskContract]:
     """Return fresh policy objects; models cannot alter validation or dependencies."""
     return {
-        "prep": TaskContract(validate_prep_input, validate_recursive_prep_output),
-        **{name: TaskContract(partial(validate_section_input, name, require_business=True),
+        "prep": TaskContract(validate_prep_input, validate_prep_output),
+        **{name: TaskContract(partial(validate_section_input, name),
                               validate_section_output)
            for name in REPORT_SECTIONS},
-        **{name: TaskContract(partial(validate_section_input, name, require_business=True),
+        **{name: TaskContract(partial(validate_section_input, name),
                               partial(validate_analysis_output, name))
            for name in analysis},
     }

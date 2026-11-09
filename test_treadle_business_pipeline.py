@@ -8,7 +8,9 @@ import pytest
 
 from packs.market_research_next import REPORT_ORDER, build_report_type
 from packs.market_research_next.contracts import validate_prep_output
-from packs.market_research_next.prep import REPORT_SECTIONS, VENTURE_FIELDS, prepare_recursive
+from packs.market_research_next.prep import (
+    REPORT_SECTIONS, SCHEMA_VERSION, VENTURE_FIELDS, prepare_recursive,
+)
 from treadle import register, run_report
 from treadle.execution_limits import ExecutionLimits, charge_model_call
 from treadle.registry import REPORT_TYPES
@@ -207,13 +209,26 @@ def test_failed_object_support_review_never_reaches_research():
             return {"assessments": []}
         return complex_business_model(system=system, user=user)
 
+    def plain_plan(*, system, user):
+        charge_model_call()
+        assert "ACCEPTED BUSINESS STRUCTURE" not in user
+        return {"venture": {field: None for field in VENTURE_FIELDS},
+                "research_spec": {name: {"scope": "From the founder's answers",
+                                         "questions": [f"What is known for {name}"],
+                                         "assumptions_to_test": []} for name in REPORT_SECTIONS}}
+
+    def plain_research(name, context, *, issues=()):
+        charge_model_call()
+        assert "business_context" not in context["prep"]
+        return {"title": name, "narrative": "Offline analysis", "findings": [],
+                "assumptions": [], "uncertainties": []}
+
     report = _run("business_pipeline_failed_review", business_model=failed_review_model,
-                  max_correction_rounds=0)
-    assert not report.ok
-    assert "prep" not in report.result
-    assert all(name not in report.result for name in REPORT_ORDER)
-    # Four expansions, the review, and the review asked once more before PREP gives up.
-    assert report.execution["usage"]["actual"]["model_calls"] == 6
+                  prep_model=plain_plan, research=plain_research, max_correction_rounds=0)
+    # The unreviewed object is dropped, and the report runs from the founder's own answers.
+    assert report.result["prep"]["schema_version"] == SCHEMA_VERSION
+    assert "business_context" not in report.result["prep"]
+    assert all(name in report.result for name in REPORT_ORDER)
 
 
 def test_builder_and_spec_share_the_existing_global_call_budget():

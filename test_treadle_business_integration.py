@@ -361,3 +361,44 @@ def test_context_cannot_be_reused_for_a_different_customer_input():
 def test_only_unconfirmed_input_is_not_enough_to_start_generic_research():
     with pytest.raises(ValueError, match="authoritative customer input"):
         build_context({"intake": {"confirmed": False, "facts": {"product": "Guessed"}}}, model=Model())
+
+
+def _graph_that_fails(monkeypatch, error):
+    from packs.market_research_next import prep
+    from packs.market_research_next.business_object import integration
+
+    def fail(*_, **__):
+        raise error
+
+    seen = {}
+
+    def plan(brief, *, model, business_context=None):
+        seen["context"] = business_context
+        return {"planned": True}
+
+    monkeypatch.setattr(integration, "build_context", fail)
+    monkeypatch.setattr(prep, "prepare", plan)
+    return prep, seen
+
+
+def test_a_graph_the_model_cannot_build_does_not_cost_the_report(monkeypatch):
+    # B2B, 2026-11-05: a different rejection each try failed PREP three times in three.
+    prep, seen = _graph_that_fails(monkeypatch, ValueError("Business-object extraction failed"))
+    assert prep.prepare_recursive(BRIEF, model=lambda **_: {}) == {"planned": True}
+    assert seen["context"] is None
+
+
+def test_a_stop_for_budget_still_stops_the_plan(monkeypatch):
+    prep, _ = _graph_that_fails(monkeypatch, BudgetExceeded("model_calls budget exhausted"))
+    with pytest.raises(BudgetExceeded):
+        prep.prepare_recursive(BRIEF, model=lambda **_: {})
+
+
+def test_a_plan_without_the_graph_passes_the_report_contract():
+    from packs.market_research_next.contracts import task_contracts
+
+    validator = task_contracts()["prep"].output_validator
+    plain = {"not": "a plan"}
+    with pytest.raises(ValueError) as error:
+        validator(plain)
+    assert "recursive" not in str(error.value)

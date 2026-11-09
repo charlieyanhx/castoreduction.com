@@ -20,7 +20,7 @@ from treadle.execution_limits import ExecutionLimits
 from treadle.workflow import DeterministicWorkflow, ReviewIssue
 
 from .analysis import registry as analysis_registry
-from .analysis import trade_area
+from .analysis import revenue_plan, trade_area
 from .contracts import task_contracts, validate_prep_input
 from .form import form, from_form
 from .models import ExplicitPrepModel
@@ -184,7 +184,7 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
     if type(business_max_depth) is not int or not 1 <= business_max_depth <= 12:
         raise ValueError("business_max_depth must be an integer between 1 and 12")
     researcher = research if research is not None else LocalResearchBackend(
-        market_facts=trade_area.figures)
+        market_facts=trade_area.figures, revenue_plan=revenue_plan.plan)
     extra = analysis_registry.ANALYSIS if analysis else ()
     producers = dict(analysis_producers or {})
     unknown = set(producers) - set(extra)

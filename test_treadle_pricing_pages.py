@@ -95,7 +95,7 @@ def test_a_homepage_link_to_the_menu_is_followed():
 def test_a_link_to_another_site_is_not_followed():
     tools = Tools(html={"https://haven.coffee/": '<a href="https://square.site/menu">m</a>'})
     gather(tools, ("Haven Coffee", "https://haven.coffee/"))
-    assert reads(tools) == ["https://haven.coffee/"]
+    assert "https://square.site/menu" not in reads(tools)
 
 
 def test_a_page_already_about_prices_follows_no_link():
@@ -154,3 +154,65 @@ def test_own_site(name, url, own):
 
 def test_pricing_runs_on_the_page_reader_by_default():
     assert pricing._default_agent() is pages.gather
+
+
+def venture_gather(tools, category, *competitors):
+    context = json.dumps({"competitors": [{"name": n, "url": u, "kind": "direct"}
+                                          for n, u in competitors],
+                          "venture": {"product": category}})
+    return pages.gather("goal", context=context, registry=tools)
+
+
+def test_the_search_says_what_trade_the_competitor_is_in():
+    # "Rover pricing" returned Land Rover on a live run.
+    tools = Tools(hits={"dog walking": [{"title": "Rover", "url": "https://www.rover.com/pricing"}]})
+    venture_gather(tools, "dog walking app", ("Rover", None))
+    assert tools.calls[0] == ("web_search", {"query": "Rover dog walking app pricing"})
+    assert reads(tools) == ["https://www.rover.com/pricing"]
+
+
+def test_a_search_that_misses_the_site_is_tried_again_another_way():
+    # The search gave Jane App's own site on 1 try in 6, so one try lost its prices.
+    tools = Tools(hits={"official website": [{"title": "Jane", "url": "https://jane.app/"}]})
+    venture_gather(tools, "scheduling tool", ("Jane App", None))
+    assert [q["query"] for t, q in tools.calls if t == "web_search"] == [
+        "Jane App scheduling tool pricing", "Jane App pricing", "Jane App official website"]
+    assert reads(tools) == ["https://jane.app/"]
+
+
+def test_a_competitor_left_unpriced_says_why():
+    tools = Tools(html={"https://shown.com/": "<p>Our story</p>"})
+    result = gather(tools, ("Nowhere", None), ("Blocked", "https://blocked.com/"),
+                    ("Shown", "https://shown.com/"))
+    told = {s.args["competitor"]: s.error for s in result.steps}
+    assert "website" in told["Nowhere"]
+    assert "could not be read" in told["Blocked"]
+    assert "no prices" in told["Shown"]
+
+
+def test_a_competitor_with_prices_has_no_reason():
+    tools = Tools(html={"https://shown.com/pricing": "<p>Pro $9</p>"})
+    assert gather(tools, ("Shown", "https://shown.com/pricing")).steps == []
+
+
+def test_a_site_with_no_prices_on_its_homepage_has_its_pricing_page_tried():
+    tools = Tools(html={"https://acme.com/": "<p>Plans for all</p>",
+                        "https://acme.com/pricing": "<p>Pro $9</p>"})
+    result = gather(tools, ("Acme", "https://acme.com/"))
+    assert reads(tools) == ["https://acme.com/", "https://acme.com/pricing"]
+    assert result.steps == []
+
+
+def test_a_local_competitor_is_searched_by_its_menu():
+    tools = Tools(hits={"menu": [{"title": "Menu", "url": "https://goodneighborpdx.com/menu"}]})
+    context = json.dumps({"competitors": [{"name": "Good Neighbor", "url": None, "kind": "direct"}],
+                          "venture": {"product": "coffee shop", "local": True}})
+    pages.gather("goal", context=context, registry=tools)
+    assert [q["query"] for t, q in tools.calls if t == "web_search"] == [
+        "Good Neighbor coffee shop pricing", "Good Neighbor pricing", "Good Neighbor menu"]
+    assert reads(tools) == ["https://goodneighborpdx.com/menu"]
+
+
+def test_a_name_that_starts_like_a_domain_prefix_is_still_its_own_site():
+    assert pages.own_site("Good Neighbor", "https://goodneighborpdx.com/")
+    assert pages.own_site("Motion", "https://usemotion.com/")

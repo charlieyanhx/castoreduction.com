@@ -26,11 +26,12 @@ def test_with_no_unit_cost_ingredients_are_a_monthly_cost():
     assert sum(line["amount"] for line in founder_costs.fixed_lines(facts)) == 5000
 
 
-def test_a_total_with_no_breakdown_gives_no_lines():
-    # Summing what is priced would leave out the two developers.
+def test_a_total_with_no_breakdown_is_one_line_beside_what_else_is_priced():
+    # Summing only what is priced would leave out the two developers.
     facts = context(monthly_cost_estimate="About $9,000 a month: two developers and hosting.",
                     fixed_costs="Developer time and about $400 a month in subscriptions.")
-    assert founder_costs.fixed_lines(facts) == []
+    assert [(l["name"], l["amount"]) for l in founder_costs.fixed_lines(facts)] == [
+        ("two developers and hosting", 9000), ("Developer time and", 400)]
 
 
 def test_lines_joined_by_and_are_read_apart():

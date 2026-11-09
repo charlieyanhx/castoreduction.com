@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 from packs.market_research_next.research import (
     EXTERNAL_CATEGORIES, EXTERNAL_TOOLS, LocalResearchBackend, OBSERVATION_CHARS, PARTIAL_NOTICE,
-    ResearchError, SIMULATION_NOTICE, _SYSTEM as SYSTEM_PROMPT, _sound_revenue, arithmetic_problem,
+    ResearchError, SIMULATION_NOTICE, _SYSTEM as SYSTEM_PROMPT, _planned_revenue, _sound_revenue,
+    arithmetic_problem,
     reads_needed,
 )
 from packs.market_research_next.open_tools import research_tools
@@ -461,6 +462,20 @@ class TestResearchBackend(unittest.TestCase):
                "fixed_items": [{"name": "rent", "amount": 700}]}
         self.assertIn("add up", arithmetic_problem({"years": [], "break_even": [row]}))
 
+    def test_figures_missing_twice_are_asked_for_once_more(self):
+        section = {"title": "T", "narrative": "N", "findings": [], "assumptions": [],
+                   "uncertainties": []}
+        answers = iter([section, section, {**section, "metrics": {"figures": [{"a": 1}]}}])
+        calls = []
+
+        def model(*args, **kwargs):
+            calls.append(args)
+            return next(answers)
+
+        kept = LocalResearchBackend(model=model)._write_up("market_size", {})
+        self.assertEqual(kept["metrics"], {"figures": [{"a": 1}]})
+        self.assertEqual(len(calls), 3)
+
     def test_a_second_answer_does_not_lose_the_first_answers_figures(self):
         backend = LocalResearchBackend(model=lambda *a, **k: None)
         section = {"title": "T", "narrative": "N", "findings": [], "assumptions": [],
@@ -478,6 +493,33 @@ class TestResearchBackend(unittest.TestCase):
                                {"name": "beans and milk", "amount": 4000}]}
         years = [{"year": "1", "units": 100, "price": 6, "revenue": 600}]
         self.assertEqual(_sound_revenue({"years": years, "break_even": [row]})["break_even"], [])
+
+    def test_one_row_a_year_is_kept(self):
+        rows = [{"year": "1", "units": 10, "price": 6, "revenue": 60},
+                {"year": 1, "units": 20, "price": 6, "revenue": 120},
+                {"year": "2", "units": 30, "price": 6, "revenue": 180}]
+        self.assertEqual(_sound_revenue({"years": rows})["years"], [rows[0], rows[2]])
+
+    def test_code_rows_replace_the_writers_and_its_reason_is_told(self):
+        planned = {"years": [{"year": "1", "units": 2, "price": 3, "revenue": 6, "unit": "x",
+                              "basis": "b"}], "reason": None}
+        section = {"metrics": {"years": [{"year": "1", "units": 9, "price": 9, "revenue": 81}]},
+                   "uncertainties": []}
+        self.assertEqual(_planned_revenue(section, planned)["metrics"]["years"], planned["years"])
+        refused = _planned_revenue(section, {"years": [], "reason": "No target."})
+        self.assertEqual(refused["metrics"]["years"], [])
+        self.assertIn("No target.", refused["uncertainties"])
+
+    def test_the_note_names_the_tools_that_failed(self):
+        from packs.market_research_next.research import _research_material
+
+        good = Evidence(source="web_search", category="scrape", count=1, payload=[{"a": 1}])
+        steps = [Step(0, "acs_income_distribution", {}, False, "", "census answered 500"),
+                 Step(1, "web_search", {}, True, "ok")]
+        result = AgentResult(goal="g", answer="a", evidence=[good], steps=steps, completed=True,
+                             stop_reason="done")
+        note = _research_material("market_size", result)[2]
+        self.assertIn("acs_income_distribution: census answered 500", note)
 
     def test_a_break_even_is_checked_too(self):
         bad = {"units": 10, "unit": "drink", "period": "month", "fixed_cost": 28000,
@@ -636,7 +678,7 @@ class TestResearchBackend(unittest.TestCase):
                    return_value=observed_result()):
             output = LocalResearchBackend(model)("competitive_landscape",
                                                  context("competitive_landscape"))
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 3)
         self.assertEqual(output["narrative"], valid_section()["narrative"])
 
     def test_planner_stop_without_answer_cannot_claim_completed_research(self):

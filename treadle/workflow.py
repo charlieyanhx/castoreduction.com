@@ -26,6 +26,10 @@ from .execution_limits import PROVIDER_STOPS, ExecutionLimits, TaskContract
 from .isolated import ManagedCall
 
 
+#: Stops that say a correction ran out of allowance, not that its answer was wrong.
+SPENT_STOPS = frozenset({"call_budget", "run_deadline"})
+
+
 @dataclass(frozen=True)
 class ReviewIssue:
     code: str
@@ -378,6 +382,7 @@ class _BoundedExecution:
         self.stop_reason = ""
         self.abort_issue: Optional[ReviewIssue] = None
         self.round = 0
+        self.last_good: dict[str, tuple] = {}
 
     def execute(self) -> ExecutionResult:
         try:
@@ -399,6 +404,8 @@ class _BoundedExecution:
                                  "verdicts": [v.as_dict() for v in verdicts]})
             roots = {key for issue in issues for key in issue.repair}
             if self.abort_issue is not None:
+                if self.round and self.abort_issue.code in SPENT_STOPS:
+                    verdicts, issues = self._keep_last_good()
                 break
             if not roots:
                 self.stop_reason = "unresolved_issues" if issues else "completed"
@@ -418,6 +425,9 @@ class _BoundedExecution:
                                      "the workflow or is owned by the caller")
             for key in active:
                 if key in self.result:
+                    if self.verdicts[key].status == OK:
+                        self.last_good[key] = (self.result[key], self.owned.get(key),
+                                               self.verdicts[key])
                     del self.result[key]
                 self.owned.pop(key, None)
             self.round += 1
@@ -430,6 +440,19 @@ class _BoundedExecution:
         return ExecutionResult(verdicts, self.round, issues, tuple(self.history),
                                asdict(self.limits), usage, self.stop_reason, states,
                                tuple(self.attempts))
+
+    def _keep_last_good(self) -> tuple:
+        """A correction is an improvement: running out of budget for one must not cost the
+        report it was improving, so every section it cleared comes back."""
+        for key, (payload, stamp, verdict) in self.last_good.items():
+            if key not in self.result:
+                self.result[key] = payload
+                self.owned[key] = stamp
+                self.verdicts[key] = verdict
+        self.stop_reason = "correction_limit"
+        issue = ReviewIssue("correction_stopped", "A correction ran out of budget, so the last "
+                            "good version of each section stands.")
+        return tuple(self.verdicts[section.key] for section in self.ordered), (issue,)
 
     def _abort(self, code: str, message: str) -> None:
         if self.abort_issue is None:

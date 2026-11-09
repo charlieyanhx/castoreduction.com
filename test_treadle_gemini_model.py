@@ -30,6 +30,7 @@ def refusing(monkeypatch: pytest.MonkeyPatch) -> _Refusing:
     client = _Refusing()
     monkeypatch.setattr(llm, "_gemini_client", lambda: client)
     monkeypatch.setattr(llm, "_gemini_rate_gate", lambda model="": None)
+    monkeypatch.setattr(llm, "GEMINI_BUSY_WAIT_S", 0)
     return client
 
 
@@ -42,11 +43,19 @@ def test_the_moving_alias_is_the_last_model_tried(refusing: _Refusing) -> None:
     with pytest.raises(RuntimeError):
         llm._call_gemini("sys", "user", 64, llm.GEMINI_CHAIN[0])
     assert refusing.asked[-1] == "gemini-flash-latest"
-    assert refusing.asked.index("gemini-flash-latest") == len(set(refusing.asked)) - 1
+    assert refusing.asked.count("gemini-flash-latest") == 1
 
 
-def test_every_model_is_asked_once_and_a_named_model_goes_first(refusing: _Refusing) -> None:
+def test_every_model_is_asked_and_a_named_model_goes_first(refusing: _Refusing) -> None:
     with pytest.raises(RuntimeError):
         llm._call_gemini("sys", "user", 64, "gemini-2.5-flash-lite")
     assert refusing.asked[0] == "gemini-2.5-flash-lite"
-    assert sorted(refusing.asked) == sorted(llm.GEMINI_CHAIN)
+    assert set(refusing.asked) == set(llm.GEMINI_CHAIN)
+
+
+def test_an_overloaded_model_is_asked_again_before_a_weaker_one(refusing: _Refusing) -> None:
+    with pytest.raises(RuntimeError):
+        llm._call_gemini("sys", "user", 64, llm.GEMINI_CHAIN[0])
+    first = llm.GEMINI_CHAIN[0]
+    assert refusing.asked[:1 + llm.GEMINI_BUSY_RETRIES] == [first] * (1 + llm.GEMINI_BUSY_RETRIES)
+    assert refusing.asked[1 + llm.GEMINI_BUSY_RETRIES] != first

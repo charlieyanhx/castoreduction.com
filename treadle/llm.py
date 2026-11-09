@@ -22,6 +22,7 @@ from typing import Optional
 from treadle.logger import get
 from treadle.execution_limits import (
     BudgetExceeded, bounded_execution_active, charge_model_call, check_budget,
+    refund_model_call,
     provider_fatal, remaining_seconds,
 )
 
@@ -511,6 +512,9 @@ def _gemini_client():
 #: One Gemini call's ceiling. With the whole remaining task as its timeout, one 139 s call
 #: to the slow alias (2026-11-03) was enough to spend most of a section's 480 s deadline.
 GEMINI_CALL_TIMEOUT_S = 120.0
+#: How often an overloaded model is asked again before the next one is tried.
+GEMINI_BUSY_RETRIES = 2
+GEMINI_BUSY_WAIT_S = 4.0
 
 
 def _gemini_http_options() -> dict:
@@ -548,13 +552,15 @@ def _call_gemini(system: str, user: str, max_tokens: int, model: str,
 
     # Try multiple models on 429 — different models have separate quota pools.
     # cycle36: gemini-2.0-flash and gemini-2.5-flash now 404 for this key tier.
-    models_to_try = [model, *(m for m in GEMINI_CHAIN if m != model)]
+    queue = [model, *(m for m in GEMINI_CHAIN if m != model)]
+    busy_retries = GEMINI_BUSY_RETRIES
 
     # Iter 39: kill the 5s+15s retry on 429. Per-minute quota doesn't reset
     # in seconds — falling through to the next model in the chain is always
     # faster. Was burning ~20s × N-calls per plan.
     last_err = None
-    for m in models_to_try:
+    while queue:
+      m = queue.pop(0)
       # Claim this MODEL's rate slot. Per model because Google meters them separately —
       # which is the reason the fallback list exists at all.
       _gemini_rate_gate(m)
@@ -604,9 +610,19 @@ def _call_gemini(system: str, user: str, max_tokens: int, model: str,
                 log.info("gemini %s rejects thinking_config — retrying without it", m)
                 continue
             if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                refund_model_call()
                 log.info("gemini %s on %s — falling through to next model", "429", m)
                 break
             if "503" in err_str or "UNAVAILABLE" in err_str:
+                refund_model_call()
+                if m == model and busy_retries:
+                    # Overload passes in seconds, and the next model in the chain writes
+                    # worse answers: on 2026-11-05 lite fallbacks failed PREP.
+                    busy_retries -= 1
+                    time.sleep(GEMINI_BUSY_WAIT_S)
+                    queue.insert(0, m)
+                    log.info("gemini 503 on %s — trying it again", m)
+                    break
                 log.info("gemini %s on %s — falling through", "503", m)
                 break
             if isinstance(e, TimeoutError) or "timed out" in err_str.lower() \

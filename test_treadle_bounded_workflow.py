@@ -20,6 +20,11 @@ def limits(**changes):
     return ExecutionLimits(**(values | changes))
 
 
+def overspend():
+    while True:
+        charge_model_call()
+
+
 def constant(_context):
     return {"value": 1}
 
@@ -237,6 +242,24 @@ class BoundedCorrections(unittest.TestCase):
         self.assertEqual(result, {})
         self.assertEqual([verdict.status for verdict in outcome.verdicts], [FAILED, SKIPPED])
 
+    def test_a_correction_that_runs_out_of_budget_leaves_the_last_good_report(self):
+        # 2026-11-05: two finished reports were lost to a correction round's budget stop.
+        result = {}
+        outcome = DeterministicWorkflow(limits=limits(), max_correction_rounds=1,
+            review=lambda _result, _verdicts: [ReviewIssue("wrong", "repair", ("root",))],
+            repair=lambda _section, _context, _issues: overspend()).execute([
+                Section("root", constant),
+                Section("consumer", constant, consumes=("root",))], result)
+        self.assertEqual(sorted(result), ["consumer", "root"])
+        self.assertEqual([verdict.status for verdict in outcome.verdicts], [OK, OK])
+        self.assertEqual(outcome.stop_reason, "correction_limit")
+        self.assertEqual([issue.code for issue in outcome.issues], ["correction_stopped"])
+
+    def test_a_budget_stop_in_the_first_round_keeps_its_meaning(self):
+        outcome = DeterministicWorkflow(limits=limits()).execute(
+            [Section("root", lambda _context: overspend())], {})
+        self.assertEqual(outcome.stop_reason, "call_budget")
+
     def test_round_cap_stays_two_for_entire_report(self):
         outcome = DeterministicWorkflow(limits=limits(),
             review=lambda _result, _verdicts: [ReviewIssue("wrong", "repair", ("root",))]).execute([
@@ -312,7 +335,7 @@ class BoundedBudgets(unittest.TestCase):
         outcome = DeterministicWorkflow(limits=limits(max_model_calls=2),
             review=lambda _result, _verdicts: [ReviewIssue("retry", "repair", ("task",))]).execute([
                 Section("task", consume_model)], {})
-        self.assertEqual(outcome.stop_reason, "call_budget")
+        self.assertEqual(outcome.stop_reason, "correction_limit")
         self.assertEqual(outcome.correction_rounds, 2)
         self.assertEqual(outcome.usage["actual"]["model_calls"], 2)
         self.assertEqual(outcome.usage["charged"]["model_calls"], 2)
