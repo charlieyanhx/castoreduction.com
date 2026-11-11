@@ -1093,3 +1093,21 @@ def test_a_category_that_finds_nothing_is_searched_by_its_customers(monkeypatch)
     data = cd.produce(ctx, env={})["data"]
     assert asked[-1] == ["physiotherapy clinics"]
     assert "physiotherapy clinics" in data["queries"]
+
+
+def test_a_place_named_for_the_trade_counts_when_google_types_it_broadly():
+    places = [{"name": "Crumb Co", "category": "bakery"},
+              {"name": "Hilltop Bakery", "category": "store"},
+              {"name": "Book Nook", "category": "book_store"}]
+    direct, other = cc.same_trade("artisan bakery", places)
+    assert [p["name"] for p in direct] == ["Crumb Co", "Hilltop Bakery"]
+    assert [p["name"] for p in other] == ["Book Nook"]
+
+
+def test_with_no_type_naming_the_trade_every_place_is_kept():
+    # A name alone cannot split a list no type speaks to: the dog walkers without "dog" in
+    # their names are dog walkers too.
+    places = [{"name": "Spot Dog Walkers", "category": "pet_care"},
+              {"name": "Wagging With Chantal", "category": "pet_care"}]
+    direct, other = cc.same_trade("dog walking", places)
+    assert len(direct) == 2 and other == []

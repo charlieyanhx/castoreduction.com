@@ -110,3 +110,54 @@ def test_a_cap_is_mentioned_only_on_a_year_it_held_back():
                     business_model="$39 per clinic per month.")
     _, second, third = revenue_plan.plan(small)["years"]
     assert "Held" not in second["basis"] and "Held" in third["basis"]
+
+
+# --- fix round after Gate 2 (2026-11-10): general rules, not these briefs' wording
+def test_the_price_is_what_the_founder_charges_not_what_a_unit_costs():
+    plan = revenue_plan.plan(context(success_target="$90,000 in revenue.",
+                                     business_model="Room rental, $30 an hour.",
+                                     unit_economics="About $5 per hour to clean and light. We charge $30 per hour."))
+    assert rows(plan)[0] == ("1", 3000, 30.0, 90000.0)
+
+
+def test_we_charge_in_the_unit_cost_answer_is_the_price():
+    plan = revenue_plan.plan(context(success_target="$60,000 in revenue.",
+                                     unit_economics="Each class costs us $4. We charge $20 per class."))
+    assert rows(plan)[0][2] == 20.0
+
+
+def test_a_money_target_above_capacity_gives_no_rows_and_says_why():
+    plan = revenue_plan.plan(context(success_target="$500,000 in revenue.",
+                                     business_model="Studio hire, $50 an hour.",
+                                     service_capacity="2 rooms open 60 hours a week. So 120 room-hours a week."))
+    assert plan["years"] == []
+    assert "$500,000" in plan["reason"] and "$312,000" in plan["reason"]
+
+
+def test_the_largest_comparable_capacity_is_used():
+    plan = revenue_plan.plan(context(success_target="$200,000 in revenue.",
+                                     business_model="Studio hire, $50 an hour.",
+                                     service_capacity="Open 60 hours a week. So 120 room-hours a week."))
+    assert rows(plan)[0][1] == 4000 and max(r[1] for r in rows(plan)) == 6240
+
+
+def test_a_tier_mix_gives_a_weighted_price():
+    plan = revenue_plan.plan(context(success_target="200 paying customers in year one.",
+                                     business_model="Basic $10 a month, Plus $30 a month. About 50% Basic and 50% Plus."))
+    assert rows(plan)[0] == ("1", 200, 240.0, 48000.0)
+    assert "$20 a month" in plan["years"][0]["basis"]
+
+
+def test_a_count_reached_by_month_twelve_ramps_through_year_one():
+    plan = revenue_plan.plan(context(success_target="400 subscribers by the end of month 12.",
+                                     business_model="Subscription, $20 a month."))
+    first = plan["years"][0]
+    assert (first["units"], first["revenue"]) == (200, 48000.0)
+    assert "ramp" in first["basis"]
+
+
+def test_pounds_are_read_like_dollars():
+    plan = revenue_plan.plan(context(success_target="£30,000 in revenue.",
+                                     business_model="Lessons at £25 per lesson."))
+    assert rows(plan)[0] == ("1", 1200, 25.0, 30000.0)
+    assert "£" in plan["years"][0]["basis"]

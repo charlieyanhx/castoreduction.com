@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from packs.market_research_next.research import (
     EXTERNAL_CATEGORIES, EXTERNAL_TOOLS, LocalResearchBackend, OBSERVATION_CHARS, PARTIAL_NOTICE,
-    ResearchError, SIMULATION_NOTICE, _SYSTEM as SYSTEM_PROMPT, _planned_revenue, _sound_revenue,
+    ResearchError, SIMULATION_NOTICE, _SYSTEM as SYSTEM_PROMPT, _planned_revenue, _sound_revenue, _told,
     arithmetic_problem,
     reads_needed,
 )
@@ -447,11 +447,11 @@ class TestResearchBackend(unittest.TestCase):
     def test_a_cost_already_in_the_unit_cost_is_not_a_fixed_cost(self):
         rows = {"units": 6087, "unit_margin": 4.6, "fixed_cost": 28000,
                 "fixed_items": [{"name": "rent", "amount": 7500},
-                                {"name": "beans and milk", "amount": 4000},
+                                {"name": "ingredients and packaging", "amount": 4000},
                                 {"name": "staff", "amount": 16500}]}
         years = [{"year": "1", "units": 100, "price": 6, "revenue": 600}]
         problem = arithmetic_problem({"years": years, "break_even": [rows]})
-        self.assertIn("beans and milk", problem)
+        self.assertIn("ingredients and packaging", problem)
         # With no unit cost taken off, nothing is counted twice.
         free = {**rows, "units": 5600, "unit_margin": 5.0}
         self.assertIsNone(arithmetic_problem(
@@ -490,7 +490,7 @@ class TestResearchBackend(unittest.TestCase):
     def test_a_row_that_counts_a_cost_twice_is_not_kept(self):
         row = {"units": 6087, "unit_margin": 4.6, "fixed_cost": 28000,
                "fixed_items": [{"name": "rent", "amount": 24000},
-                               {"name": "beans and milk", "amount": 4000}]}
+                               {"name": "ingredients and packaging", "amount": 4000}]}
         years = [{"year": "1", "units": 100, "price": 6, "revenue": 600}]
         self.assertEqual(_sound_revenue({"years": years, "break_even": [row]})["break_even"], [])
 
@@ -520,6 +520,17 @@ class TestResearchBackend(unittest.TestCase):
                              stop_reason="done")
         note = _research_material("market_size", result)[2]
         self.assertIn("acs_income_distribution: census answered 500", note)
+
+    def test_what_the_founders_numbers_disagree_on_reaches_the_reader(self):
+        told = ["The first-year revenue target of £10,000 does not cover £24,000 of yearly "
+                "fixed costs, before the cost of each sale."]
+        section = {"metrics": {"years": []}, "uncertainties": ["Other."]}
+        kept = _told(section, told)
+        self.assertEqual(kept["uncertainties"], ["Other.", told[0]])
+        self.assertEqual(_told(kept, told)["uncertainties"], ["Other.", told[0]])
+
+    def test_the_writer_is_asked_to_state_founder_checks(self):
+        self.assertIn("founder_checks", SYSTEM_PROMPT)
 
     def test_a_break_even_is_checked_too(self):
         bad = {"units": 10, "unit": "drink", "period": "month", "fixed_cost": 28000,

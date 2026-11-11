@@ -6,6 +6,10 @@ the founder's price. Later years climb to stated capacity, or follow a fixed mul
 labelled as an assumption. No target means no rows, and a target bigger than the customers
 counted, or than stated capacity, is refused with the reason. None means the answers could
 not be read and the writer's rows stand.
+
+The price is what the founder charges, read from how they make money first: on Gate 2 the
+unit-cost answer's "$6 per bay-hour" was taken for the price of a $45 hour. A count reached
+"by month 12" is where year 1 ends, not what it averages.
 """
 from __future__ import annotations
 
@@ -19,16 +23,28 @@ NO_TARGET = ("No yearly revenue is shown because the founder stated no sales tar
 _PERIODS = {"day": 365, "week": 52, "month": 12}
 _SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "million": 1e6}
 _NUMBER = r"(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|m|million)?\b"
-_RATE = re.compile(rf"(?<![$\d,.]){_NUMBER}\s+([a-z]+)\s+(?:a|an|per|each)\s+(day|week|month)\b",
+_NOUN = r"[a-z]+(?:-[a-z]+)*"
+_RATE = re.compile(rf"(?<![$£€\d,.]){_NUMBER}\s+({_NOUN})\s+(?:a|an|per|each)\s+(day|week|month)\b",
                    re.I)
-_COUNT = re.compile(rf"(?<![$\d,.]){_NUMBER}\s+(?:(?:paying|active|new|regular|monthly)\s+)?([a-z]+)",
+_COUNT = re.compile(rf"(?<![$£€\d,.]){_NUMBER}\s+(?:(?:paying|active|new|regular|monthly)\s+)?([a-z]+)",
                     re.I)
-_MONEY = re.compile(rf"\${_NUMBER}", re.I)
+_MONEY = re.compile(rf"[$£€]{_NUMBER}", re.I)
 _NOT_A_COUNT = frozenset({"a", "and", "at", "by", "days", "in", "month", "months", "of", "on", "or",
                           "percent", "per", "the", "to", "week", "weeks", "year", "years"})
-_ITEM_PRICE = (re.compile(r"\$(\d+(?:\.\d+)?)\s+([a-z]+)\s+costs?\b", re.I),
-               re.compile(r"\$(\d+(?:\.\d+)?)\s+(?:per|a|an|each)\s+(?!day|week|month|year)([a-z]+)",
-                          re.I))
+_CHARGE = re.compile(rf"\bcharges?\s+(?:about\s+|around\s+)?([$£€])(\d+(?:\.\d+)?)\s+"
+                     rf"(?:per|a|an|each)\s+({_NOUN})", re.I)
+_ITEM_COSTS = re.compile(r"([$£€])(\d+(?:\.\d+)?)\s+([a-z]+)\s+costs?\b", re.I)
+_PER_UNIT = re.compile(rf"([$£€])(\d+(?:\.\d+)?)\s+(?:per|a|an|each)\s+"
+                       rf"(?!(?:day|week|month|year)\b)({_NOUN})", re.I)
+#: Where a price is said, and how: the unit-cost answer gives prices only in these two forms,
+#: because its "per item" amounts are what an item costs the founder.
+_PRICE_SAID = (("business_model", (_CHARGE, _ITEM_COSTS, _PER_UNIT)),
+               ("pricing", (_CHARGE, _ITEM_COSTS, _PER_UNIT)),
+               ("unit_economics", (_CHARGE, _ITEM_COSTS)))
+_TIER = re.compile(r"\b([A-Z][a-z]+)\s+([$£€])(\d+(?:\.\d+)?)\s+(?:a|per)\s+month\b")
+_MIX = re.compile(r"(\d{1,3})\s?%\s+([A-Z][a-z]+)")
+_BY_YEAR_END = re.compile(r"\bby (?:the )?(?:end of )?(?:month 12|month twelve|year[- ]end|"
+                          r"(?:the )?end of (?:the )?(?:first )?year)\b", re.I)
 
 
 def _answer(context: dict, name: str) -> str:
@@ -49,11 +65,27 @@ def _singular(noun: str) -> str:
     return noun[:-1] if noun.endswith("s") and not noun.endswith("ss") else noun
 
 
+def _rates(text: str) -> list[dict]:
+    return [{"amount": _amount(m), "noun": m.group(3).lower(), "period": m.group(4).lower(),
+             "yearly": _amount(m) * _PERIODS[m.group(4).lower()]} for m in _RATE.finditer(text)]
+
+
 def _rate(text: str) -> dict | None:
-    match = _RATE.search(text)
-    return match and {"amount": _amount(match), "noun": match.group(3).lower(),
-                      "period": match.group(4).lower(),
-                      "yearly": _amount(match) * _PERIODS[match.group(4).lower()]}
+    found = _rates(text)
+    return found[0] if found else None
+
+
+def _comparable(noun: str, unit: str) -> bool:
+    """A bay-hour is an hour of capacity; a drink is a drink."""
+    a, b = _singular(noun), _singular(unit)
+    return a == b or a.endswith(f"-{b}") or b.endswith(f"-{a}")
+
+
+def _capacity(context: dict, unit: str) -> dict | None:
+    """The most the founder says can be served, in the unit sold. The largest is used:
+    "open 70 hours a week, so 210 bay-hours" means 210."""
+    found = [r for r in _rates(_answer(context, "service_capacity")) if _comparable(r["noun"], unit)]
+    return max(found, key=lambda r: r["yearly"], default=None)
 
 
 def _customers(text: str) -> dict | None:
@@ -61,13 +93,28 @@ def _customers(text: str) -> dict | None:
                  if m.group(3).lower() not in _NOT_A_COUNT), None)
 
 
-def _item_price(context: dict) -> tuple[float, str] | None:
-    for name in ("unit_economics", "business_model", "pricing"):
-        for pattern in _ITEM_PRICE:
+def _item_price(context: dict) -> tuple[float, str, str] | None:
+    """The founder's price for one item, its unit and currency: what they charge."""
+    for name, patterns in _PRICE_SAID:
+        for pattern in patterns:
             match = pattern.search(_answer(context, name))
             if match:
-                return float(match.group(1)), _singular(match.group(2))
+                return float(match.group(2)), _singular(match.group(3)), match.group(1)
     return None
+
+
+def _tier_price(context: dict) -> tuple[float, str] | None:
+    """A yearly price weighted by the tier mix the founder expects; None without a full mix."""
+    text = _answer(context, "business_model") or _answer(context, "pricing")
+    found = list(_TIER.finditer(text))
+    tiers = {m.group(1): float(m.group(3)) for m in found}
+    mix = {m.group(2): float(m.group(1)) for m in _MIX.finditer(text)}
+    if len(tiers) < 2 or not mix or not set(mix) <= set(tiers) or abs(sum(mix.values()) - 100) > 1:
+        return None
+    monthly = sum(tiers[name] * share / 100 for name, share in mix.items())
+    said = ", ".join(f"{share:g}% {name}" for name, share in mix.items())
+    cur = found[0].group(2) if found else "$"
+    return monthly * 12, f"at the expected mix of {said}, {cur}{monthly:g} a month on average"
 
 
 def _market(context: dict) -> dict | None:
@@ -84,22 +131,21 @@ def _row(year: int, units: float, unit: str, price: float, basis: str) -> dict[s
             "revenue": round(units * price, 2), "basis": basis}
 
 
-def _multiples(first: float, unit: str, price: float, basis: str, most: float | None) -> list[dict]:
-    """Year 1, then a fixed assumption, never past the customers counted."""
+def _multiples(first: float, unit: str, price: float, basis: str, most: float | None,
+               limit: str = "the customers counted") -> list[dict]:
+    """Year 1, then a fixed assumption, never past the customers counted or capacity."""
     def later(year: int, times: str) -> dict:
         units, held = first * year, bool(most and first * year > most)
         return _row(year, most if held else units, unit, price,
                     f"Assumed for illustration: {times} year 1."
-                    + (" Held at the customers counted." if held else ""))
+                    + (f" Held at {limit}." if held else ""))
 
     return [_row(1, first, unit, price, basis), later(2, "twice"), later(3, "three times")]
 
 
 def _from_rate(goal: dict, context: dict, money: str) -> dict | None:
     """A target such as 200 drinks a day, climbing to stated capacity when there is one."""
-    capacity = _rate(_answer(context, "service_capacity"))
-    if capacity and _singular(capacity["noun"]) != _singular(goal["noun"]):
-        capacity = None
+    capacity = _capacity(context, goal["noun"])
     said = f"{goal['amount']:,.0f} {goal['noun']} a {goal['period']}"
     if capacity and goal["yearly"] > capacity["yearly"]:
         limit = f"{capacity['amount']:,.0f} {capacity['noun']} a {capacity['period']}"
@@ -108,8 +154,8 @@ def _from_rate(goal: dict, context: dict, money: str) -> dict | None:
     item = _item_price(context)
     if item is None:
         return None
-    price, unit = item[0], _singular(goal["noun"])
-    basis = (f"{said} for a full year at ${price:g}."
+    price, unit, cur = item[0], _singular(goal["noun"]), item[2]
+    basis = (f"{said} for a full year at {cur}{price:g}."
              + (f" The founder's own target is {money}." if money else ""))
     first = goal["yearly"]
     if capacity is None:
@@ -129,25 +175,45 @@ def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | No
             f"The target of {goal['amount']:,.0f} {goal['noun']} is more than the "
             f"{market['value']:,.0f} {market['unit']} counted ({market['geography']}), so no "
             "revenue was worked out from it.")}
-    annual = sizing.founder_price(context)[0]
+    annual, mix = sizing.founder_price(context)[0], ""
+    if annual is None and (tiered := _tier_price(context)):
+        annual, mix = tiered[0], f", {tiered[1]}"
     if annual is None:
         return None
     unit, per = _singular(goal["noun"]), sizing.priced_per(context)
-    floor = f", at one {per} each, which is a floor" if per and per != unit else ""
-    basis = f"{goal['amount']:,.0f} {goal['noun']} paying for all twelve months{floor}."
-    return {"years": _multiples(goal["amount"], unit, annual, basis,
-                                market["value"] if market else None), "reason": None}
+    floor = f", at one {per} each, which is a floor" if per and per != unit and not mix else ""
+    basis = f"{goal['amount']:,.0f} {goal['noun']} paying for all twelve months{floor}{mix}."
+    years = _multiples(goal["amount"], unit, annual, basis, market["value"] if market else None)
+    if goal.get("by_year_end"):
+        # The count is where year 1 ends, so a year at that count is a run rate, not year 1.
+        average = goal["amount"] / 2
+        years[0] = _row(1, average, unit, annual, (
+            f"A straight ramp from none to {goal['amount']:,.0f} {goal['noun']} by month 12, so "
+            f"about {average:,.0f} pay on average through year 1{mix}. Assumed: no ramp was given."))
+    return {"years": years, "reason": None}
 
 
-def _from_money(target: float, context: dict, market: dict | None) -> dict | None:
+def _from_money(target: float, cur: str, context: dict, market: dict | None) -> dict | None:
     """A target such as $120,000, as the sales that reach it at the founder's price."""
     annual, item = sizing.founder_price(context)[0], _item_price(context)
-    price, unit = (annual, "customer") if annual else item or (None, None)
-    if price is None:
+    if annual:
+        price, unit = annual, "customer"
+    elif item:
+        price, unit, cur = item
+    else:
         return None
-    basis = f"The founder's target of ${target:,.0f} at ${price:g} each."
-    return {"years": _multiples(target / price, unit, price, basis,
-                                market["value"] if market and annual else None), "reason": None}
+    units = target / price
+    capacity = None if annual else _capacity(context, unit)
+    if capacity and units > capacity["yearly"]:
+        top = capacity["yearly"]
+        return {"years": [], "reason": (
+            f"The target of {cur}{target:,.0f} needs {units:,.0f} {unit}s a year at "
+            f"{cur}{price:g}, more than the {top:,.0f} the stated capacity allows "
+            f"({cur}{top * price:,.0f} a year at most), so no revenue was worked out from it.")}
+    basis = f"The founder's target of {cur}{target:,.0f} at {cur}{price:g} each."
+    most = capacity["yearly"] if capacity else market["value"] if market and annual else None
+    limit = "stated capacity" if capacity else "the customers counted"
+    return {"years": _multiples(units, unit, price, basis, most, limit), "reason": None}
 
 
 def plan(context: dict) -> dict | None:
@@ -156,11 +222,13 @@ def plan(context: dict) -> dict | None:
     if not target:
         return {"years": [], "reason": NO_TARGET}
     money = _MONEY.search(target)
+    said = f"{money.group(0)[0]}{_amount(money):,.0f}" if money else ""
     rate = _rate(target)
     if rate:
-        return _from_rate(rate, context, f"${_amount(money):,.0f}" if money else "")
+        return _from_rate(rate, context, said)
     market = _market(context)
     customers = _customers(target)
     if customers:
+        customers["by_year_end"] = bool(_BY_YEAR_END.search(target))
         return _from_customers(customers, context, market)
-    return _from_money(_amount(money), context, market) if money else None
+    return _from_money(_amount(money), money.group(0)[0], context, market) if money else None

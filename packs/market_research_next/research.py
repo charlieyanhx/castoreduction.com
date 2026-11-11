@@ -145,7 +145,7 @@ Rigor rules, each from a live report that broke it:
   metrics.figures. Other sections take market size numbers from the sizing section; when
   it computed none, say the market size is not established.
 - Keep each figure's period and label as given: a first-year target stays first-year,
-  a per-drink price stays per drink.
+  a per-session price stays per session.
 - When an upstream section states a fact (an address, a count, a price, or a verdict
   such as "no verified differentiator"), use it instead of the intake's wording or your
   own, and do not contradict it.
@@ -158,7 +158,8 @@ Rigor rules, each from a live report that broke it:
   use them all, and no others. When the request holds revenue_plan, code worked out the
   years: copy them into metrics.years unchanged, state them in the narrative and add no
   other volumes or scenarios; when its years are empty, give no yearly revenue and state
-  its reason. Otherwise, from the founder's price, unit cost, fixed costs,
+  its reason. When the request holds founder_checks, state each one plainly: they are
+  places where the founder's own numbers disagree. Otherwise, from the founder's price, unit cost, fixed costs,
   capacity and targets, work out break-even volume in metrics.break_even and Year 1, 2
   and 3 figures in metrics.years, and state them in the narrative. Never say figures
   will be determined later when the inputs to compute them are given. A year's volume no
@@ -191,7 +192,7 @@ METRICS_CONTRACTS = {
         "kind": "direct | indirect"}]},
     "revenue": {
         "years": [{"year": "1, 2 or 3", "units": "units sold that year, a JSON number",
-                   "unit": "what one unit is, e.g. drink or seat-month",
+                   "unit": "what one unit is, e.g. session or licence-month",
                    "price": "price per unit, a JSON number",
                    "revenue": "units x price, a JSON number",
                    "basis": "the founder's stated figure, or the assumption it rests on"}],
@@ -325,6 +326,12 @@ def arithmetic_problem(metrics: Any) -> str | None:
 def _one_row_a_year(rows: list[dict]) -> list[dict]:
     """The first row for each year; a writer's other scenarios are not more years."""
     return list({str(row.get("year")): row for row in reversed(rows)}.values())[::-1]
+
+
+def _told(section: dict, told: list[str]) -> dict:
+    """Where the founder's numbers disagree, told to the reader whatever the writer wrote."""
+    added = [t for t in told if t not in section["uncertainties"]]
+    return {**section, "uncertainties": [*section["uncertainties"], *added]}
 
 
 def _planned_revenue(section: dict, planned: dict) -> dict:
@@ -618,7 +625,7 @@ class LocalResearchBackend:
         note = "Analysis derived from PREP and supplied upstream section results."
         if section_key in METRICS_CONTRACTS:
             request["metrics_contract"] = METRICS_CONTRACTS[section_key]
-        from .analysis.founder_costs import fixed_lines
+        from .analysis.founder_costs import checks as founder_checks, fixed_lines
 
         area = self._trade_area(context) if section_key == "market_size" else []
         if area:
@@ -626,6 +633,9 @@ class LocalResearchBackend:
         planned = self._planned(context) if section_key == "revenue" else None
         if planned:
             request["revenue_plan"] = planned
+        told = founder_checks(context) if section_key == "revenue" else []
+        if told:
+            request["founder_checks"] = told
         if section_key == "revenue" and (lines := fixed_lines(context)):
             request["founder_fixed_costs"] = {"lines": lines,
                                               "total_per_month": sum(l["amount"] for l in lines)}
@@ -680,6 +690,7 @@ class LocalResearchBackend:
             section["metrics"] = {**metrics, "figures": _with_area(area, metrics.get("figures"))}
         if section_key == "revenue":
             section["metrics"] = _sound_revenue(section.get("metrics"))
+            section = _told(section, told)
             if planned:
                 section = _planned_revenue(section, planned)
             elif not section["metrics"]["years"]:

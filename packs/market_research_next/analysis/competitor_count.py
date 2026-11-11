@@ -203,16 +203,22 @@ def same_trade(category: str, places: list[dict]) -> tuple[list[dict], list[dict
     word like store or shop never decides a trade.
     """
     words = {_stem(w) for w in re.findall(r"[a-z]+", category.lower())}
+    trade = {w for w in words if w not in _BROAD and w not in _GENERIC}
 
-    def matches(kind: str | None) -> bool:
-        parts = [p for p in (kind or "").lower().split("_") if p and p not in _BROAD]
+    def typed(place: dict) -> bool:
+        parts = [p for p in (place.get("category") or "").lower().split("_") if p and p not in _BROAD]
         return any(_stem(p) in words or words & _TYPE_ALIASES.get(p, set()) for p in parts)
 
-    direct = [p for p in places if matches(p.get("category"))]
-    if not direct:
-        direct, other = list(places), []
-    else:
-        other = [p for p in places if not matches(p.get("category"))]
+    def named(place: dict) -> bool:
+        return bool({_stem(w) for w in re.findall(r"[a-z]+", str(place.get("name") or "").lower())}
+                    & trade)
+
+    if not any(typed(p) for p in places):
+        # No type names the trade, so nothing can tell its businesses apart: keep them all.
+        return ([{**p, "rank": n} for n, p in enumerate(places, start=1)], [])
+    # Types decide; a business named for its trade is in it whatever broad type it was given.
+    direct = [p for p in places if typed(p) or named(p)]
+    other = [p for p in places if not (typed(p) or named(p))]
     return ([{**p, "rank": n} for n, p in enumerate(direct, start=1)],
             [{**p, "rank": n} for n, p in enumerate(other, start=1)])
 

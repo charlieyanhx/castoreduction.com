@@ -294,7 +294,8 @@ def _system_prompt() -> str:
         "research_spec. venture must contain exactly these fields, each as text or null: "
         + ", ".join(VENTURE_FIELDS)
         + ". product names the trade in a short noun phrase using the founder's own words, "
-        "such as specialty coffee shop or dog walking app, with no features, prices or "
+        "such as beekeeping supply shop or yacht charter booking app, with no features, "
+        "prices or "
         "places: searches are built from it, so it must not change with phrasing. "
         "Do not return basis or customer_stated labels. research_spec must contain "
         "every report section ID from the supplied contract, and no other IDs. Each section "
