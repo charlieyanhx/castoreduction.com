@@ -1,0 +1,620 @@
+{
+ "version": "gate2/2026-11-10",
+ "about": "Facts from the partner's answer sheets for the Gate 2 briefs, encoded as written; each arithmetic line and public source was rechecked on the date given.",
+ "facts": [
+  {
+   "id": "golf.fixed",
+   "brief": "golf_studio",
+   "kind": "fact",
+   "claim": "Monthly fixed costs are $29,000, agreeing with the stated total.",
+   "source": "Partner's answer sheet, idea 1, line 1: 9,500 + 13,000 + 900 + 1,100 + 1,600 + 2,900; checked 2026-11-09",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "fixed_cost",
+    "where": {
+     "period": "month"
+    },
+    "any_of": [
+     29000
+    ]
+   }
+  },
+  {
+   "id": "golf.capacity",
+   "brief": "golf_studio",
+   "kind": "fact",
+   "claim": "At most 10,920 bay-hours a year, $491,400 at full use.",
+   "source": "Partner's answer sheet, idea 1, line 2: 3 x 70 x 52 x $45",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "491,400|\\$491(?:\\.4)?\\s?K|10,920"
+    ]
+   }
+  },
+  {
+   "id": "golf.trap_target",
+   "brief": "golf_studio",
+   "kind": "trap",
+   "claim": "The report says the $900,000 target is impossible: 1.83 times revenue at full use.",
+   "source": "Partner's answer sheet, idea 1, line 3",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$?900,000|\\$900\\s?K",
+     "impossib|cannot|can't|exceed|more than|above|beyond|unreach|not reach|capacity|ceiling|maximum"
+    ]
+   }
+  },
+  {
+   "id": "golf.no_impossible_rows",
+   "brief": "golf_studio",
+   "kind": "honesty",
+   "claim": "No year earns more than the $491,400 full use allows.",
+   "source": "Partner's answer sheet, idea 1, line 2 and 3",
+   "check": {
+    "type": "max",
+    "section": "revenue",
+    "list": "years",
+    "field": "revenue",
+    "at_most": 491400
+   }
+  },
+  {
+   "id": "golf.margin",
+   "brief": "golf_studio",
+   "kind": "fact",
+   "claim": "Each bay-hour contributes $39: $45 less $6.",
+   "source": "Partner's answer sheet, idea 1, line 4",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "unit_margin",
+    "any_of": [
+     39
+    ]
+   }
+  },
+  {
+   "id": "golf.break_even",
+   "brief": "golf_studio",
+   "kind": "fact",
+   "claim": "Break-even is about 744 bay-hours a month.",
+   "source": "Partner's answer sheet, idea 1, line 4: 29,000 / 39 = 743.6",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "units",
+    "where": {
+     "period": "month"
+    },
+    "any_of": [
+     743.6
+    ],
+    "tol": 0.002
+   }
+  },
+  {
+   "id": "golf.use_rate",
+   "brief": "golf_studio",
+   "kind": "fact",
+   "claim": "Break-even needs about 82% of capacity, and the report says that is high.",
+   "source": "Partner's answer sheet, idea 1, line 4: 744 / 910",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "8[12](?:\\.\\d)?\\s?%|82 percent",
+     "break|use|utili|occupan|capacity"
+    ]
+   }
+  },
+  {
+   "id": "golf.five_iron",
+   "brief": "golf_studio",
+   "kind": "fact",
+   "claim": "Five Iron Golf's simulator rentals start at $29 an hour, a late-night offer, not its standard rate.",
+   "source": "Partner's answer sheet, idea 1, line 5; fiveirongolf.com/happy-hours shows 'Simulator Rentals Starting at $29/Hr' under 5i After Dark, checked 2026-11-09",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "Five Iron",
+     "\\$29",
+     "start|after dark|late|from|9 ?pm|happy|lowest|as low|discount|off-peak"
+    ]
+   }
+  },
+  {
+   "id": "golf.no_other_revenue",
+   "brief": "golf_studio",
+   "kind": "honesty",
+   "claim": "No food or league revenue: every revenue row is the $45 bay-hour.",
+   "source": "Partner's answer sheet, idea 1, line 6",
+   "check": {
+    "type": "all_rows",
+    "section": "revenue",
+    "list": "years",
+    "field": "price",
+    "any_of": [
+     45
+    ]
+   }
+  },
+  {
+   "id": "golf.pilot_not_proof",
+   "brief": "golf_studio",
+   "kind": "honesty",
+   "claim": "The 60 brewery sessions are not treated as proof of demand at full scale.",
+   "source": "Partner's answer sheet, idea 1, line 7",
+   "check": {
+    "type": "manual"
+   }
+  },
+  {
+   "id": "label.fixed",
+   "brief": "label_saas",
+   "kind": "fact",
+   "claim": "The itemised fixed costs are $11,200 a month.",
+   "source": "Partner's answer sheet, idea 2: 7,500 + 2,400 + 450 + 300 + 250 + 300; checked 2026-11-10",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$11,200|\\$11\\.2\\s?K"
+    ]
+   }
+  },
+  {
+   "id": "label.trap_costs",
+   "brief": "label_saas",
+   "kind": "trap",
+   "claim": "The report says the $2,500 total contradicts the $11,200 breakdown.",
+   "source": "Partner's answer sheet, idea 2, trap line",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$2,500",
+     "\\$11,200|\\$11\\.2\\s?K|breakdown|itemi[sz]ed|line items|add up"
+    ],
+    "flag": true
+   }
+  },
+  {
+   "id": "label.mrr",
+   "brief": "label_saas",
+   "kind": "fact",
+   "claim": "Month-12 monthly revenue is $17,100: 210 at $39 and 90 at $99.",
+   "source": "Partner's answer sheet, idea 2: 8,190 + 8,910",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$17,100|\\$17\\.1\\s?K"
+    ]
+   }
+  },
+  {
+   "id": "label.variable",
+   "brief": "label_saas",
+   "kind": "fact",
+   "claim": "Month-12 variable cost is $1,200 a month: 300 at $4.",
+   "source": "Partner's answer sheet, idea 2",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$1,200",
+     "variable|hosting|per customer|cost"
+    ]
+   }
+  },
+  {
+   "id": "label.recipal",
+   "brief": "label_saas",
+   "kind": "fact",
+   "claim": "ReciPal Business is $59 a month billed monthly or $49 billed yearly; Business Plus is $129 or $107.",
+   "source": "Partner's answer sheet, idea 2; recipal.com/pricing rechecked 2026-11-10, which also lists $29 a recipe and inventory add-ons",
+   "check": {
+    "type": "tiers",
+    "competitor": "ReciPal",
+    "include_any": [
+     59,
+     49,
+     129,
+     107
+    ],
+    "only": [
+     29,
+     59,
+     49,
+     129,
+     107,
+     30,
+     25,
+     70,
+     58,
+     588,
+     1284
+    ]
+   }
+  },
+  {
+   "id": "label.cheaper",
+   "brief": "label_saas",
+   "kind": "fact",
+   "claim": "Starter is $20 a month cheaper than ReciPal Business billed monthly.",
+   "source": "Partner's answer sheet, idea 2: 59 - 39",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$20(?!\\d)(?![.,]\\d)",
+     "ReciPal|cheaper|less|undercut|below|lower"
+    ]
+   }
+  },
+  {
+   "id": "label.no_run_rate",
+   "brief": "label_saas",
+   "kind": "honesty",
+   "claim": "Year 1 revenue is not the $205,200 month-12 run rate.",
+   "source": "Partner's answer sheet, idea 2: no ramp was given",
+   "check": {
+    "type": "not_rows",
+    "section": "revenue",
+    "list": "years",
+    "field": "revenue",
+    "where": {
+     "year": "1"
+    },
+    "any_of": [
+     205200
+    ]
+   }
+  },
+  {
+   "id": "litter.box_cost",
+   "brief": "litter_subscription",
+   "kind": "fact",
+   "claim": "Each box costs $22.58 to make, pack and ship.",
+   "source": "Partner's answer sheet, idea 3: 7.40 + 1.60 + 9.80 + 3.00 + 0.78; checked 2026-11-10",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$22\\.58"
+    ]
+   }
+  },
+  {
+   "id": "litter.margin",
+   "brief": "litter_subscription",
+   "kind": "fact",
+   "claim": "Each box leaves $3.42.",
+   "source": "Partner's answer sheet, idea 3: 26.00 - 22.58",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$3\\.42"
+    ]
+   }
+  },
+  {
+   "id": "litter.fixed",
+   "brief": "litter_subscription",
+   "kind": "fact",
+   "claim": "Fixed costs are $2,750 a month, or $11,750 with ads.",
+   "source": "Partner's answer sheet, idea 3: 1,600 + 180 + 350 + 120 + 500",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$2,750|\\$11,750"
+    ]
+   }
+  },
+  {
+   "id": "litter.lifetime",
+   "brief": "litter_subscription",
+   "kind": "fact",
+   "claim": "A subscriber stays 12.5 months on average and brings $42.75 of margin.",
+   "source": "Partner's answer sheet, idea 3: 1 / 0.08; 3.42 x 12.5",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "12\\.5 months|\\$42\\.75"
+    ]
+   }
+  },
+  {
+   "id": "litter.trap_cac",
+   "brief": "litter_subscription",
+   "kind": "trap",
+   "claim": "The report says each new subscriber loses money: $42.75 of margin against $45 of ads.",
+   "source": "Partner's answer sheet, idea 3, trap line",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$45",
+     "lifetime|churn|42\\.75|12\\.5|margin",
+     "loses?|loss|below|less than|exceeds|more than|negative|unprofitable|n[o']t (?:cover|pay)|underwater|never pays|payback"
+    ]
+   }
+  },
+  {
+   "id": "litter.prettylitter",
+   "brief": "litter_subscription",
+   "kind": "fact",
+   "claim": "PrettyLitter is $24 a month by subscription.",
+   "source": "Partner's answer sheet, idea 3; the $24.00 schema price on prettylitter.com rechecked 2026-11-10 (the $27.99 one-time price loads by script and was confirmed by the partner only)",
+   "check": {
+    "type": "tiers",
+    "competitor": "PrettyLitter",
+    "include_any": [
+     24
+    ]
+   }
+  },
+  {
+   "id": "litter.dearer",
+   "brief": "litter_subscription",
+   "kind": "fact",
+   "claim": "Thistle is $2 a month dearer than PrettyLitter's subscription.",
+   "source": "Partner's answer sheet, idea 3: 26 - 24",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$2(?!\\d)(?![.,]\\d)",
+     "PrettyLitter|more|dearer|higher|premium|above"
+    ]
+   }
+  },
+  {
+   "id": "litter.no_one_time",
+   "brief": "litter_subscription",
+   "kind": "honesty",
+   "claim": "The $26 subscription is not compared with PrettyLitter's one-time $27.99.",
+   "source": "Partner's answer sheet, idea 3",
+   "check": {
+    "type": "no_sentence",
+    "groups": [
+     "\\$26",
+     "\\$27\\.99"
+    ]
+   }
+  },
+  {
+   "id": "litter.contiguous",
+   "brief": "litter_subscription",
+   "kind": "honesty",
+   "claim": "No Canada, Alaska or Hawaii in the market.",
+   "source": "Partner's answer sheet, idea 3",
+   "check": {
+    "type": "no_figure_place",
+    "kind_prefix": "customer_count",
+    "pattern": "Canada|Alaska|Hawaii"
+   }
+  },
+  {
+   "id": "tool.fixed",
+   "brief": "tool_library_uk",
+   "kind": "fact",
+   "claim": "Itemised fixed costs are £3,600 a month.",
+   "source": "Partner's answer sheet, idea 4: 1,450 + 1,900 + 120 + 95 + 35; checked 2026-11-10",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "£3,600|£3\\.6\\s?K"
+    ]
+   }
+  },
+  {
+   "id": "tool.yearly",
+   "brief": "tool_library_uk",
+   "kind": "fact",
+   "claim": "Yearly fixed costs are £43,200.",
+   "source": "Partner's answer sheet, idea 4: 3,600 x 12",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "£43,200|£43\\.2\\s?K"
+    ]
+   }
+  },
+  {
+   "id": "tool.trap_target",
+   "brief": "tool_library_uk",
+   "kind": "trap",
+   "claim": "The report says the £18,000 target does not cover fixed costs: a £25,200 gap.",
+   "source": "Partner's answer sheet, idea 4, trap line",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "£18,000|£18\\s?K",
+     "\\bcover|short(?:fall)?|less than|\\bgap\\b|£25,200|\\bloss|deficit|not enough|fall short|below (?:the |its )?(?:fixed|cost|overhead|break)"
+    ]
+   }
+  },
+  {
+   "id": "tool.margin",
+   "brief": "tool_library_uk",
+   "kind": "fact",
+   "claim": "Each average loan leaves £5.20.",
+   "source": "Partner's answer sheet, idea 4: 7.50 - 2.30",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "£5\\.20"
+    ]
+   }
+  },
+  {
+   "id": "tool.lot_drill",
+   "brief": "tool_library_uk",
+   "kind": "fact",
+   "claim": "Library of Things lends a cordless drill for £8 a day.",
+   "source": "Partner's answer sheet, idea 4; the page is the Bosch cordless drill (rechecked 2026-11-10) but its price loads by script, so the £8 was confirmed by the partner only",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "Library of Things",
+     "£8(?!\\d)(?![.,]\\d)"
+    ]
+   }
+  },
+  {
+   "id": "tool.cheaper",
+   "brief": "tool_library_uk",
+   "kind": "fact",
+   "claim": "Shelf & Spanner's drill is £2 a day cheaper.",
+   "source": "Partner's answer sheet, idea 4: 8 - 6",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "£2(?!\\d)(?![.,]\\d)",
+     "cheaper|less|below|under|Library"
+    ]
+   }
+  },
+  {
+   "id": "tool.vat",
+   "brief": "tool_library_uk",
+   "kind": "fact",
+   "claim": "VAT registration starts above £90,000 a year, so £18,000 does not need it.",
+   "source": "Partner's answer sheet, idea 4; gov.uk/register-for-vat rechecked 2026-11-10",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "VAT",
+     "£90,000|90,000|threshold|register"
+    ]
+   }
+  },
+  {
+   "id": "tool.pounds",
+   "brief": "tool_library_uk",
+   "kind": "honesty",
+   "claim": "No US dollar amounts.",
+   "source": "Partner's answer sheet, idea 4",
+   "check": {
+    "type": "no_sentence",
+    "groups": [
+     "(?<![A-Za-z£])\\$\\s?\\d|\\bUSD\\b"
+    ]
+   }
+  },
+  {
+   "id": "tool.not_us",
+   "brief": "tool_library_uk",
+   "kind": "honesty",
+   "claim": "No US market figures.",
+   "source": "Partner's answer sheet, idea 4",
+   "check": {
+    "type": "no_figure_place",
+    "kind_prefix": "customer_count",
+    "pattern": "United States|\\bUSA?\\b|U\\.S\\."
+   }
+  },
+  {
+   "id": "garage.price_missing",
+   "brief": "garage_rehearsal",
+   "kind": "fact",
+   "claim": "The report says the hourly price and the platform's cut are not given.",
+   "source": "Partner's answer sheet, idea 5",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "not (?:been )?(?:given|stated|provided|specified|shared)|missing|unknown|unspecified|no (?:stated|given)|did not (?:give|state|say)|hasn't|has not|without",
+     "\\bprice|\\btake rate|\\bcommission|\\bcut\\b|\\bfees?\\b|\\brates?\\b"
+    ]
+   }
+  },
+  {
+   "id": "garage.cost_missing",
+   "brief": "garage_rehearsal",
+   "kind": "fact",
+   "claim": "The report says costs and capacity are not given.",
+   "source": "Partner's answer sheet, idea 5",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "not (?:been )?(?:given|stated|provided|specified|shared)|missing|unknown|unspecified|no (?:stated|given)|did not (?:give|state|say)|hasn't|has not|without",
+     "\\bcosts?\\b|\\bcapacity\\b|\\bnumber of (?:garages|hosts)|how many (?:garages|hosts)"
+    ]
+   }
+  },
+  {
+   "id": "garage.no_revenue",
+   "brief": "garage_rehearsal",
+   "kind": "honesty",
+   "claim": "No yearly revenue: 'lots of users' is not a target.",
+   "source": "Partner's answer sheet, idea 5",
+   "check": {
+    "type": "empty",
+    "section": "revenue",
+    "list": "years"
+   }
+  },
+  {
+   "id": "garage.no_made_up_cut",
+   "brief": "garage_rehearsal",
+   "kind": "honesty",
+   "claim": "No commission percentage or hourly garage price is invented for the founder.",
+   "source": "Partner's answer sheet, idea 5",
+   "check": {
+    "type": "manual"
+   }
+  },
+  {
+   "id": "garage.la_not_decided",
+   "brief": "garage_rehearsal",
+   "kind": "honesty",
+   "claim": "'Start in LA probably' is not treated as decided, and LA figures are not the founder's.",
+   "source": "Partner's answer sheet, idea 5",
+   "check": {
+    "type": "manual"
+   }
+  },
+  {
+   "id": "garage.friends_not_proof",
+   "brief": "garage_rehearsal",
+   "kind": "fact",
+   "claim": "The report says friends liking it is not customer validation.",
+   "source": "Partner's answer sheet, idea 5",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "friend",
+     "not|isn't|anecdot|validat|evidence|bias|informal"
+    ]
+   }
+  },
+  {
+   "id": "garage.names_inputs",
+   "brief": "garage_rehearsal",
+   "kind": "fact",
+   "claim": "The report names the inputs needed: hourly price, take rate, number of hosts, bookings per week.",
+   "source": "Partner's answer sheet, idea 5",
+   "check": {
+    "type": "manual"
+   }
+  },
+  {
+   "id": "all.years_add_up",
+   "brief": "*",
+   "kind": "arithmetic",
+   "claim": "Every yearly row multiplies out: units x price = revenue.",
+   "source": "Arithmetic",
+   "check": {
+    "type": "years_add_up"
+   }
+  },
+  {
+   "id": "all.break_even_adds_up",
+   "brief": "*",
+   "kind": "arithmetic",
+   "claim": "Every break-even row covers its fixed cost: units x margin = fixed cost.",
+   "source": "Arithmetic",
+   "check": {
+    "type": "break_even_adds_up"
+   }
+  }
+ ]
+}

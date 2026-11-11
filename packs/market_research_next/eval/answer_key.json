@@ -293,7 +293,7 @@
    "brief": "b2b_saas",
    "kind": "fact",
    "claim": "Cliniko charges from $45 a month for one practitioner.",
-   "source": "cliniko.com/pricing, read 2026-11-09",
+   "source": "cliniko.com/pricing, read 2026-11-09; SMS credits at 10c a message are on the same page",
    "check": {
     "type": "tiers",
     "competitor": "Cliniko",
@@ -301,6 +301,7 @@
      45
     ],
     "only": [
+     0.1,
      45,
      95,
      145,
@@ -506,7 +507,7 @@
     "type": "sentence",
     "groups": [
      "\\$20",
-     "\\$5\\b"
+     "\\$5(?!\\d)(?![.,]\\d)"
     ],
     "flag": true
    }

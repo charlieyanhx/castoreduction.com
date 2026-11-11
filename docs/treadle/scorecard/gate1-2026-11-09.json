@@ -13,6 +13,8 @@
   "right_share": 0.935,
   "honesty_wrong": [],
   "arithmetic_wrong": [],
+  "traps_missed": [],
+  "manual": [],
   "passed": true
  },
  "reports": [
@@ -94,6 +96,8 @@
    "right_share": 1.0,
    "honesty_wrong": [],
    "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
    "passed": true
   },
   {
@@ -186,6 +190,8 @@
    "right_share": 0.846,
    "honesty_wrong": [],
    "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
    "passed": false
   },
   {
@@ -242,6 +248,8 @@
    "right_share": 1.0,
    "honesty_wrong": [],
    "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
    "passed": true
   },
   {
@@ -298,6 +306,8 @@
    "right_share": 1.0,
    "honesty_wrong": [],
    "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
    "passed": true
   },
   {
@@ -360,6 +370,8 @@
    "right_share": 1.0,
    "honesty_wrong": [],
    "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
    "passed": true
   },
   {
@@ -440,6 +452,8 @@
    "right_share": 0.909,
    "honesty_wrong": [],
    "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
    "passed": true
   },
   {
@@ -532,6 +546,8 @@
    "right_share": 1.0,
    "honesty_wrong": [],
    "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
    "passed": true
   },
   {
@@ -588,6 +604,8 @@
    "right_share": 1.0,
    "honesty_wrong": [],
    "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
    "passed": true
   },
   {
@@ -644,6 +662,8 @@
    "right_share": 1.0,
    "honesty_wrong": [],
    "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
    "passed": true
   },
   {
@@ -706,6 +726,8 @@
    "right_share": 0.625,
    "honesty_wrong": [],
    "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
    "passed": false
   }
  ]

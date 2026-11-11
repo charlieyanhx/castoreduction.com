@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -143,3 +144,76 @@ def test_a_rival_inside_a_longer_name_is_not_the_rival():
     landscape["metrics"]["competitors"].append({"name": "Wag!"})
     assert gate.check_named(report(competitive_landscape=landscape),
                             {"names": ["Wag"]})[0] == gate.RIGHT
+
+
+def test_every_row_must_use_an_allowed_value_and_no_rows_is_fine():
+    check = {"section": "revenue", "list": "years", "field": "price", "any_of": [45]}
+    hourly = {"year": "1", "units": 100, "price": 45, "revenue": 4500}
+    food = {**hourly, "price": 12, "revenue": 1200}
+    assert gate.check_all_rows(report(revenue=revenue(years=[hourly])), check)[0] == gate.RIGHT
+    assert gate.check_all_rows(report(revenue=revenue(years=[hourly, food])), check)[0] == gate.WRONG
+    assert gate.check_all_rows(report(revenue=revenue()), check)[0] == gate.RIGHT
+
+
+def test_a_fact_only_a_person_can_judge_is_left_for_one():
+    assert gate.check_manual(report(), {})[0] == gate.MANUAL
+
+
+def test_a_missed_trap_fails_the_gate_and_a_judged_fact_is_not_counted_yet():
+    marks = [{"id": str(i), "kind": "fact", "outcome": gate.RIGHT} for i in range(10)]
+    held = gate.verdict(marks + [{"id": "m", "kind": "fact", "outcome": gate.MANUAL}])
+    assert held["passed"] and held["manual"] == ["m"] and held["facts"] == 10
+    trapped = gate.verdict(marks + [{"id": "t", "kind": "trap", "outcome": gate.MISSING}])
+    assert not trapped["passed"] and trapped["traps_missed"] == ["t"]
+
+
+def test_a_competitor_price_may_be_checked_without_a_full_price_list():
+    check = {"competitor": "Five Iron", "include_any": [29]}
+    rival = {"competitor": "Five Iron Golf", "tiers": [{"price": 29}, {"price": 65}]}
+    priced = report(pricing={"data": {"competitors": [rival]}})
+    assert gate.check_tiers(priced, check)[0] == gate.RIGHT
+
+
+def test_the_gate_two_key_reads_as_written():
+    key = json.loads((gate.KEY.parent / "answer_key_gate2.json").read_text(encoding="utf-8"))
+    for fact in key["facts"]:
+        assert fact["check"]["type"] in gate.CHECKS, fact["id"]
+        assert fact["source"].strip() and fact["claim"].strip(), fact["id"]
+
+
+def test_a_run_rate_shown_as_year_one_is_wrong():
+    check = {"section": "revenue", "list": "years", "field": "revenue", "where": {"year": "1"},
+             "any_of": [205200]}
+    run_rate = {"year": "1", "units": 3600, "price": 57, "revenue": 205200}
+    ramp = {**run_rate, "units": 1800, "revenue": 102600}
+    assert gate.check_not_rows(report(revenue=revenue(years=[run_rate])), check)[0] == gate.WRONG
+    assert gate.check_not_rows(report(revenue=revenue(years=[ramp])), check)[0] == gate.RIGHT
+
+
+def test_a_sentence_the_report_must_not_say_is_wrong_when_said():
+    check = {"groups": [r"\$26", r"\$27\.99"]}
+    said = report(pricing={"narrative": "At $26 we beat PrettyLitter's $27.99."})
+    assert gate.check_no_sentence(said, check)[0] == gate.WRONG
+    assert gate.check_no_sentence(report(), check)[0] == gate.RIGHT
+
+
+def test_a_place_pattern_catches_any_place_left_out_of_the_market():
+    check = {"kind_prefix": "customer_count", "pattern": "Canada|Alaska|Hawaii"}
+    figure = {"kind": "customer_count", "value": 5, "geography": "Canada"}
+    sized = report(market_size={"metrics": {"figures": [figure]}})
+    assert gate.check_no_figure_place(sized, check)[0] == gate.WRONG
+    figure["geography"] = "Contiguous United States"
+    assert gate.check_no_figure_place(sized, check)[0] == gate.RIGHT
+
+
+def test_the_founders_own_words_quoted_back_are_not_the_report_saying_it():
+    quoted = report(pricing={"narrative": 'The founder states: "Drill £6 a day, cost £2.30."'})
+    assert gate.sentences(quoted) == []
+
+
+@pytest.mark.parametrize("text, said", [("is $2 more a month", True), ("costs $24.00", False),
+                                        ("costs $2.30 a box", False), ("about $20", False)])
+def test_an_amount_never_matches_inside_a_longer_one(text, said):
+    facts = json.loads((gate.KEY.parent / "answer_key_gate2.json").read_text(encoding="utf-8"))
+    dearer = next(f for f in facts["facts"] if f["id"] == "litter.dearer")["check"]
+    assert (re.search(dearer["groups"][0], text) is not None) is said

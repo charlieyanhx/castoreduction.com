@@ -8,8 +8,9 @@ and spends nothing. Each fact is right, wrong, or missing: a report that leaves 
 is not wrong, but it has not got it right either, so the pass mark counts it against the
 report. The scorecard counts what a run did; this checks what it said.
 
-Pass: 90% of facts right, no honesty fact wrong (a number nobody stated), and no
-arithmetic fact wrong.
+Pass: 90% of facts right, no honesty fact wrong (a number nobody stated), no arithmetic
+fact wrong, and no trap missed (a problem in the brief the report must point out). A fact
+only a person can judge is listed for one and left out of the share until judged.
 """
 from __future__ import annotations
 
@@ -30,13 +31,14 @@ TOL = 0.005
 #: Words that make a sentence about two claims a flag rather than a restatement.
 FLAG = (r"conflict|contradict|inconsisten|mismatch|clash|at odds|does not match|"
         r"doesn't match|cannot both|unclear|clarif|which|versus|\bvs\b|but\b|however|while")
+_QUOTED = re.compile(r"The founder (?:states|said|says|stated)\b", re.I)
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n+")
 _HANDMADE = re.compile(r"\b(?:TAM|SAM|SOM)\b[^.]{0,80}?\$\s?(\d[\d,]*(?:\.\d+)?)\s*"
                        r"(trillion|billion|million|thousand|[TBMK])?\b", re.I)
 _SCALE = {"t": 1e12, "trillion": 1e12, "b": 1e9, "billion": 1e9, "m": 1e6, "million": 1e6,
           "k": 1e3, "thousand": 1e3}
 
-RIGHT, WRONG, MISSING = "right", "wrong", "missing"
+RIGHT, WRONG, MISSING, MANUAL = "right", "wrong", "missing", "manual"
 
 
 def number(value: Any) -> float | None:
@@ -86,7 +88,9 @@ def sentences(report: dict) -> list[str]:
         for field in ("findings", "assumptions", "uncertainties"):
             texts += [str(item) for item in value.get(field) or []]
     texts += [str(item) for item in report.get("open_inputs") or []]
-    return [s for text in texts for s in _SENTENCE_END.split(text) if s.strip()]
+    # A section quoting the founder back has not said anything of its own.
+    return [s for text in texts for s in _SENTENCE_END.split(text)
+            if s.strip() and not _QUOTED.match(s.strip())]
 
 
 def figures(result: dict) -> list[dict]:
@@ -171,7 +175,8 @@ def check_tiers(report: dict, check: dict) -> tuple[str, str]:
     prices = [p for p in prices if p is not None]
     if not prices:
         return MISSING, "not priced"
-    stray = [p for p in prices if not any(near(p, t) for t in check["only"])]
+    stray = [p for p in prices if "only" in check
+             and not any(near(p, t) for t in check["only"])]
     if stray:
         return WRONG, f"prices not on the page {stray}"
     if not any(near(p, t) for p in prices for t in check["include_any"]):
@@ -179,11 +184,38 @@ def check_tiers(report: dict, check: dict) -> tuple[str, str]:
     return RIGHT, ""
 
 
+def check_all_rows(report: dict, check: dict) -> tuple[str, str]:
+    """Every row uses an allowed value: no revenue line the founder never described."""
+    values = [number(r.get(check["field"])) for r in rows(report["result"], check) or []]
+    stray = [v for v in values if not any(near(v, t) for t in check["any_of"])]
+    return (WRONG, f"{check['field']} {stray}") if stray else (RIGHT, "")
+
+
+def check_manual(report: dict, check: dict) -> tuple[str, str]:
+    return MANUAL, "for a person to judge"
+
+
 def check_no_figure_place(report: dict, check: dict) -> tuple[str, str]:
+    place = check.get("pattern") or re.escape(check["place"])
     bad = [f.get("value") for f in figures(report["result"])
            if str(f.get("kind", "")).startswith(check["kind_prefix"])
-           and check["place"].lower() in str(f.get("geography", "")).lower()]
+           and re.search(place, str(f.get("geography", "")), re.I)]
     return (WRONG, f"values {bad}") if bad else (RIGHT, "")
+
+
+def check_not_rows(report: dict, check: dict) -> tuple[str, str]:
+    """No row holds a value the report must not show, such as a run rate as year one."""
+    values = [number(r.get(check["field"])) for r in rows(report["result"], check) or []]
+    shown = [v for v in values if any(near(v, t) for t in check["any_of"])]
+    return (WRONG, f"{check['field']} {shown}") if shown else (RIGHT, "")
+
+
+def check_no_sentence(report: dict, check: dict) -> tuple[str, str]:
+    """Something the report must not say; the sentence is shown for a person to confirm."""
+    for sentence in sentences(report):
+        if all(re.search(group, sentence, re.I) for group in check["groups"]):
+            return WRONG, sentence[:160]
+    return RIGHT, ""
 
 
 def check_handmade_tam(report: dict, check: dict) -> tuple[str, str]:
@@ -243,6 +275,8 @@ CHECKS: dict[str, Callable[[dict, dict], tuple[str, str]]] = {
     "rows": check_rows, "max": check_max, "empty": check_empty, "named": check_named,
     "figure": check_figure, "scalar": check_scalar, "year_one_clinics": check_year_one_clinics,
     "tiers": check_tiers, "no_figure_place": check_no_figure_place,
+    "all_rows": check_all_rows, "manual": check_manual, "not_rows": check_not_rows,
+    "no_sentence": check_no_sentence,
     "handmade_tam": check_handmade_tam, "warned_if_tam": check_warned_if_tam,
     "sentence": check_sentence, "years_add_up": check_years_add_up,
     "break_even_adds_up": check_break_even_adds_up,
@@ -263,13 +297,17 @@ def score(report: dict, case: str, facts: list[dict]) -> list[dict]:
 
 
 def verdict(marks: list[dict]) -> dict:
-    count = {o: sum(m["outcome"] == o for m in marks) for o in (RIGHT, WRONG, MISSING)}
-    share = count[RIGHT] / len(marks) if marks else 0.0
-    invented = [m["id"] for m in marks if m["kind"] == "honesty" and m["outcome"] == WRONG]
-    arithmetic = [m["id"] for m in marks if m["kind"] == "arithmetic" and m["outcome"] == WRONG]
-    return {**count, "facts": len(marks), "right_share": round(share, 3),
-            "honesty_wrong": invented, "arithmetic_wrong": arithmetic,
-            "passed": share >= PASS_SHARE and not invented and not arithmetic}
+    manual = [m["id"] for m in marks if m["outcome"] == MANUAL]
+    judged = [m for m in marks if m["outcome"] != MANUAL]
+    count = {o: sum(m["outcome"] == o for m in judged) for o in (RIGHT, WRONG, MISSING)}
+    share = count[RIGHT] / len(judged) if judged else 0.0
+    invented = [m["id"] for m in judged if m["kind"] == "honesty" and m["outcome"] == WRONG]
+    arithmetic = [m["id"] for m in judged if m["kind"] == "arithmetic" and m["outcome"] == WRONG]
+    traps = [m["id"] for m in judged if m["kind"] == "trap" and m["outcome"] != RIGHT]
+    return {**count, "facts": len(judged), "right_share": round(share, 3),
+            "honesty_wrong": invented, "arithmetic_wrong": arithmetic, "traps_missed": traps,
+            "manual": manual,
+            "passed": share >= PASS_SHARE and not invented and not arithmetic and not traps}
 
 
 def load_runs(labels: list[str]) -> list[tuple[str, str, dict]]:
