@@ -12,7 +12,7 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
-from . import base
+from . import base, source_quality
 
 KEY = "sizing"
 LABEL = "Sizing calculation"
@@ -76,6 +76,15 @@ _SPEND_UNIT = re.compile(r"per\s+(household|person|capita|consumer|resident)", r
 _MONEY_UNIT = re.compile(r"usd|cad|eur|gbp|dollar|[$€£]", re.I)
 _FORECAST = re.compile(r"project|forecast|expected|estimated to reach", re.I)
 _RIVALS = re.compile(r"compet|rival", re.I)
+#: Money a business takes in. A figure for it is the seller's side of a sale, never what
+#: one customer pays: receipts per establishment made 228 amusement businesses a $294.5M
+#: "bottom-up" market for one golf studio (2026-11-11).
+#: Figures that size a market, and the sources that may never supply one.
+_MARKET_KINDS = frozenset({"market_value", "growth_rate", "serviceable_share"})
+_CANNOT_SIZE = frozenset({source_quality.Tier.CONTENT_MILL, source_quality.Tier.PADDING,
+                          source_quality.Tier.COMMUNITY})
+_TAKINGS = re.compile(r"\breceipts?\b|\brevenues?\b|\bturnover\b|\bpayroll\b|\btakings\b|"
+                      r"\bsales\b(?!\s+price)", re.I)
 #: "per clinic", "/ household": one customer's spend, where "per year" alone is a whole market's.
 _PER_CUSTOMER = re.compile(r"(?:\bper[\s-]+|/\s*)(?!(?:year|yr|annum|month|mo|quarter|week|day)\b)\w",
                            re.I)
@@ -131,8 +140,12 @@ def judge(value: float | None, citations: list[dict], now: datetime) -> tuple[st
         return ("low" if value is not None else None), False
     web = [c for c in citations if c["source_type"] == "web"]
     domains = {base.registered_domain(c["url"]) for c in web} - {""}
+    # An analyst house is one path to a figure, never independent proof: two of them
+    # often restate one estimate, so they do not make it high.
+    independent = {base.registered_domain(c["url"]) for c in web
+                   if source_quality.classify(c["url"]) is not source_quality.Tier.RESEARCH} - {""}
     fresh = all(_fresh(c["retrieved_at"], now) for c in web)
-    if len(domains) >= 2 and fresh:
+    if len(independent) >= 2 and fresh:
         return "high", True
     if all(c["source_type"] == "founder" for c in citations):
         return "low", False
@@ -186,6 +199,12 @@ def read_figure(raw: Any) -> tuple[dict | None, str | None]:
     if (kind == "broader_spend" and _WHOLE_MARKET.search(name)
             and not _PER_CUSTOMER.search(f"{unit} {name}")):
         kind = "market_value"
+    if kind in _MARKET_KINDS and source_quality.classify(url) in _CANNOT_SIZE:
+        return None, (f'figure "{name}" comes from a market-research storefront or a site that '
+                      "does not size markets, and was not used")
+    if kind == "price" and _TAKINGS.search(f"{name} {unit}"):
+        return None, (f'figure "{name}" is what businesses take in, not what a customer pays, '
+                      "and was skipped")
     if kind == "customer_count" and _RIVALS.search(name):
         kind = "other"
     if value is None or value <= 0:
@@ -354,8 +373,8 @@ def _first_market(counts: list[dict], where: str | None) -> list[dict]:
     return [f for f in counts if f["geography"] == min(named, key=named.get)] if named else counts
 
 
-def customer_base(figures: list[dict], prefer: str | None,
-                  where: str | None = None) -> tuple[list[dict], str | None]:
+def customer_base(figures: list[dict], prefer: str | None, where: str | None = None,
+                  buyers: str | None = None) -> tuple[list[dict], str | None]:
     """The customer counts that measure one thing, and a warning when others were left out.
 
     The founder's first market only. One family of unit: the price's when a count of it
@@ -368,6 +387,15 @@ def customer_base(figures: list[dict], prefer: str | None,
     if fixed:
         return fixed, None
     counts = _first_market(counts, where)
+    # A venture that sells to people is not bought from by businesses: a count of them is
+    # usually its own industry, its competitors.
+    sellers = [f for f in counts if buyers in ("people", "households")
+               and _family(f["unit"]) == "businesses"]
+    counts = [f for f in counts if f not in sellers]
+    left_out = (f"A count of businesses ({sellers[0]['name']}) was left out: the customers here "
+                f"are {buyers}, not businesses.") if sellers else None
+    if not counts:
+        return [], left_out
     families: dict[str | None, list[dict]] = {}
     for figure in counts:
         families.setdefault(_family(figure["unit"]), []).append(figure)
@@ -375,10 +403,11 @@ def customer_base(figures: list[dict], prefer: str | None,
     group = families.get(family, [])
     places = sorted({f["geography"] for f in group if f["geography"]})
     if len(places) < 2:
-        return group, None
+        return group, left_out
     widest = max(group, key=lambda f: f["value"])
-    return [widest], (f"Customer counts cover different places ({', '.join(places)}); the widest, "
-                      f"{widest['geography']}, was used.")
+    chosen = (f"Customer counts cover different places ({', '.join(places)}); the widest, "
+              f"{widest['geography']}, was used.")
+    return [widest], " ".join(w for w in (left_out, chosen) if w)
 
 
 def unit_warning(count: dict, per: str | None) -> str | None:
@@ -440,7 +469,9 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
               ("market_value", "price", "serviceable_share")}
     per = priced_per(context)
     where = base.stated(context, "geography") or base.intake_facts(context).get("geography")
-    customers, place_warning = customer_base(figures, _family(per or ""), where)
+    buyers = (_family(base.stated(context, "target_customer") or "")
+              or _family(base.stated(context, "buyer") or ""))
+    customers, place_warning = customer_base(figures, _family(per or ""), where, buyers)
     inputs["customer_count"] = (base.median(f["value"] for f in customers),
                                 [f["citation"] for f in customers])
     warnings += [place_warning] if place_warning else []

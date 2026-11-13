@@ -620,9 +620,13 @@ def test_sizing_confidence_rules():
 
 
 def test_section_confidence_and_stale_citation():
+    # Two analyst houses are one path to a figure (2026-11-12), so they stay medium.
     data = size(*FIGURES, competitor_count=places(0))["data"]
-    assert data["methods"]["top_down"]["tam"]["confidence"] == "high"
-    stale = (fig("market_value", 4e9, "https://statista.com/a", retrieved=STALE),) + FIGURES[1:]
+    assert data["methods"]["top_down"]["tam"]["confidence"] == "medium"
+    agencies = (fig("market_value", 4e9, "https://www.census.gov/a"),
+                fig("market_value", 6e9, "https://www.bls.gov/b")) + FIGURES[2:]
+    assert size(*agencies)["data"]["methods"]["top_down"]["tam"]["confidence"] == "high"
+    stale = (fig("market_value", 4e9, "https://www.census.gov/a", retrieved=STALE),) + agencies[1:]
     assert size(*stale)["data"]["methods"]["top_down"]["tam"]["confidence"] == "medium"
 
 
@@ -1111,3 +1115,55 @@ def test_with_no_type_naming_the_trade_every_place_is_kept():
               {"name": "Wagging With Chantal", "category": "pet_care"}]
     direct, other = cc.same_trade("dog walking", places)
     assert len(direct) == 2 and other == []
+
+
+# --- market size from the customers' side only (2026-11-11 audit)
+def test_what_businesses_take_in_is_not_what_a_customer_pays():
+    # Golf: receipts per establishment ($1.29M) became the price, and 228 amusement
+    # businesses the customers, so the TAM was the whole industry's receipts.
+    figure, why = sizing.read_figure(fig("price", 1291688.6, "https://census.gov/e",
+                                         unit="USD per year",
+                                         name="Average Annual Receipts per Establishment"))
+    assert figure is None and "take in" in why
+    sale, _ = sizing.read_figure(fig("price", 40, "https://a.example/p", unit="USD per month",
+                                     name="Average sale price"))
+    assert sale is not None
+
+
+def test_a_count_of_businesses_is_not_the_customers_of_a_venture_selling_to_people():
+    shops = fig("customer_count", 17438, "https://census.gov/c", unit="establishments")
+    data = size(shops, attrs={"target_customer": "People who want to be more productive"},
+                competitor_count=places(10))["data"]
+    assert data["methods"]["bottom_up"]["tam"]["value"] is None
+    assert any("businesses" in w and "people" in w for w in data["warnings"])
+
+
+def test_a_count_of_businesses_stands_when_the_customers_are_businesses():
+    clinics = fig("customer_count", 50883, "https://census.gov/c", unit="establishments")
+    data = size(clinics, attrs={"target_customer": "small physiotherapy clinics"},
+                competitor_count=places(10))["data"]
+    assert data["methods"]["bottom_up"]["tam"]["value"] == 50883 * 1800
+
+
+def test_the_writer_is_told_a_count_of_its_own_industry_is_competitors():
+    from packs.market_research_next.research import _SYSTEM
+
+    assert "own industry" in _SYSTEM and "competitors" in _SYSTEM
+
+
+# --- source quality (2026-11-12): content mills cannot size a market; analysts are one path
+def test_a_content_mill_cannot_supply_a_market_figure():
+    figure, why = sizing.read_figure(fig("market_value", 9.65e9,
+                                         "https://www.cognitivemarketresearch.com/apps",
+                                         unit="USD per year"))
+    assert figure is None and "market-research storefront" in why
+
+
+def test_two_analyst_houses_are_not_two_independent_sources():
+    def cite(url):
+        return {"url": url, "retrieved_at": FRESH, "source_type": "web"}
+
+    analysts = [cite("https://www.grandviewresearch.com/r"), cite("https://www.statista.com/s")]
+    assert sizing.judge(5e9, analysts, NOW)[0] == "medium"
+    agencies = [cite("https://www.census.gov/c"), cite("https://www.bls.gov/b")]
+    assert sizing.judge(5e9, agencies, NOW)[0] == "high"

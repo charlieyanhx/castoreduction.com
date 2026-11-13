@@ -450,9 +450,16 @@ class _BoundedExecution:
                 self.owned[key] = stamp
                 self.verdicts[key] = verdict
         self.stop_reason = "correction_limit"
-        issue = ReviewIssue("correction_stopped", "A correction ran out of budget, so the last "
-                            "good version of each section stands.")
-        return tuple(self.verdicts[section.key] for section in self.ordered), (issue,)
+        cause = {"call_budget": "its call budget", "run_deadline": "time"}.get(
+            self.abort_issue.code, self.abort_issue.code)
+        stopped = ReviewIssue("correction_stopped", f"A correction ran out of {cause}, so the "
+                              "last good version of each section stands and the problems it "
+                              "was correcting remain.")
+        # The findings that asked for the correction are still true of what stands.
+        asked = self.history[-2]["issues"] if len(self.history) >= 2 else []
+        kept = tuple(ReviewIssue(i["code"], i["message"], tuple(i.get("repair") or ()))
+                     for i in asked)
+        return tuple(self.verdicts[section.key] for section in self.ordered), kept + (stopped,)
 
     def _abort(self, code: str, message: str) -> None:
         if self.abort_issue is None:
@@ -726,7 +733,11 @@ def _bounded_work(section: Section, snapshot: dict, given: frozenset[str],
         try:
             payload = repair(section, context, issues) if repair else section.produce(context)
         except Exception as exc:
-            raise RuntimeError(f"producer raised {type(exc).__name__}") from None
+            # Provider text never reaches the record; an error written in the pack's own
+            # words, which marks itself safe_to_record, does, so a failure can be diagnosed.
+            said = str(exc)[:300] if getattr(exc, "safe_to_record", False) else ""
+            raise RuntimeError(f"producer raised {type(exc).__name__}"
+                               + (f": {said}" if said else "")) from None
         if contract is not None and contract.output_validator is not None:
             _validate_contract(contract.output_validator, payload, "output")
         return payload

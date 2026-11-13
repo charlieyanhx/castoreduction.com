@@ -271,7 +271,15 @@ def _structure(raw: dict, selected: list[dict], allowed: set[str], warnings: lis
         tiers = [_clean_tier(t, target["name"], warnings)
                  for t in (entry.get("tiers") if isinstance(entry.get("tiers"), list) else [])
                  if isinstance(t, dict)]
-        sources = sources or _pages_showing(tiers, (pages or {}).get(target["name"], []))
+        # A source counts only when it is a page read for this competitor that shows one of
+        # its prices: before 2026-11-12 the writer's citation was taken on trust.
+        showing = _pages_showing(tiers, (pages or {}).get(target["name"], []))
+        shown = {_norm_url(url) for url in showing}
+        unshown = [url for url in sources if _norm_url(url) not in shown]
+        if unshown:
+            warnings.append(f"Dropped a source for {target['name']} whose page does not show "
+                            f"its prices: {unshown[0]}")
+        sources = [url for url in sources if _norm_url(url) in shown] or showing
         found[target["name"]] = {"tiers": tiers, "source_urls": list(dict.fromkeys(sources)),
                                  "notes": _text_or_none(entry.get("notes"))}
     return [_score(c, found.get(c["name"])) for c in selected]
@@ -290,10 +298,12 @@ def _score(chosen: dict, entry: dict | None) -> dict:
     conflict = _has_conflict(entry["tiers"])
     if conflict and confidence == "high":
         confidence = "medium"
+    # Sources that show no price confirm nothing about it.
+    if not any(t["price"] is not None for t in entry["tiers"]):
+        confidence = "none"
     return {"competitor": chosen["name"], "url": chosen["url"], **entry,
             "source_domains": sorted(domains), "confidence": confidence,
-            "conflict": conflict,
-            "verified": bool(domains) and any(t["price"] is not None for t in entry["tiers"])}
+            "conflict": conflict, "verified": confidence != "none"}
 
 
 def _unwrap(url: str) -> str:

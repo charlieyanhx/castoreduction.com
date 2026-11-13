@@ -254,6 +254,13 @@ class BusinessBuilder(unittest.TestCase):
         self.assertEqual([g["id"] for g in fitted["gaps"]], ["g2"])
         self.assertEqual(fitted["expand_node_ids"], ["n1"])
 
+    def test_a_cut_root_answer_is_counted(self):
+        additions = {"nodes": [node(f"offering_{index}") for index in range(20)]}
+        result = build_business_object(STATEMENTS, model=FakeModel(
+            lambda request: patch(request, **additions) if request["target_id"] == "company"
+            else patch(request)))
+        self.assertEqual(result["trimmed"], 20 - ROOT_PATCH_LIMITS["nodes"])
+
     def test_a_branch_answer_is_not_cut(self):
         nodes = [node(f"n{i}") for i in range(20)]
         self.assertEqual(len(tidy_patch({"nodes": nodes})["nodes"]), 20)

@@ -68,8 +68,10 @@ class _Response:
 
 
 class _Evidence:
-    source, error, skeleton, count = "web_search", "", False, 1
-    payload = [{"url": "https://jane.app/pricing", "title": "Jane pricing $79 per month"}]
+    # A page read, not a search result: a price seen only in a snippet is not confirmed.
+    source, error, skeleton, count = "read_page", "", False, 1
+    payload = {"url": "https://jane.app/pricing", "competitor": "Jane App",
+               "content": "Practitioner plan $79 per month"}
 
 
 class _AgentResult:

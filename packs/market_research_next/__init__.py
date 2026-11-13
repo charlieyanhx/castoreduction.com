@@ -49,6 +49,8 @@ DEPENDENCIES = {
 #: placed after the research section it extends (analysis/registry.py).
 FULL_ORDER = analysis_registry.display_order(REPORT_ORDER)
 _ALL_SECTIONS = frozenset(REPORT_ORDER) | frozenset(analysis_registry.ANALYSIS)
+#: Sections a reviewer may name but never send back for correction.
+_NOT_REPAIRABLE = frozenset({"prep"}) | analysis_registry.COMPUTED
 #: Sections whose stated figures the number review compares. Research sections only: they
 #: are rewritten with the review's issues in hand, so a repair can actually fix a conflict.
 _MODEL_WRITTEN = frozenset(REPORT_ORDER)
@@ -116,7 +118,13 @@ def _model_review(result: dict, verdicts: tuple,
         "Its selected source statements resolve customer-input precedence; the raw "
         "survey may retain superseded/provisional answers that must not be reinstated. "
         "Its readiness describes starting input coverage, not finished research. "
-        "Compare the report against that structure and disclose unfinished expansion."
+        "Compare the report against that structure and disclose unfinished expansion. "
+        "The sizing section's TAM, SAM and SOM are computed in code and are authoritative: "
+        "a section that cites them is right even where a research source states a "
+        "different market figure, so never ask a section to replace them. A contradiction "
+        "inside the founder's own answers, such as a stated total that its items do not "
+        "add up to, belongs to the founder: a report that points it out is correct, so "
+        "never raise it as an issue."
         + (_CANDIDATE_RULE if candidates else ""),
         json.dumps({"report": result, "sections": [v.as_dict() for v in verdicts],
                     **({"candidate_number_conflicts": [
@@ -141,7 +149,10 @@ def _model_review(result: dict, verdicts: tuple,
                 or not issue["repair"]
                 or any(key not in planned for key in issue["repair"])):
             raise ValueError("consistency reviewer returned an invalid repair issue")
-        out.append(ReviewIssue(issue["code"], issue["message"], tuple(issue["repair"])))
+        # PREP rebuilds the whole report and computed sections own their figures, so a
+        # finding about them is reported but never sent back to them.
+        repair = tuple(key for key in issue["repair"] if key not in _NOT_REPAIRABLE)
+        out.append(ReviewIssue(issue["code"], issue["message"], repair))
     return tuple(out)
 
 

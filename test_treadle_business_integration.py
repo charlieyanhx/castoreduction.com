@@ -384,8 +384,28 @@ def _graph_that_fails(monkeypatch, error):
 def test_a_graph_the_model_cannot_build_does_not_cost_the_report(monkeypatch):
     # B2B, 2026-11-05: a different rejection each try failed PREP three times in three.
     prep, seen = _graph_that_fails(monkeypatch, ValueError("Business-object extraction failed"))
-    assert prep.prepare_recursive(BRIEF, model=lambda **_: {}) == {"planned": True}
-    assert seen["context"] is None
+    planned = prep.prepare_recursive(BRIEF, model=lambda **_: {})
+    assert planned["planned"] is True and seen["context"] is None
+    # The reader is told, in plain words, what was lost.
+    assert planned["limitations"] == [prep.NO_BUSINESS_MAP]
+
+
+def test_a_report_without_the_business_map_says_so():
+    from packs.market_research_next import prep
+    from packs.market_research_next.render import render_html
+    from treadle.run import Report
+
+    result = {"prep": {"venture": {"attributes": {}}, "limitations": [prep.NO_BUSINESS_MAP]}}
+    report = Report("market_research_next", result, None)
+    assert prep.NO_BUSINESS_MAP in render_html(report)
+
+
+def test_research_writers_are_told_the_business_map_is_missing():
+    from packs.market_research_next import prep
+    from packs.market_research_next.research import _business_input
+
+    business, notices = _business_input("revenue", {"prep": {"limitations": [prep.NO_BUSINESS_MAP]}})
+    assert business is None and notices == [prep.NO_BUSINESS_MAP]
 
 
 def test_a_stop_for_budget_still_stops_the_plan(monkeypatch):
@@ -402,3 +422,12 @@ def test_a_plan_without_the_graph_passes_the_report_contract():
     with pytest.raises(ValueError) as error:
         validator(plain)
     assert "recursive" not in str(error.value)
+
+
+def test_details_cut_from_the_first_map_are_told_to_the_reader():
+    from packs.market_research_next.business_object.integration import _limitations
+
+    construction = {"expansion_complete": True, "stop_reason": "complete", "quarantined_count": 0,
+                    "trimmed_count": 4}
+    told = _limitations({"limitations": []}, construction)
+    assert any("4 of its details were cut" in item for item in told)

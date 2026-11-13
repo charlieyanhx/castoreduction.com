@@ -25,6 +25,18 @@ def overspend():
         charge_model_call()
 
 
+class OwnError(ValueError):
+    safe_to_record = True
+
+
+def fails_with_own_words(_context):
+    raise OwnError("no usable external evidence was returned")
+
+
+def fails_with_provider_text(_context):
+    raise ValueError("provider said: secret account 12345 is over quota")
+
+
 def constant(_context):
     return {"value": 1}
 
@@ -253,12 +265,24 @@ class BoundedCorrections(unittest.TestCase):
         self.assertEqual(sorted(result), ["consumer", "root"])
         self.assertEqual([verdict.status for verdict in outcome.verdicts], [OK, OK])
         self.assertEqual(outcome.stop_reason, "correction_limit")
-        self.assertEqual([issue.code for issue in outcome.issues], ["correction_stopped"])
+        # What the correction was for still stands, beside why it stopped.
+        self.assertEqual([issue.code for issue in outcome.issues], ["wrong", "correction_stopped"])
+        self.assertIn("call budget", outcome.issues[-1].message)
 
     def test_a_budget_stop_in_the_first_round_keeps_its_meaning(self):
         outcome = DeterministicWorkflow(limits=limits()).execute(
             [Section("root", lambda _context: overspend())], {})
         self.assertEqual(outcome.stop_reason, "call_budget")
+
+    def test_a_failure_in_the_packs_own_words_is_kept_and_provider_text_is_not(self):
+        # 2026-11-13: a section failed three times and the record said only
+        # "producer raised ResearchError", so nobody could tell why.
+        outcome = DeterministicWorkflow(limits=limits()).execute([
+            Section("own", fails_with_own_words), Section("other", fails_with_provider_text)], {})
+        reasons = {verdict.key: verdict.reason for verdict in outcome.verdicts}
+        self.assertIn("no usable external evidence", reasons["own"])
+        self.assertNotIn("12345", reasons["other"])
+        self.assertIn("ValueError", reasons["other"])
 
     def test_round_cap_stays_two_for_entire_report(self):
         outcome = DeterministicWorkflow(limits=limits(),

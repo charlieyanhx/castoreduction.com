@@ -312,3 +312,20 @@ def test_gemini_is_never_a_silent_fallback_for_a_paid_prep_model(monkeypatch):
          patch("anthropic.Anthropic", return_value=client):
         with pytest.raises(TimeoutError):
             ExplicitPrepModel("claude-opus-5-5")(system="s", user="u")
+
+
+def test_the_reviewer_is_told_what_code_owns_and_whose_contradictions_are_whose(monkeypatch):
+    # 2026-11-11: the reviewer asked three rounds running for the summary to drop sizing's
+    # TAM, and for a flagged contradiction in the founder's own costs to be "fixed".
+    from packs.market_research_next import _model_review
+
+    seen = {}
+
+    def reviewer(system, user, **kwargs):
+        seen["system"] = system
+        return {"issues": []}
+
+    monkeypatch.setattr("treadle.llm.call_json", reviewer)
+    _model_review({"prep": {}}, ())
+    assert "sizing" in seen["system"] and "authoritative" in seen["system"]
+    assert "founder's own answers" in seen["system"]

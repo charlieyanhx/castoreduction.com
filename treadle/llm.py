@@ -115,6 +115,8 @@ class Usage:
     output_tokens: int = 0
     usd: float = 0.0
     by_model: dict = field(default_factory=dict)
+    #: Answers replayed from the cache: no call was made, so they are counted apart.
+    cache_hits: int = 0
 
     def add(self, model: str, in_tok: int, out_tok: int, cache_read: int = 0,
             cache_write: int = 0) -> None:
@@ -149,6 +151,7 @@ class Usage:
             "by_model": {
                 m: {**v, "usd": round(v["usd"], 4)} for m, v in self.by_model.items()
             },
+            **({"cache_hits": self.cache_hits} if self.cache_hits else {}),
         }
 
     def log_summary(self) -> None:
@@ -370,6 +373,7 @@ def _call_anthropic(system: str, user: str, max_tokens: int, model: str,
         **_bounded_timeout(),
     )
     check_budget()
+    _note_served(getattr(msg, "model", None), model)
     return msg.content[0].text, msg.usage.input_tokens, msg.usage.output_tokens
 
 
@@ -455,7 +459,7 @@ def call_long_text(system: str, user: str, max_tokens: int = 32000,
     cache_write = int(getattr(msg.usage, "cache_creation_input_tokens", 0) or 0)
     # Accounted the same way the chain accounts its calls: the process-wide by_model
     # tally, and the run ledger that result["_cogs"] is computed from.
-    usage.add(model, in_tok, out_tok, cache_read, cache_write)
+    usage.add(_served_now(msg, model), in_tok, out_tok, cache_read, cache_write)
     try:
         from treadle import provenance as _trace
         _trace.record_llm(model, cached=False, in_tok=in_tok, out_tok=out_tok,
@@ -500,6 +504,27 @@ def _call_groq(system: str, user: str, max_tokens: int, model: str,
 # Recent non-transient backend failures, so an exhausted chain can say WHY (see
 # _record_backend_failure). Bounded — this is a diagnostic, not a log.
 _LAST_CHAIN_ERRORS: list[str] = []
+#: The model a provider says answered the last call on this thread. A fixed name can be
+#: served by a newer model (gemini-3.5-flash by gemini-3.6-flash, 2026-11-03), and a
+#: fallback answers under another name, so the name asked for is not the record.
+_SERVED = threading.local()
+
+
+def _note_served(name: object, asked: str) -> None:
+    _SERVED.model = name if isinstance(name, str) and name.strip() else asked
+
+
+def _served_now(msg: object, asked: str) -> str:
+    """The model an Anthropic reply names, else the one asked for."""
+    name = getattr(msg, "model", None)
+    return name if isinstance(name, str) and name.strip() else asked
+
+
+def _served(asked: str) -> str:
+    """The model that answered the last call on this thread, read once."""
+    name = getattr(_SERVED, "model", None)
+    _SERVED.model = None
+    return name or asked
 
 def _gemini_client():
     """The genai client. Separated so the request-shaping logic below is testable without
@@ -596,6 +621,7 @@ def _call_gemini(system: str, user: str, max_tokens: int, model: str,
             in_tok = getattr(usage_meta, "prompt_token_count", 0) or 0
             out_tok = getattr(usage_meta, "candidates_token_count", 0) or 0
             _GEMINI_THINKING_OK[m] = _use_thinking
+            _note_served(getattr(response, "model_version", None), m)
             return text, in_tok, out_tok
         except BudgetExceeded:
             raise
@@ -779,6 +805,7 @@ def _chain_text(system: str, user: str, max_tokens: int,
             if out is None:
                 continue
             text, in_tok, out_tok, model_used = out
+            model_used = _served(model_used)
             usage.add(model_used, in_tok, out_tok)
             try:
                 from treadle import provenance as _trace
@@ -822,8 +849,15 @@ def _cache_key(system: str, user: str, response_model: Optional[type] = None,
     if response_model is not None:
         schema_part = response_model.__name__ + json.dumps(
             response_model.model_json_schema(), sort_keys=True)
-    from treadle.model.tiering import resolve_tier
-    parts = (system, user, schema_part, resolve_tier(tier))
+    from treadle.model.tiering import model_for, resolve_tier
+    # The backend and model are part of the key: one model's answer must never be
+    # replayed as another's, as a free model's was for a paid run before 2026-11-12.
+    try:
+        backend, model = _backend_and_model()
+        model = model_for(tier, backend, model)
+    except Exception:  # no backend configured: the call itself will say so
+        backend = model = "none"
+    parts = (system, user, schema_part, resolve_tier(tier), backend, model)
     digest = hashlib.sha256("|||".join(parts).encode()).hexdigest()[:16]
     return f"llm_json:{digest}"
 
@@ -1024,6 +1058,7 @@ def call_json(system: str, user: str, max_tokens: int = 2000,
         cached = cache_get(cache_key)
         if cached is not None:
             log.debug("call_json cache HIT %s", cache_key)
+            usage.cache_hits += 1
             try:
                 from treadle import provenance as _trace
                 _trace.record_llm("cache", cached=True)
@@ -1125,5 +1160,5 @@ def call_text(system: str, user: str, max_tokens: int = 2000,
     # went unnoticed.
     text, in_tok, out_tok = fn(system, user, max_tokens, model, json_mode=False)
     check_budget()
-    usage.add(model, in_tok, out_tok)
+    usage.add(_served(model), in_tok, out_tok)
     return text

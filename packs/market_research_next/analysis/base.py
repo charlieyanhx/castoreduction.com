@@ -74,6 +74,8 @@ def reader_problem(value: Mapping[str, Any]) -> str | None:
 
 class AnalysisError(ValueError):
     """A section could not be produced. The message never carries provider text."""
+    #: Written by this pack, never provider text: kept in the run record to diagnose.
+    safe_to_record = True
 
 
 # --------------------------------------------------------------------------- envelope

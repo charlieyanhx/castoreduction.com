@@ -149,6 +149,8 @@ Rigor rules, each from a live report that broke it:
 - When an upstream section states a fact (an address, a count, a price, or a verdict
   such as "no verified differentiator"), use it instead of the intake's wording or your
   own, and do not contradict it.
+- A count of businesses in the venture's own industry is its competitors, not its
+  customers: give it kind other, never customer_count.
 - Compare figures only when they measure the same thing over the same period.
 - When the request holds trade_area_figures, they are this venture's customers and spend:
   state them as given and do not put another area's count in their place.
@@ -217,6 +219,8 @@ PARTIAL_NOTICE = ("Research for this section stopped before covering everything 
 
 class ResearchError(ValueError):
     """A section could not produce an honest, renderable research result."""
+    #: Written by this module, never provider text: kept in the run record to diagnose.
+    safe_to_record = True
 
 
 def _default_model(system: str, user: str, **kwargs: Any) -> dict:
@@ -424,7 +428,8 @@ def _business_input(section_key: str, context: dict) -> tuple[dict | None, list[
     """Expose accepted rich input without treating its coverage as research evidence."""
     prep = context["prep"]
     if "business_context" not in prep:
-        return None, []  # Standalone consumers of the original PREP remain supported.
+        # Without the map, the writer is told what it lacks; it must not guess one.
+        return None, [str(item) for item in prep.get("limitations") or []]
     business = prep["business_context"]
     if not isinstance(business, dict) or not isinstance(business.get("object"), dict):
         raise ResearchError("PREP business_context needs the accepted business object")
@@ -513,14 +518,68 @@ def _returned_tools(material: Any) -> set[str]:
             and item.get("source") not in _DERIVED_TOOLS}
 
 
+#: Tools whose result is a page's own text: the only reads a cited page can be.
+_PAGE_SOURCES = frozenset({"read_page", "fetch_via_wayback", "fetch_page"})
+_PAGE_NUMBER = re.compile(r"(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*"
+                          r"(trillion|billion|million|thousand|bn|mn|[TBMK](?![a-z]))?\s*(%)?", re.I)
+_PAGE_SCALE = {"t": 1e12, "trillion": 1e12, "b": 1e9, "bn": 1e9, "billion": 1e9, "m": 1e6,
+               "mn": 1e6, "million": 1e6, "k": 1e3, "thousand": 1e3}
+#: A figure may be rounded where the page is not: "$59.9 billion" for 59,912,000,000.
+_ON_PAGE_TOLERANCE = 0.01
+
+
+def _pages_read(material: Any) -> dict[str, str]:
+    """The text of every page this research actually read, by URL. A search result, a link
+    listed on a page and a read that failed are not reads."""
+    from .analysis.base import norm_url
+
+    items = material.get("evidence") if isinstance(material, dict) else None
+    pages: dict[str, str] = {}
+    for item in items or []:
+        payload = item.get("payload") if isinstance(item, dict) else None
+        if (item.get("source") in _PAGE_SOURCES and not item.get("error")
+                and isinstance(payload, dict) and isinstance(payload.get("url"), str)):
+            text = str(payload.get("content") or payload.get("text") or "")
+            pages[norm_url(payload["url"])] = pages.get(norm_url(payload["url"]), "") + " " + text
+    return pages
+
+
+def _tool_texts(material: Any) -> dict[str, str]:
+    """What each data tool returned, as text a figure's value can be found in."""
+    items = material.get("evidence") if isinstance(material, dict) else None
+    texts: dict[str, str] = {}
+    for item in items or []:
+        if isinstance(item, dict) and not item.get("error") and item.get("payload") is not None:
+            texts[str(item.get("source"))] = (texts.get(str(item.get("source")), "") + " "
+                                              + json.dumps(item["payload"], default=str))
+    return texts
+
+
+def _on_page(value: Any, text: str) -> bool:
+    """Whether a figure's value is written in the text, as given or scaled: 59.9 and
+    59,900,000,000 are both "$59.9 billion", and 0.141 is "14.1%"."""
+    number = _money(value)
+    if number is None or not text:
+        return False
+    for match in _PAGE_NUMBER.finditer(text):
+        raw = float(match.group(1).replace(",", ""))
+        scale = _PAGE_SCALE.get((match.group(2) or "").lower(), 1)
+        for seen in (raw, raw * scale, raw / 100 if match.group(3) else None):
+            if seen is not None and abs(seen - number) <= _ON_PAGE_TOLERANCE * max(abs(seen), 1e-9):
+                return True
+    return False
+
+
 def _ground_metrics(section_key: str, metrics: dict, material: Any) -> dict:
     """Keep only typed metrics the fetched material supports.
 
     The structuring model writes each figure's source URL and date, and sizing grades
     confidence from both, so a misremembered page could earn a "high" grade. A figure
-    stays only when its URL is a page the research fetched, and its retrieval date is
-    this run, which is when that page was read. A competitor keeps its name; its website
-    stays only when its domain appears in the fetched material.
+    stays only when its URL is a page the research read and its value is written on that
+    page, or it is a value a data tool returned; its retrieval date is this run, which is
+    when that page was read. Before 2026-11-12 any URL in the material counted, including
+    search results and failed reads. A competitor keeps its name; its website stays only
+    when its domain appears in the fetched material.
     """
     from datetime import date
 
@@ -529,6 +588,8 @@ def _ground_metrics(section_key: str, metrics: dict, material: Any) -> dict:
     fetched = collect_urls(material) if material is not None else set()
     domains = {registered_domain(url) for url in fetched} - {""}
     tools = _returned_tools(material)
+    pages = _pages_read(material)
+    tool_texts = _tool_texts(material)
     today = date.today().isoformat()
     out = dict(metrics)
     if section_key == "market_size":
@@ -538,9 +599,11 @@ def _ground_metrics(section_key: str, metrics: dict, material: Any) -> dict:
             if not isinstance(item, dict):
                 continue
             url, tool = item.get("source_url"), item.get("source_tool")
-            if isinstance(url, str) and norm_url(url) in fetched:
+            if (isinstance(url, str) and norm_url(url) in pages
+                    and _on_page(item.get("value"), pages[norm_url(url)])):
                 kept.append({**item, "retrieved_at": today})
-            elif tool in TOOL_SOURCES and tool in tools:
+            elif (tool in TOOL_SOURCES and tool in tools
+                  and _on_page(item.get("value"), tool_texts.get(tool, ""))):
                 dataset, title = TOOL_SOURCES[tool]
                 kept.append({**item, "source_url": dataset, "source_title": title,
                              "retrieved_at": today})

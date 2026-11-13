@@ -75,8 +75,21 @@ def _entry(name, sources, tiers=None):
             "source_urls": sources, "notes": None}
 
 
+def _read_pages(entries, found):
+    """A read page for each competitor that shows its prices, as research would return."""
+    pages = []
+    for entry in entries:
+        for url in [u for u in entry.get("source_urls") or []
+                    if pricing._norm_url(u) in {pricing._norm_url(f) for f in found}]:
+            prices = " ".join(f"{t.get('name')} ${t['price']:g}" for t in entry.get("tiers") or []
+                              if isinstance(t.get("price"), (int, float)))
+            pages.append(SimpleNamespace(source="read_page", category="scrape", count=1, error="", payload={
+                "url": url, "competitor": entry["competitor"], "content": prices}))
+    return pages
+
+
 def _run(entries, urls, competitors=None, **kwargs):
-    agent = Agent(_result([_hits(*urls)]))
+    agent = Agent(_result([_hits(*urls), *_read_pages(entries, urls)]))
     model = Model({"competitors": entries})
     out = pricing.produce(_context(competitors or [_comp(e["competitor"]) for e in entries],
                                    **kwargs), model=model, agent=agent)
@@ -498,9 +511,11 @@ def test_a_competitors_own_pricing_page_is_at_least_medium():
     from packs.market_research_next.analysis.pricing import _score
 
     chosen = {"name": "Jane App", "url": "https://jane.app", "kind": "direct"}
-    own = _score(chosen, {"tiers": [], "source_urls": ["https://www.jane.app/pricing"],
+    tiers = [{"name": "Balance", "price": 59.0, "unit": None, "billing_model": "monthly",
+              "currency": "USD"}]
+    own = _score(chosen, {"tiers": tiers, "source_urls": ["https://www.jane.app/pricing"],
                           "notes": None})
-    other = _score(chosen, {"tiers": [], "source_urls": ["https://www.g2.com/products/jane"],
+    other = _score(chosen, {"tiers": tiers, "source_urls": ["https://www.g2.com/products/jane"],
                             "notes": None})
     assert (own["confidence"], other["confidence"]) == ("medium", "low")
 
@@ -569,3 +584,29 @@ def test_a_priced_competitor_gives_no_reason_for_having_no_price():
         Step(0, "pricing_lookup", {"competitor": "A"}, False, "", "its pages show no prices"),
         Step(1, "pricing_lookup", {"competitor": "B"}, False, "", "no website")])
     assert pricing._unpriced_reasons(result, ["B"]) == ["B: no website."]
+
+
+def test_a_competitor_with_sources_but_no_price_passes_the_output_contract():
+    # 2026-11-11: "verified" went false without its confidence, and the contract failed
+    # the whole pricing section on two reports.
+    entry = {"tiers": [], "source_urls": ["https://acme.com/about"], "notes": None}
+    scored = pricing._score({"name": "Acme", "url": "https://acme.com/"}, entry)
+    assert (scored["verified"], scored["confidence"]) == (False, "none")
+    data = {"founder_price_text": None, "competitors": [scored], "category_median_monthly": None,
+            "category_range_monthly": None, "category_median_per_unit": None, "currency": None,
+            "local_price_levels": None, "warnings": []}
+    pricing.validate_data(data)
+
+
+def test_a_cited_pricing_page_must_show_the_price():
+    # The writer cited a page it was given, but the page does not show $49.
+    warnings = []
+    pages = {"Acme": [{"url": "https://acme.com/pricing", "content": "Pro plan $99 a month"}]}
+    raw = {"competitors": [{"competitor": "Acme", "source_urls": ["https://acme.com/pricing"],
+                            "tiers": [{"name": "Pro", "price": 49, "billing_model": "monthly",
+                                       "currency": "USD", "unit": None, "features": []}]}]}
+    selected = [{"name": "Acme", "url": "https://acme.com/", "kind": "direct"}]
+    out = pricing._structure(raw, selected, {"https://acme.com/pricing"}, warnings, pages)
+    acme = [c for c in out if c["competitor"] == "Acme"][0]
+    assert acme["source_urls"] == [] and acme["verified"] is False
+    assert any("does not show its prices" in w for w in warnings)

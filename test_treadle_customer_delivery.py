@@ -70,7 +70,7 @@ def test_owned_html_and_raw_receipt_remain_available(delivery, status):
     assert "My reports" in response.text
     if status == "incomplete":
         assert "incomplete" in response.text.lower()
-        assert "Provider unavailable" in response.text
+        assert "AI service was unavailable" in response.text
     raw = client.get(f"/jobs/{jid}/report")
     assert raw.status_code == 200
     assert raw.json()["status"] == status

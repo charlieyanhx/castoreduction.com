@@ -141,6 +141,13 @@ def _descendants(document: dict, node_id: str) -> set[str]:
         found.update(added)
 
 
+def _records(patch: Any) -> int:
+    """How many nodes, facts, relationships and gaps an answer holds."""
+    if not isinstance(patch, dict):
+        return 0
+    return sum(len(patch[key]) for key in _COLLECTIONS if isinstance(patch.get(key), list))
+
+
 def _fit_root(patch: dict) -> None:
     """Cut a root answer to its limits in place, with whatever rested on what was cut.
 
@@ -325,6 +332,7 @@ def build_business_object(
 
     revision = 0
     calls = 0
+    trimmed = 0
     queue = ["company"]
     blocked: list[str] = []
     visited: set[str] = set()
@@ -381,11 +389,12 @@ def build_business_object(
             failure = "expansion_failed" if entry["error"] else None
             if failure is None:
                 try:
+                    fitted = tidy_patch(response, root=target == "company")
                     candidate, requested, changed = _merge_patch(
-                        document, tidy_patch(response, root=target == "company"),
-                        target=target, revision=revision,
+                        document, fitted, target=target, revision=revision,
                         statements=statements, max_depth=max_depth,
                     )
+                    trimmed += _records(response) - _records(fitted)
                 except Exception as exc:
                     entry["error"] = f"{type(exc).__name__}: {exc}"[:1000]
                     failure = "invalid_patch"
@@ -451,7 +460,7 @@ def build_business_object(
         "inferred_ids": [item["id"] for key in ("facts", "relationships")
                          for item in accepted[key] if item["basis"] == "inferred"],
         "expansion_complete": stop_reason == "complete", "pending": pending,
-        "stop_reason": stop_reason, "calls": calls, "history": history,
+        "stop_reason": stop_reason, "calls": calls, "history": history, "trimmed": trimmed,
         "revision": revision, "limits": {"max_calls": max_calls, "max_depth": max_depth,
                                          "root_patch_limits": dict(ROOT_PATCH_LIMITS)},
         "input_fingerprint": _digest(statements),

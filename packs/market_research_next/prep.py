@@ -15,6 +15,10 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 _log = logging.getLogger(__name__)
+#: What the reader is told when the business map could not be built.
+NO_BUSINESS_MAP = ("A detailed map of the business could not be built from the answers, so "
+                   "this report works from the answers as given and may treat several revenue "
+                   "streams, products or locations as one.")
 SCHEMA_VERSION = "market_research.prep/1"
 PROMPT_VERSION = "market_research.prep.prompt/1"
 RECURSIVE_SCHEMA_VERSION = "market_research.prep/2"
@@ -155,6 +159,8 @@ def prepare_recursive(brief: dict, *, model: Callable[..., dict],
     check_budget()
     artifact = prepare(brief, model=model, business_context=context)
     check_budget()
+    if context is None:
+        artifact = {**artifact, "limitations": [NO_BUSINESS_MAP]}
     return artifact
 
 

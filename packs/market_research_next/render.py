@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from html import escape
 import json
+import re
 
 from treadle.run import Report
 
@@ -38,6 +39,10 @@ def render_html(report: Report) -> str:
         parts.append("<p><strong>Business details still unknown:</strong> "
                      + escape(", ".join(unknowns)) + ".</p>")
     business = prep.get("business_context")
+    if not isinstance(business, dict) and prep.get("limitations"):
+        parts.append("<aside class='notice'><strong>Business description limitations</strong><ul>")
+        parts.extend(f"<li>{escape(item)}</li>" for item in _unique_text(prep["limitations"]))
+        parts.append("</ul></aside>")
     if isinstance(business, dict):
         limitations = _unique_text(business.get("limitations", []))
         if limitations:
@@ -65,11 +70,11 @@ def render_html(report: Report) -> str:
         parts.append(f'<section><h2 id="{key}">{escape(label)}</h2>')
         block = report.result.get(key)
         if not isinstance(block, dict):
-            reason = verdicts.get(key, {}).get("reason") or "This section was not produced."
+            reason = plain_reason(verdicts.get(key, {}).get("reason"))
             parts.append(f"<p class='notice'>{escape(reason)}</p></section>")
             continue
-        if block.get("research_note"):
-            parts.append(f"<p><em>{escape(str(block['research_note']))}</em></p>")
+        # research_note is the run's own account (tool counts, stop reasons): kept in the
+        # saved report for audits, never shown to the founder.
         parts.append(f"<p>{escape(str(block.get('narrative', '')))}</p>")
         if analysis and isinstance(block.get("data"), dict):
             # The module escapes every value it renders (analysis/base.py helpers).
@@ -90,11 +95,53 @@ def render_html(report: Report) -> str:
         parts.append("</section>")
     issues = (report.execution or {}).get("issues", [])
     if issues:
-        parts.append("<section><h2>Unresolved review findings</h2><ul>")
-        parts.extend(f"<li>{escape(item['message'])}</li>" for item in issues)
+        parts.append("<section><h2>Unresolved review findings</h2><p>Problems the report's "
+                     "own checks found and could not fix. Read the sections they name with "
+                     "care.</p><ul>")
+        parts.extend(f"<li>{escape(plain_finding(item['message']))}</li>" for item in issues)
         parts.append("</ul></section>")
     parts.append("</body></html>")
     return "".join(parts)
+
+
+#: Engine reasons a section was not produced, and what the founder is told instead.
+_REASONS = (
+    (re.compile(r"run_deadline|deadline", re.I), "This section was not produced because the "
+     "report ran out of time before reaching it."),
+    (re.compile(r"workflow stopped|call_budget", re.I), "This section was not produced because "
+     "the report ran out of its allowance before reaching it."),
+    (re.compile(r"budget_exceeded|BudgetExceeded", re.I), "This section was not produced "
+     "because it used up its allowance of research calls."),
+    (re.compile(r"timeout", re.I), "This section was not produced because it took too long "
+     "and was stopped."),
+    (re.compile(r"absent or empty|skipped|depends", re.I), "This section was not produced "
+     "because a section it depends on did not finish."),
+    (re.compile(r"provider|billing|auth|rate.?limit|unavailable", re.I), "This section was not "
+     "produced because the AI service was unavailable."),
+)
+_FALLBACK_REASON = ("This section could not be completed: its research or write-up did not "
+                    "pass the report's checks.")
+#: Sentences in a finding that speak to the writer, not the reader.
+_TO_THE_WRITER = re.compile(r"[^.]*\b(?:do not mention this check|Correct whichever|"
+                            r"make plain in the text)\b[^.]*\.?\s*", re.I)
+_SECTION_KEY = re.compile(r"\b[a-z]+(?:_[a-z]+)+\b|\b(?:summary|pricing|revenue|sizing|prep)\b")
+
+
+def plain_reason(reason: str | None) -> str:
+    """Why a section is missing, in the founder's words, never the engine's."""
+    text = str(reason or "")
+    return next((told for pattern, told in _REASONS if pattern.search(text)),
+                _FALLBACK_REASON if text else "This section was not produced.")
+
+
+def plain_finding(message: str) -> str:
+    """A review finding with section names in place of keys and no writer instructions."""
+    from .analysis.base import section_label
+
+    known = set(REPORT_ORDER) | set(analysis_registry.ANALYSIS)
+    text = _TO_THE_WRITER.sub("", str(message)).strip()
+    return _SECTION_KEY.sub(lambda m: section_label(m.group(0)) if m.group(0) in known
+                            else m.group(0), text)
 
 
 def _unique_text(values):

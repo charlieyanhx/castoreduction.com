@@ -26,6 +26,7 @@ _CONTEXT_FIELDS = {
 _CONSTRUCTION_FIELDS = {
     "calls", "max_calls", "max_depth", "revision", "stop_reason",
     "expansion_complete", "pending", "support_review_status", "quarantined_count",
+    "trimmed_count",
 }
 _STRUCTURED_INPUT_RULES = (
     "\nSupplied statements contain customer JSON fields with their original paths. "
@@ -143,6 +144,10 @@ def _limitations(readiness: dict, construction: dict) -> list[str]:
             construction["stop_reason"], "depth limit")
         result.append(f"Business-object expansion reached its {boundary}; supplied details "
                       "may remain uncaptured. Treat the accepted object as partial input.")
+    cut = construction["trimmed_count"]
+    if cut:
+        result.append(f"The first map of the business held more than one pass allows, so {cut} "
+                      "of its details were cut; streams, products or locations may be missing.")
     count = construction["quarantined_count"]
     if count:
         result.append(f"Support review excluded {count} unsupported, uncertain, or dependent "
@@ -185,6 +190,7 @@ def build_context(brief: dict, *, model: Callable[..., dict], max_calls: int = 6
         "expansion_complete": artifact["expansion_complete"],
         "pending": [identifier for identifier in artifact["pending"] if identifier in accepted_ids],
         "support_review_status": "complete", "quarantined_count": len(artifact["quarantined"]),
+        "trimmed_count": artifact.get("trimmed", 0),
     }
     readiness = _readiness(document, construction)
     context = {
@@ -212,7 +218,7 @@ def validate_context(context: dict, brief: dict) -> None:
     construction = context["construction"]
     if not isinstance(construction, dict) or set(construction) != _CONSTRUCTION_FIELDS:
         raise ValueError("Business context construction metadata is invalid")
-    for key in ("calls", "max_calls", "max_depth", "revision", "quarantined_count"):
+    for key in ("calls", "max_calls", "max_depth", "revision", "quarantined_count", "trimmed_count"):
         if type(construction[key]) is not int or construction[key] < 0:
             raise ValueError("Business context construction counters must be nonnegative integers")
     if not 2 <= construction["calls"] <= construction["max_calls"] <= 10:

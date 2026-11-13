@@ -2,6 +2,8 @@
 rerun is told, and what the number review may send back for repair. Offline."""
 from __future__ import annotations
 
+import pytest
+
 from datetime import date
 
 from packs.market_research_next import REPORT_ORDER, _model_review, number_review
@@ -10,9 +12,15 @@ from packs.market_research_next.research import _ground_metrics
 from treadle.core.section import SectionResult
 
 
+def _read(url, content, ok=True):
+    return {"source": "read_page", "count": 1 if ok else 0, "error": "" if ok else "page answered 403",
+            "skeleton": False, "payload": {"url": url, "content": content} if ok else None}
+
+
 def test_a_figure_stays_only_when_its_page_was_fetched_and_is_dated_this_run():
-    material = {"hits": [{"url": "https://www.census.gov/data/clinics/"},
-                         {"link": "https://ibisworld.com/report"}]}
+    material = {"evidence": [_read("https://www.census.gov/data/clinics/",
+                                   "There were 38,000 clinics in 2022.")],
+                "hits": [{"link": "https://ibisworld.com/report"}]}
     metrics = {"figures": [
         {"name": "clinics", "value": 38000, "source_url": "https://www.census.gov/data/clinics",
          "retrieved_at": "2019-01-01"},
@@ -198,3 +206,66 @@ def test_the_reviewer_gets_no_candidate_rule_when_the_check_finds_nothing(monkey
                        (SectionResult("market_size", "ok"),))
     assert "candidate_number_conflicts" not in seen["user"]
     assert "word-overlap" not in seen["system"]
+
+
+def test_the_reviewer_cannot_send_prep_or_a_computed_section_back(monkeypatch):
+    # PREP rebuilds the whole report, and computed sections own their figures: a reviewer
+    # finding about them stays on the page as unresolved, with nothing sent back.
+    import treadle.llm
+    from treadle.core.section import SectionResult
+
+    monkeypatch.setattr(treadle.llm, "call_json", lambda *a, **k: {"issues": [
+        {"code": "tam", "message": "TAM differs", "repair": ["sizing", "prep"]},
+        {"code": "voice", "message": "Quote differs", "repair": ["customer_voice", "prep"]}]})
+    verdicts = tuple(SectionResult(key, "ok", "") for key in ("prep", "sizing", "customer_voice"))
+    issues = _model_review({"prep": {}}, verdicts)
+    assert [(i.code, i.repair) for i in issues] == [("tam", ()), ("voice", ("customer_voice",))]
+
+
+# --- a figure counts only from a page actually read, and its value must be on it (2026-11-12)
+def test_a_figure_seen_only_in_a_search_result_is_not_kept():
+    material = {"evidence": [{"source": "web_search", "count": 1, "error": "", "skeleton": False,
+                              "payload": [{"url": "https://grandview.example/r",
+                                           "snippet": "valued at USD 59.9 billion"}]}]}
+    figure = {"name": "market", "kind": "market_value", "value": 59.9, "unit": "USD billion",
+              "source_url": "https://grandview.example/r"}
+    assert _ground_metrics("market_size", {"figures": [figure]}, material)["figures"] == []
+
+
+def test_a_figure_from_a_page_that_failed_to_load_is_not_kept():
+    material = {"evidence": [_read("https://a.example/r", "", ok=False)],
+                "steps": [{"tool": "read_page", "args": {"url": "https://a.example/r"}, "ok": False}]}
+    figure = {"name": "market", "kind": "market_value", "value": 5e9, "source_url": "https://a.example/r"}
+    assert _ground_metrics("market_size", {"figures": [figure]}, material)["figures"] == []
+
+
+def test_a_figure_whose_value_is_not_on_its_page_is_not_kept():
+    material = {"evidence": [_read("https://a.example/r", "The market was worth $12.0 billion.")]}
+    figure = {"name": "market", "kind": "market_value", "value": 59.9, "unit": "USD billion",
+              "source_url": "https://a.example/r"}
+    out = _ground_metrics("market_size", {"figures": [figure]}, material)
+    assert out["figures"] == [] and out["figures_unsupported"] == 1
+
+
+@pytest.mark.parametrize("value, unit, page", [
+    (59.9, "USD billion", "valued at USD 59.9 billion in 2024"),
+    (59_900_000_000, "USD", "valued at $59.9B in 2024"),
+    (0.141, "fraction", "growing at a CAGR of 14.1% to 2030"),
+    (50883, "establishments", "50,883 establishments"),
+])
+def test_a_figure_written_another_way_on_its_page_is_kept(value, unit, page):
+    material = {"evidence": [_read("https://a.example/r", page)]}
+    figure = {"name": "x", "kind": "market_value", "value": value, "unit": unit,
+              "source_url": "https://a.example/r"}
+    assert len(_ground_metrics("market_size", {"figures": [figure]}, material)["figures"]) == 1
+
+
+def test_a_dataset_figure_must_be_a_value_its_tool_returned():
+    material = {"evidence": [{"source": "acs_demographics", "count": 1, "error": "",
+                              "skeleton": False, "payload": {"households": 1761}}]}
+    figures = [{"name": "households", "kind": "customer_count", "value": 1761,
+                "source_tool": "acs_demographics"},
+               {"name": "made up", "kind": "customer_count", "value": 9000,
+                "source_tool": "acs_demographics"}]
+    out = _ground_metrics("market_size", {"figures": figures}, material)
+    assert [f["name"] for f in out["figures"]] == ["households"]
