@@ -1,0 +1,125 @@
+{
+  "scorecard": "treadle.scorecard/1",
+  "label": "msize-partner-2026-11-11",
+  "report_type": "market_research_next",
+  "corpus": "packs/market_research_next/eval/briefs_gate2.json",
+  "cases": {
+    "golf_studio": {
+      "run_id": "91a331b44d1c6c5a3e444bbc9fd3167f",
+      "probe": "local US venue whose revenue target is above its capacity (written by partner)",
+      "status": "completed",
+      "ok": true,
+      "seconds": 387,
+      "correction_rounds": 0,
+      "stop_reason": "completed",
+      "cost_usd": 0.0,
+      "tokens": {
+        "gemini-3.5-flash": {
+          "calls": 43,
+          "in": 486424,
+          "out": 31083
+        }
+      },
+      "model_calls": 43,
+      "tool_calls": 32,
+      "verdicts": {
+        "ok": 18
+      },
+      "object": {
+        "nodes": 12,
+        "facts": 13,
+        "relationships": 7,
+        "gaps": 1,
+        "quarantined": 0
+      },
+      "totals": {
+        "usable_evidence": 14,
+        "numbers": 303,
+        "metrics": 4,
+        "partial_sections": 0
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 58
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 28
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 49
+        },
+        "market_size": {
+          "research_status": "completed",
+          "usable_evidence": 5,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 1,
+          "numbers": 45
+        },
+        "revenue": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 3,
+          "metrics": 2,
+          "numbers": 49
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 30
+        },
+        "competitive_landscape": {
+          "research_status": "completed",
+          "usable_evidence": 6,
+          "findings": 5,
+          "uncertainties": 3,
+          "metrics": 1,
+          "numbers": 31
+        },
+        "customer_voice": {
+          "research_status": "completed",
+          "usable_evidence": 3,
+          "findings": 3,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 13
+        }
+      }
+    },
+    "label_saas": {
+      "run_id": "5ddfdb0138df7420afffcc822ae53daa",
+      "status": "missing"
+    },
+    "litter_subscription": {
+      "run_id": "46ab4a6bc6fbaccf774129f722987684",
+      "status": "missing"
+    },
+    "tool_library_uk": {
+      "run_id": "03680362db185859e920536d87b7a1db",
+      "status": "missing"
+    },
+    "garage_rehearsal": {
+      "run_id": "f9ed65bf57fbe22d42fa0d93ccedbe14",
+      "status": "missing"
+    }
+  }
+}
