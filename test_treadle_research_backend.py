@@ -9,7 +9,8 @@ from unittest.mock import patch
 
 from packs.market_research_next.research import (
     EXTERNAL_CATEGORIES, EXTERNAL_TOOLS, LocalResearchBackend, OBSERVATION_CHARS, PARTIAL_NOTICE,
-    ResearchError, SIMULATION_NOTICE, _SYSTEM as SYSTEM_PROMPT, _planned_revenue, _sound_revenue, _told,
+    ResearchError, SIMULATION_NOTICE, _SYSTEM as SYSTEM_PROMPT, _code_break_even, _planned_revenue,
+    _sound_revenue, _told,
     arithmetic_problem,
     reads_needed,
 )
@@ -531,6 +532,71 @@ class TestResearchBackend(unittest.TestCase):
 
     def test_the_writer_is_asked_to_state_founder_checks(self):
         self.assertIn("founder_checks", SYSTEM_PROMPT)
+
+    def test_break_even_rows_come_from_code_when_the_economics_allow(self):
+        figures = [{"key": "fixed_costs_month", "value": 4000, "unit": "per month"},
+                   {"key": "unit_margin", "value": 40, "unit": "$ per lesson"},
+                   {"key": "break_even_month", "value": 100, "unit": "lessons"},
+                   {"key": "break_even_year", "value": 1200, "unit": "lessons"}]
+        section = {"metrics": {"break_even": [{"units": 999, "unit": "x", "period": "month",
+                                               "fixed_cost": 1, "unit_margin": 1}]},
+                   "uncertainties": []}
+        rows = _code_break_even(section, figures)["metrics"]["break_even"]
+        self.assertEqual([(r["units"], r["period"], r["fixed_cost"], r["unit_margin"])
+                          for r in rows], [(100, "month", 4000, 40), (1200, "year", 48000, 40)])
+
+    def test_without_the_figures_the_writers_break_even_stands(self):
+        section = {"metrics": {"break_even": [{"units": 5}]}, "uncertainties": []}
+        self.assertEqual(_code_break_even(section, [])["metrics"]["break_even"], [{"units": 5}])
+
+    def test_the_writer_is_told_to_quote_the_economics_not_redo_them(self):
+        self.assertIn("founder_economics", SYSTEM_PROMPT)
+
+    def _guarded(self, answers):
+        calls = []
+        answers = iter(answers)
+
+        def model(system, user, **kwargs):
+            calls.append(json.loads(user))
+            return next(answers)
+
+        request = {"context": {"prep": {"venture": {"customer_inputs": {
+            "intake": {"facts": {"success_target": "100 paying clinics in the first year."}}}}}},
+            "external_research": {"evidence": [{"source": "read_page", "payload": {
+                "url": "https://a.example/r", "content": "There are 50,883 offices."}}]}}
+        return LocalResearchBackend(model)._write_up("customer_voice", request), calls
+
+    def _answer(self, narrative):
+        return {"title": "T", "narrative": narrative, "findings": [], "assumptions": [],
+                "uncertainties": []}
+
+    def test_a_made_up_number_is_sent_back_once_with_what_to_fix(self):
+        made_up = self._answer("There are 50,883 offices. An estimated 10,000 practices exist.")
+        fixed = self._answer("There are 50,883 offices.")
+        section, calls = self._guarded([made_up, fixed])
+        self.assertEqual(len(calls), 2)
+        self.assertIn("10,000", calls[1]["previous_answer_rejected"])
+        self.assertEqual(section["narrative"], "There are 50,883 offices.")
+        self.assertNotIn("_numbers_removed", section)
+
+    def test_a_made_up_number_still_there_after_asking_is_cut(self):
+        made_up = self._answer("There are 50,883 offices. An estimated 10,000 practices exist.")
+        section, _ = self._guarded([made_up, made_up, made_up])
+        self.assertEqual(section["narrative"], "There are 50,883 offices.")
+        self.assertEqual(len(section["_numbers_removed"]), 1)
+
+    def test_numbers_the_writer_was_given_pass_untouched(self):
+        given = self._answer("There are 50,883 offices, and the target is 100 clinics.")
+        section, calls = self._guarded([given])
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(section["narrative"], given["narrative"])
+
+    def test_the_revenue_section_keeps_the_economics_for_the_report(self):
+        import inspect
+        from packs.market_research_next import research
+
+        source = inspect.getsource(research.LocalResearchBackend.research)
+        self.assertIn('"economics": founder_economics', source)
 
     def test_a_break_even_is_checked_too(self):
         bad = {"units": 10, "unit": "drink", "period": "month", "fixed_cost": 28000,

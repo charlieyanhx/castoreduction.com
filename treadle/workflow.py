@@ -708,7 +708,9 @@ class _BoundedExecution:
             code = ("run_deadline" if time.monotonic() >= self.deadline else
                     "review_deadline" if status == "timeout" else
                     "call_budget" if status == "budget_exceeded" else "review_failed")
-            self._abort(code, f"Report review did not complete: {status}")
+            # The worker's error is a class name only ("ReviewError"), never provider text.
+            said = f" ({receipt.error})" if receipt is not None and receipt.error else ""
+            self._abort(code, f"Report review did not complete: {status}{said}")
             return tuple(issues + [self.abort_issue])
         try:
             issues.extend(ReviewIssue(item["code"], item["message"], tuple(item["repair"]))

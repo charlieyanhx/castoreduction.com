@@ -62,6 +62,7 @@ def render_html(report: Report) -> str:
                          "the starting business description did not establish their answers.</p><ul>")
             parts.extend(f"<li>{escape(question)}</li>" for question in questions)
             parts.append("</ul></details>")
+    parts.append(key_figures(report.result))
     for key in FULL_ORDER:
         analysis = key in analysis_registry.ANALYSIS
         if analysis and key not in report.result and key not in verdicts:
@@ -79,12 +80,8 @@ def render_html(report: Report) -> str:
         if analysis and isinstance(block.get("data"), dict):
             # The module escapes every value it renders (analysis/base.py helpers).
             parts.append(analysis_registry.module(key).render_data(block["data"]))
-        if block.get("metrics"):
-            parts.append("<h3>Calculations and figures</h3><table><tbody>")
-            for label, value in _metric_rows(block["metrics"]):
-                parts.append(f"<tr><th scope='row'>{escape(label)}</th>"
-                             f"<td>{escape(value)}</td></tr>")
-            parts.append("</tbody></table>")
+        # Metrics are the report's data, not reader text: the figures in them are shown
+        # once, with their origin, under Key figures.
         for field, label in (("findings", "Findings"), ("assumptions", "Assumptions"),
                              ("uncertainties", "Uncertainties")):
             values = block.get(field, [])
@@ -142,6 +139,66 @@ def plain_finding(message: str) -> str:
     text = _TO_THE_WRITER.sub("", str(message)).strip()
     return _SECTION_KEY.sub(lambda m: section_label(m.group(0)) if m.group(0) in known
                             else m.group(0), text)
+
+
+_TIER_WORDS = {"primary": "government statistics or a filing", "research": "an analyst estimate",
+               "press": "a news report", "content_mill": "a market-research storefront",
+               "community": "a forum or review site", "padding": "a vendor page",
+               "unknown": "a web page"}
+
+
+def _amount(value: float, unit: str) -> str:
+    """A figure as a reader reads it: money with its sign, a share as a percent."""
+    if unit == "fraction":
+        return f"{value:.1%}"
+    money = unit[:1] in "$£€"
+    rest = unit[1:].strip() if money else unit
+    number = (f"{value:,.0f}" if abs(value) >= 100 else f"{value:,.2f}".rstrip("0").rstrip(".")
+              if money else f"{value:,.1f}".rstrip("0").rstrip("."))
+    return f"{unit[0]}{number} {rest}".strip() if money else f"{number} {rest}".strip()
+
+
+def key_figures(result: dict) -> str:
+    """The figures this report rests on, once each: the founder's economics, the revenue
+    years and the sourced market figures, each with where it came from."""
+    from .analysis import sizing, source_quality
+
+    rows: list[tuple[str, str, str]] = []
+    revenue = (result.get("revenue") or {}).get("metrics") or {}
+    for figure in revenue.get("economics") or []:
+        origin = ("Stated by the founder" if figure.get("basis") == "founder"
+                  else f"Calculated: {figure.get('formula')}")
+        rows.append((str(figure.get("label")), _amount(figure["value"], str(figure.get("unit"))),
+                     origin))
+    for year in revenue.get("years") or []:
+        basis = str(year.get("basis") or "")
+        rows.append((f"Year {year.get('year')} revenue",
+                     f"${year.get('revenue'):,.0f} ({year.get('units'):,} {year.get('unit')} at "
+                     f"${year.get('price'):g})",
+                     ("Assumed: " if basis.startswith("Assumed") else "") + basis))
+    for raw in ((result.get("market_size") or {}).get("metrics") or {}).get("figures") or []:
+        figure, _ = sizing.read_figure(raw)
+        if not figure:
+            continue
+        url = figure["citation"]["url"]
+        shown = (sizing.money(figure["value"]) if figure["kind"] in ("market_value", "price",
+                                                                     "broader_spend")
+                 else f"{figure['value']:,.0f} {figure['unit']}" if figure["value"] >= 1
+                 else f"{figure['value']:.1%}")
+        kind = _TIER_WORDS[source_quality.classify(url).value]
+        rows.append((figure["name"], shown,
+                     f"Source: <a href='{escape(url)}'>{escape(figure['citation']['title'])}</a>, "
+                     f"{kind}"))
+    if not rows:
+        return ""
+    html = ["<section><h2 id='key-figures'>Key figures</h2><p>The figures this report rests "
+            "on, each once, with where it came from.</p><table class='data'><thead><tr>"
+            "<th>Figure</th><th>Value</th><th>Where it comes from</th></tr></thead><tbody>"]
+    for label, value, origin in rows:
+        cell = origin if origin.startswith("Source: <a") else escape(origin)
+        html.append(f"<tr><td>{escape(label)}</td><td>{escape(value)}</td><td>{cell}</td></tr>")
+    html.append("</tbody></table></section>")
+    return "".join(html)
 
 
 def _unique_text(values):

@@ -179,8 +179,9 @@ def test_renderer_uses_fixed_order_and_escapes_source_text(registered):
     assert positions == sorted(positions)
     assert "<script>" not in html
     assert "&lt;script&gt;" in html
-    assert "12345" in html
-    assert "year one / revenue" in html
+    # Raw metrics are data, not reader text: figures appear once, under Key figures.
+    assert "12345" not in html
+    assert "year one / revenue" not in html
     from report.pdf import build_print_html
 
     printable = build_print_html(html)
@@ -188,12 +189,12 @@ def test_renderer_uses_fixed_order_and_escapes_source_text(registered):
     assert 'id="summary"' in printable
 
 
-def test_consistency_review_rejects_unknown_repair_targets():
+def test_consistency_review_never_sends_a_repair_to_an_unknown_section():
     with patch("treadle.llm.call_json", return_value={"issues": [
         {"code": "bad", "message": "Fix invented task", "repair": ["invented_task"]}
     ]}):
-        with pytest.raises(ValueError, match="invalid repair"):
-            consistency_review({"prep": {}}, ())
+        issues = consistency_review({"prep": {}}, ())
+    assert [(i.code, i.repair) for i in issues] == [("bad", ())]
 
 
 def test_prep_model_requires_explicit_choice_and_never_falls_back(monkeypatch):

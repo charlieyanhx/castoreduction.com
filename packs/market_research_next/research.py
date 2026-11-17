@@ -16,6 +16,7 @@ from typing import Any
 from treadle.harness.agent import MAX_STEPS_CEILING, AgentResult, run_agent
 from treadle.workflow import ReviewIssue
 
+from .analysis import number_guard
 from .open_tools import research_tools
 
 
@@ -157,7 +158,10 @@ Rigor rules, each from a live report that broke it:
 - For revenue, do the arithmetic. Count each cost once: fixed_cost leaves out anything
   already in the unit cost, such as ingredients, and fixed_items lists what it does hold.
   When the request holds founder_fixed_costs, those lines are the monthly fixed costs:
-  use them all, and no others. When the request holds revenue_plan, code worked out the
+  use them all, and no others. When the request holds founder_economics, those figures
+  (price, cost of one sale, margin, fixed costs, break-even, capacity, lifetime margin)
+  are worked out in code: quote them as given and never work out your own. When the
+  request holds revenue_plan, code worked out the
   years: copy them into metrics.years unchanged, state them in the narrative and add no
   other volumes or scenarios; when its years are empty, give no yearly revenue and state
   its reason. When the request holds founder_checks, state each one plainly: they are
@@ -211,6 +215,9 @@ _HANDMADE_TAM = re.compile(r"\b(?:TAM|SAM|SOM)\b[^.]{0,80}\$\s?\d|\$\s?\d[^.]{0,
 #: Revenue rows may differ from units x price by this share: writers round.
 _TOLERANCE = 0.02
 _log = logging.getLogger(__name__)
+#: What the reader is told when sentences were cut for numbers nothing explains.
+NUMBERS_CUT = ("Some statements were left out because their figures could not be traced to "
+               "the founder's answers, a calculation or a source that was read.")
 NO_YEARLY_REVENUE = "No yearly revenue figures could be worked out from what is known so far."
 #: What the reader is told when a section's research stopped short of its plan.
 PARTIAL_NOTICE = ("Research for this section stopped before covering everything it set out "
@@ -330,6 +337,53 @@ def arithmetic_problem(metrics: Any) -> str | None:
 def _one_row_a_year(rows: list[dict]) -> list[dict]:
     """The first row for each year; a writer's other scenarios are not more years."""
     return list({str(row.get("year")): row for row in reversed(rows)}.values())[::-1]
+
+
+def _number_check(request: dict) -> "number_guard.Allowed":
+    """The numbers a writer may use: everything it was handed (the founder's answers,
+    the sections before it, code's figures, the pages its research read, never search
+    snippets), and the founder's and code's key figures over another period."""
+    prep = (request.get("context") or {}).get("prep") or {}
+    founder = number_guard.values_in((prep.get("venture") or {}).get("customer_inputs"))
+    economics = {f["value"] for f in request.get("founder_economics") or []
+                 if isinstance(f, dict) and isinstance(f.get("value"), (int, float))}
+    economics |= {value * 100 for value in economics if 0 < value < 1}
+    return number_guard.Allowed(number_guard.given_by(request), founder | economics)
+
+
+def _invented(numbers: list[str]) -> str | None:
+    if not numbers:
+        return None
+    return ("these numbers are not in the founder's answers, the sections before this one, "
+            "the code's figures or the pages read: " + ", ".join(numbers[:12]) + ". Remove "
+            "each one, or replace it with a figure from those inputs; never estimate a count, "
+            "share, price or market size yourself")
+
+
+def _cut_untraced(section: dict, allowed: "number_guard.Allowed") -> dict:
+    """The section without sentences whose numbers nothing explains, and what was cut.
+    Reached only after the writer was asked to fix them itself."""
+    if not number_guard.section_untraced(section, allowed):
+        return section
+    kept, removed = number_guard.strip(section, allowed)
+    return {**kept, "_numbers_removed": removed}
+
+
+def _code_break_even(section: dict, figures: list[dict]) -> dict:
+    """Break-even rows from code's economics in place of the writer's, when code has them."""
+    by_key = {f["key"]: f for f in figures}
+    needed = ("fixed_costs_month", "unit_margin", "break_even_month")
+    if not all(key in by_key for key in needed):
+        return section
+    fixed, margin = by_key["fixed_costs_month"]["value"], by_key["unit_margin"]["value"]
+    unit = by_key["break_even_month"]["unit"]
+    rows = [{"units": by_key["break_even_month"]["value"], "unit": unit, "period": "month",
+             "fixed_cost": fixed, "unit_margin": margin}]
+    if "break_even_year" in by_key:
+        rows.append({"units": by_key["break_even_year"]["value"], "unit": unit, "period": "year",
+                     "fixed_cost": fixed * 12, "unit_margin": margin})
+    metrics = section.get("metrics") if isinstance(section.get("metrics"), dict) else {}
+    return {**section, "metrics": {**metrics, "break_even": rows}}
 
 
 def _told(section: dict, told: list[str]) -> dict:
@@ -688,7 +742,12 @@ class LocalResearchBackend:
         note = "Analysis derived from PREP and supplied upstream section results."
         if section_key in METRICS_CONTRACTS:
             request["metrics_contract"] = METRICS_CONTRACTS[section_key]
+        from .analysis import economics
         from .analysis.founder_costs import checks as founder_checks, fixed_lines
+
+        founder_economics = economics.figures(context)["figures"]
+        if founder_economics:
+            request["founder_economics"] = founder_economics
 
         area = self._trade_area(context) if section_key == "market_size" else []
         if area:
@@ -745,6 +804,11 @@ class LocalResearchBackend:
         request["research_status"] = status
         request["research_note"] = note
         section = self._write_up(section_key, request)
+        removed = section.pop("_numbers_removed", None)
+        if removed:
+            note += (f" The number check cut {len(removed)} sentence(s) whose numbers were not in "
+                     "the inputs or the pages read.")
+            section["uncertainties"] = [*section["uncertainties"], NUMBERS_CUT]
         if section_key in METRICS_CONTRACTS and isinstance(section.get("metrics"), dict):
             section["metrics"] = _ground_metrics(section_key, section["metrics"],
                                                  request.get("external_research"))
@@ -754,6 +818,9 @@ class LocalResearchBackend:
         if section_key == "revenue":
             section["metrics"] = _sound_revenue(section.get("metrics"))
             section = _told(section, told)
+            section = _code_break_even(section, founder_economics)
+            if founder_economics:  # kept for the report's Key figures, once each
+                section["metrics"] = {**section["metrics"], "economics": founder_economics}
             if planned:
                 section = _planned_revenue(section, planned)
             elif not section["metrics"]["years"]:
@@ -798,6 +865,7 @@ class LocalResearchBackend:
         one bad write-up failed the section and cost a whole correction round."""
         from treadle.execution_limits import BudgetExceeded
 
+        allowed = _number_check(request)
         problem, earlier = None, {}
         for attempt in range(3):
             body = request if problem is None else {**request, "previous_answer_rejected": problem}
@@ -815,8 +883,11 @@ class LocalResearchBackend:
                 # Figures are what later sections are built from, so they get a last ask.
                 problem = (_section_problem(section_key, section) if not attempt else
                            _missing_metrics(section_key, section) if attempt == 1 else None)
+                if not attempt:
+                    invented = number_guard.section_untraced(section, allowed)
+                    problem = "; ".join(p for p in (problem, _invented(invented)) if p) or None
                 if problem is None:
-                    return section
+                    return _cut_untraced(section, allowed)
             except BudgetExceeded:
                 raise
             except ResearchError as exc:

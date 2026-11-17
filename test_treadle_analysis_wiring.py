@@ -79,12 +79,36 @@ def test_the_model_review_may_only_name_planned_sections(monkeypatch):
     monkeypatch.setattr(treadle.llm, "call_json", lambda *a, **k: {"issues": [
         {"code": "x", "message": "fix it", "repair": ["five_forces"]}]})
     verdicts = (SectionResult("market_size", "ok"),)
+    # An unplanned target is dropped; the finding stays on the page as unresolved instead
+    # of failing the whole review (2026-11-13: one bad answer marked a report incomplete).
+    issues = _model_review({"prep": {}}, verdicts)
+    assert [(i.code, i.repair) for i in issues] == [("x", ())]
+
+
+def test_a_malformed_finding_is_skipped_and_the_rest_kept(monkeypatch):
+    import treadle.llm
+
+    monkeypatch.setattr(treadle.llm, "call_json", lambda *a, **k: {"issues": [
+        {"code": "", "message": "no code"}, "not an issue",
+        {"code": "tam", "message": "Figures differ", "repair": ["market_size"]}]})
+    issues = _model_review({"prep": {}}, (SectionResult("market_size", "ok"),))
+    assert [(i.code, i.repair) for i in issues] == [("tam", ("market_size",))]
+
+
+def test_an_unusable_review_is_asked_again_once_then_fails_with_a_reason(monkeypatch):
+    import treadle.llm
+    from packs.market_research_next import ReviewError
+
+    answers = iter([{"_parse_error": True}, {"issues": []}])
+    monkeypatch.setattr(treadle.llm, "call_json", lambda *a, **k: next(answers))
+    assert _model_review({"prep": {}}, (SectionResult("market_size", "ok"),)) == ()
+    monkeypatch.setattr(treadle.llm, "call_json", lambda *a, **k: {"_parse_error": True})
     try:
-        _model_review({"prep": {}}, verdicts)
-    except ValueError as exc:
-        assert "invalid repair issue" in str(exc)
+        _model_review({"prep": {}}, (SectionResult("market_size", "ok"),))
+    except ReviewError as exc:
+        assert "no usable answer" in str(exc) and exc.safe_to_record
     else:
-        raise AssertionError("an unplanned section was accepted as a repair target")
+        raise AssertionError("an unusable review passed")
 
 
 def test_the_smoke_runs_false_alarms_are_not_conflicts():

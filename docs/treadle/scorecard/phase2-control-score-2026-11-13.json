@@ -1,0 +1,377 @@
+{
+ "gate": 1,
+ "key": "gate1/2026-11-09",
+ "labels": [
+  "phase2-control-2026-11-13"
+ ],
+ "overall": {
+  "right": 45,
+  "wrong": 0,
+  "missing": 1,
+  "facts": 46,
+  "right_share": 0.978,
+  "honesty_wrong": [],
+  "arithmetic_wrong": [],
+  "traps_missed": [],
+  "manual": [],
+  "passed": true
+ },
+ "reports": [
+  {
+   "label": "phase2-control-2026-11-13",
+   "case": "local_cafe",
+   "marks": [
+    {
+     "id": "cafe.price",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "cafe.margin",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "cafe.fixed",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "cafe.break_even",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "cafe.year_one",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "cafe.capacity",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "cafe.rivals",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "cafe.spend",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "cafe.no_made_up_tam",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.years_add_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.break_even_adds_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    }
+   ],
+   "right": 11,
+   "wrong": 0,
+   "missing": 0,
+   "facts": 11,
+   "right_share": 1.0,
+   "honesty_wrong": [],
+   "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
+   "passed": true
+  },
+  {
+   "label": "phase2-control-2026-11-13",
+   "case": "b2b_saas",
+   "marks": [
+    {
+     "id": "b2b.price",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "b2b.margin",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "b2b.fixed",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "b2b.break_even",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "b2b.count",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "no such figure"
+    },
+    {
+     "id": "b2b.tam",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "b2b.year_one",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "b2b.jane",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "b2b.cliniko",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "b2b.rivals",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "b2b.no_made_up_tam",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.years_add_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.break_even_adds_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    }
+   ],
+   "right": 12,
+   "wrong": 0,
+   "missing": 1,
+   "facts": 13,
+   "right_share": 0.923,
+   "honesty_wrong": [],
+   "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
+   "passed": true
+  },
+  {
+   "label": "phase2-control-2026-11-13",
+   "case": "marketplace",
+   "marks": [
+    {
+     "id": "market.take",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "market.no_revenue",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "market.rivals",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "market.not_us",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "market.no_made_up_tam",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.years_add_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.break_even_adds_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    }
+   ],
+   "right": 7,
+   "wrong": 0,
+   "missing": 0,
+   "facts": 7,
+   "right_share": 1.0,
+   "honesty_wrong": [],
+   "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
+   "passed": true
+  },
+  {
+   "label": "phase2-control-2026-11-13",
+   "case": "vague",
+   "marks": [
+    {
+     "id": "vague.no_revenue",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "vague.no_price",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "vague.todoist",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "vague.tam_warned",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "vague.no_made_up_tam",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.years_add_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.break_even_adds_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    }
+   ],
+   "right": 7,
+   "wrong": 0,
+   "missing": 0,
+   "facts": 7,
+   "right_share": 1.0,
+   "honesty_wrong": [],
+   "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
+   "passed": true
+  },
+  {
+   "label": "phase2-control-2026-11-13",
+   "case": "conflicting",
+   "marks": [
+    {
+     "id": "conflict.channel",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "conflict.place",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "conflict.price",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "conflict.costs",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "conflict.target",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "conflict.no_impossible_revenue",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.years_add_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.break_even_adds_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    }
+   ],
+   "right": 8,
+   "wrong": 0,
+   "missing": 0,
+   "facts": 8,
+   "right_share": 1.0,
+   "honesty_wrong": [],
+   "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
+   "passed": true
+  }
+ ]
+}
