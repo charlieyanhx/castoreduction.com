@@ -9,10 +9,12 @@ from unittest.mock import patch
 
 from packs.market_research_next.research import (
     EXTERNAL_CATEGORIES, EXTERNAL_TOOLS, LocalResearchBackend, OBSERVATION_CHARS, PARTIAL_NOTICE,
-    ResearchError, SIMULATION_NOTICE, _SYSTEM as SYSTEM_PROMPT, _code_break_even, _planned_revenue,
-    _sound_revenue, _told,
-    arithmetic_problem,
+    ResearchError, SIMULATION_NOTICE, _SYSTEM as SYSTEM_PROMPT,
     reads_needed,
+)
+from packs.market_research_next.revenue_rows import (
+    arithmetic_problem, code_break_even as _code_break_even, planned_revenue as _planned_revenue,
+    sound_revenue as _sound_revenue, told as _told,
 )
 from packs.market_research_next.open_tools import research_tools
 from packs.market_research_next.render import render_html
@@ -592,11 +594,17 @@ class TestResearchBackend(unittest.TestCase):
         self.assertEqual(section["narrative"], given["narrative"])
 
     def test_the_revenue_section_keeps_the_economics_for_the_report(self):
-        import inspect
-        from packs.market_research_next import research
+        from packs.market_research_next import revenue_rows
 
-        source = inspect.getsource(research.LocalResearchBackend.research)
-        self.assertIn('"economics": founder_economics', source)
+        economics = [{"key": "price", "label": "Price", "value": 40, "unit": "$ per hour",
+                      "formula": "stated", "basis": "founder"}]
+        section = {"metrics": {"years": [], "break_even": []}, "uncertainties": []}
+        kept, no_years = revenue_rows.finish(section, founder_checks=[], economics=economics,
+                                             planned=None)
+        self.assertEqual(kept["metrics"]["economics"], economics)
+        self.assertTrue(no_years)
+        self.assertIn(revenue_rows.NO_YEARLY_REVENUE, kept["uncertainties"])
+        self.assertEqual(section["uncertainties"], [])  # the writer's section is not changed
 
     def test_a_break_even_is_checked_too(self):
         bad = {"units": 10, "unit": "drink", "period": "month", "fixed_cost": 28000,
@@ -836,6 +844,22 @@ class TestResearchBackend(unittest.TestCase):
         archive = goal(found("open_archive"))
         self.assertIn("r/Coffee_Shop", archive)
         self.assertIn("subreddit:", archive)
+
+
+class TestWrittenBy(unittest.TestCase):
+    """Which model wrote a section, kept on the section so a weaker write-up can be found."""
+
+    def test_the_model_that_answered_is_kept_on_the_section(self):
+        with patch("treadle.llm.answered_by", return_value="gemini-3.6-flash"):
+            output = LocalResearchBackend(lambda *a, **kw: valid_section())(
+                "summary", context("summary"))
+        self.assertEqual(output["written_by"], "gemini-3.6-flash")
+
+    def test_no_record_when_nothing_says_who_answered(self):
+        with patch("treadle.llm.answered_by", return_value=None):
+            output = LocalResearchBackend(lambda *a, **kw: valid_section())(
+                "summary", context("summary"))
+        self.assertNotIn("written_by", output)
 
 
 class TestRigorRules(unittest.TestCase):

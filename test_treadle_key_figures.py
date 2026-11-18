@@ -55,3 +55,19 @@ def test_no_raw_metrics_dump_reaches_the_reader():
     assert "Calculations and figures" not in html
     assert "743.59" not in html and "0.8667" not in html
     assert html.count("Key figures") == 1
+
+
+def test_revenue_years_show_the_founders_currency():
+    pounds = result()
+    pounds["revenue"]["metrics"]["economics"] = [{**ECONOMICS[0], "unit": "£ per hour"}]
+    html = key_figures(pounds)
+    assert "<td>£450,000 (10,000 hour at £45)</td>" in html and "<td>$450,000" not in html
+
+
+def test_written_text_never_reaches_the_page_as_markup():
+    tricky = result()
+    tricky["revenue"]["metrics"]["years"] = [
+        {**YEARS[0], "basis": "Source: <a href='x'>click</a> <script>bad()</script>"}]
+    html = key_figures(tricky)
+    assert "<script>" not in html and "&lt;script&gt;" in html
+    assert "<a href='x'>" not in html

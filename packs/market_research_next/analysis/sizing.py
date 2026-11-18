@@ -238,8 +238,9 @@ def read_figure(raw: Any) -> tuple[dict | None, str | None]:
 
 
 def _shown(figure: dict) -> str:
-    """A figure as a reader sees it; a rate as a percent, or it prints as 0."""
-    rate = figure["kind"] in ("growth_rate", "serviceable_share")
+    """A figure as a reader sees it; a rate or any share as a percent, or it prints as 0
+    ("25-39 age share: 0" for 36.7%, 2026-11-17)."""
+    rate = figure["kind"] in ("growth_rate", "serviceable_share") or figure.get("unit") == "fraction"
     return f'{figure["value"]:.1%}' if rate else f'{figure["value"]:,.0f}'
 
 

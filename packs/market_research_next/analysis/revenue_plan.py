@@ -47,7 +47,7 @@ _BY_YEAR_END = re.compile(r"\bby (?:the )?(?:end of )?(?:month 12|month twelve|y
                           r"(?:the )?end of (?:the )?(?:first )?year)\b", re.I)
 
 
-def _answer(context: dict, name: str) -> str:
+def answer_to(context: dict, name: str) -> str:
     """What the founder said, never what a model inferred from it."""
     record = base.attribute(context, name)
     stated = record.get("value") if record.get("basis") == "customer_stated" else None
@@ -81,11 +81,31 @@ def _comparable(noun: str, unit: str) -> bool:
     return a == b or a.endswith(f"-{b}") or b.endswith(f"-{a}")
 
 
-def _capacity(context: dict, unit: str) -> dict | None:
+#: A rate said as a hope for the first months, not a limit: "maybe 40 a week at first".
+_STARTING = re.compile(r"\b(?:at first|initially|maybe|perhaps|expect(?:ed|s)?|hope|estimate)\b",
+                       re.I)
+
+
+def _capacity_rates(context: dict, unit: str, *, starting: bool) -> list[dict]:
+    """The capacity answer's rates in the unit sold, from its limits or its hedged
+    starting estimates."""
+    sentences = re.split(r"(?<=[.!?])\s+", answer_to(context, "service_capacity") or "")
+    return [r for sentence in sentences if bool(_STARTING.search(sentence)) == starting
+            for r in _rates(sentence) if _comparable(r["noun"], unit)]
+
+
+def stated_capacity(context: dict, unit: str) -> dict | None:
     """The most the founder says can be served, in the unit sold. The largest is used:
-    "open 70 hours a week, so 210 bay-hours" means 210."""
-    found = [r for r in _rates(_answer(context, "service_capacity")) if _comparable(r["noun"], unit)]
+    "open 70 hours a week, so 210 bay-hours" means 210. A starting estimate ("maybe 40
+    a week at first") is not a limit and is left out (2026-11-17)."""
+    found = _capacity_rates(context, unit, starting=False)
     return max(found, key=lambda r: r["yearly"], default=None)
+
+
+def starting_volume(context: dict, unit: str) -> dict | None:
+    """What the founder expects to sell at first, when the capacity answer hedges a rate
+    as a starting estimate."""
+    return next(iter(_capacity_rates(context, unit, starting=True)), None)
 
 
 def _customers(text: str) -> dict | None:
@@ -93,11 +113,11 @@ def _customers(text: str) -> dict | None:
                  if m.group(3).lower() not in _NOT_A_COUNT), None)
 
 
-def _item_price(context: dict) -> tuple[float, str, str] | None:
+def item_price(context: dict) -> tuple[float, str, str] | None:
     """The founder's price for one item, its unit and currency: what they charge."""
     for name, patterns in _PRICE_SAID:
         for pattern in patterns:
-            match = pattern.search(_answer(context, name))
+            match = pattern.search(answer_to(context, name))
             if match:
                 return float(match.group(2)), _singular(match.group(3)), match.group(1)
     return None
@@ -105,7 +125,7 @@ def _item_price(context: dict) -> tuple[float, str, str] | None:
 
 def _tier_price(context: dict) -> tuple[float, str] | None:
     """A yearly price weighted by the tier mix the founder expects; None without a full mix."""
-    text = _answer(context, "business_model") or _answer(context, "pricing")
+    text = answer_to(context, "business_model") or answer_to(context, "pricing")
     found = list(_TIER.finditer(text))
     tiers = {m.group(1): float(m.group(3)) for m in found}
     mix = {m.group(2): float(m.group(1)) for m in _MIX.finditer(text)}
@@ -121,7 +141,7 @@ def _market(context: dict) -> dict | None:
     """The largest count of customers in the founder's first market."""
     raw = ((base.upstream(context, "market_size") or {}).get("metrics") or {}).get("figures")
     figures = [read[0] for item in raw or [] if (read := sizing.read_figure(item))[0]]
-    where = _answer(context, "geography") or None
+    where = answer_to(context, "geography") or None
     return max(sizing.customer_base(figures, None, where)[0], key=lambda f: f["value"], default=None)
 
 
@@ -145,13 +165,13 @@ def _multiples(first: float, unit: str, price: float, basis: str, most: float | 
 
 def _from_rate(goal: dict, context: dict, money: str) -> dict | None:
     """A target such as 200 drinks a day, climbing to stated capacity when there is one."""
-    capacity = _capacity(context, goal["noun"])
+    capacity = stated_capacity(context, goal["noun"])
     said = f"{goal['amount']:,.0f} {goal['noun']} a {goal['period']}"
     if capacity and goal["yearly"] > capacity["yearly"]:
         limit = f"{capacity['amount']:,.0f} {capacity['noun']} a {capacity['period']}"
         return {"years": [], "reason": f"The target of {said} is more than the stated capacity of "
                                        f"{limit}, so no revenue was worked out from it."}
-    item = _item_price(context)
+    item = item_price(context)
     if item is None:
         return None
     price, unit, cur = item[0], _singular(goal["noun"]), item[2]
@@ -195,7 +215,7 @@ def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | No
 
 def _from_money(target: float, cur: str, context: dict, market: dict | None) -> dict | None:
     """A target such as $120,000, as the sales that reach it at the founder's price."""
-    annual, item = sizing.founder_price(context)[0], _item_price(context)
+    annual, item = sizing.founder_price(context)[0], item_price(context)
     if annual:
         price, unit = annual, "customer"
     elif item:
@@ -203,7 +223,7 @@ def _from_money(target: float, cur: str, context: dict, market: dict | None) -> 
     else:
         return None
     units = target / price
-    capacity = None if annual else _capacity(context, unit)
+    capacity = None if annual else stated_capacity(context, unit)
     if capacity and units > capacity["yearly"]:
         top = capacity["yearly"]
         return {"years": [], "reason": (
@@ -218,7 +238,7 @@ def _from_money(target: float, cur: str, context: dict, market: dict | None) -> 
 
 def plan(context: dict) -> dict | None:
     """{"years", "reason"} from the founder's answers; None when they could not be read."""
-    target = _answer(context, "success_target")
+    target = answer_to(context, "success_target")
     if not target:
         return {"years": [], "reason": NO_TARGET}
     money = _MONEY.search(target)
@@ -232,3 +252,12 @@ def plan(context: dict) -> dict | None:
         customers["by_year_end"] = bool(_BY_YEAR_END.search(target))
         return _from_customers(customers, context, market)
     return _from_money(_amount(money), money.group(0)[0], context, market) if money else None
+
+
+def money_target(text: str) -> float | None:
+    """A revenue target given as money ("$150,000 in year one"); None when the target
+    is a rate of sales or names no amount."""
+    money = _MONEY.search(text or "")
+    if not money or _rate(text or ""):
+        return None
+    return _amount(money)

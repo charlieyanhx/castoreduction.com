@@ -91,7 +91,8 @@ def _per_sale(name: str, unit_words: set[str]) -> bool:
     return bool(PER_UNIT_COST.search(name) or words & unit_words)
 
 
-def _symbol(*texts: str) -> str:
+def symbol(*texts: str) -> str:
+    """The first currency sign in the texts; "$" when none is written."""
     return next((m.group(0) for t in texts if (m := _CURRENCY.search(t))), "$")
 
 
@@ -105,7 +106,7 @@ def checks(context: dict) -> list[str]:
     total, estimate, _ = _estimate(facts)
     listed = _lines(facts.get("fixed_costs", ""))
     items = estimate if len(estimate) >= 2 else listed if len(listed) >= 2 else []
-    cur = _symbol(facts.get("monthly_cost_estimate", ""), facts.get("fixed_costs", ""))
+    cur = symbol(facts.get("monthly_cost_estimate", ""), facts.get("fixed_costs", ""))
     told = []
     added = sum(line["amount"] for line in items)
     if total and items and abs(added - total) > MISMATCH * max(total, added):

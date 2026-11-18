@@ -19,7 +19,6 @@ why key arithmetic is code's (analysis/economics.py), not the writer's. A number
 from __future__ import annotations
 
 import bisect
-import itertools
 import json
 import re
 from typing import Any, Iterable
@@ -30,7 +29,7 @@ NUMBER = re.compile(
     re.I)
 _SCALE = {"t": 1e12, "trillion": 1e12, "b": 1e9, "bn": 1e9, "billion": 1e9, "m": 1e6,
           "mn": 1e6, "million": 1e6, "k": 1e3, "thousand": 1e3}
-_YEAR = re.compile(r"^(?:19|20)\d\d$")
+YEAR = re.compile(r"^(?:19|20)\d\d$")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z\"'(*-])")
 #: Periods a founder's figure is restated over: a month as a year, a day as a year.
 PERIODS = (12, 52, 365, 30, 7, 4.33)
@@ -41,7 +40,7 @@ ROUNDED_TOLERANCE = 0.03
 _UNREAD_SOURCES = frozenset({"web_search", "filter_aggregator_domains"})
 
 
-def _parsed(match: re.Match) -> tuple[float, float, bool]:
+def parse(match: re.Match) -> tuple[float, float, bool]:
     """(value, half a unit in its last written digit, whether it carries a unit)."""
     raw = match.group("num")
     decimals = len(raw.split(".")[1]) if "." in raw else 0
@@ -54,8 +53,8 @@ def _parsed(match: re.Match) -> tuple[float, float, bool]:
 
 def _checked(match: re.Match) -> bool:
     raw = match.group("num")
-    value, _, marked = _parsed(match)
-    return marked or not (_YEAR.match(raw) or (value <= 12 and value == int(value)))
+    value, _, marked = parse(match)
+    return marked or not (YEAR.match(raw) or (value <= 12 and value == int(value)))
 
 
 def numbers(text: str) -> list[tuple[float, str]]:
@@ -64,7 +63,7 @@ def numbers(text: str) -> list[tuple[float, str]]:
     A year, a list number and a small count ("3 bays", "Year 2") are skipped; a number
     with a currency sign, a scale word or a percent sign is always checked.
     """
-    return [(_parsed(m)[0], m.group(0).strip()) for m in NUMBER.finditer(text or "")
+    return [(parse(m)[0], m.group(0).strip()) for m in NUMBER.finditer(text or "")
             if _checked(m)]
 
 
@@ -94,27 +93,13 @@ def values_in(value: Any, *, skip_unread: bool = True) -> set[float]:
     return out
 
 
-def derived(keys: Iterable[float]) -> set[float]:
-    """Simple arithmetic on the key numbers: periods, and sums, differences, products and
-    ratios of two of them."""
-    keys = sorted({k for k in keys if k})[:120]
-    out = {k * p for k in keys for p in PERIODS} | {k / p for k in keys for p in PERIODS}
-    for a, b in itertools.combinations(keys, 2):
-        out |= {a + b, abs(a - b), a * b, a / b, b / a}
-    return out
-
-
 class Allowed:
     """The numbers a writer may use: what it was given, and key figures over a period."""
 
     def __init__(self, given: Iterable[float], keys: Iterable[float] = ()):
-        self.keys = sorted({k for k in keys if k})
-        periods = ({k * p for k in self.keys for p in PERIODS}
-                   | {k / p for k in self.keys for p in PERIODS})
-        self._pool = sorted(set(given) | set(self.keys) | periods)
-
-    def __contains__(self, value: float) -> bool:
-        return self.has(value, TOLERANCE * abs(value))
+        keys = {k for k in keys if k}
+        periods = {k * p for k in keys for p in PERIODS} | {k / p for k in keys for p in PERIODS}
+        self._pool = sorted(set(given) | keys | periods)
 
     def has(self, value: float, slack: float) -> bool:
         """Whether a given number lies within `slack` of value."""
@@ -128,10 +113,10 @@ def _slack(value: float, half: float) -> float:
     return max(TOLERANCE * abs(value), half)
 
 
-def _one_step(value: float, slack: float, here: list[float], keys: list[float]) -> bool:
-    """Whether value is one sum, difference, product or ratio of a number in the sentence
-    with another number in it, or with a key figure."""
-    del keys  # measured 2026-11-13: key figures here let 75% of wrong numbers through
+def _one_step(value: float, slack: float, here: list[float]) -> bool:
+    """Whether value is one sum, difference, product or ratio of two other numbers in the
+    same sentence. Key figures are left out on purpose: measured 2026-11-13, allowing them
+    here let 75% of wrong numbers through."""
     for a in here:
         for b in here:
             if a is b:
@@ -147,7 +132,7 @@ def untraced(text: str, allowed: Allowed) -> list[str]:
     out = []
     for sentence in _SENTENCE.split(text or ""):
         matches = list(NUMBER.finditer(sentence))
-        values = [_parsed(m) for m in matches]
+        values = [parse(m) for m in matches]
         for at, match in enumerate(matches):
             if not _checked(match):
                 continue
@@ -156,19 +141,24 @@ def untraced(text: str, allowed: Allowed) -> list[str]:
             if allowed.has(value, slack):
                 continue
             here = [v for i, (v, _, _) in enumerate(values) if i != at
-                    and not _YEAR.match(matches[i].group("num"))]
-            if not _one_step(value, slack, here, allowed.keys):
+                    and not YEAR.match(matches[i].group("num"))]
+            if not _one_step(value, slack, here):
                 out.append(match.group(0).strip())
     return list(dict.fromkeys(out))
 
 
-def section_untraced(section: dict, allowed: Allowed) -> list[str]:
-    """Untraced numbers across a section's narrative, findings, assumptions and
+def section_texts(section: dict) -> list[str]:
+    """What a reader reads of a section: its narrative, findings, assumptions and
     uncertainties."""
     texts = [str(section.get("narrative") or "")]
     for field in ("findings", "assumptions", "uncertainties"):
         texts += [str(item) for item in section.get(field) or []]
-    return list(dict.fromkeys(n for text in texts for n in untraced(text, allowed)))
+    return texts
+
+
+def section_untraced(section: dict, allowed: Allowed) -> list[str]:
+    """Untraced numbers across what a reader reads of a section."""
+    return list(dict.fromkeys(n for text in section_texts(section) for n in untraced(text, allowed)))
 
 
 def strip(section: dict, allowed: Allowed) -> tuple[dict, list[str]]:

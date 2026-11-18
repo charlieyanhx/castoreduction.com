@@ -106,3 +106,56 @@ def test_a_subscriptions_break_even_is_paying_customers_not_days():
     assert out["break_even_month"]["value"] == 200
     assert out["break_even_month"]["unit"] == "paying customers"
     assert "break_even_day" not in out and "break_even_year" not in out
+
+
+def test_a_price_given_as_an_average_is_the_price():
+    out = values(economics.figures(context(
+        unit_economics="Each session costs us about $4. The average session is about $20.",
+        fixed_costs="Rent $1,000, insurance $200.", monthly_cost_estimate="About $1,200 a month.")))
+    assert (out["price"], out["unit_margin"], out["break_even_month"]) == (20, 16, 75)
+
+
+def test_a_membership_beside_a_per_use_price_gives_its_revenue_and_a_break_even_range():
+    out = values(economics.figures(context(
+        business_model="Pay per class. Membership $10 a month for 50% off.",
+        unit_economics="Each class costs us about $2. Average class is about $12.",
+        fixed_costs="Rent $1,500, staff $500.", monthly_cost_estimate="About $2,000 a month.",
+        success_target="300 members in the first year.")))
+    assert out["membership_revenue_month"] == 3000
+    assert "break_even_month_with_members" not in out  # members alone cover the fixed costs
+    out = values(economics.figures(context(
+        business_model="Pay per class. Membership $10 a month for 50% off.",
+        unit_economics="Each class costs us about $2. Average class is about $12.",
+        fixed_costs="Rent $1,500, staff $500.", monthly_cost_estimate="About $2,000 a month.",
+        success_target="100 members in the first year.")))
+    assert out["membership_revenue_month"] == 1000 and out["member_discount"] == 0.5
+    # members buying nothing: 1,000 / 10; every class a member's at $6 - $2: 1,000 / 4
+    assert out["break_even_month_with_members"] == 100
+    assert out["break_even_month_all_members"] == 250
+
+
+def test_a_membership_with_no_discount_has_one_break_even():
+    out = values(economics.figures(context(
+        business_model="Pay per class. Membership $10 a month.",
+        unit_economics="Each class costs us about $2. Average class is about $12.",
+        fixed_costs="Rent $1,500, staff $500.", monthly_cost_estimate="About $2,000 a month.",
+        success_target="100 members.")))
+    assert out["break_even_month_with_members"] == 100
+    assert "break_even_month_all_members" not in out and "member_discount" not in out
+
+
+def test_a_hedged_starting_estimate_is_not_capacity():
+    out = values(economics.figures(context(
+        unit_economics="Each session costs us about $4. The average session is about $20.",
+        fixed_costs="Rent $1,000, insurance $200.", monthly_cost_estimate="About $1,200 a month.",
+        service_capacity="Six rooms. Maybe 30 sessions a week at first.")))
+    assert "capacity_year" not in out and "break_even_share_of_capacity" not in out
+    assert out["starting_volume_month"] == pytest.approx(130)
+    assert out["break_even_covered_at_start"] == pytest.approx(130 / 75, abs=1e-4)
+
+
+def test_a_stated_limit_is_still_capacity():
+    out = values(economics.figures(context(
+        unit_economics="Each session costs us about $4. The average session is about $20.",
+        service_capacity="We can run 50 sessions a week.")))
+    assert out["capacity_year"] == 2600 and "starting_volume_month" not in out

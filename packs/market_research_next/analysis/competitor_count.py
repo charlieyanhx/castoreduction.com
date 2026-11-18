@@ -305,7 +305,7 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     stats = summarize(competitors)
     data = {"available": True, "query": query, "location": location,
             "competitors": competitors, "other_places": other, "count_is_floor": more,
-            "farther_away": farther, **stats}
+            "farther_away": farther, "radius_km": RADIUS_M / 1000, **stats}
     return base.envelope(LABEL, _narrative(data), data=data, status="completed",
                          findings=_findings(data), assumptions=_assumptions(),
                          uncertainties=_uncertainties(data),
@@ -325,7 +325,8 @@ def _narrative(data: dict) -> str:
     text = f'Google Places lists {count} open businesses of this kind for "{data["query"]}".'
     if data.get("farther_away"):
         text += (f' {data["farther_away"]} more place{"s" if data["farther_away"] > 1 else ""} '
-                 f"farther than {RADIUS_M / 1000:g} km from the search area were left out.")
+                 f"farther than {data.get('radius_km', RADIUS_M / 1000):g} km from the search "
+                 "area were left out.")
     if data["other_places"]:
         n = len(data["other_places"])
         text += (f" The search also returned {n} other place{'s' if n > 1 else ''} "

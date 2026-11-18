@@ -120,6 +120,7 @@ def score_report(report: dict, status: dict) -> dict:
         usable = _USABLE.search(section.get("research_note") or "")
         sections[key] = {
             "research_status": section.get("research_status"),
+            "written_by": section.get("written_by"),
             "usable_evidence": int(usable[1]) if usable else None,
             "findings": len(section.get("findings") or []),
             "uncertainties": len(section.get("uncertainties") or []),

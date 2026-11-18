@@ -161,21 +161,57 @@ def _amount(value: float, unit: str) -> str:
 def key_figures(result: dict) -> str:
     """The figures this report rests on, once each: the founder's economics, the revenue
     years and the sourced market figures, each with where it came from."""
-    from .analysis import sizing, source_quality
-
-    rows: list[tuple[str, str, str]] = []
     revenue = (result.get("revenue") or {}).get("metrics") or {}
+    rows = (_economics_rows(revenue) + _year_rows(revenue, _currency(result, revenue))
+            + _market_rows(result))
+    if not rows:
+        return ""
+    html = ["<section><h2 id='key-figures'>Key figures</h2><p>The figures this report rests "
+            "on, each once, with where it came from.</p><table class='data'><thead><tr>"
+            "<th>Figure</th><th>Value</th><th>Where it comes from</th></tr></thead><tbody>"]
+    html += [f"<tr><td>{escape(label)}</td><td>{escape(value)}</td><td>{origin}</td></tr>"
+             for label, value, origin in rows]
+    html.append("</tbody></table></section>")
+    return "".join(html)
+
+
+#: One Key figures row: label and value as plain text, and the origin cell as HTML that
+#: is already escaped. Only a market figure's origin carries markup, its source link.
+_Row = tuple[str, str, str]
+
+
+def _currency(result: dict, revenue: dict) -> str:
+    """The founder's currency: the sign on their price, else the first in their answers."""
+    from .analysis import base, founder_costs
+
     for figure in revenue.get("economics") or []:
-        origin = ("Stated by the founder" if figure.get("basis") == "founder"
-                  else f"Calculated: {figure.get('formula')}")
-        rows.append((str(figure.get("label")), _amount(figure["value"], str(figure.get("unit"))),
-                     origin))
+        if figure.get("key") == "price" and str(figure.get("unit"))[:1] in "$£€":
+            return str(figure["unit"])[0]
+    return founder_costs.symbol(*(str(v) for v in base.intake_facts(result).values()))
+
+
+def _economics_rows(revenue: dict) -> list[_Row]:
+    return [(str(figure.get("label")), _amount(figure["value"], str(figure.get("unit"))),
+             escape("Stated by the founder" if figure.get("basis") == "founder"
+                    else f"Calculated: {figure.get('formula')}"))
+            for figure in revenue.get("economics") or []]
+
+
+def _year_rows(revenue: dict, cur: str) -> list[_Row]:
+    rows = []
     for year in revenue.get("years") or []:
         basis = str(year.get("basis") or "")
         rows.append((f"Year {year.get('year')} revenue",
-                     f"${year.get('revenue'):,.0f} ({year.get('units'):,} {year.get('unit')} at "
-                     f"${year.get('price'):g})",
-                     ("Assumed: " if basis.startswith("Assumed") else "") + basis))
+                     f"{cur}{year.get('revenue'):,.0f} ({year.get('units'):,} {year.get('unit')} "
+                     f"at {cur}{year.get('price'):g})",
+                     escape(("Assumed: " if basis.startswith("Assumed") else "") + basis)))
+    return rows
+
+
+def _market_rows(result: dict) -> list[_Row]:
+    from .analysis import sizing, source_quality
+
+    rows = []
     for raw in ((result.get("market_size") or {}).get("metrics") or {}).get("figures") or []:
         figure, _ = sizing.read_figure(raw)
         if not figure:
@@ -188,17 +224,8 @@ def key_figures(result: dict) -> str:
         kind = _TIER_WORDS[source_quality.classify(url).value]
         rows.append((figure["name"], shown,
                      f"Source: <a href='{escape(url)}'>{escape(figure['citation']['title'])}</a>, "
-                     f"{kind}"))
-    if not rows:
-        return ""
-    html = ["<section><h2 id='key-figures'>Key figures</h2><p>The figures this report rests "
-            "on, each once, with where it came from.</p><table class='data'><thead><tr>"
-            "<th>Figure</th><th>Value</th><th>Where it comes from</th></tr></thead><tbody>"]
-    for label, value, origin in rows:
-        cell = origin if origin.startswith("Source: <a") else escape(origin)
-        html.append(f"<tr><td>{escape(label)}</td><td>{escape(value)}</td><td>{cell}</td></tr>")
-    html.append("</tbody></table></section>")
-    return "".join(html)
+                     f"{escape(kind)}"))
+    return rows
 
 
 def _unique_text(values):
