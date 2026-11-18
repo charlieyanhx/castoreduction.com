@@ -123,7 +123,8 @@ class TestRetryWithoutThinkingConfig(unittest.TestCase):
 
         def policy(model, has_thinking):
             seen.append(model)
-            return _err("429 RESOURCE_EXHAUSTED") if len(seen) < 3 else '{"ok":true}'
+            # A full model's call reaches only full models, so the second one answers.
+            return _err("429 RESOURCE_EXHAUSTED") if len(seen) < 2 else '{"ok":true}'
         client = _install(policy)
         with patch.object(llm, "_gemini_client", return_value=client, create=True):
             text, _i, _o = llm._call_gemini("sys", "user", 64, "gemini-flash-latest")

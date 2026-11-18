@@ -59,3 +59,25 @@ def test_an_overloaded_model_is_asked_again_before_a_weaker_one(refusing: _Refus
     first = llm.GEMINI_CHAIN[0]
     assert refusing.asked[:1 + llm.GEMINI_BUSY_RETRIES] == [first] * (1 + llm.GEMINI_BUSY_RETRIES)
     assert refusing.asked[1 + llm.GEMINI_BUSY_RETRIES] != first
+
+
+def test_a_full_model_never_falls_back_to_a_lite_one(refusing: _Refusing) -> None:
+    """On 2026-11-17 the garage brief's sections came back from gemini-2.5-flash-lite while
+    gemini-3.5-flash was throttled, and the report dropped two points the full model had
+    made. A call asked of a full model waits for one; only a lite ask may get a lite answer."""
+    with pytest.raises(RuntimeError):
+        llm._call_gemini("sys", "user", 64, llm.GEMINI_CHAIN[0])
+    assert refusing.asked
+    assert not [m for m in refusing.asked if "lite" in m]
+
+
+def test_the_answering_model_is_read_once_after_a_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_CACHE_BYPASS", "1")
+    monkeypatch.setattr(llm, "fallback_chain", lambda: ["gemini"])
+    monkeypatch.setattr(llm, "_backend_and_model", lambda: ("gemini", llm.GEMINI_CHAIN[0]))
+    monkeypatch.setattr(llm, "_try_one_backend",
+                        lambda *a, **k: ('{"ok": true}', 1, 1, "gemini-3.5-flash"))
+    llm._note_served("gemini-3.6-flash", "gemini-3.5-flash")
+    assert llm.call_json("sys", "user") == {"ok": True}
+    assert llm.answered_by() == "gemini-3.6-flash"
+    assert llm.answered_by() is None

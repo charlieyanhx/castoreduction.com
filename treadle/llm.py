@@ -69,6 +69,10 @@ PRICING = {
     # live run's receipt read $0.00. Its cache reads list at $0.20, half what
     # CACHE_READ_FACTOR derives, so a cached call here is slightly overstated.
     "claude-opus-5-5": {"input": 4.00, "output": 20.00},
+    # The current Sonnet and Haiku (list prices, 2026-11-17). Unlisted, a run on either
+    # priced at zero, as Opus 5.5 once did.
+    "claude-sonnet-5-5": {"input": 2.00, "output": 10.00},
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50},
     # Groq free tier
     "llama-3.3-70b-versatile": {"input": 0.0, "output": 0.0},
     "llama-3.1-8b-instant": {"input": 0.0, "output": 0.0},
@@ -365,22 +369,47 @@ def _call_anthropic(system: str, user: str, max_tokens: int, model: str,
     import anthropic
     key = os.environ.get("ANTHROPIC_API_KEY", "")
     client = anthropic.Anthropic(api_key=key, **_bounded_client_options())
+    kw: dict = dict(model=model, max_tokens=max_tokens, system=system,
+                    messages=[{"role": "user", "content": user}])
+    if model.startswith(_DEFAULT_SAMPLING_ONLY):
+        # These always think, and thinking is billed inside max_tokens: without room a
+        # 277-token slot ends at max_tokens with no answer. They reject temperature
+        # (2026-11-17), so determinism is left to the cache, which keys on the model.
+        kw["max_tokens"] = max(max_tokens, min(max_tokens + THINKING_ROOM, _NON_STREAMING_CAP))
+        if model.startswith(_ADAPTIVE_THINKING_MODELS):
+            kw["thinking"] = {"type": "adaptive"}
+            kw["output_config"] = {"effort": JSON_EFFORT}
+    else:
+        kw["temperature"] = 0  # F2: deterministic — same input → same number
     charge_model_call()
-    msg = client.messages.create(
-        model=model, max_tokens=max_tokens,
-        temperature=0,  # F2: deterministic — same input → same number
-        system=system, messages=[{"role": "user", "content": user}],
-        **_bounded_timeout(),
-    )
+    msg = client.messages.create(**kw, **_bounded_timeout())
     check_budget()
     _note_served(getattr(msg, "model", None), model)
-    return msg.content[0].text, msg.usage.input_tokens, msg.usage.output_tokens
+    stop = str(getattr(msg, "stop_reason", "") or "")
+    if stop in ("max_tokens", "refusal"):
+        log.warning("[llm] %s stopped on %s; the answer may be empty or cut off", model, stop)
+    # A thinking model's first block is its thinking, not the answer.
+    text = "".join(block.text for block in msg.content
+                   if getattr(block, "type", "text") not in ("thinking", "redacted_thinking")
+                   and isinstance(getattr(block, "text", None), str))
+    return text, msg.usage.input_tokens, msg.usage.output_tokens
 
 
 # Models that take adaptive thinking and an effort level. budget_tokens is rejected with a
 # 400 on these; older models reject `output_config`. Prefix-matched so a dated snapshot id
 # lands on the same side as its family.
-_ADAPTIVE_THINKING_MODELS = ("claude-opus-5", "claude-sonnet-5")
+_ADAPTIVE_THINKING_MODELS = ("claude-opus-5", "claude-sonnet-5", "claude-haiku-5")
+#: Models that accept only the default sampling settings: temperature, top_p or top_k at
+#: any other value is a 400 (Claude 4.7 and later). Older models keep temperature 0.
+_DEFAULT_SAMPLING_ONLY = _ADAPTIVE_THINKING_MODELS + (
+    "claude-opus-4-7", "claude-opus-4-8", "claude-fable", "claude-mythos")
+#: Tokens a thinking model may spend on thinking before a short JSON answer.
+THINKING_ROOM = 12000
+#: The SDK refuses a non-streaming call whose max_tokens implies more than ten minutes.
+_NON_STREAMING_CAP = 20000
+#: Effort for the short JSON slots: the level Opus 5.5 runs at when none is sent, stated
+#: so the setting does not move when the default does.
+JSON_EFFORT = "medium"
 
 
 @dataclass(frozen=True)
@@ -403,12 +432,11 @@ def call_long_text(system: str, user: str, max_tokens: int = 32000,
                    messages: list | None = None, effort: str = "high") -> LongText:
     """One long prose call on the anthropic backend, streamed, with usage recorded.
 
-    A SEPARATE PATH FROM _call_anthropic, ON PURPOSE. That one serves the 277-token JSON
-    slots: non-streaming, temperature 0, reads content[0].text. None of that survives a
-    frontier model writing an 8,000-word report. The first content block may be a thinking
-    block, so content[0].text raises; a 32k-token answer needs streaming or the request
-    times out; and thinking is what the writing quality was measured with, so temperature
-    is left to the model. Keeping the two apart means the JSON path cannot be broken by a
+    A SEPARATE PATH FROM _call_anthropic, ON PURPOSE. That one serves the short JSON
+    slots: non-streaming, with temperature 0 on the models that still take it and a fixed
+    room to think on those that always think. Neither survives a frontier model writing an
+    8,000-word report: a 32k-token answer needs streaming or the request times out, and
+    thinking at the caller's effort is what the writing quality was measured with. Keeping the two apart means the JSON path cannot be broken by a
     change the prose path needs.
 
     THE SAME PATH SERVES A CACHED CONVERSATION. The workshop chat passes `system_blocks`,
@@ -526,6 +554,22 @@ def _served(asked: str) -> str:
     _SERVED.model = None
     return name or asked
 
+
+#: The model behind the last call_json answer on this thread, for a caller to keep with
+#: what it wrote: "cache" when the answer was replayed.
+_ANSWERED = threading.local()
+
+
+def answered_by() -> str | None:
+    """The model that gave this thread's last call_json answer, read once."""
+    name = getattr(_ANSWERED, "model", None)
+    _ANSWERED.model = None
+    return name
+
+
+def _is_lite(model: str) -> bool:
+    return "lite" in model
+
 def _gemini_client():
     """The genai client. Separated so the request-shaping logic below is testable without
     a live key or a network round trip."""
@@ -577,7 +621,12 @@ def _call_gemini(system: str, user: str, max_tokens: int, model: str,
 
     # Try multiple models on 429 — different models have separate quota pools.
     # cycle36: gemini-2.0-flash and gemini-2.5-flash now 404 for this key tier.
-    queue = [model, *(m for m in GEMINI_CHAIN if m != model)]
+    # A full model's call never falls to a lite one: on 2026-11-17 the garage brief's
+    # sections came back from gemini-2.5-flash-lite while gemini-3.5-flash was throttled,
+    # and the report lost two points the full model had made. _chain_text's backoff asks
+    # the full model again instead. Only a call that asked for lite (utility) gets lite.
+    queue = [model, *(m for m in GEMINI_CHAIN
+                      if m != model and (_is_lite(model) or not _is_lite(m)))]
     busy_retries = GEMINI_BUSY_RETRIES
 
     # Iter 39: kill the 5s+15s retry on 429. Per-minute quota doesn't reset
@@ -806,6 +855,7 @@ def _chain_text(system: str, user: str, max_tokens: int,
                 continue
             text, in_tok, out_tok, model_used = out
             model_used = _served(model_used)
+            _ANSWERED.model = model_used
             usage.add(model_used, in_tok, out_tok)
             try:
                 from treadle import provenance as _trace
@@ -1059,6 +1109,7 @@ def call_json(system: str, user: str, max_tokens: int = 2000,
         if cached is not None:
             log.debug("call_json cache HIT %s", cache_key)
             usage.cache_hits += 1
+            _ANSWERED.model = "cache"
             try:
                 from treadle import provenance as _trace
                 _trace.record_llm("cache", cached=True)
