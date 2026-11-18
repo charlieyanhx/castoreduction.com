@@ -55,8 +55,14 @@ def validate_customer_pipeline_config() -> None:
     """Check the live PREP selection before the API spends a credit or creates a job."""
     from treadle.llm import backend_configured, paid_backend_allowed
 
-    if not os.environ.get("TREADLE_PREP_MODEL", "").strip():
+    model = os.environ.get("TREADLE_PREP_MODEL", "").strip()
+    if not model:
         raise ValueError("Set TREADLE_PREP_MODEL before selecting the Treadle pipeline")
+    # The same split ExplicitPrepModel makes: a Gemini PREP model runs on the Gemini key.
+    if model.startswith("gemini"):
+        if not backend_configured("gemini"):
+            raise ValueError("The Treadle pipeline's Gemini PREP model needs GEMINI_API_KEY")
+        return
     if not backend_configured("anthropic") or not paid_backend_allowed("anthropic"):
         raise ValueError("The Treadle pipeline requires configured Anthropic access and paid-backend opt-in")
 

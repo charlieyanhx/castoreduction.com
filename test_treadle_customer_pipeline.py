@@ -192,6 +192,21 @@ def test_preflight_requires_explicit_model_configured_provider_and_paid_opt_in(m
         assert validate_customer_pipeline_config() is None
 
 
+def test_preflight_takes_a_gemini_prep_model_on_the_gemini_key_alone(monkeypatch):
+    """PREP on Gemini needs no Anthropic access or paid opt-in: on 2026-11-18 the beta
+    server ran PREP on gemini-3.5-flash with paid backends off, and this check refused
+    every report (503) while a daily run was still counted."""
+    monkeypatch.setenv("TREADLE_PREP_MODEL", "gemini-3.5-flash")
+    configured = {"gemini": True, "anthropic": False}
+    with patch("treadle.llm.backend_configured", side_effect=configured.get), \
+            patch("treadle.llm.paid_backend_allowed", return_value=False):
+        assert validate_customer_pipeline_config() is None
+    configured["gemini"] = False
+    with patch("treadle.llm.backend_configured", side_effect=configured.get):
+        with pytest.raises(ValueError, match="Gemini"):
+            validate_customer_pipeline_config()
+
+
 def test_nonfinite_input_rejected_before_any_engine_or_registry_mutation():
     before = set(REPORT_TYPES)
     with pytest.raises(ValueError):
