@@ -1,0 +1,135 @@
+{
+  "scorecard": "treadle.scorecard/1",
+  "label": "acc-uk-solo-2026-11-17",
+  "report_type": "market_research_next",
+  "corpus": "packs/market_research_next/eval/briefs_gate2.json",
+  "cases": {
+    "golf_studio": {
+      "run_id": "b139928dff16d583aaecb31d2a780bad",
+      "status": "missing"
+    },
+    "label_saas": {
+      "run_id": "4ff717f6ce1b2d086a6220957f480f50",
+      "status": "missing"
+    },
+    "litter_subscription": {
+      "run_id": "9158450332ff82ababaaab3243d96590",
+      "status": "missing"
+    },
+    "tool_library_uk": {
+      "run_id": "d29d47403cc2de1c09004035d24ef2e4",
+      "probe": "UK lending shop whose revenue target does not cover fixed costs (written by partner)",
+      "status": "completed",
+      "ok": true,
+      "seconds": 1069,
+      "correction_rounds": 0,
+      "stop_reason": "completed",
+      "cost_usd": 0.0,
+      "tokens": {
+        "gemini-3.5-flash": {
+          "calls": 5,
+          "in": 40501,
+          "out": 15003
+        },
+        "gemini-3.5-flash-lite": {
+          "calls": 1,
+          "in": 646,
+          "out": 6
+        },
+        "gemini-3.6-flash": {
+          "calls": 40,
+          "in": 564084,
+          "out": 22465
+        }
+      },
+      "model_calls": 46,
+      "tool_calls": 31,
+      "verdicts": {
+        "ok": 18
+      },
+      "object": {
+        "nodes": 16,
+        "facts": 21,
+        "relationships": 11,
+        "gaps": 1,
+        "quarantined": 0
+      },
+      "totals": {
+        "usable_evidence": 11,
+        "numbers": 290,
+        "metrics": 5,
+        "partial_sections": 1
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 6,
+          "uncertainties": 4,
+          "metrics": 0,
+          "numbers": 75
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 10
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 38
+        },
+        "market_size": {
+          "research_status": "completed",
+          "usable_evidence": 5,
+          "findings": 4,
+          "uncertainties": 3,
+          "metrics": 1,
+          "numbers": 32
+        },
+        "revenue": {
+          "research_status": "partial",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 6,
+          "metrics": 3,
+          "numbers": 64
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 24
+        },
+        "competitive_landscape": {
+          "research_status": "completed",
+          "usable_evidence": 3,
+          "findings": 5,
+          "uncertainties": 2,
+          "metrics": 1,
+          "numbers": 35
+        },
+        "customer_voice": {
+          "research_status": "completed",
+          "usable_evidence": 3,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 12
+        }
+      }
+    },
+    "garage_rehearsal": {
+      "run_id": "4fa59d94ecb11c4c6da502cf55e47489",
+      "status": "missing"
+    }
+  }
+}

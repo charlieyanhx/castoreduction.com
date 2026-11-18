@@ -9,7 +9,14 @@ Each number in the text the reader sees is matched, within rounding, to one orig
               year) or the founder's own costs added up
     data      a number the report's code or tools produced (sizing, revenue rows, prices
               read from pages, place counts, census and spending figures)
+    read      a number on a page the research read, as the section recorded it
+              (number_sources: the page each number was read from)
+    label     part of a name in code's data, not a figure: "47" in "47 East Street",
+              "39" in an age band "25-39"
     untraced  none of these: the writer's own, to be read by a person
+
+An HTTP status a code-written line reports ("page answered 403") is not a figure and is
+not counted.
 
 Pools stay small on purpose: with sums, products and ratios of every pair allowed, random
 numbers of the same size matched 65 to 99% of the time and the trace meant nothing. Run
@@ -33,31 +40,27 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 import treadle_gate1 as gate  # noqa: E402
+from packs.market_research_next.analysis import number_guard  # noqa: E402
 
-_NUMBER = re.compile(
-    r"(?P<cur>[$£€])?\s?(?P<num>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s?"
-    r"(?P<scale>trillion|billion|million|thousand|[TBMK](?![a-z]))?\s?(?P<pct>%|percent)?", re.I)
-_SCALE = {"t": 1e12, "trillion": 1e12, "b": 1e9, "billion": 1e9, "m": 1e6, "million": 1e6,
-          "k": 1e3, "thousand": 1e3}
+#: The guard's own reading of a number, so the audit and the guard cannot drift apart.
+TOL = number_guard.TOLERANCE
+SCALED_TOL = number_guard.ROUNDED_TOLERANCE  # "$4.1K" stands for 4,142.
 _PERIODS = (12, 52, 365, 30, 7)
-#: Numbers that name, count or date rather than measure: a year, "Year 2", "3 bays".
-_YEAR = re.compile(r"^(?:19|20)\d\d$")
-TOL = 0.012
-SCALED_TOL = 0.03  # "$4.1K" stands for 4,142.
-ORIGINS = ("founder", "arith", "data", "untraced")
+ORIGINS = ("founder", "arith", "data", "read", "label", "untraced")
+#: Text fields in code's data that name things rather than measure them.
+_LABEL_FIELDS = frozenset({"name", "address", "title", "source_title", "geography", "location"})
+#: A number and its neighbours as a label writes them: "47 East", "25-39 age".
+_IN_LABEL = re.compile(r"\S*\d\S*(?:\s+\S+)?")
+_STATUS = re.compile(r"\b(?:answered|HTTP|status)\s+(\d{3})\b", re.I)
 
 
 def numbers(text: str) -> Iterator[tuple[float, str, bool]]:
     """(value, as written, has a unit) for each number in a piece of text."""
-    for match in _NUMBER.finditer(text):
-        raw = match.group("num")
-        value = float(raw.replace(",", ""))
-        scale = (match.group("scale") or "").lower()
-        if scale:
-            value *= _SCALE[scale]
-        if match.group("pct"):
-            value /= 100
-        unit = bool(match.group("cur") or scale or match.group("pct"))
+    for match in number_guard.NUMBER.finditer(text):
+        before = text[:match.start() + len(match.group(0)) - len(match.group(0).lstrip())]
+        if re.search(r"[A-Za-z]$|\b(?:NAICS|SIC|series)\s*$", before):
+            continue  # part of a code or a name: "B2B", "CXU...0101M", "NAICS 512240"
+        value, _, unit = number_guard.parse(match)
         yield value, match.group(0).strip(), unit
 
 
@@ -77,12 +80,27 @@ def leaves(value: Any) -> Iterator[float]:
         yield float(re.sub(r"[^\d.]", "", value))
 
 
+def _strings(value: Any) -> Iterator[str]:
+    """Every string inside the brief, however it is nested."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
 def origins(report: dict) -> dict[str, set[float]]:
     result = report["result"]
     facts = ((result.get("prep") or {}).get("venture") or {}).get("customer_inputs") or {}
     answers = ((facts.get("intake") or {}).get("facts") or {}) if isinstance(facts, dict) else {}
-    founder = {v for text in answers.values() if isinstance(text, str)
-               for v, _, _ in numbers(text)}
+    # The founder's own words, raw from the brief as well as the extracted intake, and a
+    # percent also as its whole number: "70% Starter and 30% Pro" is written "a 70/30 mix".
+    said = [text for text in answers.values() if isinstance(text, str)] + list(_strings(result.get("brief")))
+    founder = {n for text in said for v, written, _ in numbers(text)
+               for n in ((v, v * 100) if written.endswith("%") else (v,))}
     arith = {a * k for a in founder for k in _PERIODS} | {a / k for a in founder for k in _PERIODS}
     from packs.market_research_next.analysis import founder_costs
     lines = [line["amount"] for line in founder_costs.fixed_lines({"prep": result.get("prep") or {}})]
@@ -90,7 +108,27 @@ def origins(report: dict) -> dict[str, set[float]]:
     data = {v for key, section in result.items() if key not in ("brief", "prep")
             and isinstance(section, dict) for part in ("metrics", "data") for v in leaves(section.get(part))
             if abs(v) > 12 or v != int(v)}
-    return {"founder": founder, "arith": arith - founder, "data": data}
+    read = {v for section in result.values() if isinstance(section, dict)
+            for source in section.get("number_sources") or []
+            for v, _, _ in numbers(str(source.get("number")))}
+    return {"founder": founder, "arith": arith - founder, "data": data, "read": read}
+
+
+def labels(value: Any, field: str = "") -> Iterator[str]:
+    """Each number in a naming field of code's data, with its neighbours: "47 East"."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from labels(item, str(key))
+    elif isinstance(value, list):
+        for item in value:
+            yield from labels(item, field)
+    elif isinstance(value, str) and field in _LABEL_FIELDS:
+        yield from (m.group(0) for m in _IN_LABEL.finditer(value) if re.search(r"\d", m.group(0)))
+
+
+def _labelled(written: str, sentence: str, names: list[str]) -> bool:
+    """Whether the number is part of a name the sentence repeats from code's data."""
+    return any(written in name and name in sentence for name in names)
 
 
 def _near(value: float, pool: list[float], tol: float) -> bool:
@@ -100,8 +138,22 @@ def _near(value: float, pool: list[float], tol: float) -> bool:
     return at < len(pool) and pool[at] <= max(low, high)
 
 
+def _one_step(values: list[float]) -> list[float]:
+    """One step on two numbers of the same sentence, the step the number guard allows:
+    "5 of 40 cats (12.5%)", "a 20% cut of $25 ($5)", "$45 split four ways ($11.25)"."""
+    return sorted({abs(n) for a in values for b in values if a != b and b
+                   for n in (a * b, a / b, a - b, a + b, 100 * a / b)})
+
+
+def _pools(report: dict) -> dict[str, list[float]]:
+    """Each origin's numbers, sorted, by size alone: a shortfall of $2.25 is written "-$2.25"."""
+    return {name: sorted({abs(v) for v in pool}) for name, pool in origins(report).items()}
+
+
 def trace(report: dict) -> list[dict]:
-    pools = {name: sorted(pool) for name, pool in origins(report).items()}
+    pools = _pools(report)
+    names = sorted({name for section in report["result"].values() if isinstance(section, dict)
+                    for part in ("metrics", "data") for name in labels(section.get(part))})
     found = []
     for key, section in report["result"].items():
         if key in ("brief", "prep") or not isinstance(section, dict):
@@ -113,13 +165,18 @@ def trace(report: dict) -> list[dict]:
             for sentence in gate._SENTENCE_END.split(text):
                 if gate._QUOTED.match(sentence.strip()):
                     continue
+                here = [v for v, _, _ in numbers(sentence)]
                 for value, written, unit in numbers(sentence):
-                    if not unit and (_YEAR.match(written) or value <= 12 and value == int(value)):
+                    if not unit and (number_guard.YEAR.match(written) or value <= 12 and value == int(value)):
                         continue  # a year, a list number or a small count
+                    if any(m.group(1) == written for m in _STATUS.finditer(sentence)):
+                        continue  # an HTTP status a code-written line reports
                     tol = SCALED_TOL if re.search(r"[TBMK]\b|illion|thousand", written, re.I) else TOL
-                    origin = next((name for name in ORIGINS[:-1]
-                                   if _near(value, pools[name], tol)), "untraced")
-                    found.append({"section": key, "number": written, "value": value,
+                    others = [v for v in here if v != value]
+                    origin = next((name for name in pools if _near(abs(value), pools[name], tol)),
+                                  "arith" if _near(abs(value), _one_step(others), tol)
+                                  else "label" if _labelled(written, sentence, names) else "untraced")
+                    found.append({"section": key, "number": written, "value": value, "others": others,
                                   "origin": origin, "sentence": sentence.strip()[:300]})
     return found
 
@@ -129,10 +186,12 @@ def calibrate(report: dict, marks: list[dict], seed: int = 1) -> dict[str, float
     import random
 
     rng = random.Random(seed)
-    pools = {name: sorted(pool) for name, pool in origins(report).items()}
-    fake = [m["value"] * rng.uniform(0.6, 1.6) for m in marks]
-    return {name: sum(_near(v, pools[name], TOL) for v in fake) / max(len(fake), 1)
-            for name in ORIGINS[:-1]}
+    pools = _pools(report)
+    fake = [(abs(m["value"]) * rng.uniform(0.6, 1.6), m["others"]) for m in marks]
+    share = {name: sum(_near(v, pools[name], TOL) for v, _ in fake) / max(len(fake), 1)
+             for name in pools}
+    share["same sentence"] = sum(_near(v, _one_step(o), TOL) for v, o in fake) / max(len(fake), 1)
+    return share
 
 
 def main(argv: list[str] | None = None) -> int:
