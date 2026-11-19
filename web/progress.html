@@ -686,6 +686,13 @@
       else renderPhases((j.result && j.result._steps_completed) || [],
                         j.state === "complete", queued);
       setWaiting(queued);
+      if (queued && typeof j.queue_ahead === "number" && j.queue_ahead > 0) {
+        // About seven minutes a report, measured on the beta copy on 2026-11-19.
+        var mins = Math.max(5, Math.round(j.queue_ahead * 7 / 5) * 5);
+        $("sub").textContent = (j.queue_ahead === 1 ? "1 report is" : j.queue_ahead + " reports are") +
+          " ahead of yours, so it should start in about " + mins + " minutes. " +
+          "Nothing is lost by waiting, and you can close this tab and come back to it.";
+      }
 
       try {
         var evRes = await fetch("/jobs/" + encodeURIComponent(jobId) +

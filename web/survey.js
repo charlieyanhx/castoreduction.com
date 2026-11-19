@@ -1290,7 +1290,13 @@
       var me = await api("GET", "/auth/me");
       // Production refuses unauthenticated requests outright, and a 401 on POST /plan
       // after ten minutes of typing is a dead end. Send them to the door first.
-      if (me && !me.authenticated && me.local === false) { location.href = "/login"; return; }
+      // A first-time visitor is sent to sign UP, and back here after (2026-11-19: a tester
+      // met "Welcome back" and then landed on the home page instead of the survey).
+      if (me && !me.authenticated && me.local === false) {
+        location.href = "/login?mode=signup&next=" +
+          encodeURIComponent(location.pathname + location.search);
+        return;
+      }
     } catch (e) { /* local installs keep going straight in */ }
 
     var existing = new URL(location.href).searchParams.get("s");

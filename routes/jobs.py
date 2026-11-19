@@ -340,6 +340,10 @@ def get_job(job_id: str):
         j = {**j, "error": str(_err), "state": "error"}
     if _is_treadle(j):
         j = {**j, **_treadle_job_fields(j)}
+    # The queue in front of a waiting run: one report runs at a time server-wide, and at
+    # a launch moment "queued" alone reads as broken for hours (2026-11-19 load check).
+    if j.get("state") == "pending":
+        j = {**j, "queue_ahead": jobs.ahead_of(job_id)}
     return j
 
 

@@ -178,6 +178,26 @@ def update(job_id: str, *, state: str | None = None, result: dict | None = None,
         c.close()
 
 
+def ahead_of(job_id: str) -> int:
+    """How many jobs submitted before this one are still waiting or running.
+
+    Generation runs one at a time (_RUN_GATE), so this is the queue in front of a pending
+    job. Ties on created_at (one second) fall back to insertion order. A count only: it
+    names no other job or owner. Added 2026-11-19 for the beta's queued page.
+    """
+    c = _conn()
+    try:
+        row = c.execute("SELECT created_at, rowid FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        if not row:
+            return 0
+        return c.execute(
+            "SELECT COUNT(*) FROM jobs WHERE state IN ('pending', 'running') AND id != ? "
+            "AND (created_at < ? OR (created_at = ? AND rowid < ?))",
+            (job_id, row[0], row[0], row[1])).fetchone()[0]
+    finally:
+        c.close()
+
+
 def get(job_id: str, owner_id: str | None = None) -> dict | None:
     """One job, scoped to its owner.
 
