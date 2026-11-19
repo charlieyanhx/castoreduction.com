@@ -92,13 +92,17 @@ Rigor rules, each from a live report that broke it:
   request holds revenue_plan, code worked out the
   years: copy them into metrics.years unchanged, state them in the narrative and add no
   other volumes or scenarios; when its years are empty, give no yearly revenue and state
-  its reason. When the request holds founder_checks, state each one plainly: they are
-  places where the founder's own numbers disagree. Otherwise, from the founder's price, unit cost, fixed costs,
+  its reason. When the request holds founder_checks, state each one plainly and follow it in
+  your own figures: they are places where the founder's own numbers disagree or need
+  care. When one says the costs are not worked out, give no break-even. Otherwise, from the founder's price, unit cost, fixed costs,
   capacity and targets, work out break-even volume in metrics.break_even and Year 1, 2
   and 3 figures in metrics.years, and state them in the narrative. Never say figures
   will be determined later when the inputs to compute them are given. A year's volume no
   input states is a scenario: say so in basis and list it under assumptions. With no
   price or volume to compute from, leave years empty and name the missing input.
+- Write to the founder about their business, never about how this report is made: no
+  section keys (say the section's name), no "upstream", "intake", "business context" or
+  "inputs" (say "your answers"), no markdown, and no em dashes.
 - Never mention reviews, review issues, flags, checks or reconciliation in the section.
   When issues_to_address lists a problem, correct the content without saying so.
 """

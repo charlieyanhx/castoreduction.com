@@ -125,3 +125,48 @@ def test_the_founders_fixed_cost_answer_is_trusted_even_when_words_repeat():
                     fixed_costs="Rent $4,000, hosting $1,000.",
                     unit_economics="About $3 per customer for hosting.")
     assert sum(l["amount"] for l in founder_costs.fixed_lines(facts)) == 5000
+
+
+# --- costs not worked out (2026-11-18): one named cost is not all of them
+def test_a_hedged_cost_answer_with_one_amount_says_the_costs_are_not_known():
+    facts = context(monthly_cost_estimate="not sure yet, the lease on the kit is like $700")
+    said = founder_costs.unknown_costs(facts)
+    assert said is not None and "$700" in said and "not worked out" in said
+    assert founder_costs.fixed_lines(facts) == []
+    assert said in founder_costs.checks(facts)
+
+
+def test_a_cost_answer_with_no_amount_at_all_is_not_known():
+    facts = context(monthly_cost_estimate="No idea yet.")
+    assert "not worked out" in founder_costs.unknown_costs(facts)
+
+
+def test_an_estimate_is_not_an_unknown_cost():
+    assert founder_costs.unknown_costs(context(monthly_cost_estimate="About $4,000 a month.")) is None
+    assert founder_costs.unknown_costs(CAFE) is None
+
+
+def test_a_hedge_beside_a_listed_breakdown_leaves_the_breakdown_to_be_used():
+    facts = context(monthly_cost_estimate="Not sure of the total.",
+                    fixed_costs="Rent $2,000, wages $3,000.")
+    assert founder_costs.unknown_costs(facts) is None
+
+
+def test_no_cost_answer_is_not_called_unknown():
+    assert founder_costs.unknown_costs(context()) is None
+
+
+# --- review 2026-11-18: a hedged estimate is still an estimate
+def test_a_hedged_total_is_an_estimate():
+    for said in ("not sure, around $4,000 a month", "I don't know exactly, roughly $4,000 a month all in"):
+        assert founder_costs.unknown_costs(context(monthly_cost_estimate=said)) is None, said
+
+
+def test_a_hedged_list_of_costs_is_not_unknown():
+    assert founder_costs.unknown_costs(context(monthly_cost_estimate="unsure, rent $2,000, staff $3,000")) is None
+
+
+def test_a_target_in_millions_is_read_in_millions():
+    facts = context(monthly_cost_estimate="About £2,000 a month.", fixed_costs="Rent £1,500, staff £500.",
+                    success_target="£1.2m in revenue by year three.")
+    assert founder_costs.checks(facts) == []

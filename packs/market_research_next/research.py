@@ -219,12 +219,14 @@ def _with_area(area: list[dict], figures: Any) -> list[dict]:
                    or (str(f.get("kind")).split(" ")[0], f.get("value")) not in held]
 
 
-def _section_problem(section_key: str, section: dict) -> str | None:
+def _section_problem(section_key: str, section: dict, context: dict | None = None) -> str | None:
     """Everything worth one more ask, none of it worth losing the section for."""
     from .analysis.base import reader_problem
 
+    revenue = section_key == "revenue"
     problems = [_missing_metrics(section_key, section),
-                revenue_rows.arithmetic_problem(section.get("metrics")) if section_key == "revenue" else None,
+                revenue_rows.arithmetic_problem(section.get("metrics")) if revenue else None,
+                revenue_rows.vat_problem(section.get("metrics"), context or {}) if revenue else None,
                 _handmade_market_size(section) if section_key == "market_size" else None,
                 reader_problem(section)]
     return "; ".join(p for p in problems if p) or None
@@ -516,6 +518,9 @@ class _Given(NamedTuple):
     planned: dict | None
     told: list
     fixed: list
+    costs_unknown: bool = False
+    #: The context these were worked out from, for checks made after the write-up.
+    context: Any = None
 
     def for_writer(self) -> dict:
         """The request fields these become; an empty one is left out."""
@@ -594,7 +599,9 @@ def _finish(section_key: str, section: dict, material: Any, given: _Given,
         section["metrics"] = {**metrics, "figures": _with_area(given.area, metrics.get("figures"))}
     if section_key == "revenue":
         section, no_years = revenue_rows.finish(section, founder_checks=given.told,
-                                                economics=given.economics, planned=given.planned)
+                                                economics=given.economics, planned=given.planned,
+                                                costs_unknown=given.costs_unknown,
+                                                context=given.context)
         status = "partial" if no_years else status
     section["research_status"] = status
     section["research_note"] = note
@@ -651,16 +658,18 @@ class LocalResearchBackend:
     def _inputs(self, section_key: str, context: dict) -> "_Given":
         """What code hands this section's writer besides the context: the economics, and
         for market size and revenue the figures code worked out for them."""
-        from .analysis import economics
-        from .analysis.founder_costs import checks as founder_checks, fixed_lines
+        from .analysis import economics, vat
+        from .analysis.founder_costs import checks as founder_checks, fixed_lines, unknown_costs
 
         is_revenue = section_key == "revenue"
         return _Given(
             economics=economics.figures(context)["figures"],
             area=self._trade_area(context) if section_key == "market_size" else [],
             planned=self._planned(context) if is_revenue else None,
-            told=founder_checks(context) if is_revenue else [],
-            fixed=fixed_lines(context) if is_revenue else [])
+            told=founder_checks(context) + vat.checks(context) if is_revenue else [],
+            fixed=fixed_lines(context) if is_revenue else [],
+            costs_unknown=is_revenue and unknown_costs(context) is not None,
+            context=context if is_revenue else None)
 
     def _external(self, section_key: str, context: dict, agent_context: str,
                   has_area: bool) -> tuple[Any, str, str]:
@@ -726,7 +735,8 @@ class LocalResearchBackend:
                     section = {**section, "metrics": earlier["metrics"]}
                 earlier = section
                 # Figures are what later sections are built from, so they get a last ask.
-                problem = (_section_problem(section_key, section) if not attempt else
+                problem = (_section_problem(section_key, section, request.get("context"))
+                           if not attempt else
                            _missing_metrics(section_key, section) if attempt == 1 else None)
                 if not attempt:
                     invented = number_guard.section_untraced(section, allowed)

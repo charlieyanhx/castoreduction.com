@@ -29,6 +29,15 @@ _RATE = re.compile(rf"(?<![$£€\d,.]){_NUMBER}\s+({_NOUN})\s+(?:a|an|per|each)
 _COUNT = re.compile(rf"(?<![$£€\d,.]){_NUMBER}\s+(?:(?:paying|active|new|regular|monthly)\s+)?([a-z]+)",
                     re.I)
 _MONEY = re.compile(rf"[$£€]{_NUMBER}", re.I)
+_SENTENCE = re.compile(r"(?<=[.!?;])\s+|,\s+(?=(?:he|she|they|and|but)\b)")
+#: A figure someone else stated ("my old boss reckons the branch turns over £1.2m") is not
+#: the founder's target: on 2026-11-18 it was read as one.
+_SOMEONE_ELSE = re.compile(r"\b(?:he|she|they|his|her|their)\b|\breckons?\b|\baccording\s+to\b|"
+                           r"\bmy\s+(?:old\s+|former\s+)?(?:boss|cousin|friend|brother|sister|dad|mum|"
+                           r"mom|father|mother|uncle|aunt|neighbou?r|mate|colleague|manager)\b", re.I)
+#: Money said by the week, day or month ("$8k a month") is a rate, not a year's revenue:
+#: until 2026-11-18 it was read as the whole first-year target.
+_MONEY_RATE = re.compile(r"\s*(?:a|an|per|each|/)\s*(?:day|week|month)\b", re.I)
 _NOT_A_COUNT = frozenset({"a", "and", "at", "by", "days", "in", "month", "months", "of", "on", "or",
                           "percent", "per", "the", "to", "week", "weeks", "year", "years"})
 _CHARGE = re.compile(rf"\bcharges?\s+(?:about\s+|around\s+)?([$£€])(\d+(?:\.\d+)?)\s+"
@@ -63,6 +72,11 @@ def _singular(noun: str) -> str:
     if noun.endswith("ies"):
         return noun[:-3] + "y"
     return noun[:-1] if noun.endswith("s") and not noun.endswith("ss") else noun
+
+
+def singular(noun: str) -> str:
+    """A noun's singular, as this module reads units: "visits" is "visit"."""
+    return _singular(noun)
 
 
 def _rates(text: str) -> list[dict]:
@@ -257,7 +271,8 @@ def plan(context: dict) -> dict | None:
 def money_target(text: str) -> float | None:
     """A revenue target given as money ("$150,000 in year one"); None when the target
     is a rate of sales or names no amount."""
-    money = _MONEY.search(text or "")
-    if not money or _rate(text or ""):
+    text = " ".join(part for part in _SENTENCE.split(text or "") if not _SOMEONE_ELSE.search(part))
+    money = _MONEY.search(text)
+    if not money or _rate(text) or _MONEY_RATE.match(text, money.end()):
         return None
     return _amount(money)

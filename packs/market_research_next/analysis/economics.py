@@ -50,14 +50,31 @@ def _figure(key: str, label: str, value: float, unit: str, formula: str,
             "formula": formula, "basis": basis}
 
 
-def unit_cost(context: dict) -> float | None:
+#: The unit a cost is said per: "£9 a visit", "each visit costs £9".
+_COST_UNIT = re.compile(r"(?:\b(?:per|a|an|each)\s+([a-z]+)\b)", re.I)
+
+
+def _other_unit(text: str, unit: str | None, price_text: str) -> bool:
+    """The cost is said per something other than what the price is per: "£9 a visit"
+    beside "£4 per plant" gave a margin of -£5 on 2026-11-18. A unit the price answer
+    also names is the sale under another word ("Hire at £10 per item", "each hire")."""
+    if not unit:
+        return False
+    said = {revenue_plan.singular(m.group(1).lower()) for m in _COST_UNIT.finditer(text)}
+    priced = {revenue_plan.singular(w) for w in re.findall(r"[a-z]+", price_text.lower())}
+    said -= {"month", "week", "day", "year", "time"} | priced
+    return bool(said) and revenue_plan.singular(unit.lower()) not in said
+
+
+def unit_cost(context: dict, unit: str | None = None) -> float | None:
     """What one sale costs the founder, from the unit-cost answer.
 
     Said with "cost" it is that amount; given as a list of parts it is their sum; the
-    price ("we charge $45") is never part of it.
+    price ("we charge $45") is never part of it. None when the cost is said per a
+    different unit from the price's.
     """
     text = revenue_plan.answer_to(context, "unit_economics")
-    if not text:
+    if not text or _other_unit(text, unit, revenue_plan.answer_to(context, "business_model") or ""):
         return None
     said = _COSTS.search(text)
     if said:
@@ -83,6 +100,11 @@ def _price(context: dict) -> tuple[float, str, str] | None:
         return annual / 12, "month", founder_costs.symbol(*texts)
     said = _BARE_CHARGE.search(texts[0] or texts[1])
     return (_number(said.group(2)), "sale", said.group(1)) if said else None
+
+
+def price(context: dict) -> tuple[float, str, str] | None:
+    """The founder's price for one unit, its unit and currency sign; None when unstated."""
+    return _price(context)
 
 
 def _all_answers(context: dict) -> str:
@@ -115,7 +137,7 @@ def _unit(context: dict, priced) -> tuple[list[dict[str, Any]], float | None]:
         return [], None
     price, unit, cur = priced
     out = [_figure("price", "Price", price, f"{cur} per {unit}", "stated", "founder")]
-    cost = unit_cost(context)
+    cost = unit_cost(context, unit if unit not in ("month", "sale") else None)
     if cost is None:
         return out, None
     margin = price - cost

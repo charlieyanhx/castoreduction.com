@@ -159,3 +159,11 @@ def test_a_stated_limit_is_still_capacity():
         unit_economics="Each session costs us about $4. The average session is about $20.",
         service_capacity="We can run 50 sessions a week.")))
     assert out["capacity_year"] == 2600 and "starting_volume_month" not in out
+
+
+def test_a_cost_per_visit_is_not_taken_off_a_price_per_item():
+    # 2026-11-18: "£9 a visit" off "£4 per plant" gave a margin of -£5 in Key figures.
+    facts = context(business_model="£4 per item per month plus VAT, minimum 15.",
+                    unit_economics="Each visit costs about £9 in fuel and parking.")
+    keys = {f["key"] for f in economics.figures(facts)["figures"]}
+    assert "price" in keys and "unit_margin" not in keys

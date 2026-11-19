@@ -132,11 +132,50 @@ def sound_revenue(metrics: Any) -> dict:
             if isinstance(breaks, list) else []}
 
 
+def vat_problem(metrics: Any, context: dict) -> str | None:
+    """A yearly price with VAT added when the founder's prices are before VAT."""
+    from .analysis import vat
+
+    years = (metrics or {}).get("years") if isinstance(metrics, dict) else None
+    for row in years or []:
+        price = money(row.get("price")) if isinstance(row, dict) else None
+        if price and vat.inflated(price, context):
+            return (f"revenue: the founder's prices are before VAT, so use the price before VAT "
+                    f"({price / (1 + vat.VAT_RATE):,.2f}, not {price:,.2f}) in metrics.years and "
+                    "the narrative")
+    return None
+
+
+def _before_vat(years: list, context: dict | None) -> list:
+    """Yearly rows with VAT taken back out of a price that has it added; the writer was
+    asked once already."""
+    from .analysis import vat
+
+    if not context:
+        return years
+    out = []
+    for row in years:
+        price = money(row.get("price"))
+        if price and vat.inflated(price, context):
+            scale = 1 / (1 + vat.VAT_RATE)
+            row = {**row, "price": round(price * scale, 2),
+                   "revenue": round((money(row.get("revenue")) or 0) * scale, 2),
+                   "basis": f"{row.get('basis') or ''} (price before VAT)".strip()}
+        out.append(row)
+    return out
+
+
 def finish(section: dict, *, founder_checks: list[str], economics: list[dict],
-           planned: dict | None) -> tuple[dict, bool]:
+           planned: dict | None, costs_unknown: bool = False,
+           context: dict | None = None) -> tuple[dict, bool]:
     """The revenue section with only sound rows, the founder's disagreements told, and
-    code's break-even and plan in place; and whether it is left with no yearly revenue."""
-    section = {**section, "metrics": sound_revenue(section.get("metrics"))}
+    code's break-even and plan in place; and whether it is left with no yearly revenue.
+
+    With the founder's costs not worked out, no break-even stands: the writer's would rest
+    on whichever cost happened to be named (2026-11-18)."""
+    metrics = sound_revenue(section.get("metrics"))
+    metrics = {**metrics, "years": _before_vat(metrics["years"], context)}
+    section = {**section, "metrics": {**metrics, "break_even": []} if costs_unknown else metrics}
     section = code_break_even(told(section, founder_checks), economics)
     if economics:  # kept for the report's Key figures, once each
         section = {**section, "metrics": {**section["metrics"], "economics": economics}}

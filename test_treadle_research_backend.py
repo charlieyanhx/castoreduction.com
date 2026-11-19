@@ -606,6 +606,42 @@ class TestResearchBackend(unittest.TestCase):
         self.assertIn(revenue_rows.NO_YEARLY_REVENUE, kept["uncertainties"])
         self.assertEqual(section["uncertainties"], [])  # the writer's section is not changed
 
+    def test_with_costs_not_worked_out_the_writers_break_even_is_dropped(self):
+        from packs.market_research_next import revenue_rows
+
+        row = {"units": 5, "unit": "job", "period": "month", "fixed_cost": 900,
+               "unit_margin": 200}
+        section = {"metrics": {"years": [], "break_even": [row]}, "uncertainties": []}
+        kept, _ = revenue_rows.finish(section, founder_checks=[], economics=[], planned=None,
+                                      costs_unknown=True)
+        self.assertEqual(kept["metrics"]["break_even"], [])
+        kept, _ = revenue_rows.finish(section, founder_checks=[], economics=[], planned=None)
+        self.assertEqual(kept["metrics"]["break_even"], [row])
+
+    def test_the_revenue_writer_gets_the_vat_and_unknown_cost_checks(self):
+        facts = {"business_model": "£30 per visit plus VAT.",
+                 "monthly_cost_estimate": "not sure yet, the lease is like £700"}
+        context = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+        given = LocalResearchBackend(lambda **_: {})._inputs("revenue", context)
+        self.assertTrue(given.costs_unknown)
+        self.assertTrue(any("before VAT" in t for t in given.told))
+        self.assertTrue(any("not worked out" in t for t in given.told))
+        self.assertIn("no break-even", SYSTEM_PROMPT)
+
+    def test_a_yearly_price_with_vat_added_is_corrected_before_vat(self):
+        from packs.market_research_next import revenue_rows
+
+        facts = {"business_model": "£4 per item per month plus VAT. About 35 items a client."}
+        context = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+        row = {"year": 1, "units": 360, "unit": "client-months", "price": 168.0,
+               "revenue": 60480.0, "basis": "30 clients"}
+        self.assertIn("before VAT", revenue_rows.vat_problem({"years": [row]}, context))
+        section = {"metrics": {"years": [row], "break_even": []}, "uncertainties": []}
+        kept, _ = revenue_rows.finish(section, founder_checks=[], economics=[], planned=None,
+                                      context=context)
+        fixed = kept["metrics"]["years"][0]
+        self.assertEqual((fixed["price"], fixed["revenue"]), (140.0, 50400.0))
+
     def test_a_break_even_is_checked_too(self):
         bad = {"units": 10, "unit": "drink", "period": "month", "fixed_cost": 28000,
                "unit_margin": 4.6}

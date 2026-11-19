@@ -161,3 +161,17 @@ def test_pounds_are_read_like_dollars():
                                      business_model="Lessons at £25 per lesson."))
     assert rows(plan)[0] == ("1", 1200, 25.0, 30000.0)
     assert "£" in plan["years"][0]["basis"]
+
+
+def test_a_monthly_amount_is_not_a_yearly_revenue_target():
+    # "clears $8k a month" is a month's take, and often profit, not a year's revenue.
+    assert revenue_plan.money_target("make what my friend makes, about $8k a month") is None
+    assert revenue_plan.money_target("£2,500 per week by the summer") is None
+    assert revenue_plan.money_target("$450,000 in year one") == 450000
+
+
+def test_someone_elses_figure_is_not_the_founders_target():
+    # 2026-11-18: "my old boss reckons ... turns over about £1.2m" became the target.
+    said = "60 clients by the end of year two. My old boss reckons the branch turns over about £1.2m a year."
+    assert revenue_plan.money_target(said) is None
+    assert revenue_plan.money_target("He clears about $90,000 a year, and I want £120k in year one.") == 120000

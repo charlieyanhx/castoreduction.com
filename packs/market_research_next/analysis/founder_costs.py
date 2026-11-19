@@ -26,7 +26,8 @@ _WORD = re.compile(r"[a-z]+")
 _CURRENCY = re.compile(r"[$£€]")
 _LINE = re.compile(r"([^,:;.$£€]*)([$£€])\s?(\d[\d,]*(?:\.\d+)?)(k\b)?", re.I)
 _LEAD = re.compile(r"^\s*(?:(?:a|per|each)\s+(?:month|year|week)\b\s*)?(?:and\s+)?", re.I)
-_TRAIL = re.compile(r"(?:\s+(?:is|are|of|about|around|roughly|approximately|at|costs?))*\s*$", re.I)
+_TRAIL = re.compile(r"(?:\s+(?:is|are|of|about|around|roughly|approximately|at|like|costs?))*\s*$",
+                    re.I)
 _NOT_MONTHLY = re.compile(r"\s*(?:(?:a|per|each|/)\s*(?:year|yr|annum|week|day)\b|annually|yearly|"
                          r"weekly|daily|one[\s-]?(?:time|off)|once|up\s?front)", re.I)
 _AMOUNT = re.compile(r"([$£€])\s?(\d[\d,]*(?:\.\d+)?)(k\b)?", re.I)
@@ -36,6 +37,14 @@ _BRACKETS = re.compile(r"\([^)]*\)")
 MISMATCH = 0.1
 #: A target that is a rate ("200 drinks a day") is not a yearly revenue figure.
 _RATE_TARGET = re.compile(r"\d\s+[a-z-]+\s+(?:a|an|per|each)\s+(?:day|week|month)\b", re.I)
+#: A cost line's name that names something, not "around" or "not sure, roughly".
+_NAMED = re.compile(r"\b(?!(?:around|about|roughly|maybe|probably|like|not|sure|yet|idea|know|"
+                    r"exactly|unsure|the|and|but|all|just|guess|think)\b)[a-z]{3,}\b", re.I)
+_ALL_IN = re.compile(r"\ball[\s-]in\b|\bin\s+total\b|\btotal\b", re.I)
+#: A cost answer that says the costs are not worked out yet.
+_HEDGE = re.compile(r"\b(?:not\s+sure|unsure|no\s+idea|don'?t\s+know|not\s+(?:yet\s+)?(?:known|"
+                    r"worked\s+out|figured\s+out)|haven'?t\s+(?:worked|figured)|tbd|to\s+be\s+"
+                    r"(?:confirmed|decided))\b", re.I)
 
 
 def _value(match: re.Match, group: int = 2) -> float:
@@ -91,6 +100,30 @@ def _per_sale(name: str, unit_words: set[str]) -> bool:
     return bool(PER_UNIT_COST.search(name) or words & unit_words)
 
 
+def unknown_costs(context: dict) -> str | None:
+    """Said when the founder's costs are not worked out yet, or None.
+
+    On 2026-11-18 "not sure yet, the truck payment is like $900" gave a break-even of 5
+    jobs a month, as if that one payment were all the costs. A hedged answer with no
+    breakdown gives no break-even; an estimate ("about $4,000 a month") is not hedged.
+    """
+    facts = base.intake_facts(context)
+    said = " ".join(str(facts.get(k, "")) for k in ("monthly_cost_estimate", "fixed_costs"))
+    if not _HEDGE.search(said) or fixed_lines(context):
+        return None
+    named = _lines(said)
+    # A hedged total ("not sure, around $4,000 a month") is still an estimate, and a
+    # hedged list of costs is still a list: only one named cost, or none, is unknown.
+    if len(named) > 1 or (named and not _NAMED.search(named[0]["name"])) or _ALL_IN.search(said):
+        return None
+    cur = symbol(said)
+    only = (" Only " + " and ".join(f"{line['name']} ({cur}{line['amount']:,.0f} a month)"
+                                    for line in named) + " is named so far."
+            if named else "")
+    return ("Your monthly costs are not worked out yet, so no break-even is given here: covering "
+            "one cost is not covering them all." + only)
+
+
 def symbol(*texts: str) -> str:
     """The first currency sign in the texts; "$" when none is written."""
     return next((m.group(0) for t in texts if (m := _CURRENCY.search(t))), "$")
@@ -107,16 +140,20 @@ def checks(context: dict) -> list[str]:
     listed = _lines(facts.get("fixed_costs", ""))
     items = estimate if len(estimate) >= 2 else listed if len(listed) >= 2 else []
     cur = symbol(facts.get("monthly_cost_estimate", ""), facts.get("fixed_costs", ""))
-    told = []
+    told = [unknown] if (unknown := unknown_costs(context)) else []
     added = sum(line["amount"] for line in items)
     if total and items and abs(added - total) > MISMATCH * max(total, added):
         told.append(f"The monthly cost estimate of {cur}{total:,.0f} does not match the "
                     f"{cur}{added:,.0f} the listed costs add up to, so the listed costs are used.")
     fixed = sum(line["amount"] for line in fixed_lines(context))
+    from .revenue_plan import money_target
+
     target_text = facts.get("success_target", "")
-    target = _AMOUNT.search(target_text)
-    if fixed and target and not _RATE_TARGET.search(target_text) and _value(target) < 12 * fixed:
-        told.append(f"The first-year revenue target of {target.group(1)}{_value(target):,.0f} does "
-                    f"not cover {target.group(1)}{12 * fixed:,.0f} of yearly fixed costs, before "
+    # Read as the economics read it: "£1.2m" is 1.2 million, not £1 (2026-11-18).
+    target = money_target(target_text)
+    sign = symbol(target_text, cur)
+    if fixed and target and not _RATE_TARGET.search(target_text) and target < 12 * fixed:
+        told.append(f"The first-year revenue target of {sign}{target:,.0f} does "
+                    f"not cover {sign}{12 * fixed:,.0f} of yearly fixed costs, before "
                     "the cost of each sale.")
     return told
