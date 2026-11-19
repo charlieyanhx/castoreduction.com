@@ -33,6 +33,10 @@ _NOT_MONTHLY = re.compile(r"\s*(?:(?:a|per|each|/)\s*(?:year|yr|annum|week|day)\
 _AMOUNT = re.compile(r"([$£€])\s?(\d[\d,]*(?:\.\d+)?)(k\b)?", re.I)
 _TOTAL = re.compile(r"^(?:total|overall|all in)\b", re.I)
 _BRACKETS = re.compile(r"\([^)]*\)")
+_COUNT_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
+                "nine": 9, "ten": 10}
+_COUNT = re.compile(r"^(\d{1,2}|" + "|".join(_COUNT_WORDS) + r")\s+\w", re.I)
+_EACH = re.compile(r"\s*(?:each|apiece|a\s+piece)\b", re.I)
 #: A stated total and its items further apart than this are two different numbers.
 MISMATCH = 0.1
 #: A target that is a rate ("200 drinks a day") is not a yearly revenue figure.
@@ -53,13 +57,16 @@ def _value(match: re.Match, group: int = 2) -> float:
 
 
 def _lines(text: str) -> list[dict[str, Any]]:
-    """Each named monthly amount; an amount in brackets details its line and is skipped."""
+    """Each named monthly amount; an amount in brackets details its line and is skipped.
+    "Two vehicle leases at £300 each" is £600 (2026-11-19: it was read as £300)."""
     text = _BRACKETS.sub(" ", text)
     found = []
     for match in _LINE.finditer(text):
         name = _TRAIL.sub("", _LEAD.sub("", match.group(1)))
         if name and not _TOTAL.match(name) and not _NOT_MONTHLY.match(text, match.end()):
-            found.append({"name": name, "amount": _value(match, 3)})
+            count = _COUNT.match(name) if _EACH.match(text, match.end()) else None
+            times = _COUNT_WORDS.get(count.group(1).lower(), None) or int(count.group(1)) if count else 1
+            found.append({"name": name, "amount": _value(match, 3) * times})
     return found
 
 

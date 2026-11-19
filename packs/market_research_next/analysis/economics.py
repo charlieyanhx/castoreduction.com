@@ -32,8 +32,16 @@ _ACQUISITION = re.compile(r"([$£€])(\d[\d,]*(?:\.\d+)?)\s+(?:per|a|an|each|fo
 _ACQUISITION_NAMED = re.compile(r"\b(?:CAC|acquisition cost|cost to acquire)\b[^.$£€]{0,30}([$£€])"
                                 r"(\d[\d,]*(?:\.\d+)?)", re.I)
 #: A price given as an average: "the average session is about $30".
-_AVERAGE = re.compile(r"\baverage\s+([a-z]+)\s+(?:is|costs?|comes\s+to)\s+(?:about\s+|around\s+|"
-                      r"roughly\s+)?([$£€])(\d[\d,]*(?:\.\d+)?)", re.I)
+#: "comes out around £75" and "works out at £75" too (2026-11-19: a mobile service's price
+#: went unread, so its break-even fell to the writer).
+_AVERAGE = re.compile(r"\baverage\s+([a-z]+)\s+(?:is|costs?|comes\s+(?:out\s+)?(?:to|at)?|"
+                      r"works\s+out\s+(?:to|at)?)\s*(?:about\s+|around\s+|roughly\s+)?"
+                      r"([$£€])(\d[\d,]*(?:\.\d+)?)", re.I)
+#: A fee taken as a share of each sale: "card fees 1.75%", "2% payment processing".
+_FEE_SHARE = re.compile(r"(?:\b(?:card|payment|processing|platform|booking|transaction)\b[^.%\d]{0,20}"
+                        r"(\d+(?:\.\d+)?)\s?%|(\d+(?:\.\d+)?)\s?%\s+(?:card|payment|processing|"
+                        r"platform|booking|transaction)\b)", re.I)
+_AVERAGE_SENTENCE = re.compile(r"[^.]*\baverage\s+[a-z]+\s+(?:is|costs?|comes|works)\b[^.]*\.?", re.I)
 #: A second, monthly stream beside a per-use price: "membership $10 a month".
 _MEMBERSHIP = re.compile(r"\b(?:membership|subscription)\b[^.$£€]{0,20}([$£€])(\d+(?:\.\d+)?)\s*"
                          r"(?:a|per|each)\s+month", re.I)
@@ -69,12 +77,13 @@ def _other_unit(text: str, unit: str | None, price_text: str) -> bool:
     return bool(said) and revenue_plan.singular(unit.lower()) not in said
 
 
-def unit_cost(context: dict, unit: str | None = None) -> float | None:
+def unit_cost(context: dict, unit: str | None = None, price: float | None = None) -> float | None:
     """What one sale costs the founder, from the unit-cost answer.
 
     Said with "cost" it is that amount; given as a list of parts it is their sum; the
-    price ("we charge $45") is never part of it. None when the cost is said per a
-    different unit from the price's.
+    price ("we charge $45", "the average job comes out around $75") is never part of it,
+    and a fee taken as a share of each sale ("card fees 2%") is that share of the price.
+    None when the cost is said per a different unit from the price's.
     """
     text = revenue_plan.answer_to(context, "unit_economics")
     if not text or _other_unit(text, unit, revenue_plan.answer_to(context, "business_model") or ""):
@@ -82,7 +91,10 @@ def unit_cost(context: dict, unit: str | None = None) -> float | None:
     said = _COSTS.search(text)
     if said:
         return _number(said.group(2))
-    parts = [_number(m.group(2)) for m in _AMOUNT.finditer(_CHARGE_SENTENCE.sub(" ", text))]
+    costs = _AVERAGE_SENTENCE.sub(" ", _CHARGE_SENTENCE.sub(" ", text))
+    parts = [_number(m.group(2)) for m in _AMOUNT.finditer(costs)]
+    if price:
+        parts += [price * _number(m.group(1) or m.group(2)) / 100 for m in _FEE_SHARE.finditer(costs)]
     return sum(parts) if parts else None
 
 
@@ -140,7 +152,7 @@ def _unit(context: dict, priced) -> tuple[list[dict[str, Any]], float | None]:
         return [], None
     price, unit, cur = priced
     out = [_figure("price", "Price", price, f"{cur} per {unit}", "stated", "founder")]
-    cost = unit_cost(context, unit if unit not in ("month", "sale") else None)
+    cost = unit_cost(context, unit if unit not in ("month", "sale") else None, price)
     if cost is None:
         return out, None
     margin = price - cost
@@ -215,8 +227,13 @@ def _target(context: dict, priced, capacity, fixed, cur: str) -> list[dict[str, 
     target = revenue_plan.money_target(revenue_plan.answer_to(context, "success_target"))
     if target is None:
         return []
-    out = [_figure("target_revenue", "First-year revenue target", target, f"{cur} per year",
+    # "Revenue target", not "First-year": founders give targets for year two as well.
+    out = [_figure("target_revenue", "Revenue target", target, f"{cur} per year",
                    "stated", "founder")]
+    if priced and capacity and priced[0] and capacity["yearly"]:
+        out.append(_figure("target_share_of_capacity", "Share of capacity the target needs",
+                           target / priced[0] / capacity["yearly"], "fraction",
+                           "target / price / yearly capacity"))
     if priced and capacity and target > capacity["yearly"] * priced[0]:
         out.append(_figure("target_over_capacity", "Target above revenue at full capacity",
                            target - capacity["yearly"] * priced[0], f"{cur} per year",

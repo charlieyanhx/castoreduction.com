@@ -15,7 +15,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from . import base, competitor_count, pricing_pages
+from . import base, competitor_count, pricing_pages, revenue_plan
 
 KEY = "pricing"
 LABEL = "Pricing"
@@ -468,7 +468,8 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None,
         category = competitor_count.category_phrase(context)
         result = agent(_GOAL, context=json.dumps(
             {"competitors": selected, "venture": {
-                "product": category, "local": not competitor_count.inapplicable(context)}},
+                "product": category, "local": not competitor_count.inapplicable(context),
+                "business_buyers": _sells_to_businesses(context)}},
             ensure_ascii=False))
     except Exception:  # provider text never reaches the report
         return _partial(founder, levels, "External research failed, so no competitor prices "
@@ -488,8 +489,88 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None,
     warnings: list[str] = []
     competitors = _structure(raw, selected, urls, warnings, _pages_by_competitor(items))
     median, span, currency, excluded = _category(competitors, warnings)
-    return _assemble(founder, levels, competitors, median, span, currency, excluded,
-                     warnings, result)
+    section = _assemble(founder, levels, competitors, median, span, currency, excluded,
+                        warnings, result)
+    compared = _against_founder(context, competitors, median, currency)
+    if compared:
+        section = {**section, "narrative": section["narrative"] + " " + " ".join(compared),
+                   "findings": compared + section["findings"],
+                   "data": {**section["data"], "founder_comparison": compared}}
+    return section
+
+
+#: Buyers that are organisations, by the words a founder uses for them.
+_BUSINESS_BUYERS = re.compile(
+    r"\b(?:b2b|businesses|companies|brands|firms|agencies|clinics|practices|restaurants|"
+    r"retailers|shops|stores|venues|teams|offices|schools|landlords|employers|manufacturers|"
+    r"producers|organi[sz]ations|startups|saas)\b", re.I)
+
+
+def _sells_to_businesses(context: dict) -> bool:
+    """Whether the founder's customers are organisations, from the founder's own words."""
+    facts = base.intake_facts(context)
+    # Who buys, not every answer: a channel ("flyers in offices") or a rival ("the shops on
+    # the high street") names organisations that are not the customer.
+    said = " ".join(str(facts.get(k) or "") for k in ("description", "business_model"))
+    said += " " + " ".join(str(base.stated(context, k) or "") for k in ("target_customer", "buyer"))
+    return bool(_BUSINESS_BUYERS.search(said))
+
+
+_CODES = {"$": "USD", "£": "GBP", "€": "EUR"}
+_PER_MONTH = re.compile(r"[$£€]\s?\d[\d,.]*\s+(?:per|a|an|each)\s+[a-z]+\s+(?:per|a)\s+month\b", re.I)
+
+
+def _money(sign: str, value: float) -> str:
+    return f"{sign}{value:,.2f}".replace(".00", "")
+
+
+def _against_founder(context: dict, competitors: list[dict], median: float | None,
+                     currency: str | None) -> list[str]:
+    """Whether the founder is cheaper or dearer than each rival, said by code.
+
+    Found 2026-11-19: no report said it, though the prices were on the page; left to the
+    writer it was missed in 3 of 3 briefs that asked. The founder's entry plan (their
+    lowest monthly price) is set against each verified rival's lowest monthly-billed plan
+    in the same currency, and against the category median. Monthly prices only: a price
+    per visit or per item has no plan to set it against.
+    """
+    from . import economics
+
+    plans = revenue_plan.monthly_tiers(context)
+    if not plans:
+        priced = economics.price(context)
+        model = revenue_plan.answer_to(context, "business_model") or ""
+        # "$39 per practitioner per month" is a monthly price per seat.
+        monthly = priced and (priced[1] == "month" or _PER_MONTH.search(model))
+        plans = [("price", priced[0], priced[2])] if monthly else []
+    if not plans:
+        return []
+    name, price, sign = min(plans, key=lambda plan: plan[1])
+    code = _CODES.get(sign)
+    yours = f"Your {name} plan at {_money(sign, price)} a month" if name != "price" else \
+        f"Your price of {_money(sign, price)} a month"
+    told = []
+    for rival in competitors:
+        tiers = [t for t in rival["tiers"] if rival["verified"] and t["currency"] == code
+                 and t["monthly_price"] is not None]
+        monthly = [t for t in tiers if t["billing_model"] == "monthly"] or tiers
+        if not monthly:
+            continue
+        low = min(monthly, key=lambda t: t["monthly_price"])
+        gap = price - low["monthly_price"]
+        if abs(gap) < 0.5:
+            told.append(f"{yours} matches {rival['competitor']}'s lowest plan, {low['name']}.")
+        else:
+            told.append(f"{yours} is {_money(sign, abs(gap))} a month "
+                        f"{'cheaper' if gap < 0 else 'dearer'} than {rival['competitor']}'s "
+                        f"lowest plan, {low['name']} at {_money(sign, low['monthly_price'])}.")
+    if median and currency == code:
+        share = (price - median) / median
+        told.append(f"{yours} is {abs(share):.0%} {'below' if share < 0 else 'above'} the "
+                    f"category median of {_money(sign, median)} a month."
+                    if abs(share) >= 0.05 else f"{yours} is in line with the category median "
+                    f"of {_money(sign, median)} a month.")
+    return told
 
 
 def _unpriced_reasons(result: Any, missing: list[str] | None = None) -> list[str]:
@@ -608,6 +689,9 @@ def validate_data(data: dict) -> None:
                             and isinstance(unit.get("range"), list) and len(unit["range"]) == 2
                             and _opt_text(unit.get("currency"))), "bad per-item median")
     _check(_opt_text(data.get("currency")), "currency must be text")
+    _check(isinstance(data.get("founder_comparison", []), list)
+           and all(isinstance(t, str) for t in data.get("founder_comparison", [])),
+           "founder_comparison must be sentences")
     _check(data.get("local_price_levels") is None
            or isinstance(data["local_price_levels"], dict), "bad local price levels")
     _check(isinstance(data.get("warnings"), list)

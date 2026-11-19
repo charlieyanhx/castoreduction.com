@@ -175,3 +175,22 @@ def test_someone_elses_figure_is_not_the_founders_target():
     said = "60 clients by the end of year two. My old boss reckons the branch turns over about £1.2m a year."
     assert revenue_plan.money_target(said) is None
     assert revenue_plan.money_target("He clears about $90,000 a year, and I want £120k in year one.") == 120000
+
+
+# --- capacity shapes (2026-11-19): "5 a day" was read as 5 x 365 whatever else was said
+def test_days_a_week_and_weeks_a_year_bound_a_daily_rate():
+    cap = revenue_plan.stated_capacity(context(
+        service_capacity="We can do 8 cuts a day, 5 days a week, 50 weeks a year."), "cut")
+    assert cap["yearly"] == 8 * 5 * 50
+
+
+def test_a_rate_for_each_resource_is_multiplied_by_how_many_there_are():
+    cap = revenue_plan.stated_capacity(context(
+        service_capacity="Each chair can do 8 cuts a day, 5 days a week, 50 weeks a year.",
+        fixed_costs="Two chairs rented at £400 each."), "cut")
+    assert cap["yearly"] == 2 * 8 * 5 * 50
+
+
+def test_a_rate_for_each_resource_with_no_count_states_no_capacity():
+    assert revenue_plan.stated_capacity(context(
+        service_capacity="Each chair can do 8 cuts a day."), "cut") is None

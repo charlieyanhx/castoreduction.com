@@ -55,21 +55,34 @@ def own_site(name: str, url: Any) -> bool:
     return label.startswith(key) or _DOMAIN_PREFIX.sub("", label).startswith(key)
 
 
-def _rank(url: str, title: str = "") -> int:
+#: A page priced for people, not firms: for a venture selling to businesses, a competitor's
+#: "personal-nutrition-pricing" page tied with its /pricing page and gave the report its
+#: consumer plan (2026-11-19).
+_CONSUMER = re.compile(r"personal|consumer|home[-_ ]?use|student|family|families|kids|hobby",
+                       re.I)
+
+
+def _rank(url: str, title: str = "", business: bool = False) -> float:
     text = f"{urlparse(url).path} {title}".casefold()
-    return next((i for i, word in enumerate(_PRICE_WORDS) if word in text), len(_PRICE_WORDS))
+    rank = next((i for i, word in enumerate(_PRICE_WORDS) if word in text), len(_PRICE_WORDS))
+    return rank + 0.5 if business and _CONSUMER.search(text) else rank
 
 
-def best_hit(name: str, hits: Any) -> str | None:
+def consumer_page(url: str, title: str = "") -> bool:
+    return bool(_CONSUMER.search(f"{urlparse(url).path} {title}"))
+
+
+def best_hit(name: str, hits: Any, business: bool = False) -> str | None:
     """The competitor's own page among the search results, its pricing page first."""
     own = [h for h in hits or [] if isinstance(h, dict) and own_site(name, h.get("url"))]
-    return min(own, key=lambda h: _rank(h["url"], str(h.get("title") or "")))["url"] if own else None
+    return min(own, key=lambda h: _rank(h["url"], str(h.get("title") or ""), business))["url"] \
+        if own else None
 
 
-def price_link(links: list[str]) -> str | None:
+def price_link(links: list[str], business: bool = False) -> str | None:
     """The site's own link most likely to hold prices."""
     priced = [u for u in links if _rank(u) < len(_PRICE_WORDS)]
-    return min(priced, key=lambda u: (_rank(u), len(u))) if priced else None
+    return min(priced, key=lambda u: (_rank(u, business=business), len(u))) if priced else None
 
 
 def price_text(text: str, limit: int) -> str:
@@ -129,7 +142,7 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
         for query in _searches(name, venture.get("product"), bool(venture.get("local"))):
             if calls + 2 > MAX_CALLS:
                 return None
-            if url := best_hit(name, call("web_search", query=query)):
+            if url := best_hit(name, call("web_search", query=query), business):
                 return url
         return None
 
@@ -149,6 +162,7 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
     opened = []
     brief = json.loads(context)
     venture = brief.get("venture") or {}
+    business = bool(venture.get("business_buyers"))
     for competitor in brief["competitors"]:
         name, url = competitor["name"], competitor.get("url")
         if not own_site(name, url):
@@ -158,7 +172,12 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
         else:
             missed(name, "no website of its own was found")
     for name, url, links in opened:
-        link = price_link(links) if _rank(url) >= _IS_PRICE_PAGE else None
+        # A business buyer who landed on a consumer pricing page tries the plain one too.
+        wrong_plan = business and consumer_page(url)
+        link = (price_link(links, business) if _rank(url) >= _IS_PRICE_PAGE or wrong_plan
+                else None)
+        if wrong_plan and link and consumer_page(link):
+            link = None
         guess = not link and name not in priced and name not in unread
         if guess:
             parts = urlparse(url)
