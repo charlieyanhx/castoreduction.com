@@ -27,7 +27,7 @@ def venture(product, place="Cowbridge Road East, Canton, Cardiff"):
         "customer_inputs": {"description": product, "intake": {"facts": {}}}}}}
 
 
-REFILL = venture("A refill shop on Cowbridge Road East")
+REFILL = venture("A refill grocer on Cowbridge Road East")
 
 
 class Registry(dict):
@@ -130,7 +130,7 @@ def test_a_welsh_venture_gets_census_households_and_ons_spend_in_pounds(web, cha
     assert spend["unit"] == "GBP per household per year"
     assert spend["geography"] == "United Kingdom"
     assert "Family Spending" in spend["source_title"] and "ons.gov.uk" in spend["source_url"]
-    line = uk_area.spend_line("refill shop")
+    line = uk_area.spend_line("refill grocer")
     assert spend["value"] == pytest.approx(line["weekly"] * 52)
     assert line["covers"] in spend["name"]
     # Each HTTP call is a tool call: geocoder, postcode, centroids, Nomis.
@@ -213,7 +213,8 @@ def test_households_stand_when_the_category_has_no_spend_line(web):
 
 
 @pytest.mark.parametrize("category,code", [
-    ("refill shop", "1"), ("zero waste grocer", "1"), ("neighbourhood restaurant", "11.1"),
+    ("refill grocer", "1"), ("zero waste grocer", "1"), ("neighbourhood restaurant", "11.1"),
+    ("cleaning products shop", "5.6.1"), ("soap and toiletries shop", "12.1.3"),
     ("independent cafe", "11.1"), ("hair salon", "12.1.1"), ("barber", "12.1.1"),
     ("wine bar", "11.1.2"), ("bar", "11.1.2"), ("pet shop", "9.3.5"),
     ("veterinary practice", "9.3.5.3"), ("yoga studio", "9.4.1"), ("bookshop", "9.5"),
@@ -222,8 +223,10 @@ def test_a_category_maps_to_the_family_spending_line_that_means_it(category, cod
     assert uk_area.spend_line(category)["code"] == code
 
 
+# "refill shop" alone could be groceries or cleaning products: no line is better than the
+# wrong one (2026-11-19, a shop selling cleaning products and soap was sized as food).
 @pytest.mark.parametrize("category", ["software consultancy", "carpentry", "competitive analysis",
-                                      "", None])
+                                      "refill shop", "zero waste shop", "", None])
 def test_a_category_with_no_line_gets_none(category):
     assert uk_area.spend_line(category) is None
 
@@ -231,7 +234,7 @@ def test_a_category_with_no_line_gets_none(category):
 def test_every_line_is_a_real_weekly_figure_with_its_yearly_value():
     for code, line in uk_area.LINES.items():
         assert line["weekly"] > 0 and line["covers"], code
-    assert uk_area.spend_line("refill shop")["annual"] == pytest.approx(
+    assert uk_area.spend_line("refill grocer")["annual"] == pytest.approx(
         uk_area.LINES["1"]["weekly"] * 52)
     for word, code in uk_area.WORDS.items():
         assert code in uk_area.LINES, word

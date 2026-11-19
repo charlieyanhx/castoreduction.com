@@ -59,6 +59,7 @@ LINES: dict[str, dict[str, Any]] = {
     "5.1": {"covers": "furniture and furnishings, carpets and other floor coverings",
             "weekly": 21.70},
     "5.5": {"covers": "tools and equipment for house and garden", "weekly": 2.80},
+    "5.6.1": {"covers": "cleaning materials", "weekly": 3.00},
     "5.6.3": {"covers": "domestic services, carpet cleaning and hire or repair of furnishings",
               "weekly": 2.60},
     "6.1": {"covers": "medical products, appliances and equipment", "weekly": 5.60},
@@ -83,6 +84,7 @@ LINES: dict[str, dict[str, Any]] = {
     "11.2": {"covers": "accommodation services", "weekly": 14.60},
     "12.1": {"covers": "personal care", "weekly": 13.20},
     "12.1.1": {"covers": "hairdressing and beauty treatment", "weekly": 4.40},
+    "12.1.3": {"covers": "toiletries and soap", "weekly": 2.60},
     "12.2.1": {"covers": "jewellery, clocks and watches and other personal effects",
                "weekly": 2.20},
     "12.3": {"covers": "nurseries, crèches and child care", "weekly": 2.50},
@@ -90,11 +92,12 @@ LINES: dict[str, dict[str, Any]] = {
 
 #: What a venture is, by the meaning of its words, to the line its customers' spend is in.
 #: Whole words only, the longest naming wins: "wine bar" is alcohol away from home,
-#: "barber" is hairdressing, and "pet" never matches "competitive". A shop selling loose
-#: groceries by weight (a refill or zero-waste shop) is the household's food shop.
+#: "barber" is hairdressing, and "pet" never matches "competitive". "Refill" or "zero
+#: waste" alone names no line: such a shop may sell groceries or cleaning products, and on
+#: 2026-11-19 one selling cleaning products and soap was sized as the household food shop.
 WORDS: dict[str, str] = {
     "grocer": "1", "grocery": "1", "greengrocer": "1", "supermarket": "1",
-    "convenience store": "1", "refill": "1", "zero waste": "1", "bulk food": "1",
+    "convenience store": "1", "bulk food": "1",
     "butcher": "1", "fishmonger": "1", "farm shop": "1", "delicatessen": "1", "deli": "1",
     "bakery": "1", "baker": "1", "health food": "1", "food shop": "1",
     "off licence": "2.1", "bottle shop": "2.1", "wine shop": "2.1", "wine merchant": "2.1",
@@ -133,7 +136,8 @@ WORDS: dict[str, str] = {
     "taproom": "11.1.2",
     "hotel": "11.2", "guest house": "11.2", "bed and breakfast": "11.2", "hostel": "11.2",
     "holiday let": "11.2",
-    "cosmetics": "12.1", "skincare": "12.1", "toiletries": "12.1",
+    "cleaning products": "5.6.1", "cleaning supplies": "5.6.1",
+    "cosmetics": "12.1", "skincare": "12.1", "toiletries": "12.1.3", "soap": "12.1.3",
     "salon": "12.1.1", "hairdresser": "12.1.1", "barber": "12.1.1", "beauty": "12.1.1",
     "nail": "12.1.1", "spa": "12.1.1", "beautician": "12.1.1", "hair": "12.1.1",
     "jeweller": "12.2.1", "jewellery": "12.2.1", "watch repair": "12.2.1",
