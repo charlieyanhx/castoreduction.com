@@ -15,6 +15,15 @@ from typing import Any
 from .schema import NODE_KINDS, REPORT_SECTIONS
 
 
+#: What readiness means, for the engine and its checks; not shown to the founder
+#: (render.py skips them: a tester read them as the report's own limitations, 2026-11-19).
+ENGINE_NOTES = (
+    "Coverage describes accepted customer input, not externally verified evidence.",
+    "Sufficient input still requires research, calculation, review, and report writing.",
+    "Inferred and quarantined items never satisfy required input coverage.",
+)
+
+
 def _requirement(identifier, question, resolution, fact_keys=(), *, start=False):
     return {"id": identifier, "question": question, "resolution": resolution,
             "fact_keys": tuple(fact_keys), "start_required": start}
@@ -484,9 +493,5 @@ def assess_readiness(artifact: Mapping[str, Any]) -> dict:
                            if review_status != "complete" else "expansion_incomplete"),
         "sections": sections,
         "report_ready": False,
-        "limitations": [
-            "Coverage describes accepted customer input, not externally verified evidence.",
-            "Sufficient input still requires research, calculation, review, and report writing.",
-            "Inferred and quarantined items never satisfy required input coverage.",
-        ],
+        "limitations": list(ENGINE_NOTES),
     }

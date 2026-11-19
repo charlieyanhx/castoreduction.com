@@ -44,7 +44,10 @@ def render_html(report: Report) -> str:
         parts.extend(f"<li>{escape(item)}</li>" for item in _unique_text(prep["limitations"]))
         parts.append("</ul></aside>")
     if isinstance(business, dict):
-        limitations = _unique_text(business.get("limitations", []))
+        from .business_object.readiness import ENGINE_NOTES
+
+        limitations = [item for item in _unique_text(business.get("limitations", []))
+                       if item not in ENGINE_NOTES]
         if limitations:
             parts.append("<aside class='notice'><strong>Business description limitations</strong><ul>")
             parts.extend(f"<li>{escape(item)}</li>" for item in limitations)
@@ -76,7 +79,8 @@ def render_html(report: Report) -> str:
             continue
         # research_note is the run's own account (tool counts, stop reasons): kept in the
         # saved report for audits, never shown to the founder.
-        parts.append(f"<p>{escape(str(block.get('narrative', '')))}</p>")
+        if not _restates_statement(block):
+            parts.append(f"<p>{escape(str(block.get('narrative', '')))}</p>")
         if analysis and isinstance(block.get("data"), dict):
             # The module escapes every value it renders (analysis/base.py helpers).
             parts.append(analysis_registry.module(key).render_data(block["data"]))
@@ -122,6 +126,15 @@ _FALLBACK_REASON = ("This section could not be completed: its research or write-
 _TO_THE_WRITER = re.compile(r"[^.]*\b(?:do not mention this check|Correct whichever|"
                             r"make plain in the text)\b[^.]*\.?\s*", re.I)
 _SECTION_KEY = re.compile(r"\b[a-z]+(?:_[a-z]+)+\b|\b(?:summary|pricing|revenue|sizing|prep)\b")
+
+
+def _restates_statement(block: dict) -> bool:
+    """A positioning narrative that opens with the statement code assembled and shows
+    below it: on 2026-11-19 a tester's report printed the statement twice."""
+    statement = str(((block.get("data") or {}) if isinstance(block.get("data"), dict) else {})
+                    .get("statement") or "")
+    said = str(block.get("narrative") or "")
+    return bool(statement) and said[:60].casefold() == statement[:60].casefold()
 
 
 def plain_reason(reason: str | None) -> str:
@@ -201,10 +214,13 @@ def _year_rows(revenue: dict, cur: str) -> list[_Row]:
     rows = []
     for year in revenue.get("years") or []:
         basis = str(year.get("basis") or "")
+        unit = str(year.get("unit") or "")
+        # "12,775 sale" read wrong, and a basis already saying "Assumed" got it twice.
+        units = year.get("units")
+        unit = unit + "s" if unit and not unit.endswith("s") and units != 1 and " " not in unit else unit
         rows.append((f"Year {year.get('year')} revenue",
-                     f"{cur}{year.get('revenue'):,.0f} ({year.get('units'):,} {year.get('unit')} "
-                     f"at {cur}{year.get('price'):g})",
-                     escape(("Assumed: " if basis.startswith("Assumed") else "") + basis)))
+                     f"{cur}{year.get('revenue'):,.0f} ({units:,} {unit} at {cur}{year.get('price'):g})",
+                     escape(basis)))
     return rows
 
 
@@ -286,6 +302,10 @@ _LONG_COUNT = re.compile(r"(?<![$£€\d,.])(?<!USD )(?<!GBP )(?<!EUR )(?<!CAD )
                          r"(\d[\d,]*\d)\.(\d{2,})" + _PRICE_AFTER + r"(?=\s+[A-Za-z])")
 
 
+_EMPTY_DECIMAL_COUNT = re.compile(r"(?<![$£€\d,.])(\d[\d,]*)\.0(?![\d%])(?=\s+[A-Za-z])")
+_EMPTY_PENCE = re.compile(r"([$£€]\d{1,3}(?:,\d{3})+|[$£€]\d{3,})\.00(?!\d)")
+
+
 def _known_keys() -> set[str]:
     return set(FULL_ORDER) | set(analysis_registry.ANALYSIS)
 
@@ -330,7 +350,11 @@ def _reader_text(text: str, known: set[str]) -> str:
     text = _BOLD.sub(r"<strong>\1</strong>", text)
     text = _LONG_COUNT.sub(lambda m: f"{round(float(m.group(1).replace(',', '') + '.' + m.group(2))):,}",
                            text)
-    return _MANY_DECIMALS.sub(_cut_decimals, text)
+    text = _MANY_DECIMALS.sub(_cut_decimals, text)
+    # "400.0 baskets" and "£2,800.00": a whole number with empty decimals. A price under
+    # 100 keeps its pence ("£14.00").
+    text = _EMPTY_DECIMAL_COUNT.sub(r"\1", text)
+    return _EMPTY_PENCE.sub(r"\1", text)
 
 
 def _cut_decimals(m: re.Match) -> str:

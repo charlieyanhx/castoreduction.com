@@ -71,7 +71,11 @@ def checks(context: dict) -> list[str]:
                  "and that is the figure revenue, margin and break-even use." for gross in _gross_said(context)]
         return told
     said = _said(context)
-    if kind != "included" or "£" not in said:
+    if "£" not in said:
+        return []
+    if kind is None:
+        return _unsaid_basis(context)
+    if kind != "included":
         return []
     priced = economics.price(context)
     each = (f" A £{priced[0]:,.2f} {priced[1]} leaves £{priced[0] * (1 - VAT_SHARE_OF_GROSS):,.2f}."
@@ -128,3 +132,29 @@ def _gross_said(context: dict) -> list[float]:
     others = _before_vat_amounts(context)
     return sorted(m for m in stated
                   if any(abs(m / (1 + VAT_RATE) - n) <= _SAME * n for n in others if n != m))
+
+
+def _yearly(context: dict) -> float | None:
+    """The year's revenue to set against the threshold: the founder's money target, else
+    code's first-year revenue (a target given as "35 sales a day" is not money)."""
+    target = revenue_plan.money_target(revenue_plan.answer_to(context, "success_target"))
+    planned = revenue_plan.plan(context) or {}
+    first = next((row.get("revenue") for row in planned.get("years") or []), None)
+    return max((v for v in (target, first) if v), default=None)
+
+
+def _unsaid_basis(context: dict) -> list[str]:
+    """A UK venture over the threshold that never said whether its prices include VAT:
+    on 2026-11-19 a shop's £178,850 a year said nothing of it. Shop prices to the public
+    include VAT, so the reader is told what that would take, as a condition."""
+    if registered(context):
+        return []
+    yearly = _yearly(context)
+    if not yearly or yearly < THRESHOLD_GBP:
+        return []
+    vat = yearly * VAT_SHARE_OF_GROSS
+    return [f"At £{yearly:,.0f} a year the business is above the £{THRESHOLD_GBP:,} VAT "
+            "registration threshold and would have to register. If your prices are what "
+            "customers pay (prices to the public include VAT), a sixth of takings is then VAT: "
+            f"£{yearly:,.0f} leaves £{yearly - vat:,.0f} after £{vat:,.0f}, and margins shrink "
+            "to match."]

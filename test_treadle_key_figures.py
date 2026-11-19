@@ -61,7 +61,7 @@ def test_revenue_years_show_the_founders_currency():
     pounds = result()
     pounds["revenue"]["metrics"]["economics"] = [{**ECONOMICS[0], "unit": "£ per hour"}]
     html = key_figures(pounds)
-    assert "<td>£450,000 (10,000 hour at £45)</td>" in html and "<td>$450,000" not in html
+    assert "<td>£450,000 (10,000 hours at £45)</td>" in html and "<td>$450,000" not in html
 
 
 def test_written_text_never_reaches_the_page_as_markup():
@@ -71,3 +71,10 @@ def test_written_text_never_reaches_the_page_as_markup():
     html = key_figures(tricky)
     assert "<script>" not in html and "&lt;script&gt;" in html
     assert "<a href='x'>" not in html
+
+
+def test_an_assumed_basis_is_not_marked_twice():
+    rows = [{"year": 2, "units": 2, "unit": "sale", "price": 10, "revenue": 20,
+             "basis": "Assumed for illustration: twice year 1."}]
+    html = key_figures({"revenue": {"metrics": {"years": rows}}})
+    assert "Assumed: Assumed" not in html and "2 sales at" in html

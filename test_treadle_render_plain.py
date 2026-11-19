@@ -150,3 +150,32 @@ def test_more_ways_of_naming_the_reports_own_steps():
                       "shows it. In the customer intake, each visit costs £9.</p>")
     assert told == ("<p>Earlier economic analysis shows a gap. Analysis of your answers "
                     "shows it. In your answers, each visit costs £9.</p>")
+
+
+# --- 2026-11-19 journey check
+def test_whole_numbers_lose_their_empty_decimals():
+    told = for_reader("<p>Break-even is 400.0 baskets on £2,800.00 a month; a basket is £14.00.</p>")
+    assert told == "<p>Break-even is 400 baskets on £2,800 a month; a basket is £14.00.</p>"
+
+
+def test_the_readiness_engine_notes_are_not_shown():
+    from packs.market_research_next.business_object.readiness import ENGINE_NOTES
+    result = {"prep": {"venture": {"attributes": {}},
+                       "business_context": {"limitations": [*ENGINE_NOTES, "Opening hours are unknown."]}}}
+    page = render_html(Report("market_research_next", result, {"sections": []}))
+    assert "Opening hours are unknown." in page
+    assert not any(note in page for note in ENGINE_NOTES)
+
+
+def test_a_positioning_narrative_that_restates_the_statement_is_not_shown_twice():
+    statement = "For local residents who want less plastic, our shop is a refill store."
+    result = {"prep": {"venture": {"attributes": {}}},
+              "positioning": {"narrative": statement + " It suits the area.", "findings": [],
+                              "assumptions": [], "uncertainties": [],
+                              "data": {"statement": statement, "strategy": "focus", "fields": {
+                                  name: {"text": "x", "from": ["prep"], "proven": True}
+                                  for name in ("target_customer", "need", "product", "category",
+                                               "key_benefit", "primary_competitor",
+                                               "key_differentiator", "strategy")}}}}
+    page = render_html(Report("market_research_next", result, {"sections": [{"key": "positioning", "status": "ok"}]}))
+    assert page.count("our shop is a refill store") == 1

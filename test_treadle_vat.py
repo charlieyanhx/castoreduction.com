@@ -99,3 +99,17 @@ def test_an_amount_the_founder_gives_with_vat_in_it_is_named_with_its_net():
 
 def test_a_yearly_figure_with_vat_in_it_is_found_too():
     assert vat.inflated(2016, _GROSS) and not vat.inflated(1680, _GROSS)
+
+
+# --- 2026-11-19 journey check: a refill shop's £178,850 a year said nothing of VAT
+def test_a_uk_venture_above_the_threshold_with_no_price_basis_is_told():
+    facts = context(business_model="Pay per item. The average basket is about £14.",
+                    unit_economics="Stock costs about half, so a £14 basket costs about £7.",
+                    success_target="About 35 sales a day, so maybe £130k in the first year.")
+    told = " ".join(vat.checks(facts))
+    assert "£90,000" in told and "If your prices are what customers pay" in told
+
+
+def test_below_the_threshold_with_no_basis_nothing_is_said():
+    facts = context(business_model="Pay per item, about £14.", success_target="£40k in year one.")
+    assert vat.checks(facts) == []
