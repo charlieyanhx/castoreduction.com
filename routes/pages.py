@@ -15,6 +15,7 @@ reaches it.
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -139,6 +140,10 @@ def index():
     # at /start now, and the survey keeps /survey so nothing that linked there breaks.
     landing = WEB_DIR / "landing.html"
     if landing.exists():
+        from api import paywall_off
+        if paywall_off():
+            return HTMLResponse(free_landing(landing.read_text(encoding="utf-8")),
+                                headers=_NO_CACHE)
         return FileResponse(landing, headers=_NO_CACHE)
     # RENDERED, NOT SENT. survey.html carries an {% include %} now, so a FileResponse here
     # would hand the browser the literal Jinja tag. This fallback only runs on an install
@@ -146,6 +151,27 @@ def index():
     if (WEB_DIR / "survey.html").exists():
         return _render_page("survey.html")
     return JSONResponse({"ok": True, "hint": "no web/landing.html or survey.html"})
+
+
+_PRICING_SECTION = re.compile(r'\s*<!-- PRICING -->\s*<section id="pricing".*?</section>', re.S)
+_PRICING_LINK = re.compile(r'\s*<a href="#pricing"[^>]*>Pricing</a>')
+
+
+def free_landing(page: str) -> str:
+    """The landing page with no prices, for an instance that is not charging.
+
+    Added 2026-11-18 for the free beta: the page said "Reports from $29" and carried a
+    pricing table while CASTOR_PAYWALL_OFF had the server charging nothing."""
+    page = _PRICING_LINK.sub("", _PRICING_SECTION.sub("", page))
+    # Castor's own price where the page compares it with others; theirs stay.
+    for priced, free in (("Reports from $29. No account required.",
+                          "Free while in beta. No account required."),
+                         ("$29 flat, no credit uncertainty", "Free while in beta"),
+                         (">$29 beta<", ">Free in beta<"),
+                         ('class="castor-col" style="text-align: center;">$29 flat<',
+                          'class="castor-col" style="text-align: center;">Free in beta<')):
+        page = page.replace(priced, free)
+    return page
 
 
 @router.get("/login", response_class=HTMLResponse)

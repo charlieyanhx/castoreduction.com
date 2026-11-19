@@ -381,7 +381,7 @@
       body.appendChild(el("div", "phase-name", phase.name));
       var note = done ? "Done" : status === "flagged" ? "Needs review"
         : status === "failed" ? "Did not complete"
-        : status === "skipped" ? "Missing required input"
+        : status === "skipped" ? "Not reached: an earlier step did not finish"
         : status === "not_applicable" ? "Not applicable"
         : terminal ? "No completed result" : state === "pending" ? "Queued" : "Waiting for a result";
       body.appendChild(el("div", "phase-note", note));
@@ -479,7 +479,7 @@
   function finishTreadle(job) {
     var result = job.result || {};
     if (!result._treadle || job.report_available !== true) {
-      return fail(job.error || "The run stopped before usable report sections were saved.");
+      return fail(plainError(job.error) || "The run stopped before usable report sections were saved.");
     }
     finished = true;
     stopClock();
@@ -494,8 +494,7 @@
     card.appendChild(el("p", null, complete
       ? "Open your full analysis below."
       : "Open the partial report to see the available sections and the limitations that remain."));
-    if (!complete && job.error) card.appendChild(el("p", null,
-      String(job.error).replace(/^CustomerPipelineIncomplete:\s*/, "")));
+    if (!complete && plainError(job.error)) card.appendChild(el("p", null, plainError(job.error)));
     card.appendChild(el("p", null,
       "Source tracing is disabled in this version; the report does not verify every claim against its source."));
     var a = el("a", "open", complete ? "Open the report" : "Open the partial report");
@@ -520,6 +519,14 @@
      be resumed. What does survive is the description the run was given, and that is worth
      handing back: pasting it into the first box of a new interview is the real way out of
      here, and it is the difference between losing ten minutes and losing one. */
+  /* AN ERROR IS SHOWN ONLY IN THE FOUNDER'S WORDS (2026-11-18). The job row keeps the
+     exception's text, which read "CustomerPipelineIncomplete: ..." or "RuntimeError: ..."
+     to a tester; an engine message is dropped for the card's own plain sentence. */
+  function plainError(error) {
+    var s = String(error || "").replace(/^CustomerPipelineIncomplete:\s*/, "");
+    return /^[A-Za-z_.]*(Error|Exception)\b|Traceback|\b[a-z]+_[a-z_]+\b/.test(s) ? "" : s;
+  }
+
   function fail(message) {
     finished = true;
     stopClock();          // as in succeed(): the clock span does not survive this
@@ -705,7 +712,7 @@
         return finishTreadle(j);
       }
       if (j.state === "complete") { tick(); return succeed(j.result); }
-      if (j.state === "error") { tick(); return fail(j.error); }
+      if (j.state === "error") { tick(); return fail(plainError(j.error)); }
     } catch (e) {
       // A dropped poll is not a failed run. Keep polling; the work is server side. But a
       // page that has been told nothing for two minutes should stop pretending.

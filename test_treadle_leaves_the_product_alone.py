@@ -44,10 +44,12 @@ class TheGuardKnowsTheFrameFromTheProduct(unittest.TestCase):
 
     def test_the_product_is_not(self):
         # The last five are frame by the import test's standard and product by this one:
-        # what a founder logs into, pays through and clicks.
+        # what a founder logs into, pays through and clicks. quota.py was one of them until
+        # the user's beta fixes of 2026-11-18 (guard.APPROVED_BETA_FILES); cli.py stands
+        # in for it.
         for path in ("plan.py", "four_ps.py", "orchestrator/sections.py",
                      "gates/sizing.py", "report/synthesis.py", "templates/report.html",
-                     "billing.py", "auth.py", "quota.py"):
+                     "billing.py", "auth.py", "cli.py"):
             self.assertFalse(guard.allowed(path), path)
 
     def test_the_user_approved_survey_revision_is_a_narrow_exception(self):

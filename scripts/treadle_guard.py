@@ -122,8 +122,25 @@ MERGED_FROM_MASTER = frozenset({
 })
 
 
+# 2026-11-18: the frame's own llm.py test, changed when the user asked for the fix that
+# stops a full Gemini model falling back to a lite one (c42ed6e).
+FRAME_TEST_FILES = frozenset({"test_llm_thinking_config.py"})
+
+# 2026-11-18: the user asked for the beta audit's web fixes, and the beta serves this
+# folder while the product worktree has been idle since 2026-09-29. A failed free run
+# gives its daily run back; nothing shows a price while the paywall is off; operator
+# pages answer 404 in production. (api.py and routes/research.py were already listed.)
+APPROVED_BETA_FILES = frozenset({
+    "quota.py", "routes/pages.py",
+    "test_a_failed_free_run_is_not_counted.py", "test_the_free_beta_shows_no_prices.py",
+    "test_operator_pages_are_private_in_production.py",
+})
+
+
 def allowed(path: str) -> bool:
-    return (path in FRAME_FILES or path in TREADLE_FILES or path in APPROVED_SURVEY_FILES
+    return (path in FRAME_FILES or path in FRAME_TEST_FILES or path in APPROVED_BETA_FILES
+            or path in TREADLE_FILES
+            or path in APPROVED_SURVEY_FILES
             or path in APPROVED_CONNECTION_FILES or path in APPROVED_TREADLE_ONLY_TEST_FILES
             or path in MERGED_FROM_MASTER
             or path.startswith(FRAME_PREFIXES)

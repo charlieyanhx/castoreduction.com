@@ -22,7 +22,7 @@ import threading
 from urllib.parse import urlencode, quote
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -272,6 +272,24 @@ app = FastAPI(
     description="Discover rising DTC brands, decode their audiences, and match product ideas.",
     lifespan=_refuse_resume_push,
 )
+
+
+#: Operator views, never served to the public: on 2026-11-18 /docs on the live domain
+#: served the investor proposal and the eval scorecards to anyone.
+_OPERATOR_PATHS = ("/docs", "/usage", "/architecture", "/benchmarks", "/api/tools", "/api/skills")
+
+
+def _operator_only(path: str) -> bool:
+    return any(path == p or path.startswith(p + "/") for p in _OPERATOR_PATHS)
+
+
+@app.middleware("http")
+async def _private_in_production(request: Request, call_next):
+    """Operator pages answer 404 in production, as if they did not exist."""
+    if (os.environ.get("CASTOR_ENV", "").lower() == "production"
+            and _operator_only(request.url.path)):
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    return await call_next(request)
 
 
 @app.middleware("http")
@@ -1131,7 +1149,7 @@ def billing_status():
     owner = _current_owner()
     return {
         "configured": billing.configured(),
-        "buyable": {k: billing.buyable(k) for k in billing.PRICE_ENV},
+        "buyable": {k: billing.buyable(k) and not paywall_off() for k in billing.PRICE_ENV},
         "report_credits": billing.balance(owner, "report"),
         # COUNT AGAINST THE KEY claim_run_slot ACTUALLY WRITES. A guest's runs are
         # ledgered under quota.guest_ledger_key(ip), not under the cookie id, so counting
@@ -1146,7 +1164,9 @@ def billing_status():
         # invent prices or guess which packs this instance can sell. Only kinds with a
         # price id configured appear, so a half-configured instance offers only what it
         # can actually take money for.
-        "offers": [
+        # NOTHING IS OFFERED WHILE THE PAYWALL IS OFF (2026-11-18): the beta is free, and a
+        # tester at the daily limit was being offered "Buy this report".
+        "offers": [] if paywall_off() else [
             dict(kind=k, price_usd=billing.LIST_PRICES_USD.get(k), **billing.OFFERS[k])
             for k in ("report", "bundle5", "bundle10")
             if billing.buyable(k) or _paywall_preview()

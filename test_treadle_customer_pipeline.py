@@ -229,3 +229,13 @@ def test_incomplete_render_is_prominent_even_when_legacy_report_ok_permits_skips
     result = serialize_customer_report(report)
     assert result["_treadle_status"] == "incomplete"
     assert "<strong>Incomplete report</strong>" in render_customer_report(result)
+
+
+def test_an_unfinished_run_is_explained_in_the_founders_words():
+    """2026-11-18: the progress page showed "CustomerPipelineIncomplete: Treadle report is
+    failed; review its section outcomes and limitations." to a tester."""
+    failed = str(CustomerPipelineIncomplete({"_treadle_status": "failed"}))
+    partial = str(CustomerPipelineIncomplete({"_treadle_status": "incomplete"}))
+    assert "stopped before" in failed and "partial report" in partial
+    for told in (failed, partial):
+        assert "Treadle" not in told and "_" not in told

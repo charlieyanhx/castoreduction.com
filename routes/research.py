@@ -297,8 +297,8 @@ def _start_unattended() -> int:
             # The bounded scheduler cannot restore its consumed budgets yet. Never
             # restart it from zero or dispatch its checkpoint to the legacy runner.
             import billing as _billing
-            message = ("Treadle was interrupted. Saved progress remains available; "
-                       "start a new report explicitly to run research again.")
+            message = ("The run was interrupted. Saved progress remains available; "
+                       "start a new report to run the research again.")
             preserved = dict(seed or {})
             preserved.update(_pipeline="treadle", _treadle_status="incomplete",
                              error=message)
@@ -395,6 +395,15 @@ def _open_the_workshop(job_id: str, paid: bool) -> None:
 # The worker calls back into the resumer once its gate is free. Registered by the module
 # that owns the resumer, so jobs never has to import routes.
 jobs.register_drain(resume_interrupted)
+
+
+def _readable(exc: BaseException) -> bool:
+    """A failed run that still left a partial report to read. Only that counts against
+    the free daily allowance (2026-11-18): a run that produced nothing gives it back."""
+    from packs.market_research_next.customer_pipeline import CustomerPipelineIncomplete
+
+    return (isinstance(exc, CustomerPipelineIncomplete)
+            and exc.result.get("_treadle_status") == "incomplete")
 
 
 def _refund_if_nothing_was_delivered(owner_id: str, job_id: str, result: dict) -> None:
@@ -566,12 +575,12 @@ def post_plan(req: PlanRequest):
             raise HTTPException(status_code=429, detail=str(exc)) from exc
 
     # Checked after the paywall and quota so a caller hears 402 or 429 first; undone the
-    # way a quota refusal is. A free attempt still counts toward the daily cap here,
-    # because quota has no inverse for its ledger.
+    # way a quota refusal is, the free daily run included.
     try:
         validate_customer_pipeline_config()
     except ValueError as exc:
         quota.release_run_slot(owner)
+        quota.refund_daily_run(job_id)
         if paid_credit:
             billing.credit_back(owner, "report", "the server cannot run reports")
         jobs.discard(job_id)
@@ -586,13 +595,15 @@ def post_plan(req: PlanRequest):
                 geo=req.geo if "geo" in req.model_fields_set else None,
                 progress=progress,
             )
-        except BaseException:
+        except BaseException as exc:
             if paid_credit:
                 try:
                     billing.refund_for_job(job_id, "the run failed before producing a report")
-                except Exception as exc:                 # noqa: BLE001
+                except Exception as err:                 # noqa: BLE001
                     log.error("[billing] could not refund %s after a crashed run: %s",
-                              job_id[:8], exc)
+                              job_id[:8], err)
+            elif not _readable(exc):
+                quota.refund_daily_run(job_id)
             raise
         finally:
             quota.release_run_slot(owner)

@@ -67,6 +67,9 @@ def _db() -> sqlite3.Connection:
             owner_id TEXT NOT NULL,
             at INTEGER NOT NULL)""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_run_ledger ON run_ledger(owner_id, at)")
+    # Which run each row counted, so a run that produced nothing can give its row back.
+    if "job_id" not in {r[1] for r in conn.execute("PRAGMA table_info(run_ledger)")}:
+        conn.execute("ALTER TABLE run_ledger ADD COLUMN job_id TEXT")
     conn.execute("""CREATE TABLE IF NOT EXISTS login_failures (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             key TEXT NOT NULL,
@@ -238,9 +241,28 @@ def claim_run_slot(owner_id: str, job_id: str | None = None,
                 f"{MAX_CONCURRENT_RUNS}). Wait for it to finish, or open it from the "
                 f"library")
     if count_daily:
-        c.execute("INSERT INTO run_ledger (owner_id, at) VALUES (?, ?)",
-                  (ledger_key, int(time.time())))
+        c.execute("INSERT INTO run_ledger (owner_id, at, job_id) VALUES (?, ?, ?)",
+                  (ledger_key, int(time.time()), job_id))
     c.close()
+
+
+def refund_daily_run(job_id: str) -> bool:
+    """Give back the daily run this job counted, when it produced nothing to read.
+
+    Added 2026-11-18: until then the ledger had no inverse, so a tester lost a run to
+    every failure that was ours (the model service down, a misconfigured server). True
+    when a row was given back; a second call for the same job finds none.
+    """
+    if not job_id:
+        return False
+    try:
+        c = _db()
+        gone = c.execute("DELETE FROM run_ledger WHERE job_id = ?", (job_id,)).rowcount
+        c.close()
+        return gone > 0
+    except Exception as e:                                  # noqa: BLE001
+        log.warning("could not give back the daily run for %s: %s", job_id[:8], e)
+        return False
 
 
 def release_run_slot(owner_id: str) -> None:

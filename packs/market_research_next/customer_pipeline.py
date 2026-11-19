@@ -47,8 +47,12 @@ class CustomerPipelineIncomplete(RuntimeError):
 
     def __init__(self, result: dict) -> None:
         self.result = result
-        status = result.get("_treadle_status", "incomplete")
-        super().__init__("Treadle report is " + status + "; review its section outcomes and limitations.")
+        # The founder reads this on the progress page, so it is in their words.
+        told = ("Some sections could not be finished. The partial report is ready to read, "
+                "with what is missing marked in it."
+                if result.get("_treadle_status") == "incomplete" else
+                "The run stopped before it could write a report.")
+        super().__init__(told)
 
 
 def validate_customer_pipeline_config() -> None:
