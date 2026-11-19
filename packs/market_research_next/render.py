@@ -227,14 +227,14 @@ def _year_rows(revenue: dict, cur: str) -> list[_Row]:
 def _market_rows(result: dict) -> list[_Row]:
     from .analysis import sizing, source_quality
 
-    rows = []
+    rows, currency = [], sizing.venture_currency(result)
     for raw in ((result.get("market_size") or {}).get("metrics") or {}).get("figures") or []:
-        figure, _ = sizing.read_figure(raw)
+        figure, _ = sizing.read_figure(raw, currency)
         if not figure:
             continue
         url = figure["citation"]["url"]
-        shown = (sizing.money(figure["value"]) if figure["kind"] in ("market_value", "price",
-                                                                     "broader_spend")
+        shown = (sizing.money(figure["value"], currency)
+                 if figure["kind"] in ("market_value", "price", "broader_spend")
                  else f"{figure['value']:,.0f} {figure['unit']}" if figure["value"] >= 1
                  else f"{figure['value']:.1%}")
         kind = _TIER_WORDS[source_quality.classify(url).value]

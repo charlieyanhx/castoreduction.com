@@ -38,8 +38,14 @@ STAGE_WORDS = (
 _PERIOD = ((12, r"month|\bmo\b|/mo"), (1, r"year|annual|\byr\b|/yr"), (52, r"week"))
 _SLOT_PERIOD = {"month": 12, "year": 1, "week": 52}
 _SCALE = {"thousand": 1e3, "million": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9, "trillion": 1e12}
-_FOREIGN = re.compile(r"\b(EUR|GBP|CAD|AUD|JPY|CNY|INR|CHF|NZD|SEK|MXN|BRL)\b|[€£¥]")
-_AMOUNT = re.compile(r"(?:\$|\bUSD\s?)\s?(\d[\d,]*(?:\.\d+)?)", re.I)
+#: Sizing works in the founder's currency when it is one of these, else in US dollars, the
+#: currency every figure was assumed to be in before a UK trade area existed (2026-11-19).
+CURRENCIES = {"USD": "$", "GBP": "£"}
+_SIGNS = {"$": "USD", "£": "GBP", "€": "EUR", "¥": "JPY"}
+#: Any currency named in a text, sign or code.
+_MARKER = re.compile(r"\b(USD|EUR|GBP|CAD|AUD|JPY|CNY|INR|CHF|NZD|SEK|MXN|BRL)\b|[$€£¥]")
+_AMOUNTS = {"USD": re.compile(r"(?:\$|\bUSD\s?)\s?(\d[\d,]*(?:\.\d+)?)", re.I),
+            "GBP": re.compile(r"(?:£|\bGBP\s?)\s?(\d[\d,]*(?:\.\d+)?)", re.I)}
 #: The billing period written right after a founder's amount: "$29/month", "$29 a month",
 #: "$29 per month", "$29 monthly". A period elsewhere in the sentence is not the price's:
 #: "$5 per latte, about 300 a week" is a per-item price and a volume, not $260 a year.
@@ -185,8 +191,9 @@ def _either(names: list[str]) -> str:
 
 
 # --------------------------------------------------------------------------- inputs
-def read_figure(raw: Any) -> tuple[dict | None, str | None]:
-    """A usable figure with its value in USD (prices per year), or the reason it is skipped."""
+def read_figure(raw: Any, currency: str = "USD") -> tuple[dict | None, str | None]:
+    """A usable figure with its value in the venture's currency (prices per year), or the
+    reason it is skipped. Money is never converted: a figure in another currency is left out."""
     # The writer sometimes copies the contract's description along with the kind.
     kind = str(raw.get("kind") or "").split(" ")[0] if isinstance(raw, dict) else ""
     if kind not in FIGURE_KINDS:
@@ -214,8 +221,8 @@ def read_figure(raw: Any) -> tuple[dict | None, str | None]:
         return None, f'figure "{name}" has no source URL and was skipped'
     if kind == "market_value" and _is_forecast(name, raw.get("year")):
         return None, f'figure "{name}" is a forecast, not the market today, and was left out'
-    if kind in ("market_value", "price", "broader_spend") and _FOREIGN.search(unit):
-        return None, f'figure "{name}" is not in USD and was not converted'
+    if kind in ("market_value", "price", "broader_spend") and _currency_of(unit) != currency:
+        return None, f'figure "{name}" is not in {currency} and was not converted'
     scale = next((m for w, m in _SCALE.items() if re.search(rf"\b{w}s?\b", unit, re.I)), 1.0)
     if kind in ("market_value", "customer_count"):
         value *= scale
@@ -266,18 +273,49 @@ def _family(unit: str) -> str | None:
     return next((name for name, pattern in _UNIT_FAMILIES if re.search(pattern, unit, re.I)), None)
 
 
-def founder_price(context: dict) -> tuple[float | None, dict | None, str]:
+def _currency_of(unit: str) -> str:
+    """The currency a figure's unit names; one naming none is in US dollars, as every
+    figure was read before, so an unmarked figure never counts as pounds."""
+    marker = _MARKER.search(unit)
+    if marker is None:
+        return "USD"
+    return (marker.group(1) or _SIGNS[marker.group(0)]).upper()
+
+
+def venture_currency(context: dict) -> str:
+    """GBP when the founder writes pounds; when they write no currency at all, GBP when
+    the code's own trade-area spend is in pounds (a UK venture); else USD.
+
+    Only the founder's words and code-owned figures decide, never a writer's figure, so a
+    page in another currency the research happened to read cannot change it.
+    """
+    said = " ".join([*base.intake_facts(context).values(),
+                     *(str(base.attribute(context, n).get("value") or "")
+                       for n in ("pricing", "business_model"))])
+    marker = _MARKER.search(said)
+    if marker:
+        return "GBP" if (marker.group(1) or _SIGNS[marker.group(0)]).upper() == "GBP" else "USD"
+    raw = ((base.upstream(context, "market_size") or {}).get("metrics") or {}).get("figures")
+    area = [f for f in raw if isinstance(f, dict) and f.get("trade_area") is True
+            and f.get("kind") == "broader_spend"] if isinstance(raw, list) else []
+    return "GBP" if area and all(_currency_of(str(f.get("unit") or "")) == "GBP"
+                                 for f in area) else "USD"
+
+
+def founder_price(context: dict, currency: str = "USD") -> tuple[float | None, dict | None, str]:
     """The founder's own annual price per customer, when one amount and a period are stated.
 
     Only customer-stated answers count (an inferred attribute is not the founder's word),
-    and unit_economics is never read: it mixes the price with what each sale costs.
+    and unit_economics is never read: it mixes the price with what each sale costs. An
+    answer that names another currency anywhere is not read as this one.
     """
     for label, value in _price_sources(context):
-        annual, amount = _price_from(value)
+        annual, amount = _price_from(value, currency)
         if annual is not None:
             cite = {"url": "", "title": f"Founder's answer ({label})", "retrieved_at": None,
                     "source_type": "founder"}
-            return annual, cite, f"Founder price {money(amount)} annualized to {money(annual)}."
+            return annual, cite, (f"Founder price {money(amount, currency)} annualized to "
+                                  f"{money(annual, currency)}.")
     return None, None, "The founder stated no single recurring price that can be annualized."
 
 
@@ -292,25 +330,26 @@ def _price_sources(context: dict) -> list[tuple[str, Any]]:
     return sources
 
 
-def priced_per(context: dict) -> str | None:
+def priced_per(context: dict, currency: str = "USD") -> str | None:
     """What the founder's price buys one of ("practitioner"), when the wording says."""
     for _, value in _price_sources(context):
-        if _price_from(value)[0] is not None:
+        if _price_from(value, currency)[0] is not None:
             text = value.get("unit") if isinstance(value, dict) else value
             words = [w.lower() for w in _PER_WORD.findall(str(text or ""))]
             return next((w for w in words if w not in _PERIOD_WORD), None)
     return None
 
 
-def _price_from(value: Any) -> tuple[float | None, float | None]:
+def _price_from(value: Any, currency: str = "USD") -> tuple[float | None, float | None]:
     if isinstance(value, dict) and value.get("kind") == "price":
         amount, mult = base.finite_number(value.get("value")), _SLOT_PERIOD.get(value.get("period"))
-        if amount and mult and value.get("currency") in (None, "USD"):
+        if amount and mult and value.get("currency") in (None, currency):
             return amount * mult, amount
         return None, None
-    if not isinstance(value, str) or _FOREIGN.search(value):
+    if not isinstance(value, str) or any(
+            _currency_of(m.group(0)) != currency for m in _MARKER.finditer(value)):
         return None, None
-    matches = list(_AMOUNT.finditer(value))
+    matches = list(_AMOUNTS[currency].finditer(value))
     if len({m.group(1) for m in matches}) != 1:
         return None, None
     unit = _UNIT_THEN_PERIOD.match(value, matches[0].end())
@@ -447,9 +486,10 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     raw = ((market or {}).get("metrics") or {}).get("figures")
     if market is None:
         warnings.append("The market_size section did not run, so no sourced figure was available.")
+    currency = venture_currency(context)
     figures = []
     for item in raw if isinstance(raw, list) else []:
-        figure, why = read_figure(item)
+        figure, why = read_figure(item, currency)
         if figure:
             figures.append(figure)
         else:
@@ -457,7 +497,7 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     figures = _latest_per_source(figures)
     pricing = ((base.upstream(context, "pricing") or {}).get("data") or {})
     monthly = base.finite_number(pricing.get("category_median_monthly"))
-    if monthly and monthly > 0 and pricing.get("currency") in (None, "USD"):
+    if monthly and monthly > 0 and (pricing.get("currency") or "USD") == currency:
         figures.append({"kind": "price", "name": "pricing section category median",
                         "value": monthly * 12, "geography": "", "citation": {
                             "url": "", "title": "Pricing section category median (monthly x 12)",
@@ -468,7 +508,7 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
                         "their median mixes them.")
     inputs = {kind: _pooled(figures, kind) for kind in
               ("market_value", "price", "serviceable_share")}
-    per = priced_per(context)
+    per = priced_per(context, currency)
     where = base.stated(context, "geography") or base.intake_facts(context).get("geography")
     buyers = (_family(base.stated(context, "target_customer") or "")
               or _family(base.stated(context, "buyer") or ""))
@@ -476,7 +516,7 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     inputs["customer_count"] = (base.median(f["value"] for f in customers),
                                 [f["citation"] for f in customers])
     warnings += [place_warning] if place_warning else []
-    price, price_cite, price_note = founder_price(context)
+    price, price_cite, price_note = founder_price(context, currency)
     count, count_source, count_warning = competitor_input(context)
     warnings += [count_warning] if count_warning else []
     stage = stage_of(base.stated(context, "stage"))
@@ -509,6 +549,7 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
                                  for n in methods[m].get("needs", [])))
     found = [f'{f["name"]}: {_shown(f)} ({f["citation"]["title"]})' for f in figures][:3]
     data = {"methods": methods, "anchor_method": anchor, "som_share": som_share,
+            "currency": currency,
             "gaps": gaps, "warnings": list(dict.fromkeys(warnings)),
             "found": found, "missing": missing,
             "ceiling": None if anchor else ceiling(figures, customers)}
@@ -517,13 +558,13 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     chosen = methods[anchor] if anchor else None
     return base.envelope(
         LABEL, narrative(data), data=data, status="derived" if cited else "partial",
-        findings=[f"{m}: TAM {money(methods[m]['tam']['value'])} "
+        findings=[f"{m}: TAM {money(methods[m]['tam']['value'], currency)} "
                   f"({methods[m]['tam']['confidence']} confidence)" for m in METHODS
                   if methods[m]["tam"]["value"] is not None],
         assumptions=list(dict.fromkeys(
             [a for m in METHODS for a in methods[m]["assumptions"]] + everyone)),
         uncertainties=gaps + data["warnings"],
-        metrics={"anchor_method": anchor, "currency": "USD",
+        metrics={"anchor_method": anchor, "currency": currency,
                  "ceiling": data["ceiling"]["value"] if data["ceiling"] else None,
                  **{k: chosen[k]["value"] if chosen else None for k in ("tam", "sam", "som")}})
 
@@ -578,24 +619,25 @@ def _method(name: str, inputs: dict, founder: tuple, som_share: dict, now: datet
 
 
 # --------------------------------------------------------------------------- text
-def money(value: float | None) -> str:
+def money(value: float | None, currency: str = "USD") -> str:
     if value is None:
         return "n/a"
+    sign = CURRENCIES.get(currency, "$")
     for floor, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
         if abs(value) >= floor:
-            return f"${value / floor:.1f}".rstrip("0").rstrip(".") + suffix
-    return f"${value:,.0f}"
+            return f"{sign}{value / floor:.1f}".rstrip("0").rstrip(".") + suffix
+    return f"{sign}{value:,.0f}"
 
 
-def ceiling_text(limit: dict) -> str:
+def ceiling_text(limit: dict, currency: str = "USD") -> str:
     place = f", {limit['geography']}" if limit["geography"] else ""
-    return (f"The upper limit is {money(limit['value'])}: {limit['customers']:,.0f} "
-            f"{limit['unit']} x {money(limit['spend'])} a year ({limit['category']}{place}). "
-            "This market is only part of that.")
+    return (f"The upper limit is {money(limit['value'], currency)}: {limit['customers']:,.0f} "
+            f"{limit['unit']} x {money(limit['spend'], currency)} a year "
+            f"({limit['category']}{place}). This market is only part of that.")
 
 
 def narrative(data: dict) -> str:
-    anchor = data["anchor_method"]
+    anchor, currency = data["anchor_method"], data.get("currency", "USD")
     if anchor is None:
         found = data.get("found") or []
         lead = (f"The research found {'; '.join(found)}, but no" if found else "No")
@@ -603,12 +645,13 @@ def narrative(data: dict) -> str:
         text = (f"No market size is computed. {lead} source gave "
                 f"{' or '.join(missing)}, so TAM, SAM and SOM are left out rather than "
                 "estimated.")
-        return f"{text} {ceiling_text(data['ceiling'])}" if data.get("ceiling") else text
+        return f"{text} {ceiling_text(data['ceiling'], currency)}" if data.get("ceiling") else text
     m = data["methods"][anchor]
     share = m["sam"]["inputs"]["serviceable_share"]
-    text = (f"Anchored on the {anchor.replace('_', '-')} method, in USD: TAM {money(m['tam']['value'])} "
-            f"({m['tam']['formula']}), SAM {money(m['sam']['value'])} (TAM x {share:.0%}), "
-            + (f"SOM {money(m['som']['value'])} (SAM x {data['som_share']['value']:.1%})."
+    text = (f"Anchored on the {anchor.replace('_', '-')} method, in {currency}: "
+            f"TAM {money(m['tam']['value'], currency)} ({m['tam']['formula']}), "
+            f"SAM {money(m['sam']['value'], currency)} (TAM x {share:.0%}), "
+            + (f"SOM {money(m['som']['value'], currency)} (SAM x {data['som_share']['value']:.1%})."
                if data["som_share"]["value"] is not None
                else "SOM not computed: no competitor count was available."))
     return f"{text} {TOP_DOWN_WARNING}" if anchor == "top_down" else text
@@ -657,16 +700,17 @@ def validate_data(data: dict) -> None:
 
 
 def render_data(data: dict) -> str:
-    rows = []
+    rows, currency = [], data.get("currency", "USD")
     for name in METHODS:
         m = data["methods"][name]
         conf = m["tam"]["confidence"] or ""
-        rows.append((name.replace("_", "-"), money(m["tam"]["value"]), money(m["sam"]["value"]),
-                     money(m["som"]["value"]), conf, m["tam"]["note"] or m["tam"]["formula"]))
+        rows.append((name.replace("_", "-"), *(money(m[part]["value"], currency)
+                                               for part in ("tam", "sam", "som")),
+                     conf, m["tam"]["note"] or m["tam"]["formula"]))
     html = base.render_table(("Method", "TAM", "SAM", "SOM", "Confidence", "Formula"), rows)
     html += f"<p>Obtainable share: {base.esc(data['som_share']['rationale'])}</p>"
     if data.get("ceiling"):
-        html += f"<p>{base.esc(ceiling_text(data['ceiling']))}</p>"
+        html += f"<p>{base.esc(ceiling_text(data['ceiling'], currency))}</p>"
     sources = {c["title"]: c for name in METHODS for c in data["methods"][name]["tam"]["citations"]}
     if sources:
         html += "<h4>Sources</h4>" + base.render_list(
