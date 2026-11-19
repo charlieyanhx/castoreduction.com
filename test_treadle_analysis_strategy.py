@@ -337,9 +337,14 @@ def test_analog_profile_values_are_checked():
 
 
 # --------------------------------------------------------------------------- positioning
-def test_positioning_strategy_must_match_generic_strategy():
-    with pytest.raises(base.AnalysisError, match="generic strategy recommendation"):
-        positioning.produce(_full_context(), model=Fake(_positioning_answer("cost_leadership")))
+def test_positioning_strategy_is_the_generic_strategy_recommendation():
+    """Code's to set: on 2026-11-19 two reports lost positioning, and go-to-market after it,
+    because a writer named a different strategy than the generic strategy section had."""
+    context = _full_context()
+    wanted = context["generic_strategy"]["data"]["recommendation"]
+    other = next(s for s in positioning.STRATEGIES if s != wanted)
+    data = positioning.produce(context, model=Fake(_positioning_answer(other)))["data"]
+    assert data["strategy"] == wanted and data["fields"]["strategy"]["text"] == wanted
 
 
 def test_positioning_rejects_sources_not_in_the_context():

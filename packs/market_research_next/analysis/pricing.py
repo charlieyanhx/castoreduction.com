@@ -577,8 +577,9 @@ def _against_founder(context: dict, competitors: list[dict], median: float | Non
     told = []
     business = _sells_to_businesses(context)
     for rival in competitors:
+        # An add-on is not a plan: "$19 dearer than its insurance-billing add-on" (2026-11-19).
         tiers = [t for t in rival["tiers"] if rival["verified"] and t["currency"] == code
-                 and t["monthly_price"] is not None]
+                 and t["monthly_price"] is not None and not _ADD_ON.search(t["name"] or "")]
         if business:
             tiers = [t for t in tiers if not pricing_pages.consumer_page("", t["name"])] or tiers
         monthly = [t for t in tiers if t["billing_model"] == "monthly"] or tiers

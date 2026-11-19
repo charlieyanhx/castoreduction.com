@@ -85,6 +85,11 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
 
     def parse(raw: dict) -> tuple[dict, dict]:
         fields = _fields(raw.get("fields"))
+        # The strategy is the generic strategy section's, set here rather than checked: a
+        # writer naming another one failed the section, and go-to-market with it
+        # (2026-11-19).
+        if recommendation in STRATEGIES and isinstance(fields.get("strategy"), dict):
+            fields = {**fields, "strategy": {**fields["strategy"], "text": recommendation}}
         _check(fields, set(payload["allowed_sources"]), recommendation)
         data = {"fields": fields, "statement": assemble(fields),
                 "strategy": fields["strategy"]["text"]}

@@ -1,0 +1,256 @@
+{
+  "scorecard": "treadle.scorecard/1",
+  "label": "opus-sonnet-control-2026-11-19",
+  "report_type": "market_research_next",
+  "corpus": "packs/market_research_next/eval/briefs.json",
+  "cases": {
+    "local_cafe": {
+      "run_id": "20d27911f56fb940fb0fb0e8a79f943f",
+      "probe": "physical local business with concrete prices, capacity and costs",
+      "status": "incomplete",
+      "ok": false,
+      "seconds": 823,
+      "correction_rounds": 2,
+      "stop_reason": "correction_limit",
+      "cost_usd": 5.0757,
+      "tokens": {
+        "claude-opus-5-5": {
+          "calls": 7,
+          "in": 82783,
+          "out": 27729
+        },
+        "claude-sonnet-5-5": {
+          "calls": 67,
+          "in": 1716015,
+          "out": 75792
+        }
+      },
+      "model_calls": 74,
+      "tool_calls": 52,
+      "verdicts": {
+        "ok": 16,
+        "failed": 1,
+        "skipped": 1
+      },
+      "object": {
+        "nodes": 23,
+        "facts": 39,
+        "relationships": 15,
+        "gaps": 9,
+        "quarantined": 5
+      },
+      "totals": {
+        "usable_evidence": 13,
+        "numbers": 417,
+        "metrics": 6,
+        "partial_sections": 1
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": null,
+          "findings": 9,
+          "uncertainties": 10,
+          "metrics": 0,
+          "numbers": 105
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": null,
+          "findings": 6,
+          "uncertainties": 6,
+          "metrics": 0,
+          "numbers": 12
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 6,
+          "metrics": 0,
+          "numbers": 33
+        },
+        "market_size": {
+          "research_status": "completed",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": 6,
+          "findings": 6,
+          "uncertainties": 6,
+          "metrics": 2,
+          "numbers": 47
+        },
+        "revenue": {
+          "research_status": "derived",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": null,
+          "findings": 6,
+          "uncertainties": 6,
+          "metrics": 3,
+          "numbers": 97
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": null,
+          "findings": 7,
+          "uncertainties": 8,
+          "metrics": 0,
+          "numbers": 38
+        },
+        "competitive_landscape": {
+          "research_status": "partial",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": 3,
+          "findings": 5,
+          "uncertainties": 8,
+          "metrics": 1,
+          "numbers": 75
+        },
+        "customer_voice": {
+          "research_status": "completed",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": 4,
+          "findings": 6,
+          "uncertainties": 5,
+          "metrics": 0,
+          "numbers": 10
+        }
+      }
+    },
+    "b2b_saas": {
+      "run_id": "a3f01f856675bd4e42beaf13796a1e0d",
+      "probe": "online B2B subscription with a named buyer and price",
+      "status": "incomplete",
+      "ok": false,
+      "seconds": 870,
+      "correction_rounds": 2,
+      "stop_reason": "correction_limit",
+      "cost_usd": 4.6728,
+      "tokens": {
+        "claude-opus-5-5": {
+          "calls": 7,
+          "in": 72251,
+          "out": 25078
+        },
+        "claude-sonnet-5-5": {
+          "calls": 59,
+          "in": 1495320,
+          "out": 89160
+        },
+        "gemini-3.6-flash": {
+          "calls": 1,
+          "in": 3049,
+          "out": 47
+        }
+      },
+      "model_calls": 69,
+      "tool_calls": 36,
+      "verdicts": {
+        "ok": 17,
+        "not_applicable": 1
+      },
+      "object": {
+        "nodes": 12,
+        "facts": 29,
+        "relationships": 9,
+        "gaps": 8,
+        "quarantined": 7
+      },
+      "totals": {
+        "usable_evidence": 13,
+        "numbers": 376,
+        "metrics": 6,
+        "partial_sections": 0
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": null,
+          "findings": 9,
+          "uncertainties": 9,
+          "metrics": 0,
+          "numbers": 92
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": null,
+          "findings": 6,
+          "uncertainties": 6,
+          "metrics": 0,
+          "numbers": 20
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": null,
+          "findings": 6,
+          "uncertainties": 8,
+          "metrics": 0,
+          "numbers": 17
+        },
+        "market_size": {
+          "research_status": "completed",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": 5,
+          "findings": 5,
+          "uncertainties": 6,
+          "metrics": 2,
+          "numbers": 26
+        },
+        "revenue": {
+          "research_status": "derived",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": null,
+          "findings": 7,
+          "uncertainties": 7,
+          "metrics": 3,
+          "numbers": 104
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": null,
+          "findings": 8,
+          "uncertainties": 7,
+          "metrics": 0,
+          "numbers": 34
+        },
+        "competitive_landscape": {
+          "research_status": "completed",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": 4,
+          "findings": 7,
+          "uncertainties": 6,
+          "metrics": 1,
+          "numbers": 56
+        },
+        "customer_voice": {
+          "research_status": "completed",
+          "written_by": "claude-sonnet-5-5",
+          "usable_evidence": 4,
+          "findings": 6,
+          "uncertainties": 5,
+          "metrics": 0,
+          "numbers": 27
+        }
+      }
+    },
+    "marketplace": {
+      "run_id": "b52917ddafe715e08dc19723cb4d0ae2",
+      "status": "missing"
+    },
+    "vague": {
+      "run_id": "f9e9aad16b249ac257fb3fd3350b4f7a",
+      "status": "missing"
+    },
+    "conflicting": {
+      "run_id": "1ddd569bf8f50b79f61f00d580ae3468",
+      "status": "missing"
+    }
+  }
+}

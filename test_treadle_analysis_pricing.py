@@ -729,3 +729,11 @@ def test_a_business_buyers_table_drops_a_rivals_consumer_plans_when_others_remai
     only = _rival("Solo", ("Personal", 19, "monthly"))
     assert pricing._business_plans([only], business=True)[0]["tiers"]   # nothing else to keep
     assert pricing._business_plans([rival], business=False)[0]["tiers"] == rival["tiers"]
+
+
+def test_an_add_on_is_not_a_rivals_lowest_plan():
+    """2026-11-19: a $20 insurance-billing add-on was called a rival's lowest plan."""
+    rival = _rival("Acme", ("Insurance Billing add-on", 20, "monthly"), ("Standard", 59, "monthly"))
+    told = " ".join(pricing._against_founder(_founder(business_model="$39 per practitioner per month."),
+                                             [rival], median=None, currency="USD"))
+    assert "$20 a month cheaper than Acme" in told and "add-on" not in told
