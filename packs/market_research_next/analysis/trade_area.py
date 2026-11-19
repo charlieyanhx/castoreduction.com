@@ -12,7 +12,7 @@ from typing import Any
 
 from treadle.execution_limits import charge_tool_call
 
-from . import competitor_count
+from . import competitor_count, uk_area
 
 #: About a 20-minute walk, the distance competitor_count already uses for local rivals.
 RADIUS_M = 1500
@@ -41,7 +41,8 @@ def _plain_place(text: str) -> str:
 
 
 def figures(context: dict, registry: Any = None) -> list[dict]:
-    """Households in the area and their spend; empty when the venture has no US trade area."""
+    """Households in the area and their spend; empty when the venture is neither in the
+    US nor in England or Wales."""
     if competitor_count.inapplicable(context):
         return []
     if registry is None:
@@ -55,8 +56,11 @@ def figures(context: dict, registry: Any = None) -> list[dict]:
 
     location = competitor_count.location_phrase(context)
     spot = call("geocode_address", address=address(location))
+    place = f"{RADIUS_M / 1000:g} km around {location}"
     if not spot.get("state_fips") or not spot.get("county_fips"):
-        return []  # Census data is US-only; the planner looks elsewhere.
+        # No US county: the UK's own census and spending survey, else the planner looks
+        # elsewhere (2026-11-19, a refill shop in Cardiff priced in pounds).
+        return uk_area.figures(spot, place, competitor_count.category_phrase(context), RADIUS_M)
     tracts = call("tracts_in_catchment", lat=spot["lat"], lng=spot["lng"], radius_m=RADIUS_M)
     geoids = sorted(tracts.get("geoids") or [])
     if not geoids:
@@ -65,7 +69,6 @@ def figures(context: dict, registry: Any = None) -> list[dict]:
                 county_fips=spot["county_fips"], geoids=geoids)
     if not area.get("households"):
         return []
-    place = f"{RADIUS_M / 1000:g} km around {location}"
     found = [{"name": f"Households within {RADIUS_M / 1000:g} km", "kind": "customer_count",
               "value": area["households"], "unit": "households", "geography": place,
               "year": None, "source_url": CENSUS_URL, "source_tool": "acs_income_distribution",
