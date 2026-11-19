@@ -179,23 +179,28 @@ def update(job_id: str, *, state: str | None = None, result: dict | None = None,
 
 
 def ahead_of(job_id: str) -> int:
-    """How many jobs submitted before this one are still waiting or running.
+    """How many runs must finish before this one starts.
 
-    Generation runs one at a time (_RUN_GATE), so this is the queue in front of a pending
-    job. Ties on created_at (one second) fall back to insertion order. A count only: it
-    names no other job or owner. Added 2026-11-19 for the beta's queued page.
+    The count is of jobs submitted before this one that are still waiting or running, less
+    the generation slots beyond the one this job will take (max_runs() - 1), never below
+    zero. With one slot, the default, that is every earlier job, which is what the queued
+    page has always shown. With N slots the first N - 1 earlier jobs can run alongside
+    this one, so they are not in front of it (2026-11-19, CASTOR_MAX_RUNS). Ties on
+    created_at (one second) fall back to insertion order. A count only: it names no other
+    job or owner. Added 2026-11-19 for the beta's queued page.
     """
     c = _conn()
     try:
         row = c.execute("SELECT created_at, rowid FROM jobs WHERE id = ?", (job_id,)).fetchone()
         if not row:
             return 0
-        return c.execute(
+        earlier = c.execute(
             "SELECT COUNT(*) FROM jobs WHERE state IN ('pending', 'running') AND id != ? "
             "AND (created_at < ? OR (created_at = ? AND rowid < ?))",
             (job_id, row[0], row[0], row[1])).fetchone()[0]
     finally:
         c.close()
+    return max(0, earlier - (max_runs() - 1))
 
 
 def get(job_id: str, owner_id: str | None = None) -> dict | None:
@@ -494,7 +499,54 @@ def _detach_transcript(handle) -> None:
 # ever releases more than it acquired, which would let two generations run against one
 # shared ledger again — the exact bug this gate exists to prevent, reintroduced invisibly.
 # BoundedSemaphore raises ValueError on the imbalance instead.
+#
+# 2026-11-19: THIS GATE NOW MEANS "ONE GENERATION PER PROCESS", which is the invariant it
+# protects. Real concurrency arrived by the other road: a job started with isolated=True
+# runs its report in a child process of its own (treadle/run_process.py), whose ledger,
+# BUS and provenance are that interpreter's, so it never takes this gate. Every job, in
+# process or not, also takes a slot from _slots(), sized by CASTOR_MAX_RUNS; unset, that
+# is one slot and every job queues behind every other exactly as before.
 _RUN_GATE = threading.BoundedSemaphore(1)
+
+# HOW MANY GENERATIONS AT ONCE, SERVER-WIDE (2026-11-19). At five to seven minutes a
+# report, thirty beta testers starting together left the last waiting about three hours.
+# CASTOR_MAX_RUNS raises the number of reports that run at once; only isolated jobs (the
+# Treadle customer run) use the extra slots, because only they carry their own state.
+#
+# THE RISK IS THE MODEL PROVIDER, NOT THIS PROCESS. Rate pacing is per process
+# (llm._gemini_rate_gate spaces call starts 4s apart per model, for a 15 RPM free tier)
+# and a Treadle run already spreads its sections over up to four subprocesses. N runs
+# multiply that: nothing coordinates their calls, so on the free Gemini key two runs are
+# enough to draw 429s and degrade sections. Leave it unset (1) on a free key; raise it
+# only on a paid key with headroom, and watch for throttling when you do.
+_MAX_RUNS_CEILING = 16
+
+
+def max_runs() -> int:
+    """Generation slots, from CASTOR_MAX_RUNS. Unset, empty or invalid means 1."""
+    try:
+        value = int(os.environ.get("CASTOR_MAX_RUNS", "") or 1)
+    except ValueError:
+        log.warning("[jobs] CASTOR_MAX_RUNS=%r is not a number; running one at a time",
+                    os.environ.get("CASTOR_MAX_RUNS"))
+        return 1
+    return max(1, min(value, _MAX_RUNS_CEILING))
+
+
+# One bounded semaphore per slot count. In production the count never changes after
+# boot; a test that changes CASTOR_MAX_RUNS gets a fresh gate, and a worker always
+# releases the gate it acquired, so the two never mix.
+_SLOT_GATES: dict[int, threading.BoundedSemaphore] = {}
+_SLOT_GATES_LOCK = threading.Lock()
+
+
+def _slots() -> threading.BoundedSemaphore:
+    n = max_runs()
+    with _SLOT_GATES_LOCK:
+        gate = _SLOT_GATES.get(n)
+        if gate is None:
+            gate = _SLOT_GATES[n] = threading.BoundedSemaphore(n)
+        return gate
 
 # WHICH JOBS THIS PROCESS HAS A THREAD ON. A job is `pending` from creation until its
 # worker acquires the gate, so the row alone cannot say whether anyone is attending it: a
@@ -549,13 +601,20 @@ def _drain_pending(db: str) -> None:
         log.error("[jobs] draining the queue after a run failed: %s", e)
 
 
-def run_async(job_id: str, fn: Callable[[], dict]) -> None:
+def run_async(job_id: str, fn: Callable[[], dict], *, isolated: bool = False) -> None:
     """
     Spawn a thread to run fn(), catch any error, update job state.
 
     Generation is serialized process-wide (see _RUN_GATE): the thread starts immediately
     but waits its turn, and the job stays `pending` until it actually begins. A queued job
     that claimed `running` would mislead the UI and be resumed twice by the boot sweep.
+
+    ISOLATED (2026-11-19). `isolated=True` is the caller's promise that fn() does its
+    generation in a child process (treadle.run_process.run_in_child) and touches no
+    per-run module state here. Such a job skips _RUN_GATE and this process's transcript
+    attachment (the child attaches its own) and takes only a slot from _slots(), so up to
+    CASTOR_MAX_RUNS of them run at once. Every other job takes _RUN_GATE and a slot, so
+    in-process generations stay one at a time and count against the same ceiling.
 
     ONE THREAD PER JOB. A job this process already has a worker on, running or waiting its
     turn, is not started again: the resumer reads pending rows after every run, and the
@@ -585,11 +644,21 @@ def run_async(job_id: str, fn: Callable[[], dict]) -> None:
         sees `complete`/`error` knows the next job can start immediately. _run_one catches
         everything and returns an outcome, so no path can leave the job stuck `running`.
         """
-        _RUN_GATE.acquire()
+        # The process gate first, then a slot, always in that order, so an in-process job
+        # waiting for its turn here holds no slot an isolated job could use.
+        if not isolated:
+            _RUN_GATE.acquire()
+        slots = _slots()
         try:
-            outcome = _run_one(job_id, fn, progress_callback)
+            slots.acquire()
+            try:
+                outcome = _run_one(job_id, fn, progress_callback,
+                                   attach_transcript=not isolated)
+            finally:
+                slots.release()
         finally:
-            _RUN_GATE.release()
+            if not isolated:
+                _RUN_GATE.release()
         try:
             if _publish(job_id, outcome) and outcome.get("state") == "complete":
                 log.info("job %s complete", job_id)
@@ -630,7 +699,7 @@ def _publish(job_id: str, outcome: dict) -> bool:
 
 
 def _run_one(job_id: str, fn: Callable[[], dict],
-             progress_callback: Callable) -> dict:
+             progress_callback: Callable, *, attach_transcript: bool = True) -> dict:
     """Run one job with the generation slot held, and RETURN its outcome for the caller to
     publish once the slot is free.
 
@@ -646,8 +715,10 @@ def _run_one(job_id: str, fn: Callable[[], dict],
     # Wave 3 item 2: stream this run's ledger events to a durable per-run JSONL
     # transcript keyed by job id. Attached BEFORE fn() so it captures everything —
     # run_plan's provenance.reset() clears events but keeps the sink. Best-effort:
-    # a transcript problem must never stop the job from running.
-    writer = _attach_transcript(job_id)
+    # a transcript problem must never stop the job from running. An isolated job's child
+    # attaches its own (2026-11-19): attaching here too would point this process's
+    # LEDGER at the job while an in-process run may be using it.
+    writer = _attach_transcript(job_id) if attach_transcript else None
     outcome: dict = {}
     try:
         # If fn accepts a `progress` kwarg, pass it — otherwise call plain
