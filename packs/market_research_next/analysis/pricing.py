@@ -114,10 +114,18 @@ def _select(landscape: dict | None, sites: dict[str, str] | None = None) -> list
         url = url if isinstance(url, str) and _URL.fullmatch(url) else None
         picked.append({"name": name.strip(),
                        "url": url or _site_for(name.strip(), sites or {}),
-                       "kind": item.get("kind") if item.get("kind") in rank else None})
+                       "kind": item.get("kind") if item.get("kind") in rank else None,
+                       "online": item.get("channel") in ("online", "both")})
     # Stable: landscape order within a kind, a competitor with a known site first.
     picked.sort(key=lambda c: (rank.get(c["kind"], 2), c["url"] is None))
-    return picked[:MAX_COMPETITORS]
+    chosen = picked[:MAX_COMPETITORS]
+    # A rival selling online keeps the last place: for an in-person venture the local shops
+    # filled every place and the seller customers could buy from by post was never priced
+    # (2026-11-19).
+    online = next((c for c in picked if c["online"]), None)
+    if online and online not in chosen:
+        chosen = chosen[:MAX_COMPETITORS - 1] + [online]
+    return [{k: v for k, v in c.items() if k != "online"} for c in chosen]
 
 
 def _selected(context: Mapping[str, Any]) -> list[dict]:
@@ -487,7 +495,9 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None,
                                                   getattr(result, "answer", ""), urls),
                           model=model)
     warnings: list[str] = []
-    competitors = _structure(raw, selected, urls, warnings, _pages_by_competitor(items))
+    competitors = _business_plans(_structure(raw, selected, urls, warnings,
+                                             _pages_by_competitor(items)),
+                                  business=_sells_to_businesses(context))
     median, span, currency, excluded = _category(competitors, warnings)
     section = _assemble(founder, levels, competitors, median, span, currency, excluded,
                         warnings, result)
@@ -516,6 +526,21 @@ def _sells_to_businesses(context: dict) -> bool:
     return bool(_BUSINESS_BUYERS.search(said))
 
 
+def _business_plans(competitors: list[dict], *, business: bool) -> list[dict]:
+    """For a business buyer, a rival's consumer plans are not its price: they are dropped
+    when the rival has other plans (2026-11-19: a business buyer was compared with a
+    rival's personal plan, though its business plan was on the page read)."""
+    if not business:
+        return competitors
+    out = []
+    for rival in competitors:
+        kept = [t for t in rival["tiers"] if not pricing_pages.consumer_page("", t["name"])]
+        out.append({**rival, "tiers": kept} if kept and len(kept) < len(rival["tiers"]) else rival)
+    return out
+
+
+#: A plan priced by the year, shown per month: not the monthly price when one is listed.
+_YEARLY = re.compile(r"\b(?:annual(?:ly)?|yearly|per\s+year|billed\s+year)", re.I)
 _CODES = {"$": "USD", "£": "GBP", "€": "EUR"}
 _PER_MONTH = re.compile(r"[$£€]\s?\d[\d,.]*\s+(?:per|a|an|each)\s+[a-z]+\s+(?:per|a)\s+month\b", re.I)
 
@@ -550,10 +575,14 @@ def _against_founder(context: dict, competitors: list[dict], median: float | Non
     yours = f"Your {name} plan at {_money(sign, price)} a month" if name != "price" else \
         f"Your price of {_money(sign, price)} a month"
     told = []
+    business = _sells_to_businesses(context)
     for rival in competitors:
         tiers = [t for t in rival["tiers"] if rival["verified"] and t["currency"] == code
                  and t["monthly_price"] is not None]
+        if business:
+            tiers = [t for t in tiers if not pricing_pages.consumer_page("", t["name"])] or tiers
         monthly = [t for t in tiers if t["billing_model"] == "monthly"] or tiers
+        monthly = [t for t in monthly if not _YEARLY.search(t["name"])] or monthly
         if not monthly:
             continue
         low = min(monthly, key=lambda t: t["monthly_price"])

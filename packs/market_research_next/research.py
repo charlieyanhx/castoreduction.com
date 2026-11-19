@@ -98,7 +98,9 @@ METRICS_CONTRACTS = {
         "retrieved_at": "ISO date the page was fetched, or null"}]},
     "competitive_landscape": {"competitors": [{
         "name": "company or product name", "url": "its website, or null",
-        "kind": "direct | indirect"}]},
+        "kind": "direct | indirect",
+        "channel": "in_person | online | both (how customers buy from it: a shop or visit, "
+                   "online or by delivery, or both)"}]},
     "revenue": {
         "years": [{"year": "1, 2 or 3", "units": "units sold that year, a JSON number",
                    "unit": "what one unit is, e.g. session or licence-month",
@@ -223,8 +225,14 @@ def _section_problem(section_key: str, section: dict, context: dict | None = Non
     """Everything worth one more ask, none of it worth losing the section for."""
     from .analysis.base import reader_problem
 
+    from .analysis import channels
+
     revenue = section_key == "revenue"
+    rivals = (section.get("metrics") or {}).get("competitors") \
+        if isinstance(section.get("metrics"), dict) else None
     problems = [_missing_metrics(section_key, section),
+                channels.missing(context or {}, rivals)
+                if section_key == "competitive_landscape" else None,
                 revenue_rows.arithmetic_problem(section.get("metrics")) if revenue else None,
                 revenue_rows.vat_problem(section.get("metrics"), context or {}) if revenue else None,
                 _handmade_market_size(section) if section_key == "market_size" else None,
@@ -511,6 +519,25 @@ def _community_hint(section_key: str, context: dict) -> str:
                      "'subreddit:<name> <problem words>' before searching broadly.")
 
 
+def _channel_hint(section_key: str, context: dict) -> str:
+    """For an in-person venture's landscape, rivals that sell online, to research too.
+
+    2026-11-19: every in-person venture in the audit met only same-street rivals. A code
+    search hands the researcher leads in the channel the venture does not use; the
+    researcher reads what it cites."""
+    from .analysis import channels
+
+    if section_key != "competitive_landscape" or \
+            channels.venture_channel(context) != channels.IN_PERSON:
+        return ""
+    found = channels.leads(context)
+    named = "; ".join(f"{lead['title'] or lead['url']} ({lead['url']})" for lead in found)
+    return (" The venture serves customers in person. Also research rivals customers could "
+            "buy the same thing from online, by post or by subscription, read their pages, "
+            "and list them with channel online."
+            + (f" Search results to start from: {named}." if named else ""))
+
+
 class _Given(NamedTuple):
     """What code worked out for a section before its writer runs."""
     economics: list
@@ -597,6 +624,12 @@ def _finish(section_key: str, section: dict, material: Any, given: _Given,
     if given.area:
         metrics = section.get("metrics") if isinstance(section.get("metrics"), dict) else {}
         section["metrics"] = {**metrics, "figures": _with_area(given.area, metrics.get("figures"))}
+    if section_key == "competitive_landscape" and given.context is not None:
+        from .analysis import channels
+
+        rivals = (section.get("metrics") or {}).get("competitors")
+        if channels.missing(given.context, rivals) and channels.NONE_FOUND not in section["uncertainties"]:
+            section["uncertainties"] = [*section["uncertainties"], channels.NONE_FOUND]
     if section_key == "revenue":
         section, no_years = revenue_rows.finish(section, founder_checks=given.told,
                                                 economics=given.economics, planned=given.planned,
@@ -669,13 +702,14 @@ class LocalResearchBackend:
             told=founder_checks(context) + vat.checks(context) if is_revenue else [],
             fixed=fixed_lines(context) if is_revenue else [],
             costs_unknown=is_revenue and unknown_costs(context) is not None,
-            context=context if is_revenue else None)
+            context=context if is_revenue or section_key == "competitive_landscape" else None)
 
     def _external(self, section_key: str, context: dict, agent_context: str,
                   has_area: bool) -> tuple[Any, str, str]:
         """The section's research run: its material, status and note."""
         goal = (_RESEARCH_GOAL.format(section_key=section_key)
                 + _community_hint(section_key, context)
+                + _channel_hint(section_key, context)
                 + (" The trade area's households and spend are already in "
                    "trade_area_figures: do not look up counts for other areas." if has_area else ""))
         try:

@@ -243,3 +243,8 @@ def test_every_line_is_a_real_weekly_figure_with_its_yearly_value():
 def test_the_word_list_names_no_eval_venture():
     text = " ".join(list(uk_area.WORDS) + [line["covers"] for line in uk_area.LINES.values()])
     assert [w for w in EVAL_WORDS if w in text.lower()] == []
+
+
+@pytest.mark.parametrize("category", ["tool and equipment rental shop", "tool hire", "equipment hire"])
+def test_tool_and_equipment_hire_is_the_tools_line(category):
+    assert uk_area.spend_line(category)["code"] == "5.5"
