@@ -66,3 +66,17 @@ class TheMatchJob(_App):
                 import quota
                 quota.release_run_slot(c.get("/auth/me").json()["owner"])
         self.assertEqual(codes, [200, 200, 429])
+
+
+class SignedInTestersOnOneNetwork(_App):
+    def test_each_account_has_its_own_allowance(self):
+        import intake
+        alice, bob = self._client(), self._client()
+        for c, who in ((alice, "alice"), (bob, "bob")):
+            c.post("/auth/signup", json={"email": f"{who}@example.com",
+                                         "password": "a-long-enough-password"})
+        with patch.object(intake, "start_session", return_value={"session_id": "s"}):
+            for _ in range(10):
+                alice.post("/intake/start", json={"initial_message": "A small bakery."})
+            r = bob.post("/intake/start", json={"initial_message": "A small bakery."})
+        self.assertEqual(r.status_code, 200, "the same address, a different account")

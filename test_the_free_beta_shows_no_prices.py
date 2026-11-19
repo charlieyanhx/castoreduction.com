@@ -52,3 +52,12 @@ class PricesWhileSelling(_Env):
 
     def test_the_home_page_keeps_its_prices(self):
         self.assertIn("$29", self._client().get("/").text)
+
+
+class FreeInProduction(_Env):
+    ENV = {**_Env.ENV, "CASTOR_ENV": "production", "SESSION_SECRET": "x" * 64}
+
+    def test_the_home_page_says_an_account_is_needed(self):
+        page = self._client().get("/").text
+        self.assertIn("Free while in beta. Create a free account to start.", page)
+        self.assertNotIn("No account required", page)

@@ -63,10 +63,14 @@ def post_intake_start(req: IntakeStartRequest):
     from api import _client_ip, _current_owner
     from intake import start_session
     import quota
-    # A MODEL CALL ANYONE COULD LOOP (audit 2026-11-18). Limited per address in a short
-    # window, as /auth/forgot is, rather than by the run slot: the survey opens this while
-    # a report may be running, and that slot would refuse the founder for it.
-    key = f"intake-start:{_client_ip()}"
+    # A MODEL CALL ANYONE COULD LOOP (audit 2026-11-18). Limited in a short window, as
+    # /auth/forgot is, rather than by the run slot: the survey opens this while a report
+    # may be running, and that slot would refuse the founder for it. Per account when
+    # signed in, so a room of testers on one wifi is not one allowance; per address for
+    # a guest, whose cookie is theirs to clear.
+    owner = _current_owner()
+    key = (f"intake-start:{_client_ip()}" if quota.is_guest(owner)
+           else f"intake-start:{owner}")
     try:
         quota.check_login_allowed(key)
     except quota.QuotaExceeded:
@@ -76,7 +80,7 @@ def post_intake_start(req: IntakeStartRequest):
     quota.record_login_failure(key)            # counts the start; there is no "success"
     # Bound at creation: this is what makes the draft appear in THEIR notebook and
     # nobody else's.
-    return start_session(req.initial_message, owner_id=_current_owner())
+    return start_session(req.initial_message, owner_id=owner)
 
 
 @router.post("/intake/{session_id}/effort")

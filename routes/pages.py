@@ -164,9 +164,18 @@ def free_landing(page: str) -> str:
     pricing table while CASTOR_PAYWALL_OFF had the server charging nothing."""
     page = _PRICING_LINK.sub("", _PRICING_SECTION.sub("", page))
     # Castor's own price where the page compares it with others; theirs stay.
+    # The survey sends a signed-out visitor to sign in under production (web/survey.js
+    # boot), so "No account required" would be untrue there.
+    account = ("Create a free account to start."
+               if os.environ.get("CASTOR_ENV", "").lower() == "production"
+               else "No account required.")
     for priced, free in (("Reports from $29. No account required.",
-                          "Free while in beta. No account required."),
+                          f"Free while in beta. {account}"),
                          ("$29 flat, no credit uncertainty", "Free while in beta"),
+                         # Credits and "no account" are both untrue while it is free.
+                         (" No account required. Credits are tied to the email you use at "
+                          "purchase, so if you bought a pack, just enter the same email to run "
+                          "your next report.", ""),
                          (">$29 beta<", ">Free in beta<"),
                          ('class="castor-col" style="text-align: center;">$29 flat<',
                           'class="castor-col" style="text-align: center;">Free in beta<')):
