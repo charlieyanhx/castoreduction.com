@@ -150,7 +150,8 @@ def test_treadle_workshop_refuses_before_any_model_or_credit(client):
     jobs.update(job_id, state="complete", result={"_pipeline": "treadle"})
     response = client.post(f"/jobs/{job_id}/chat", json={"message": "Explain the market"})
     assert response.status_code == 409
-    assert "Treadle" in response.json()["detail"]
+    assert "not available" in response.json()["detail"]
+    assert "Treadle" not in response.json()["detail"]  # an engine name, not the founder's word
 
 
 def test_treadle_cannot_open_or_purchase_unusable_workshop_credits(client, monkeypatch):
@@ -166,7 +167,8 @@ def test_treadle_cannot_open_or_purchase_unusable_workshop_credits(client, monke
     monkeypatch.setenv("CASTOR_PAYWALL_PREVIEW", "1")
     response = client.post("/billing/checkout", json={"kind": "workshop", "job_id": job_id})
     assert response.status_code == 409
-    assert "Treadle" in response.json()["detail"]
+    assert "not available" in response.json()["detail"]
+    assert "Treadle" not in response.json()["detail"]  # an engine name, not the founder's word
     grant.assert_not_called()
     assert iteration.balance(job_id) == 0
 

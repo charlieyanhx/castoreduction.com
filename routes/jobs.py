@@ -87,7 +87,7 @@ def _require_legacy_report(job: dict, operation: str) -> None:
     """Legacy mutations must never reinterpret a Treadle report as legacy input."""
     if _is_treadle(job):
         raise HTTPException(status_code=409, detail=(
-            f"{operation} is not yet supported for Treadle reports. "
+            f"{operation}: not available for these reports yet. "
             "You can open or download the report, or start a new survey."))
 
 
@@ -559,7 +559,7 @@ def post_revise(job_id: str):
     # Refuse before rebuilding their request or touching any of those entitlements.
     raise HTTPException(
         status_code=409,
-        detail="Treadle revisions are not available yet. Start a new report.")
+        detail="Revisions are not available yet. Start a new report.")
 
 
 @router.post("/jobs/{job_id}/finalize")
@@ -959,7 +959,7 @@ def get_job_report_pdf(job_id: str, force: int = 0):
     j = _owned_job(job_id)
     treadle = _is_treadle(j)
     if treadle and not _treadle_report_available(j):
-        raise HTTPException(status_code=409, detail="The Treadle report is not available yet")
+        raise HTTPException(status_code=409, detail="The report is not available yet")
     if not treadle and (_why := halt_reason(j)):
         raise HTTPException(status_code=404, detail=f"no report to render: {_why}")
 
@@ -1023,7 +1023,7 @@ def get_job_report(job_id: str):
         raise HTTPException(status_code=404, detail="job not found")
     if _is_treadle(j):
         if not _treadle_report_available(j):
-            raise HTTPException(status_code=409, detail="The Treadle report is not available yet")
+            raise HTTPException(status_code=409, detail="The report is not available yet")
         result = j.get("result") or {}
         return {"job_id": job_id, "kind": j["kind"], "pipeline": "treadle",
                 "status": result["_treadle_status"], "report": result["_treadle"]}

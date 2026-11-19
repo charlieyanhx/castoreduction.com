@@ -152,7 +152,7 @@ def _ready_to_answer(j: dict) -> dict:
     result = j.get("result") or {}
     if result.get("_pipeline") == "treadle" or (j.get("params") or {}).get("pipeline") == "treadle":
         raise HTTPException(status_code=409,
-                            detail="Workshop actions are not available for Treadle reports yet.")
+                            detail="Workshop actions are not available for these reports yet.")
     if not result:
         # `complete` with nothing stored: halt_reason reads state and result.error and
         # this is neither, but an empty evidence layer is not a report to talk about.
@@ -283,7 +283,7 @@ def post_rewrite(job_id: str, req: RewriteRequest | None = None):
     result = j.get("result") or {}
     if result.get("_pipeline") == "treadle" or (j.get("params") or {}).get("pipeline") == "treadle":
         raise HTTPException(status_code=409,
-                            detail="Workshop actions are not available for Treadle reports yet.")
+                            detail="Workshop actions are not available for these reports yet.")
     if result.get("_stub"):
         raise HTTPException(
             status_code=409,

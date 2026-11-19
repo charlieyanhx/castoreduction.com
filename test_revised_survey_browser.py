@@ -297,8 +297,8 @@ class RevisedSurveyBrowser(unittest.TestCase):
         if expected_state == "complete":
             self.assertTrue(all(isinstance(report["result"].get(key), dict)
                                 for key in REPORT_ORDER))
-        title = ("Your Treadle report is ready" if expected_state == "complete"
-                 else "Your Treadle report is partial")
+        title = ("Your report is ready" if expected_state == "complete"
+                 else "Your report is partial")
         expect(self.page.locator("#title")).to_have_text(title, timeout=10_000)
         expect(self.page.locator(".phase[data-section]")).to_have_count(9)
         expect(self.page.locator("#outcome")).to_contain_text("Source tracing is disabled")

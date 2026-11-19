@@ -279,7 +279,7 @@
   };
   var TREADLE_COPY = {
     running: {
-      title: "Building your Treadle report",
+      title: "Building your report",
       sub: "First we build a detailed picture of your business and the questions to " +
            "research. Report sections then run as their inputs become available. " +
            "Stage results appear after each research round, so the list may stay unchanged for several minutes. " +
@@ -484,7 +484,7 @@
     finished = true;
     stopClock();
     var complete = job.state === "complete" && result._treadle_status === "complete";
-    $("title").textContent = complete ? "Your Treadle report is ready" : "Your Treadle report is partial";
+    $("title").textContent = complete ? "Your report is ready" : "Your report is partial";
     $("sub").textContent = complete
       ? "The report is assembled. Review its assumptions and uncertainties alongside the findings."
       : "The run has stopped with incomplete research or unresolved findings. The available work is saved.";

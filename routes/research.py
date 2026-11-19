@@ -548,7 +548,7 @@ def post_plan(req: PlanRequest):
             raise HTTPException(status_code=404, detail="job not found")
         raise HTTPException(
             status_code=409,
-            detail="Treadle revisions are not available yet. Start a new report.")
+            detail="Revisions are not available yet. Start a new report.")
 
     params = req.model_dump()
     params["report_style"] = "full"

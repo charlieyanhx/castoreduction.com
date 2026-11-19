@@ -159,7 +159,7 @@ class TheReRunIsPricedFromThePool(_TempDB):
                           side_effect=quota.QuotaExceeded("busy")) as claim:
             r = c.post(f"/jobs/{parent}/revise")
         self.assertEqual(r.status_code, 409, r.text)
-        self.assertIn("revisions are not available", r.json()["detail"])
+        self.assertIn("revisions are not available", r.json()["detail"].lower())
         claim.assert_not_called()
         self.assertEqual(self.iteration.balance(parent), 30)
         self.assertEqual(self.iteration.get_state(parent)["status"], "draft")

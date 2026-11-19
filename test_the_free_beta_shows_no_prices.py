@@ -61,3 +61,11 @@ class FreeInProduction(_Env):
         page = self._client().get("/").text
         self.assertIn("Free while in beta. Create a free account to start.", page)
         self.assertNotIn("No account required", page)
+
+
+class NoPricingBadge(_Env):
+    def test_the_badge_and_footer_say_free(self):
+        page = self._client().get("/").text
+        self.assertNotIn("Beta Pricing Active", page)
+        self.assertNotIn("Prices subject to change", page)
+        self.assertIn(">Free Beta<", page)

@@ -148,7 +148,8 @@ def test_legacy_only_operations_refuse_before_spending_or_running(delivery):
         for method, path, body in operations:
             response = client.request(method, f"/jobs/{jid}/{path}", json=body)
             assert response.status_code == 409, path
-            assert "Treadle" in response.json()["detail"]
+            assert "not available" in response.json()["detail"]
+            assert "Treadle" not in response.json()["detail"]  # an engine name, not the founder's
     import iteration
     assert not (iteration.get_state(jid).get("workshop") or {}).get("granted")
 

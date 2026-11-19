@@ -172,6 +172,8 @@ def free_landing(page: str) -> str:
     for priced, free in (("Reports from $29. No account required.",
                           f"Free while in beta. {account}"),
                          ("$29 flat, no credit uncertainty", "Free while in beta"),
+                         (">Beta Pricing Active<", ">Free Beta<"),
+                         ("Beta pricing active. Prices subject to change.", "Free while in beta."),
                          # Credits and "no account" are both untrue while it is free.
                          (" No account required. Credits are tied to the email you use at "
                           "purchase, so if you bought a pack, just enter the same email to run "

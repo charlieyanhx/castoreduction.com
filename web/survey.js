@@ -533,7 +533,7 @@
         list.appendChild(el("dt", null, q.question));
         var confirmed = q.source === "founder" || q.confirmed;
         list.appendChild(el("dd", "answer-copy", confirmed && questionAnswerText(q)
-          ? questionAnswerText(q) : "Not supplied — any estimate will be labelled as an assumption."));
+          ? questionAnswerText(q) : "Not supplied. Any estimate will be labelled as an assumption."));
       });
       summary.appendChild(list);
     });
