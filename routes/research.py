@@ -15,6 +15,7 @@ it is refused at the door as well as at the socket. See url_guard.
 from __future__ import annotations
 
 import os
+from functools import partial
 import threading
 from typing import Literal
 
@@ -537,7 +538,8 @@ def post_plan(req: PlanRequest):
     from api import _client_ip, _current_owner, paywall_off
     import billing
     from packs.market_research_next.customer_pipeline import (
-        run_customer_pipeline, validate_customer_pipeline_config,
+        run_customer_pipeline, run_customer_pipeline_in_child,
+        validate_customer_pipeline_config,
     )
 
     # Capture request ownership before dispatching a background worker. A revision
@@ -593,10 +595,17 @@ def post_plan(req: PlanRequest):
         jobs.discard(job_id)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
+    # 2026-11-19: with CASTOR_MAX_RUNS above one the report runs in a process of its own,
+    # so several can run at once without sharing a ledger; unset, it runs on the worker
+    # thread exactly as before. Everything below the call stays in this process.
+    isolated = jobs.max_runs() > 1
+    pipeline = (partial(run_customer_pipeline_in_child, job_id) if isolated
+                else run_customer_pipeline)
+
     def work(progress=None):
         """Checkpoint research, release the slot, and refund failed paid runs."""
         try:
-            result = run_customer_pipeline(
+            result = pipeline(
                 req.description, intake=req.intake, report_style="full",
                 # The old API's US default is not a customer-stated geography.
                 geo=req.geo if "geo" in req.model_fields_set else None,
@@ -620,7 +629,8 @@ def post_plan(req: PlanRequest):
         _notify_owner(owner, job_id, result)
         return result
 
-    jobs.run_async(job_id, work)
+    # Unset, the call is the one it always was; stubs of run_async(job_id, fn) still fit.
+    jobs.run_async(job_id, work, **({"isolated": True} if isolated else {}))
     return {"job_id": job_id, "previous_job_id": None}
 
 

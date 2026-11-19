@@ -1,6 +1,6 @@
 """A queued report says how many are ahead of it (2026-11-19 load check).
 
-Reports run one at a time server-wide, so at a launch moment the thirtieth tester waits
+Reports ran one at a time server-wide, so at a launch moment the thirtieth tester waits
 hours behind a page that only said "queued". The count is of reports waiting or running
 that were submitted earlier; it names no one.
 """
@@ -50,3 +50,18 @@ def test_a_waiting_job_reports_its_queue_and_a_finished_one_does_not(jobs_db):
     assert c.get(f"/jobs/{mine}").json()["queue_ahead"] == 1
     jobs_db.update(mine, state="complete")
     assert "queue_ahead" not in c.get(f"/jobs/{mine}").json()
+
+
+def test_with_several_slots_the_runs_alongside_are_not_ahead(jobs_db):
+    """CASTOR_MAX_RUNS=N lets N reports run at once (2026-11-19), so the first N - 1
+    earlier reports are not in front of this one. Never below zero."""
+    ids = [jobs_db.create("plan", {}, owner_id=f"o{i}") for i in range(4)]
+    jobs_db.update(ids[0], state="running")
+    jobs_db.update(ids[1], state="running")
+    for raw, want in ((None, [0, 1, 2, 3]), ("2", [0, 0, 1, 2]), ("3", [0, 0, 0, 1]),
+                      ("10", [0, 0, 0, 0]), ("nonsense", [0, 1, 2, 3])):
+        env = {} if raw is None else {"CASTOR_MAX_RUNS": raw}
+        with patch.dict(os.environ, env):
+            if raw is None:
+                os.environ.pop("CASTOR_MAX_RUNS", None)
+            assert [jobs_db.ahead_of(j) for j in ids] == want, raw

@@ -173,6 +173,37 @@ def render_customer_report(result: dict) -> str:
     return rendered
 
 
+#: What the child process runs. A module attribute, so a test can name a stand-in the
+#: child can import (a patch in this process would not reach the child).
+_CHILD_TARGET = __name__ + ":run_customer_pipeline"
+
+
+def run_customer_pipeline_in_child(job_id: str, description: str, *,
+                                   intake: dict | None = None,
+                                   report_style: str | None = "full",
+                                   geo: str | None = None,
+                                   progress: Callable | None = None) -> dict:
+    """run_customer_pipeline in a process of its own, for CASTOR_MAX_RUNS above one.
+
+    Same arguments, same checkpoints, same result, same exceptions as far as the route
+    can tell: an incomplete run comes back as CustomerPipelineIncomplete carrying the
+    child's result, so the free-run refund rule (routes.research._readable) reads it
+    unchanged. Only JSON crosses the boundary; the brief already is JSON. Added
+    2026-11-19; see treadle/run_process.py for why a process.
+    """
+    from treadle.run_process import ChildRunFailed, run_in_child
+
+    kwargs = {"description": description, "intake": intake, "report_style": report_style}
+    if geo is not None:
+        kwargs["geo"] = geo
+    try:
+        return run_in_child(job_id, _CHILD_TARGET, _json_copy(kwargs), progress)
+    except ChildRunFailed as exc:
+        if type(exc).__name__ == CustomerPipelineIncomplete.__name__ and exc.result:
+            raise CustomerPipelineIncomplete(exc.result) from exc
+        raise
+
+
 def run_customer_pipeline(description: str, *, intake: dict | None = None,
                           report_style: str | None = "full", geo: str | None = None,
                           progress: Callable | None = None,
