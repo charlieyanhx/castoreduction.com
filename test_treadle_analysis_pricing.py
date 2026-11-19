@@ -84,7 +84,9 @@ def _read_pages(entries, found):
             prices = " ".join(f"{t.get('name')} ${t['price']:g}" for t in entry.get("tiers") or []
                               if isinstance(t.get("price"), (int, float)))
             pages.append(SimpleNamespace(source="read_page", category="scrape", count=1, error="", payload={
-                "url": url, "competitor": entry["competitor"], "content": prices}))
+                # A page on another site names the company beside its prices (2026-11-18).
+                "url": url, "competitor": entry["competitor"],
+                "content": f"{entry['competitor']} pricing: {prices}"}))
     return pages
 
 
@@ -610,3 +612,51 @@ def test_a_cited_pricing_page_must_show_the_price():
     acme = [c for c in out if c["competitor"] == "Acme"][0]
     assert acme["source_urls"] == [] and acme["verified"] is False
     assert any("does not show its prices" in w for w in warnings)
+
+
+# --- comparison pages (2026-11-18): a price on another site counts only beside the name
+_VERSUS = ("Acme vs Brightly: which should you pick? Acme Business costs $59 a month, or $49 "
+           "billed yearly, and Business Plus is $129. Brightly starts at $12 a month for one "
+           "user, with the team plan at $35.")
+
+
+def test_a_comparison_page_does_not_verify_the_other_companys_prices():
+    warnings = []
+    pages = {"Brightly": [{"url": "https://reviews.example/acme-vs-brightly", "content": _VERSUS}]}
+    raw = {"competitors": [{"competitor": "Brightly", "source_urls": [],
+                            "tiers": [{"name": "Business", "price": 59, "billing_model": "monthly",
+                                       "currency": "USD", "unit": None, "features": []}]}]}
+    selected = [{"name": "Acme", "url": "https://acme.com/", "kind": "direct"},
+                {"name": "Brightly", "url": "https://brightly.io/", "kind": "direct"}]
+    out = pricing._structure(raw, selected, set(), warnings, pages)
+    brightly = [c for c in out if c["competitor"] == "Brightly"][0]
+    assert brightly["source_urls"] == [] and brightly["verified"] is False
+
+
+def test_a_comparison_page_verifies_a_price_beside_the_companys_own_name():
+    pages = {"Brightly": [{"url": "https://reviews.example/acme-vs-brightly", "content": _VERSUS}]}
+    raw = {"competitors": [{"competitor": "Brightly", "source_urls": [],
+                            "tiers": [{"name": "Solo", "price": 12, "billing_model": "monthly",
+                                       "currency": "USD", "unit": None, "features": []}]}]}
+    selected = [{"name": "Acme", "url": "https://acme.com/", "kind": "direct"},
+                {"name": "Brightly", "url": "https://brightly.io/", "kind": "direct"}]
+    out = pricing._structure(raw, selected, set(), [], pages)
+    brightly = [c for c in out if c["competitor"] == "Brightly"][0]
+    assert brightly["source_urls"] == ["https://reviews.example/acme-vs-brightly"]
+
+
+# --- review 2026-11-18
+def _verify(name, names, content, price):
+    pages = [{"url": "https://directory.example/listing", "content": content}]
+    return pricing._pages_showing([{"price": price}], pages, name, names)
+
+
+def test_a_page_naming_only_this_competitor_verifies_a_price_far_down():
+    content = "Joe’s Coffee, Portland. " + "Opening hours and reviews. " * 30 + "Latte $5.50"
+    assert _verify("Joe's Coffee", ["Joe's Coffee", "Bean Hut"], content, 5.5)
+
+
+def test_a_longer_name_owns_its_own_mention():
+    content = "Acme is fine. " + "x " * 200 + "Acme Pro costs $99 a month."
+    assert not _verify("Acme", ["Acme", "Acme Pro"], content, 99)
+    assert _verify("Acme Pro", ["Acme", "Acme Pro"], content, 99)

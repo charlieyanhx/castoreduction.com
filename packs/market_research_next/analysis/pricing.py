@@ -9,6 +9,7 @@ medium, three or more high, and a competitor whose prices disagree is never high
 from __future__ import annotations
 
 import json
+import math
 import re
 from collections import Counter
 from collections.abc import Callable, Mapping
@@ -31,6 +32,10 @@ _URL = re.compile(r"https?://\S+")
 #: into one archive.org domain.
 _WAYBACK = re.compile(r"^https?://web\.archive\.org/web/[^/]+/(https?://.+)$", re.I)
 _ITEM_CHARS, _MAX_ITEMS = 6000, 20
+#: On a page that is not the competitor's own, its price must be this close to its name.
+_NEAR = 300
+#: What follows a competitor's name in a listing ("Studio (Bucktown)", "Shop - Leeds").
+_NAME_TAIL = re.compile(r"\s*(?:\(|\s-\s|\s\|\s).*$")
 _PERIOD = {"monthly": "per month", "annual": "per year", "one_time": "one time",
            "per_unit": "per unit", "usage": "usage-based", "free": "free", "custom": "on request"}
 
@@ -237,18 +242,76 @@ def _pages_by_competitor(items: list[Any]) -> dict[str, list[dict]]:
     return pages
 
 
+def _price_at(text: str, price: float) -> list[int]:
+    # "$5.50" and "$5" are pages' ways of writing 5.5 and 5.0.
+    said = f"{price:g}"
+    said = re.escape(said) + ("0*" if "." in said else r"(?:\.0+)?")
+    pattern = rf"(?<![\d.,]){said}(?![\d,]|\.\d)"
+    return [m.start() for m in re.finditer(pattern, text)]
+
+
 def _shows_price(text: str, price: float) -> bool:
-    return re.search(rf"(?<![\d.,]){re.escape(f'{price:g}')}(?![\d,]|\.\d)", text) is not None
+    return bool(_price_at(text, price))
 
 
-def _pages_showing(tiers: list[dict], pages: list[dict]) -> list[str]:
+def _plain_quotes(text: str) -> str:
+    return text.replace("\u2019", "'").replace("\u2018", "'")
+
+
+def _name_spots(text: str, names: list[str]) -> dict[str, list[int]]:
+    """Where each competitor is named on a page. A longer name owns its own mentions, so
+    "Acme Pro costs $99" is not a mention of Acme."""
+    taken: list[tuple[int, int]] = []
+    spots: dict[str, list[int]] = {}
+    for name in sorted(set(names), key=len, reverse=True):
+        said = _plain_quotes(_NAME_TAIL.sub("", name).strip() or name)
+        found = []
+        for m in re.finditer(r"(?<!\w)" + re.escape(said) + r"(?!\w)", text, re.I):
+            if not any(a <= m.start() < b for a, b in taken):
+                found.append(m.start())
+                taken.append((m.start(), m.end()))
+        spots[name] = found
+    return spots
+
+
+def _owned(text: str, prices: list[float], name: str, names: list[str]) -> bool:
+    """A price on another site's page is this competitor's when the page names only this
+    competitor, or when its name is the nearest to the price, within _NEAR characters."""
+    text = _plain_quotes(text)
+    spots = _name_spots(text, [name, *names])
+    if not spots.get(name):
+        return False
+    named = [n for n, found in spots.items() if found]
+    if named == [name]:
+        return any(_shows_price(text, v) for v in prices)
+
+    def nearest(at: int, of: str) -> float:
+        return min((abs(at - spot) for spot in spots[of]), default=math.inf)
+
+    for at in (at for v in prices for at in _price_at(text, v)):
+        mine = nearest(at, name)
+        if mine <= _NEAR and all(mine < nearest(at, o) for o in named if o != name):
+            return True
+    return False
+
+
+def _pages_showing(tiers: list[dict], pages: list[dict], name: str = "",
+                   names: list[str] = ()) -> list[str]:
     """The pages read for this competitor that show one of its prices.
 
     Writers often leave source_urls empty. A figure found on the competitor's own page,
     checked here in code, is better evidence than a URL the writer remembered to cite.
+    On any other page the price must be this competitor's: on 2026-11-18 a "one vs the
+    other" article gave a competitor the other company's tiers.
     """
     prices = [t["price"] for t in tiers if t["price"] is not None]
-    return [p["url"] for p in pages if any(_shows_price(p["content"], v) for v in prices)]
+
+    def shows(page: dict) -> bool:
+        if not name or pricing_pages.own_site(name, page["url"]):
+            return any(_shows_price(page["content"], v) for v in prices)
+        return _owned(page["content"], prices, name, list(names))
+
+    return [p["url"] for p in pages if shows(p)]
 
 
 def _structure(raw: dict, selected: list[dict], allowed: set[str], warnings: list[str],
@@ -273,7 +336,8 @@ def _structure(raw: dict, selected: list[dict], allowed: set[str], warnings: lis
                  if isinstance(t, dict)]
         # A source counts only when it is a page read for this competitor that shows one of
         # its prices: before 2026-11-12 the writer's citation was taken on trust.
-        showing = _pages_showing(tiers, (pages or {}).get(target["name"], []))
+        showing = _pages_showing(tiers, (pages or {}).get(target["name"], []), target["name"],
+                                 [c["name"] for c in selected])
         shown = {_norm_url(url) for url in showing}
         unshown = [url for url in sources if _norm_url(url) not in shown]
         if unshown:
