@@ -1,0 +1,87 @@
+{
+  "corpus": "market_research_next/eval/gate3",
+  "about": "Unseen briefs for Gate 3, written 2026-11-18 by an agent that did not read the product's prompts or analysis code. Answers are written in a founder's voice and kept unchanged. Never tune the product against these before they are run.",
+  "cases": [
+    {
+      "id": "bike_van_uk",
+      "probe": "UK consumer service priced per job, VAT-inclusive prices and a target over the VAT threshold (written for gate 3)",
+      "answers": {
+        "description": "Mobile bike servicing. We come to your house or your work in a kitted-out van and fix the bike on the spot, usually in under an hour. For commuters, families and e-bike owners in north Leeds who can't be without their bike for a week while a shop has it.",
+        "status_quo": "Take it to a shop and wait 5-10 days in spring, Halfords, YouTube and do it yourself, or just keep riding it with the gears slipping.",
+        "monthly_cost_estimate": "About £3,500 a month once both vans are going.",
+        "customer_evidence": "I've done 140 jobs since May out of my car and a trailer, mostly from one post in the Chapel Allerton Facebook group. About a third have rebooked. People keep telling me the shops on Otley Road are booked up for two weeks.",
+        "named_competitors": "Halfords. The independent shops on Otley Road in Headingley.",
+        "success_target": "£110k turnover in year two.",
+        "business_model": "Pay per job. Basic tune £45, full service £85, e-bike service £95, puncture call-out £25 plus parts. Those are the prices customers pay, all in.",
+        "delivery_mode": "In person, at the customer's door.",
+        "geography": "North Leeds: Chapel Allerton, Headingley, Roundhay, Horsforth. About a 4 mile radius.",
+        "service_capacity": "Me and one mechanic I'd hire, a van each. Each van can do 5 jobs a day, 5 days a week, 48 working weeks a year.",
+        "scalability": "A third van means another £18,000 for the van and kit, plus another mechanic.",
+        "acquisition_channels": "Local Facebook groups, Nextdoor, flyers at Roundhay parkrun, offices that run the cycle-to-work scheme.",
+        "unit_economics": "Average job comes out around £75. Parts average about £16 a job, fuel maybe £4 a job, card fees 1.75%.",
+        "fixed_costs": "Two van leases at £420 each, mechanic's wages £2,250, insurance £140, booking app £35, phone £25, lock-up for parts £180.",
+        "constraints": "I'm not VAT registered and I'd rather not be, I think it would wipe out the margin. Insurance for working on other people's e-bikes is pricey."
+      }
+    },
+    {
+      "id": "office_plants_uk",
+      "probe": "UK business-to-business retainer quoted both ex-VAT and VAT-inclusive, with a third party's figure in the brief (written for gate 3)",
+      "answers": {
+        "description": "Plants for offices on a monthly contract. We supply the plants and planters, install them, and a technician visits every fortnight to water, feed, prune and swap anything that's struggling. For offices of 20 to 150 people in central Manchester, Spinningfields and Salford Quays: agencies, law firms, co-working spaces.",
+        "status_quo": "Ambius (big contracts, slow to respond), buying plants from IKEA and watching them die, or the office manager watering them on a Friday.",
+        "monthly_cost_estimate": "About £3,800 a month, that includes paying myself.",
+        "customer_evidence": "I ran accounts at a plant firm for 6 years. 9 office managers I looked after have said they'd switch to me, 4 of them in writing. Two co-working spaces have already asked for quotes.",
+        "named_competitors": "Ambius. A few one-man bands.",
+        "success_target": "60 clients by the end of year two. My old boss reckons the Manchester branch of the firm I worked for turns over about £1.2m a year, so there's plenty of room.",
+        "business_model": "Monthly contract, 12 months minimum. £4 per plant per month plus VAT, minimum 15 plants. A typical office has about 35 plants.",
+        "delivery_mode": "In person.",
+        "geography": "Manchester city centre, Spinningfields, Salford Quays. Maybe Trafford later.",
+        "service_capacity": "Just me to start. About 8 site visits a day, 4 days a week, Fridays are for buying and admin. Each client gets 2 visits a month.",
+        "scalability": "Hire a technician at about 50 clients, roughly £2,200 a month.",
+        "acquisition_channels": "Old contacts, LinkedIn, an office managers' WhatsApp group, co-working spaces, fit-out companies who'd recommend us.",
+        "unit_economics": "Average client pays £168 a month. Each visit costs maybe £9 in fuel, parking and feed, and replacing dead plants is about £12 a client a month. Kitting out a new office is about £600 in plants and planters, up front.",
+        "fixed_costs": "Van £380, unit for holding stock £650, insurance £110, software £40, phone £25, accountant £90, my wage £2,500.",
+        "constraints": "VAT registered from day one, most clients claim it back. Some buildings only let contractors in before 9am. Co-working spaces with dogs need plants that aren't toxic to pets."
+      }
+    },
+    {
+      "id": "candle_maker",
+      "probe": "US physical product sold both wholesale and retail, whose itemised costs do not add to the stated total (written for gate 3)",
+      "answers": {
+        "description": "Hand-poured soy candles in reusable ceramic tumblers, 8 oz, with scents named after Hudson Valley places. We sell on our own site and at markets, and wholesale to gift shops, boutiques and inns.",
+        "status_quo": "Yankee Candle, Bath & Body Works, Target, or whatever local maker is at the farmers market.",
+        "monthly_cost_estimate": "About $6,500 a month.",
+        "customer_evidence": "We sold 1,150 candles last year at 22 markets. 3 shops reorder every month, and the average shop order is about 36 candles.",
+        "named_competitors": "Boy Smells, Homesick, and a lot of small makers on Etsy.",
+        "success_target": "Sell 9,000 candles next year, roughly half wholesale.",
+        "business_model": "Retail $34 a candle. Wholesale $17, minimum order 24. Most wholesale goes through Faire, they take 15% I think.",
+        "delivery_mode": "Both. Online and at markets, and shipped to shops.",
+        "geography": "Based in Kingston, NY. Online we ship anywhere in the US. Wholesale is mostly shops in New York, New Jersey, Connecticut and Massachusetts.",
+        "service_capacity": "Two of us can pour about 220 candles on a pour day, and we pour 3 days a week.",
+        "scalability": "More pour days and a second part-timer. The studio fits maybe double what we do now.",
+        "acquisition_channels": "Faire, Instagram, markets, maybe the NY NOW trade show next year.",
+        "unit_economics": "Wax $1.90, fragrance oil $2.40, tumbler $4.10, wick and label $0.60, box $1.00. About $10 a candle all in.",
+        "fixed_costs": "Studio rent $1,800, part-time pourer $2,600, Shopify and apps $150, market stall fees about $400, insurance $95, product photography $250.",
+        "constraints": "Shops want net 30 terms. Q4 is about 45% of the year's sales. Every candle needs the fire safety warning label."
+      }
+    },
+    {
+      "id": "junk_haul",
+      "probe": "thin US trades business with a truck: a starting price that is not a ceiling, one cost given as if it were all of them, and a relative's earnings (written for gate 3)",
+      "answers": {
+        "description": "junk removal. me and a buddy with a box truck, we haul away old furniture, appliances, yard debris, move-out cleanouts",
+        "status_quo": "1-800-GOT-JUNK, College Hunks, or people rent a uhaul and do it themselves, or leave it on the curb for bulk pickup",
+        "monthly_cost_estimate": "not sure yet, the truck payment is like $900",
+        "customer_evidence": "did a few jobs for neighbors and off nextdoor, nobody haggled",
+        "named_competitors": "1-800-GOT-JUNK mainly",
+        "success_target": "make what my cousin makes, he does this in Tucson and clears like $8k a month",
+        "business_model": "price by how much of the truck it fills. maybe $150 for a small load to start, full truck probably $600ish",
+        "delivery_mode": "in person",
+        "geography": "Mesa and Chandler, east valley Phoenix",
+        "scalability": "second truck eventually",
+        "acquisition_channels": "nextdoor, google, yard signs, realtors",
+        "constraints": "dump fees, the landfill charges by the ton"
+      }
+    }
+  ]
+}

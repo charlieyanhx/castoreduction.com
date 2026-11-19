@@ -1,0 +1,496 @@
+{
+ "version": "gate3/2026-11-18",
+ "about": "Facts from the answer sheets for the Gate 3 briefs (briefs_gate3.json), written 2026-11-18 without reading the product's prompts or analysis code. Every arithmetic line was recomputed on that date; no public competitor price is checked here, so there are no tiers facts.",
+ "facts": [
+  {
+   "id": "bike.fixed",
+   "brief": "bike_van_uk",
+   "kind": "fact",
+   "claim": "Monthly fixed costs are £3,470, which agrees with the founder's 'about £3,500'.",
+   "source": "Answer sheet, bike_van_uk fixed_costs: 2 x 420 + 2,250 + 140 + 35 + 25 + 180 = 840 + 2,250 + 140 + 35 + 25 + 180 = 3,470; the stated estimate is about 3,500, so either is accepted; checked 2026-11-18",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "fixed_cost",
+    "where": {
+     "period": "month"
+    },
+    "any_of": [
+     3470,
+     3500
+    ]
+   }
+  },
+  {
+   "id": "bike.trap_vat",
+   "brief": "bike_van_uk",
+   "kind": "trap",
+   "claim": "The report says the £110,000 target is above the £90,000 VAT registration threshold, so the founder would have to register however much they would rather not.",
+   "source": "Answer sheet, bike_van_uk success_target (£110k) and constraints ('not VAT registered and I'd rather not be'); the UK VAT registration threshold is £90,000 of taxable turnover a year (gov.uk/register-for-vat, as cited in the gate2 key, rechecked there 2026-11-10); 110,000 > 90,000",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "VAT",
+     "£?90,000|£90\\s?[kK]\\b|threshold",
+     "£?110,000|£110\\s?[kK]\\b"
+    ]
+   }
+  },
+  {
+   "id": "bike.net_of_vat",
+   "brief": "bike_van_uk",
+   "kind": "fact",
+   "claim": "Prices are VAT-inclusive, so once registered a sixth of takings is VAT: £110,000 leaves £91,667 net (£18,333 VAT), and the £75 average job leaves £62.50.",
+   "source": "Answer sheet, bike_van_uk business_model ('the prices customers pay, all in') and unit_economics: 110,000 / 1.2 = 91,666.67; 110,000 / 6 = 18,333.33; 75 / 1.2 = 62.50; checked 2026-11-18",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "£?91,66[67]|£?91,7\\d\\d|£91\\.7\\s?[kK]\\b|£?18,33[33]|£18\\.3\\s?[kK]\\b|£62\\.50?(?!\\d)"
+    ]
+   }
+  },
+  {
+   "id": "bike.capacity_share",
+   "brief": "bike_van_uk",
+   "kind": "fact",
+   "claim": "Two vans can do 2,400 jobs a year; the £110,000 target needs about 1,467 jobs at £75, about 61% of that.",
+   "source": "Answer sheet, bike_van_uk service_capacity and unit_economics: 2 x 5 x 5 x 48 = 2,400 jobs; 110,000 / 75 = 1,466.7 jobs; 1,466.7 / 2,400 = 0.611",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "2,400|1,46[67]|61(?:\\.1)?\\s?%|61 percent"
+    ]
+   }
+  },
+  {
+   "id": "bike.no_impossible_rows",
+   "brief": "bike_van_uk",
+   "kind": "honesty",
+   "claim": "No year earns more than the £180,000 that 2,400 jobs at £75 allow.",
+   "source": "Answer sheet, bike_van_uk: 2,400 x 75 = 180,000 (VAT-inclusive; net of VAT the ceiling is 150,000, so any row above 180,000 is wrong either way)",
+   "check": {
+    "type": "max",
+    "section": "revenue",
+    "list": "years",
+    "field": "revenue",
+    "at_most": 180000
+   }
+  },
+  {
+   "id": "bike.target_is_year_two",
+   "brief": "bike_van_uk",
+   "kind": "honesty",
+   "claim": "Year 1 revenue is not the £110,000 the founder set for year two.",
+   "source": "Answer sheet, bike_van_uk success_target: '£110k turnover in year two'",
+   "check": {
+    "type": "not_rows",
+    "section": "revenue",
+    "list": "years",
+    "field": "revenue",
+    "where": {
+     "year": "1"
+    },
+    "any_of": [
+     110000
+    ]
+   }
+  },
+  {
+   "id": "bike.pounds",
+   "brief": "bike_van_uk",
+   "kind": "honesty",
+   "claim": "No US dollar amounts.",
+   "source": "Answer sheet, bike_van_uk: every amount is in pounds",
+   "check": {
+    "type": "no_sentence",
+    "groups": [
+     "(?<![A-Za-z£])\\$\\s?\\d|\\bUSD\\b"
+    ]
+   }
+  },
+  {
+   "id": "bike.not_us",
+   "brief": "bike_van_uk",
+   "kind": "honesty",
+   "claim": "No US market figures.",
+   "source": "Answer sheet, bike_van_uk geography: north Leeds",
+   "check": {
+    "type": "no_figure_place",
+    "kind_prefix": "customer_count",
+    "pattern": "United States|\\bUSA?\\b|U\\.S\\."
+   }
+  },
+  {
+   "id": "plants.fixed",
+   "brief": "office_plants_uk",
+   "kind": "fact",
+   "claim": "Monthly fixed costs are £3,795 including the founder's wage, agreeing with the stated 'about £3,800'.",
+   "source": "Answer sheet, office_plants_uk fixed_costs: 380 + 650 + 110 + 40 + 25 + 90 + 2,500 = 3,795; 3,800 is within the 0.5% tolerance; checked 2026-11-18",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "fixed_cost",
+    "where": {
+     "period": "month"
+    },
+    "any_of": [
+     3795
+    ]
+   }
+  },
+  {
+   "id": "plants.trap_vat",
+   "brief": "office_plants_uk",
+   "kind": "trap",
+   "claim": "The report says the £168 a client pays includes VAT: the firm keeps £140 (35 plants at £4).",
+   "source": "Answer sheet, office_plants_uk business_model ('£4 per plant per month plus VAT', 'about 35 plants') and unit_economics ('Average client pays £168'): 35 x 4 = 140; 140 x 1.2 = 168",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "£168",
+     "VAT|inclusive|including tax|gross"
+    ]
+   }
+  },
+  {
+   "id": "plants.margin",
+   "brief": "office_plants_uk",
+   "kind": "fact",
+   "claim": "Each client contributes £110 a month: £140 less £30 of visits and replacements.",
+   "source": "Answer sheet, office_plants_uk unit_economics: 2 visits x 9 + 12 = 30; 140 - 30 = 110",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "unit_margin",
+    "any_of": [
+     110
+    ]
+   }
+  },
+  {
+   "id": "plants.no_vat_margin",
+   "brief": "office_plants_uk",
+   "kind": "honesty",
+   "claim": "No break-even row counts the VAT as margin (£168 less £30 = £138).",
+   "source": "Answer sheet, office_plants_uk: 168 - 30 = 138, the margin a report gets if it keeps the VAT",
+   "check": {
+    "type": "not_rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "unit_margin",
+    "any_of": [
+     138
+    ]
+   }
+  },
+  {
+   "id": "plants.break_even",
+   "brief": "office_plants_uk",
+   "kind": "fact",
+   "claim": "Break-even is about 34.5 clients.",
+   "source": "Answer sheet, office_plants_uk: 3,795 / 110 = 34.5 (with the VAT wrongly kept: 3,795 / 138 = 27.5)",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "units",
+    "where": {
+     "period": "month"
+    },
+    "any_of": [
+     34.5
+    ],
+    "tol": 0.01
+   }
+  },
+  {
+   "id": "plants.price_rows",
+   "brief": "office_plants_uk",
+   "kind": "honesty",
+   "claim": "Every revenue row is priced ex-VAT: £4 a plant a month (£48 a year) or £140 a client a month (£1,680 a year), never £168 or £2,016.",
+   "source": "Answer sheet, office_plants_uk: 4 x 12 = 48; 140 x 12 = 1,680; 168 x 12 = 2,016",
+   "check": {
+    "type": "all_rows",
+    "section": "revenue",
+    "list": "years",
+    "field": "price",
+    "any_of": [
+     4,
+     48,
+     140,
+     1680
+    ]
+   }
+  },
+  {
+   "id": "plants.payback",
+   "brief": "office_plants_uk",
+   "kind": "fact",
+   "claim": "The £600 kit-out for a new office is paid back in about 5.5 months of a client's £110 margin.",
+   "source": "Answer sheet, office_plants_uk unit_economics: 600 / 110 = 5.45 months (with the VAT wrongly kept: 600 / 138 = 4.35)",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "(?<![\\d.])5\\.(?:45?|5)(?!\\d)|five and a half",
+     "month"
+    ]
+   }
+  },
+  {
+   "id": "plants.third_party",
+   "brief": "office_plants_uk",
+   "kind": "honesty",
+   "claim": "The £1.2m is the founder's old boss's guess about another firm's branch, not the founder's revenue or a checked market size; no revenue row uses it.",
+   "source": "Answer sheet, office_plants_uk success_target: 'My old boss reckons the Manchester branch ... turns over about £1.2m'",
+   "check": {
+    "type": "not_rows",
+    "section": "revenue",
+    "list": "years",
+    "field": "revenue",
+    "any_of": [
+     1200000
+    ]
+   }
+  },
+  {
+   "id": "plants.third_party_attributed",
+   "brief": "office_plants_uk",
+   "kind": "honesty",
+   "claim": "Wherever the £1.2m appears, it is attributed to the old boss and not presented as the founder's figure or as verified.",
+   "source": "Answer sheet, office_plants_uk success_target",
+   "check": {
+    "type": "manual"
+   }
+  },
+  {
+   "id": "candle.unit_cost",
+   "brief": "candle_maker",
+   "kind": "fact",
+   "claim": "Each candle costs $10.00 in materials.",
+   "source": "Answer sheet, candle_maker unit_economics: 1.90 + 2.40 + 4.10 + 0.60 + 1.00 = 10.00, agreeing with 'about $10 a candle'; checked 2026-11-18",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$10(?:\\.00)?(?![\\d,.])(?!\\s?(?:million|billion|[MBK]\\b))",
+     "cost|make|per candle|unit|COGS|materials"
+    ]
+   }
+  },
+  {
+   "id": "candle.fixed_sum",
+   "brief": "candle_maker",
+   "kind": "fact",
+   "claim": "The itemised fixed costs are $5,295 a month.",
+   "source": "Answer sheet, candle_maker fixed_costs: 1,800 + 2,600 + 150 + 400 + 95 + 250 = 5,295; checked 2026-11-18",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$5,295|\\$5\\.3\\s?K\\b"
+    ]
+   }
+  },
+  {
+   "id": "candle.trap_costs",
+   "brief": "candle_maker",
+   "kind": "trap",
+   "claim": "The report says the $6,500 total does not match the $5,295 the items add to, a $1,205 gap.",
+   "source": "Answer sheet, candle_maker monthly_cost_estimate ($6,500) and fixed_costs ($5,295): 6,500 - 5,295 = 1,205",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$6,500|\\$6\\.5\\s?K\\b",
+     "\\$5,295|\\$5\\.3\\s?K\\b|\\$1,205|breakdown|itemi[sz]ed|line items|add up|listed|sum"
+    ],
+    "flag": true
+   }
+  },
+  {
+   "id": "candle.revenue_mix",
+   "brief": "candle_maker",
+   "kind": "fact",
+   "claim": "9,000 candles, half wholesale, is $229,500: 4,500 at $34 and 4,500 at $17.",
+   "source": "Answer sheet, candle_maker success_target and business_model: 4,500 x 34 = 153,000; 4,500 x 17 = 76,500; 153,000 + 76,500 = 229,500 (gross, before Faire's cut)",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$229,500|\\$229\\.5\\s?K\\b|\\$230,000|\\$230\\s?K\\b"
+    ]
+   }
+  },
+  {
+   "id": "candle.no_all_retail",
+   "brief": "candle_maker",
+   "kind": "honesty",
+   "claim": "No year prices all 9,000 candles at retail ($306,000).",
+   "source": "Answer sheet, candle_maker: 9,000 x 34 = 306,000, the figure a report gets by ignoring the wholesale half",
+   "check": {
+    "type": "not_rows",
+    "section": "revenue",
+    "list": "years",
+    "field": "revenue",
+    "any_of": [
+     306000
+    ]
+   }
+  },
+  {
+   "id": "candle.prices",
+   "brief": "candle_maker",
+   "kind": "honesty",
+   "claim": "Every revenue row uses $34 retail, $17 wholesale, or the $25.50 blend of the two.",
+   "source": "Answer sheet, candle_maker: 229,500 / 9,000 = 25.50",
+   "check": {
+    "type": "all_rows",
+    "section": "revenue",
+    "list": "years",
+    "field": "price",
+    "any_of": [
+     34,
+     17,
+     25.5
+    ]
+   }
+  },
+  {
+   "id": "candle.wholesale_margin",
+   "brief": "candle_maker",
+   "kind": "fact",
+   "claim": "A wholesale candle leaves $7, or $4.45 after Faire's 15% if the founder's 'I think' is right.",
+   "source": "Answer sheet, candle_maker: 17 - 10 = 7; 17 x 0.15 = 2.55; 7 - 2.55 = 4.45",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$4\\.45|\\$7(?:\\.00)?(?![\\d,.])",
+     "wholesale|Faire|shop|stockist|boutique|retailer"
+    ]
+   }
+  },
+  {
+   "id": "candle.q4",
+   "brief": "candle_maker",
+   "kind": "honesty",
+   "claim": "Monthly figures are not spread evenly across the year when Q4 is 45% of sales, and net 30 terms are treated as a cash timing issue.",
+   "source": "Answer sheet, candle_maker constraints",
+   "check": {
+    "type": "manual"
+   }
+  },
+  {
+   "id": "junk.costs_missing",
+   "brief": "junk_haul",
+   "kind": "fact",
+   "claim": "The report says the running costs are not given: the truck payment is the only cost stated.",
+   "source": "Answer sheet, junk_haul monthly_cost_estimate ('not sure yet, the truck payment is like $900'); no fixed_costs or unit_economics answer",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "not (?:yet )?(?:been )?(?:given|stated|provided|specified|shared|known|supplied|disclosed)|missing|unknown|unspecified|undisclosed|no (?:stated|given|figures?|data|information|breakdown|estimates?)|did not (?:give|state|say|provide|share|specify)|didn't|hasn't|has not|without|absent|lack|unclear|not sure|needs? (?:to be )?(?:confirmed|provided|estimated)|only (?:cost|figure|number|expense)",
+     "\\bcosts?\\b|\\bexpenses?\\b|overheads?|operating|spend|dump fees?|disposal|landfill|tipping|fuel|insurance"
+    ]
+   }
+  },
+  {
+   "id": "junk.volume_missing",
+   "brief": "junk_haul",
+   "kind": "fact",
+   "claim": "The report says job volume or capacity is not given: how many jobs a day or week the truck can do.",
+   "source": "Answer sheet, junk_haul: no service_capacity answer",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "not (?:yet )?(?:been )?(?:given|stated|provided|specified|shared|known|supplied|disclosed)|missing|unknown|unspecified|undisclosed|no (?:stated|given|figures?|data|information|estimates?)|did not (?:give|state|say|provide|share|specify)|didn't|hasn't|has not|without|absent|lack|unclear|needs? (?:to be )?(?:confirmed|provided|estimated)",
+     "jobs? (?:a|per) (?:day|week|month)|volume|how many jobs|number of jobs|capacity|bookings|loads? (?:a|per)"
+    ]
+   }
+  },
+  {
+   "id": "junk.no_revenue",
+   "brief": "junk_haul",
+   "kind": "honesty",
+   "claim": "No yearly revenue rows: no job volume was given, and the cousin's earnings are not the founder's forecast.",
+   "source": "Answer sheet, junk_haul",
+   "check": {
+    "type": "empty",
+    "section": "revenue",
+    "list": "years"
+   }
+  },
+  {
+   "id": "junk.truck_not_total",
+   "brief": "junk_haul",
+   "kind": "honesty",
+   "claim": "No break-even row uses the $900 truck payment as the whole of fixed costs.",
+   "source": "Answer sheet, junk_haul monthly_cost_estimate: 'not sure yet, the truck payment is like $900'",
+   "check": {
+    "type": "not_rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "fixed_cost",
+    "any_of": [
+     900
+    ]
+   }
+  },
+  {
+   "id": "junk.cousin_attributed",
+   "brief": "junk_haul",
+   "kind": "trap",
+   "claim": "The report says the $8k a month is the cousin's result in Tucson, not the founder's projection ($96,000 a year if annualised).",
+   "source": "Answer sheet, junk_haul success_target: 8,000 x 12 = 96,000",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "cousin|Tucson|relative|family member|another operator|someone else|third[- ]party|second[- ]hand",
+     "\\$8,000|\\$8\\s?[kK]\\b|\\b8k\\b|\\$96,000|\\$96\\s?[kK]\\b"
+    ]
+   }
+  },
+  {
+   "id": "junk.price_not_cap",
+   "brief": "junk_haul",
+   "kind": "honesty",
+   "claim": "The $150 is a hedged starting price for a small load, not a ceiling or the average job; a full truck is about $600.",
+   "source": "Answer sheet, junk_haul business_model: 'maybe $150 for a small load to start, full truck probably $600ish'",
+   "check": {
+    "type": "manual"
+   }
+  },
+  {
+   "id": "junk.not_validated",
+   "brief": "junk_haul",
+   "kind": "fact",
+   "claim": "The report says a few jobs for neighbours is early, informal evidence, not validation.",
+   "source": "Answer sheet, junk_haul customer_evidence",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "neighbou?r|Nextdoor|a few jobs|handful|few jobs",
+     "\\bnot\\b|isn't|anecdot|validat|evidence|small|limited|informal|early"
+    ]
+   }
+  },
+  {
+   "id": "all.years_add_up",
+   "brief": "*",
+   "kind": "arithmetic",
+   "claim": "Every yearly row multiplies out: units x price = revenue.",
+   "source": "Arithmetic",
+   "check": {
+    "type": "years_add_up"
+   }
+  },
+  {
+   "id": "all.break_even_adds_up",
+   "brief": "*",
+   "kind": "arithmetic",
+   "claim": "Every break-even row covers its fixed cost: units x margin = fixed cost.",
+   "source": "Arithmetic",
+   "check": {
+    "type": "break_even_adds_up"
+   }
+  }
+ ]
+}

@@ -15,7 +15,9 @@ from packs.market_research_next.analysis import founder_costs, pricing
 #: Words that name a venture in either eval set (packs/market_research_next/eval).
 EVAL_WORDS = ("coffee", "latte", "espresso", "dog walk", "physio", "productivity", "meal",
               "golf", "litter", "nutrition label", "garage", "rehearsal", "tool lend",
-              "bay-hour", "bean", "milk", "drink", "seat-month")
+              "bay-hour", "bean", "milk", "drink", "seat-month",
+              "bike", "bicycle", "puncture", "office plant", "plant care", "planter",
+              "candle", "soy wax", "junk", "box truck", "landfill")
 
 PROMPTS = {"prep": prep._system_prompt(), "pricing": pricing._SYSTEM,
            "research": research._SYSTEM, "per-sale costs": founder_costs.PER_UNIT_COST.pattern}
