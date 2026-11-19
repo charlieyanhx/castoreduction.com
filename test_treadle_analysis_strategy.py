@@ -640,3 +640,19 @@ def test_an_unusable_reply_is_asked_again_too():
     fake = Sequence({"error": "overloaded"}, _analogs_answer())
     analog_markets.produce(_context(), model=fake)
     assert "no usable JSON" in fake.calls[1]["user"]["previous_answer_rejected"]
+
+
+def test_the_price_p_may_quote_the_founders_own_amounts_from_any_answer():
+    """2026-11-19: "Average job comes out around £75" was the founder's own figure, read by
+    code as the price, and the price P that quoted it failed the whole section."""
+    from packs.market_research_next.analysis import go_to_market
+
+    price = {"summary": "Keep the average job near £75, between the £45 tune and £85 service.",
+             "actions": []}
+    quotes = {"category_median_monthly": None, "category_median_per_unit": None,
+              "founder_price": "Basic tune £45, full service £85.", "competitor_prices": [],
+              "founder_amounts": [75.0]}
+    go_to_market._check_price(price, quotes)
+    with pytest.raises(ValueError, match="not in the supplied data"):
+        go_to_market._check_price({"summary": "Charge £45, £85 or £99.", "actions": []},
+                                  {**quotes, "founder_amounts": []})

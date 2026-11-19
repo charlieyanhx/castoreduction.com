@@ -47,7 +47,8 @@ means the venture attributes). Tie every P to the positioning statement and its 
 The price P quotes price_quotes.category_median_monthly when it is not null; when it is
 null and price_quotes.category_median_per_unit is not null, it quotes that median with
 its unit (for example "$20 per walk"). It quotes price_quotes.founder_price when it is
-not null, may cite price_quotes.competitor_prices, and contains no other number. Write
+not null, may cite price_quotes.competitor_prices and price_quotes.founder_amounts, and
+contains no other number. Write
 every quoted figure in digits, as supplied, and any other count in words. Write for the
 founder: never name these input fields, and never mention
 a quote that is null; only when every median and the stated price are null, say that no
@@ -81,7 +82,11 @@ def price_quotes(context: Mapping[str, Any]) -> dict:
             "category_median_per_unit": per_unit,
             "founder_price": base.stated(context, "pricing")
             if founder.get("basis") == "customer_stated" else None,
-            "competitor_prices": prices}
+            "competitor_prices": prices,
+            # The founder's own amounts in any answer ("the average job comes out around
+            # £75"): theirs to quote. 2026-11-19, the price P quoting one failed the section.
+            "founder_amounts": sorted(_money(" ".join(
+                str(v) for v in base.intake_facts(context).values())))}
 
 
 def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
@@ -160,7 +165,8 @@ def _check_price(price: Mapping[str, Any], quotes: Mapping[str, Any]) -> None:
     found = _numbers(text)
     median = quotes.get("category_median_monthly")
     founder = quotes.get("founder_price") or ""
-    allowed = _money(founder) | {round(float(p), 2) for p in quotes["competitor_prices"]}
+    allowed = (_money(founder) | {round(float(p), 2) for p in quotes["competitor_prices"]}
+               | {round(float(a), 2) for a in quotes.get("founder_amounts") or []})
     if median is not None:
         # A median quoted to the cent or to the whole unit is the same figure.
         allowed |= {round(median, 2), float(round(median))}
