@@ -707,3 +707,25 @@ def test_a_price_per_seat_per_month_is_compared_and_channels_do_not_make_a_busin
     assert told and "$6 a month cheaper than Acme" in told[0]
     assert not pricing._sells_to_businesses(_founder(
         description="Home repairs for families.", acquisition_channels="Flyers in offices."))
+
+
+# --- 2026-11-19 merged re-run: a business buyer was compared with a consumer plan billed yearly
+def test_a_business_buyer_is_compared_with_the_business_plan_billed_monthly():
+    rival = _rival("Acme", ("Personal (billed monthly)", 19, "monthly"),
+                   ("Personal (billed annually)", 15, "monthly"),
+                   ("Business (billed monthly)", 59, "monthly"),
+                   ("Business (billed annually)", 49, "monthly"))
+    told = " ".join(pricing._against_founder(
+        _founder(description="Software for small food brands.",
+                 business_model="Starter $39 a month, Pro $99 a month."), [rival],
+        median=None, currency="USD"))
+    assert "$20 a month cheaper than Acme" in told and "Business (billed monthly)" in told
+
+
+def test_a_business_buyers_table_drops_a_rivals_consumer_plans_when_others_remain():
+    rival = _rival("Acme", ("Personal", 19, "monthly"), ("Business", 59, "monthly"))
+    kept = pricing._business_plans([rival], business=True)
+    assert [t["name"] for t in kept[0]["tiers"]] == ["Business"]
+    only = _rival("Solo", ("Personal", 19, "monthly"))
+    assert pricing._business_plans([only], business=True)[0]["tiers"]   # nothing else to keep
+    assert pricing._business_plans([rival], business=False)[0]["tiers"] == rival["tiers"]
