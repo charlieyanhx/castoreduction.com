@@ -23,8 +23,11 @@ _AMOUNT = re.compile(r"([$£€])(\d[\d,]*(?:\.\d+)?)")
 _BARE_CHARGE = re.compile(r"\bcharges?\s+(?:about\s+|around\s+)?([$£€])(\d[\d,]*(?:\.\d+)?)", re.I)
 _CHARGE_SENTENCE = re.compile(r"[^.]*\b(?:we\s+)?charges?\b[^.]*\.?", re.I)
 _CHURN = re.compile(r"churn[^.%\d]{0,40}?(\d+(?:\.\d+)?)\s?%", re.I)
+#: "£12 a client a month" is a running cost, not the cost of winning the client
+#: (read as one on 2026-11-18).
 _ACQUISITION = re.compile(r"([$£€])(\d[\d,]*(?:\.\d+)?)\s+(?:per|a|an|each|for\s+each)\s+(?:new\s+)?"
-                          r"(?:paying\s+)?(?:subscriber|customer|user|client|signup|sign-up|member|buyer)",
+                          r"(?:paying\s+)?(?:subscriber|customer|user|client|signup|sign-up|member|buyer)s?"
+                          r"\b(?!\s+(?:a|per|each|every)\s+(?:month|week|year|day)\b)",
                           re.I)
 _ACQUISITION_NAMED = re.compile(r"\b(?:CAC|acquisition cost|cost to acquire)\b[^.$£€]{0,30}([$£€])"
                                 r"(\d[\d,]*(?:\.\d+)?)", re.I)

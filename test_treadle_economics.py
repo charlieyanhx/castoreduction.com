@@ -167,3 +167,9 @@ def test_a_cost_per_visit_is_not_taken_off_a_price_per_item():
                     unit_economics="Each visit costs about £9 in fuel and parking.")
     keys = {f["key"] for f in economics.figures(facts)["figures"]}
     assert "price" in keys and "unit_margin" not in keys
+
+
+def test_a_monthly_cost_per_client_is_not_the_cost_to_win_one():
+    facts = context(business_model="£4 per item per month.",
+                    unit_economics="Replacing stock is about £12 a client a month.")
+    assert "acquisition_cost" not in {f["key"] for f in economics.figures(facts)["figures"]}

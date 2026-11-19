@@ -85,3 +85,17 @@ def test_a_gross_amount_the_founder_also_states_is_still_found():
     facts = context(business_model="£4 per item per month plus VAT. A typical client takes about 35.",
                     unit_economics="Average client pays £168 a month.")
     assert vat.inflated(168, facts) and not vat.inflated(140, facts)
+
+
+# --- 2026-11-18 second re-run: £168 stated by the founder, then used as £2,016 a year
+_GROSS = context(business_model="£4 per item per month plus VAT. A typical client takes about 35.",
+                 unit_economics="Average client pays £168 a month.")
+
+
+def test_an_amount_the_founder_gives_with_vat_in_it_is_named_with_its_net():
+    told = " ".join(vat.checks(_GROSS))
+    assert "£168" in told and "£140" in told
+
+
+def test_a_yearly_figure_with_vat_in_it_is_found_too():
+    assert vat.inflated(2016, _GROSS) and not vat.inflated(1680, _GROSS)

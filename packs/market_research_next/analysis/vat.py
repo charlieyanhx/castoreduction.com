@@ -64,9 +64,12 @@ def checks(context: dict) -> list[str]:
     """What the reader is told about VAT; empty when the answers raise nothing."""
     kind = basis(context)
     if kind == "excluded":
-        return ["Your prices are quoted before VAT, so the VAT added to each bill is collected "
+        told = ["Your prices are quoted before VAT, so the VAT added to each bill is collected "
                 "for the tax authority and is not income: revenue, margins and break-even here "
                 "use the price before VAT."]
+        told += [f"£{gross:,.0f} includes VAT: before VAT it is £{gross / (1 + VAT_RATE):,.0f}, "
+                 "and that is the figure revenue, margin and break-even use." for gross in _gross_said(context)]
+        return told
     said = _said(context)
     if kind != "included" or "£" not in said:
         return []
@@ -86,20 +89,42 @@ def checks(context: dict) -> list[str]:
 
 
 def _before_vat_amounts(context: dict) -> set[float]:
-    """Amounts before VAT the founder's answers give: each money amount, and each times
-    one of their counts ("£4 a plant" and "35 plants" give £140, a client a month)."""
-    said = _said(context)
-    money = {float(m.group(1).replace(",", "")) for m in _MONEY.finditer(said)}
-    counts = {float(m.group(0).replace(",", "")) for m in _NUMBER.finditer(_MONEY.sub(" ", said))}
-    money = {n for n in money if n > 0}
-    return money | {a * b for a in money for b in counts if b > 0}
+    """Amounts before VAT: each price the founder quotes before VAT ("£4 per plant plus
+    VAT"), and each times one of their counts ("about 35 plants" gives £140 a client).
+    Only those prices: any amount times any count matched too much (£650 of rent passed
+    as £9 x 60 plus VAT)."""
+    prices = " ".join(revenue_plan.answer_to(context, k) or ""
+                      for k in ("business_model", "unit_economics"))
+    net = {float(m.group(1).replace(",", ""))
+           for sentence in re.split(r"(?<=[.!?;])\s+", prices) if _EXCLUDED.search(sentence)
+           for m in _MONEY.finditer(sentence)}
+    said = _MONEY.sub(" ", _said(context))
+    counts = {float(m.group(0).replace(",", "")) for m in _NUMBER.finditer(said)}
+    net = {n for n in net if n > 0}
+    return net | {a * b for a in net for b in counts if b > 0}
+
+
+#: A month's amount over another period: a writer turned £168 a month into £2,016 a year.
+_PERIODS = (1, 12, 52, 1 / 12)
 
 
 def inflated(value: float, context: dict) -> bool:
     """A figure that is the founder's amounts with VAT added, when their prices are
     quoted before VAT: on 2026-11-18 a writer kept £168 (£4 x 35 plus VAT) as the price
-    in every yearly row after being told VAT is not income."""
+    in every yearly row after being told VAT is not income, and on the next run used
+    £2,016, the same a year."""
     if not value or basis(context) != "excluded":
         return False
     net = value / (1 + VAT_RATE)
-    return any(abs(net - n) <= _SAME * n for n in _before_vat_amounts(context))
+    return any(abs(net - n * k) <= _SAME * n * k
+               for n in _before_vat_amounts(context) for k in _PERIODS)
+
+
+def _gross_said(context: dict) -> list[float]:
+    """Amounts the founder gave with VAT already in them: "Average client pays £168"
+    beside "£4 per plant plus VAT" and "about 35 plants"."""
+    said = _said(context)
+    stated = {float(m.group(1).replace(",", "")) for m in _MONEY.finditer(said)}
+    others = _before_vat_amounts(context)
+    return sorted(m for m in stated
+                  if any(abs(m / (1 + VAT_RATE) - n) <= _SAME * n for n in others if n != m))
