@@ -100,12 +100,58 @@ _STARTING = re.compile(r"\b(?:at first|initially|maybe|perhaps|expect(?:ed|s)?|h
                        re.I)
 
 
+#: What bounds a rate within its sentence: "5 a day, 5 days a week, 48 working weeks a year".
+_DAYS_A_WEEK = re.compile(r"\b([1-7])\s+days?\s+(?:a|per|each)\s+week\b", re.I)
+_WEEKS_A_YEAR = re.compile(r"\b([1-5]?\d)\s+(?:working\s+)?weeks?\s+(?:a|per|each)\s+year\b", re.I)
+#: A rate stated for each of something the venture has several of: "Each van can do 5".
+_EACH_RESOURCE = re.compile(r"\beach\s+([a-z]+)\s+(?:can|could|will|would|does|do)\b", re.I)
+_HOW_MANY = {"two": 2, "both": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+
+
+def _bounded(rate: dict, sentence: str) -> dict:
+    """A daily or weekly rate over the days and weeks the sentence says it runs, instead
+    of every day of the year (2026-11-19: "5 jobs a day, 5 days a week, 48 weeks a year"
+    was read as 5 x 365)."""
+    days, weeks = _DAYS_A_WEEK.search(sentence), _WEEKS_A_YEAR.search(sentence)
+    per_year = int(weeks.group(1)) if weeks else 52
+    if rate["period"] == "day" and (days or weeks):
+        yearly = rate["amount"] * (int(days.group(1)) if days else 7) * per_year
+    elif rate["period"] == "week" and weeks:
+        yearly = rate["amount"] * per_year
+    else:
+        return rate
+    return {**rate, "yearly": yearly}
+
+
+def _how_many(context: dict, resource: str) -> int | None:
+    """How many of a resource the answers say there are: "two vans", "both vans", "3 chairs"."""
+    said = " ".join(str(v) for v in base.intake_facts(context).values())
+    noun = re.escape(_singular(resource.lower()))
+    m = re.search(rf"\b(\d{{1,2}}|{'|'.join(_HOW_MANY)})\s+{noun}s?\b", said, re.I)
+    if not m:
+        return None
+    word = m.group(1).lower()
+    return _HOW_MANY.get(word) or int(word)
+
+
 def _capacity_rates(context: dict, unit: str, *, starting: bool) -> list[dict]:
     """The capacity answer's rates in the unit sold, from its limits or its hedged
-    starting estimates."""
+    starting estimates. A rate for each of several resources counts them all; when how
+    many is not said, that rate is left out rather than read as the whole capacity."""
     sentences = re.split(r"(?<=[.!?])\s+", answer_to(context, "service_capacity") or "")
-    return [r for sentence in sentences if bool(_STARTING.search(sentence)) == starting
-            for r in _rates(sentence) if _comparable(r["noun"], unit)]
+    found = []
+    for sentence in sentences:
+        if bool(_STARTING.search(sentence)) != starting:
+            continue
+        each = _EACH_RESOURCE.search(sentence)
+        times = _how_many(context, each.group(1)) if each else 1
+        if times is None:
+            continue
+        for rate in _rates(sentence):
+            if _comparable(rate["noun"], unit):
+                rate = _bounded(rate, sentence)
+                found.append({**rate, "yearly": rate["yearly"] * times})
+    return found
 
 
 def stated_capacity(context: dict, unit: str) -> dict | None:
@@ -135,6 +181,12 @@ def item_price(context: dict) -> tuple[float, str, str] | None:
             if match:
                 return float(match.group(2)), _singular(match.group(3)), match.group(1)
     return None
+
+
+def monthly_tiers(context: dict) -> list[tuple[str, float, str]]:
+    """The founder's monthly plans as (name, price, currency sign): "Starter $39 a month"."""
+    text = answer_to(context, "business_model") or answer_to(context, "pricing") or ""
+    return [(m.group(1), float(m.group(3)), m.group(2)) for m in _TIER.finditer(text)]
 
 
 def _tier_price(context: dict) -> tuple[float, str] | None:

@@ -216,3 +216,22 @@ def test_a_local_competitor_is_searched_by_its_menu():
 def test_a_name_that_starts_like_a_domain_prefix_is_still_its_own_site():
     assert pages.own_site("Good Neighbor", "https://goodneighborpdx.com/")
     assert pages.own_site("Motion", "https://usemotion.com/")
+
+
+# --- the plan for a business buyer (2026-11-19): a consumer page won a tie with /pricing
+_HITS = [{"url": "https://www.acme.com/personal-pricing", "title": "Acme personal plans"},
+         {"url": "https://www.acme.com/pricing", "title": "Acme pricing"}]
+
+
+def test_a_business_buyer_gets_the_plain_pricing_page_over_a_consumer_one():
+    assert pages.best_hit("Acme", _HITS, business=True) == "https://www.acme.com/pricing"
+
+
+def test_a_consumer_venture_is_not_steered():
+    assert pages.best_hit("Acme", _HITS) == "https://www.acme.com/personal-pricing"
+
+
+def test_from_a_consumer_pricing_page_a_business_buyer_follows_the_plain_one():
+    links = ["https://www.acme.com/personal-pricing", "https://www.acme.com/pricing",
+             "https://www.acme.com/about"]
+    assert pages.price_link(links, business=True) == "https://www.acme.com/pricing"

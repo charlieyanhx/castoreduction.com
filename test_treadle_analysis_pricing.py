@@ -660,3 +660,50 @@ def test_a_longer_name_owns_its_own_mention():
     content = "Acme is fine. " + "x " * 200 + "Acme Pro costs $99 a month."
     assert not _verify("Acme", ["Acme", "Acme Pro"], content, 99)
     assert _verify("Acme Pro", ["Acme", "Acme Pro"], content, 99)
+
+
+# --- cheaper or dearer (2026-11-19): said by code, not left to the writer
+def _rival(name, *tiers):
+    return {"competitor": name, "verified": True, "tiers": [
+        {"name": t, "price": p, "currency": "USD", "billing_model": b, "unit": None,
+         "features": [], "monthly_price": p if b == "monthly" else round(p / 12, 2)}
+        for t, p, b in tiers]}
+
+
+def _founder(**facts):
+    return {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+
+
+def test_the_founders_entry_plan_is_compared_with_each_rivals_lowest_monthly_plan():
+    told = pricing._against_founder(
+        _founder(business_model="Starter $39 a month, Pro $99 a month."),
+        [_rival("Acme", ("Business", 59, "monthly"), ("Business", 588, "annual"), ("Plus", 129, "monthly")),
+         _rival("Brightly", ("Solo", 35, "monthly"))], median=59, currency="USD")
+    text = " ".join(told)
+    assert "$20 a month cheaper than Acme" in text
+    assert "$4 a month dearer than Brightly" in text
+    assert "34% below the category median of $59" in text
+
+
+def test_no_comparison_across_currencies_or_without_a_founder_price():
+    rivals = [_rival("Acme", ("Business", 59, "monthly"))]
+    assert pricing._against_founder(_founder(business_model="£39 a month."), rivals,
+                                    median=59, currency="USD") == []
+    assert pricing._against_founder(_founder(business_model="Pay per use."), rivals,
+                                    median=59, currency="USD") == []
+
+
+def test_a_venture_selling_to_businesses_is_known():
+    assert pricing._sells_to_businesses(_founder(
+        description="Label software for small food brands and sauce makers."))
+    assert not pricing._sells_to_businesses(_founder(
+        description="A pottery studio for families and adults after work."))
+
+
+def test_a_price_per_seat_per_month_is_compared_and_channels_do_not_make_a_business_buyer():
+    told = pricing._against_founder(_founder(business_model="$39 per practitioner per month."),
+                                    [_rival("Acme", ("Solo", 45, "monthly"))], median=None,
+                                    currency="USD")
+    assert told and "$6 a month cheaper than Acme" in told[0]
+    assert not pricing._sells_to_businesses(_founder(
+        description="Home repairs for families.", acquisition_channels="Flyers in offices."))

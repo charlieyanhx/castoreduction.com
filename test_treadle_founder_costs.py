@@ -170,3 +170,8 @@ def test_a_target_in_millions_is_read_in_millions():
     facts = context(monthly_cost_estimate="About £2,000 a month.", fixed_costs="Rent £1,500, staff £500.",
                     success_target="£1.2m in revenue by year three.")
     assert founder_costs.checks(facts) == []
+
+
+def test_two_of_a_cost_at_a_price_each_count_twice():
+    facts = context(fixed_costs="Two vehicle leases at £300 each, insurance £100, phone £20.")
+    assert sum(l["amount"] for l in founder_costs.fixed_lines(facts)) == 720

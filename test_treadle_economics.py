@@ -173,3 +173,35 @@ def test_a_monthly_cost_per_client_is_not_the_cost_to_win_one():
     facts = context(business_model="£4 per item per month.",
                     unit_economics="Replacing stock is about £12 a client a month.")
     assert "acquisition_cost" not in {f["key"] for f in economics.figures(facts)["figures"]}
+
+
+# --- price shapes (2026-11-19): a mobile service brief's break-even fell to the writer
+_MOBILE = dict(business_model="Pay per job. Small clean £30, full clean £90.",
+               unit_economics=("Average job comes out around £60. Supplies average about £5 a "
+                               "job, fuel maybe £3 a job, card fees 2%."))
+
+
+def test_an_average_that_comes_out_around_a_price_is_the_price():
+    out = values(economics.figures(context(**_MOBILE)))
+    assert out["price"] == 60
+
+
+def test_a_card_fee_percent_is_part_of_the_cost_of_one_sale():
+    out = values(economics.figures(context(**_MOBILE)))
+    assert out["unit_cost"] == pytest.approx(5 + 3 + 0.02 * 60)
+    assert out["unit_margin"] == pytest.approx(60 - 9.2)
+
+
+def test_the_share_of_capacity_a_money_target_needs_is_worked_out():
+    out = values(economics.figures(context(
+        business_model="Pay per job.", unit_economics="The average job is about £50.",
+        service_capacity="We can do 10 jobs a day, 5 days a week, 50 weeks a year.",
+        success_target="£75,000 in year two.")))
+    assert out["target_share_of_capacity"] == pytest.approx(75000 / 50 / 2500)
+
+
+def test_a_target_is_not_called_first_year_when_the_founder_said_otherwise():
+    figures = economics.figures(context(business_model="Pay per job.",
+                                        success_target="£75,000 in year two."))["figures"]
+    label = next(f["label"] for f in figures if f["key"] == "target_revenue")
+    assert "First-year" not in label
