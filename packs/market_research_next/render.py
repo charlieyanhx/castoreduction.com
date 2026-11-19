@@ -98,7 +98,7 @@ def render_html(report: Report) -> str:
         parts.extend(f"<li>{escape(plain_finding(item['message']))}</li>" for item in issues)
         parts.append("</ul></section>")
     parts.append("</body></html>")
-    return "".join(parts)
+    return for_reader("".join(parts))
 
 
 #: Engine reasons a section was not produced, and what the founder is told instead.
@@ -240,3 +240,109 @@ def _metric_rows(metrics: dict, prefix: str = ""):
             yield from _metric_rows(value, label)
         else:
             yield label, value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+
+
+# --------------------------------------------------------------------------- reader text
+# On 2026-11-18 all 14 audited pages showed section keys ("as detailed in five_forces",
+# "Rests on: positioning, prep"), field names ("TAM = market_value"), raw markdown, em
+# dashes and counts like "743.59 hours". Writers and analysis modules each produce text,
+# so the page is cleaned once, here, after it is built.
+_TEXT = re.compile(r"(^|>)([^<]+)")
+_KEY_LIST = re.compile(r"(?<![\w/])[a-z]+(?:_[a-z]+)*(?:\s*,\s*[a-z]+(?:_[a-z]+)*)*(?![\w/])")
+_RESTS_ON = re.compile(r"(rests on:?\s*)([a-z_]+(?:(?:\s*,\s*(?:and\s+)?|\s+and\s+)[a-z_]+)*)",
+                       re.I)
+_LIST_SEP = re.compile(r"\s*,\s*(?:and\s+)?|\s+and\s+")
+_FIELD = re.compile(r"(?<![\w/.:=?&@#-])([a-z]+(?:_[a-z]+)+)(?![\w/@#]|\.\w)")
+#: "prep" as the writer's name for the founder's answers, not the ordinary word.
+_PREP = re.compile(r"\b((?:noted|detailed|established|outlined|described|stated|listed|given|"
+                   r"highlighted|set out|captured|recorded)\s+in\s+)prep\b|"
+                   r"(^|[.!?]\s+|\n\s*)prep\s+(?=(?:outlines|states|says|notes|shows|lists|gives|"
+                   r"records|describes)\b)")
+#: Words for the report's own machinery, and what the founder reads instead.
+#: "intake" and "upstream" are also ordinary words ("water intake", "Upstream Brewing"),
+#: so only the phrases a writer uses for the report's own steps are replaced.
+_MACHINERY = ((re.compile(r"\b(?:the\s+|your\s+)?(?:customer|business)\s+intake(?:\s+(?:notes|answers|facts))?\b|"
+                          r"\byour\s+intake(?:\s+(?:notes|answers|facts))?\b|"
+                          r"\bintake\s+(?:notes|answers|facts)\b|\b(?:the\s+)?accepted\s+inputs\b",
+                          re.I), "your answers"),
+              (re.compile(r"\b(?:available\s+)?business\s+context\b", re.I), "your answers"),
+              (re.compile(r"\bupstream\s+(?:inputs?|information|data)\b", re.I), "the information so far"),
+              (re.compile(r"\bupstream(?=\s+(?:[a-z]+\s+)?(?:analysis|calculations?|sections?|figures|"
+                          r"research|estimates?)\b)", re.I), "earlier"))
+_HEADING = re.compile(r"(?m)^[ \t]*#{1,6}[ \t]+(.+?)[ \t]*$")
+_BOLD = re.compile(r"\*\*(.+?)\*\*")
+_EM_DASH = re.compile(r"\s*\u2014\s*")
+#: What follows a price, not a count: "19.99 a month", "12.50 an hour", "49.99 GBP".
+_PRICE_AFTER = (r"(?!\s+(?:a|an|per|each|USD|GBP|EUR|CAD|AUD|dollars?|pounds?|euros?|cents?|"
+                r"pence|p)\b)")
+#: Three or more decimals on a number that is not money: "8.7037 practitioners", "0.1315",
+#: "3,133.3333 per year". A rate over time is a count; "0.0345 per kWh" is a price.
+_MANY_DECIMALS = re.compile(r"(?<![$£€\d,.])(?<!USD )(?<!GBP )(?<!EUR )(?<!CAD )(?<!AUD )"
+                            r"(\d[\d,]*)\.(\d{3,})(?![\d%])"
+                            r"(?!\s+(?:USD|GBP|EUR|CAD|AUD|dollars?|pounds?|euros?|cents?|pence|p)\b)"
+                            r"(?!\s+(?:a|an|per|each)\s+(?!(?:day|week|month|year)\b))")
+#: A count of ten or more written to two or more decimals; money and percents are left be.
+_LONG_COUNT = re.compile(r"(?<![$£€\d,.])(?<!USD )(?<!GBP )(?<!EUR )(?<!CAD )(?<!AUD )"
+                         r"(\d[\d,]*\d)\.(\d{2,})" + _PRICE_AFTER + r"(?=\s+[A-Za-z])")
+
+
+def _known_keys() -> set[str]:
+    return set(FULL_ORDER) | set(analysis_registry.ANALYSIS)
+
+
+def _key_name(key: str) -> str:
+    from .analysis.base import section_label
+
+    return "Your answers" if key == "prep" else section_label(key)
+
+
+def _names_for(listed: str, known: set[str], *, plain_ok: bool = False) -> str | None:
+    """A comma list made only of section keys, in section names; None when it is not one.
+
+    "revenue, pricing" is also plain English, so outside "Rests on:" a list counts only
+    when one of its keys could not be a word ("target_personas", "prep")."""
+    keys = [k.strip() for k in _LIST_SEP.split(listed) if k.strip()]
+    if not all(k in known for k in keys):
+        return None
+    if not plain_ok and not any("_" in k or k == "prep" for k in keys):
+        return None
+    return ", ".join(_key_name(k) for k in keys)
+
+
+def _reader_text(text: str, known: set[str]) -> str:
+    text = _EM_DASH.sub(", ", text)
+    text = _RESTS_ON.sub(lambda m: m.group(1) + (_names_for(m.group(2), known, plain_ok=True)
+                                                 or m.group(2)), text)
+    whole = _names_for(text.strip(), known) if text.strip() else None
+    if whole is not None:
+        return text.replace(text.strip(), whole)
+    # A list of two or more keys ("prep, target_personas") anywhere in a sentence.
+    text = _KEY_LIST.sub(lambda m: (_names_for(m.group(0), known) if "," in m.group(0) else None)
+                         or m.group(0), text)
+    text = _FIELD.sub(lambda m: _key_name(m.group(1)) if m.group(1) in known
+                      else m.group(1).replace("_", " "), text)
+    text = _PREP.sub(lambda m: m.group(1) + "your answers" if m.group(1)
+                     else m.group(2) + "Your answers ", text)
+    for pattern, told in _MACHINERY:
+        text = pattern.sub(lambda m, t=told: t[:1].upper() + t[1:] if m.group(0)[0].isupper() else t,
+                           text)
+    text = _HEADING.sub(r"<strong>\1</strong>", text)
+    text = _BOLD.sub(r"<strong>\1</strong>", text)
+    text = _LONG_COUNT.sub(lambda m: f"{round(float(m.group(1).replace(',', '') + '.' + m.group(2))):,}",
+                           text)
+    return _MANY_DECIMALS.sub(_cut_decimals, text)
+
+
+def _cut_decimals(m: re.Match) -> str:
+    value = float(m.group(0).replace(",", ""))
+    return f"{value:,.0f}" if value >= 10 else f"{value:.{1 if value >= 1 else 2}f}"
+
+
+def for_reader(page: str) -> str:
+    """The page with its visible text in the founder's words; tags, links and the style
+    block are left as they are."""
+    head, mark, body = page.partition("<body")
+    if not mark:
+        head, body = "", page
+    known = _known_keys() | {"prep"}
+    return head + mark + _TEXT.sub(lambda m: m.group(1) + _reader_text(m.group(2), known), body)
