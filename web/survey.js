@@ -158,15 +158,15 @@
 
   /* ================================================================= stage 0: prose == */
   var EXAMPLES = [
-    { t: "a walk-in place", s: "A specialty coffee shop on NW 23rd in Portland. Espresso " +
-      "and pour-over, a small pastry case, about 15 seats. Mostly locals and people " +
-      "working on laptops. I think drinks land around six dollars." },
-    { t: "something you sell to businesses", s: "A scheduling tool for small physio " +
-      "clinics. They pay monthly per practitioner. Right now they run on paper diaries " +
-      "and a lot of phone calls, and no-shows cost them a fortune." },
-    { t: "a marketplace", s: "An app where dog owners book local walkers. We take a cut " +
-      "of each booking. The hard part is getting enough walkers signed up in one " +
-      "neighbourhood before owners will trust it." }
+    { t: "a walk-in place", s: "A pottery studio on a high street in Norwich. Drop-in " +
+      "wheel sessions, six-week evening courses, and kiln firing for people who throw at " +
+      "home. Families at weekends, adults after work. A course is about £180." },
+    { t: "something you sell to businesses", s: "Rota and timesheet software for small " +
+      "home-care agencies. They pay monthly per carer. Right now they juggle spreadsheets " +
+      "and group texts, and a missed visit can cost them a contract." },
+    { t: "a marketplace", s: "A site where people rent out their spare parking spaces to " +
+      "commuters. We take 15% of each booking. The hard part is having enough spaces on " +
+      "one street before drivers will rely on it." }
   ];
 
   function renderProse() {

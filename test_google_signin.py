@@ -69,11 +69,29 @@ class TestTheLinkingRule(_Auth):
     def test_a_password_account_is_linked_when_the_email_is_verified(self):
         import auth
         owner = auth.create_account("both@example.com", "a-long-enough-password")
+        auth.mark_email_verified(owner)
         linked = auth.find_or_create_google_account("sub-2", "both@example.com", True)
         self.assertEqual(linked, owner, "linking must reuse the account, not fork it")
         # and the password still works: linking adds a way in, it does not remove one
         self.assertEqual(auth.authenticate("both@example.com", "a-long-enough-password"),
                          owner)
+
+    def test_a_password_nobody_proved_the_address_for_is_removed_on_linking(self):
+        """THE PRE-HIJACK (audit 2026-11-18). Someone signs up with your address and a
+        password of theirs, never confirming it. When you later sign in with Google, the
+        account is yours by Google's proof of the address, and their password and their
+        sessions must stop working; the owner signs in with Google."""
+        import auth
+        squatter = auth.create_account("victim@example.com", "the-squatters-password")
+        old_token = auth.make_session_token(squatter)
+        import time
+        time.sleep(1.1)  # the session floor is whole seconds
+        linked = auth.find_or_create_google_account("sub-victim", "victim@example.com", True)
+        self.assertEqual(linked, squatter)
+        self.assertIsNone(auth.authenticate("victim@example.com", "the-squatters-password"))
+        self.assertTrue(auth.email_is_verified(linked))
+        self.assertIsNone(auth.read_session_token(old_token))
+        self.assertEqual(auth.read_session_token(auth.make_session_token(linked)), linked)
 
     def test_a_second_google_identity_cannot_steal_a_linked_address(self):
         import auth

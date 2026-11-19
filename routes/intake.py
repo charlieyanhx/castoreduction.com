@@ -60,8 +60,20 @@ def _owned_session(session_id: str) -> dict:
 @router.post("/intake/start")
 def post_intake_start(req: IntakeStartRequest):
     """Iter 37: open a chat-based intake conversation. Returns the opening question."""
-    from api import _current_owner
+    from api import _client_ip, _current_owner
     from intake import start_session
+    import quota
+    # A MODEL CALL ANYONE COULD LOOP (audit 2026-11-18). Limited per address in a short
+    # window, as /auth/forgot is, rather than by the run slot: the survey opens this while
+    # a report may be running, and that slot would refuse the founder for it.
+    key = f"intake-start:{_client_ip()}"
+    try:
+        quota.check_login_allowed(key)
+    except quota.QuotaExceeded:
+        raise HTTPException(status_code=429, detail=(
+            "That is a lot of new interviews in a short time. Wait a few minutes and try "
+            "again, or carry on with the one you have open."))
+    quota.record_login_failure(key)            # counts the start; there is no "success"
     # Bound at creation: this is what makes the draft appear in THEIR notebook and
     # nobody else's.
     return start_session(req.initial_message, owner_id=_current_owner())

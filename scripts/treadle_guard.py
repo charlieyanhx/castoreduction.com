@@ -134,17 +134,23 @@ APPROVED_BETA_FILES = frozenset({
     "quota.py", "routes/pages.py",
     "test_a_failed_free_run_is_not_counted.py", "test_the_free_beta_shows_no_prices.py",
     "test_operator_pages_are_private_in_production.py",
+    # 2026-11-19, the audit's security items: Google sign-in no longer keeps a password
+    # nobody proved the address for; /intake/start and /match are limited.
+    "auth.py", "test_google_signin.py", "test_model_side_doors_are_limited.py",
 })
 
 
+def owned(path: str) -> bool:
+    """Frame or Treadle by ownership, before any approved exception."""
+    return (path in FRAME_FILES or path in FRAME_TEST_FILES or path in TREADLE_FILES
+            or path.startswith(FRAME_PREFIXES) or path.startswith(TREADLE_PREFIXES))
+
+
 def allowed(path: str) -> bool:
-    return (path in FRAME_FILES or path in FRAME_TEST_FILES or path in APPROVED_BETA_FILES
-            or path in TREADLE_FILES
-            or path in APPROVED_SURVEY_FILES
+    """Owned, or a product file the user approved changing from here."""
+    return (owned(path) or path in APPROVED_BETA_FILES or path in APPROVED_SURVEY_FILES
             or path in APPROVED_CONNECTION_FILES or path in APPROVED_TREADLE_ONLY_TEST_FILES
-            or path in MERGED_FROM_MASTER
-            or path.startswith(FRAME_PREFIXES)
-            or path.startswith(TREADLE_PREFIXES))
+            or path in MERGED_FROM_MASTER)
 
 
 def base() -> str | None:

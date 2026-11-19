@@ -5,6 +5,7 @@ app") tunes the product to the test: found 2026-11-11, removed the same day.
 """
 from __future__ import annotations
 
+import pathlib
 import re
 
 import pytest
@@ -20,7 +21,12 @@ EVAL_WORDS = ("coffee", "latte", "espresso", "dog walk", "physio", "productivity
               "candle", "soy wax", "junk", "box truck", "landfill")
 
 PROMPTS = {"prep": prep._system_prompt(), "pricing": pricing._SYSTEM,
-           "research": research._SYSTEM, "per-sale costs": founder_costs.PER_UNIT_COST.pattern}
+           "research": research._SYSTEM, "per-sale costs": founder_costs.PER_UNIT_COST.pattern,
+           # The survey's example chips were three control briefs until 2026-11-19: a
+           # tester who tapped one ran the case the product is tuned hardest against.
+           "survey examples": re.search(r"var EXAMPLES = \[(.*?)\];",
+                                        (pathlib.Path(__file__).parent / "web" / "survey.js")
+                                        .read_text(encoding="utf-8"), re.S).group(1)}
 
 
 @pytest.mark.parametrize("name", sorted(PROMPTS))

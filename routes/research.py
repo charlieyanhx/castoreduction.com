@@ -220,11 +220,18 @@ def post_match(req: MatchRequest):
     from api import _current_owner
     from match import score_match
 
-    job_id = jobs.create("match", req.model_dump(), owner_id=_current_owner())
+    # A model call per request, and it was the one side door left unmetered (audit
+    # 2026-11-18): it draws on the auxiliary allowance like /discover and /taste.
+    owner = _current_owner()
+    job_id = jobs.create("match", req.model_dump(), owner_id=owner)
+    _release = _meter(job_id, owner)
 
     def work():
         """Score this idea against the supplied taste profile."""
-        return score_match(req.idea, req.taste_profile)
+        try:
+            return score_match(req.idea, req.taste_profile)
+        finally:
+            _release()
 
     jobs.run_async(job_id, work)
     return {"job_id": job_id}

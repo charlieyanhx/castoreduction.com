@@ -143,6 +143,16 @@ def find_or_create_google_account(sub: str, email: str, email_verified: bool) ->
             raise ValueError("that email is already linked to another Google account")
         c.execute("UPDATE accounts SET google_sub = ? WHERE id = ?", (sub, existing[0]))
         c.close()
+        if not email_is_verified(existing[0]):
+            # THE PRE-HIJACK (audit 2026-11-18). A password set on an address nobody ever
+            # proved is anyone's: someone could sign up with your email before you arrive,
+            # then keep their password and their sessions after you sign in with Google.
+            # Google has just proved the address, so the account is the address owner's:
+            # the unproved password and its sessions go, and the owner signs in with Google.
+            _drop_password(existing[0])
+            invalidate_sessions(existing[0])
+            mark_email_verified(existing[0])
+            log.info("account %s: unconfirmed password removed on google link", existing[0][:8])
         log.info("account %s linked to google", existing[0][:8])
         return existing[0]
 
@@ -157,6 +167,14 @@ def find_or_create_google_account(sub: str, email: str, email_verified: bool) ->
     c.close()
     log.info("account created via google %s", acct_id[:8])
     return acct_id
+
+
+def _drop_password(account_id: str) -> None:
+    c = _db()
+    try:
+        c.execute("UPDATE accounts SET password_hash = ? WHERE id = ?", (OAUTH_ONLY, account_id))
+    finally:
+        c.close()
 
 
 def _norm_email(email: str) -> str:
