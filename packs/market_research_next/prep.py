@@ -295,7 +295,11 @@ def _system_prompt() -> str:
         "charges customers from what it spends. Generated venture attributes are provisional "
         "interpretations; the application will label them inferred. Use null for unknowns. "
         "Questions and scope must be specific to this venture, the decision the customer "
-        "needs to make and the fixed report deliverables. Simulated perspectives are never "
+        "needs to make and the fixed report deliverables. The competitive_landscape spec must "
+        "also ask about rivals reached through a different channel than the venture's: for a "
+        "venture serving people in person, sellers that deliver, ship or sell by subscription "
+        "online; for an online venture, the local or in-person ways customers get the same "
+        "thing. The founder's own list of rivals is a start, not the whole field. Simulated perspectives are never "
         "customer evidence. Return ONLY a JSON object with exactly two keys: venture and "
         "research_spec. venture must contain exactly these fields, each as text or null: "
         + ", ".join(VENTURE_FIELDS)

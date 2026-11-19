@@ -114,10 +114,18 @@ def _select(landscape: dict | None, sites: dict[str, str] | None = None) -> list
         url = url if isinstance(url, str) and _URL.fullmatch(url) else None
         picked.append({"name": name.strip(),
                        "url": url or _site_for(name.strip(), sites or {}),
-                       "kind": item.get("kind") if item.get("kind") in rank else None})
+                       "kind": item.get("kind") if item.get("kind") in rank else None,
+                       "online": item.get("channel") in ("online", "both")})
     # Stable: landscape order within a kind, a competitor with a known site first.
     picked.sort(key=lambda c: (rank.get(c["kind"], 2), c["url"] is None))
-    return picked[:MAX_COMPETITORS]
+    chosen = picked[:MAX_COMPETITORS]
+    # A rival selling online keeps the last place: for an in-person venture the local shops
+    # filled every place and the seller customers could buy from by post was never priced
+    # (2026-11-19).
+    online = next((c for c in picked if c["online"]), None)
+    if online and online not in chosen:
+        chosen = chosen[:MAX_COMPETITORS - 1] + [online]
+    return [{k: v for k, v in c.items() if k != "online"} for c in chosen]
 
 
 def _selected(context: Mapping[str, Any]) -> list[dict]:
