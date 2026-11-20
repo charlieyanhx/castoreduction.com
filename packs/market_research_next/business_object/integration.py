@@ -137,6 +137,12 @@ def _readiness(document: dict, construction: dict) -> dict:
 _USABLE_STOPS = frozenset({"complete", "call_budget", "depth_limit", "branch_rejected"})
 
 
+#: How the notes below begin. They describe the engine's own pass, not the founder's
+#: business, so the report leaves them out of its open questions (2026-11-20).
+ENGINE_NOTE_STARTS = ("Business-object expansion reached", "The first map of the business held",
+                      "Support review excluded")
+
+
 def _limitations(readiness: dict, construction: dict) -> list[str]:
     result = list(readiness["limitations"])
     if not construction["expansion_complete"]:

@@ -212,6 +212,15 @@ def test_go_to_market_happy_path_quotes_median_and_founder_price():
     assert fake.calls[0]["user"]["upstream"]["positioning"]["data"]["statement"]
 
 
+def test_go_to_market_prices_carry_their_currency_and_the_founder_amounts_count():
+    """2026-11-20 beta: the plan wrote "rates, which range from 10 to 200.0" (no currency)
+    and "no category median or stated price was available" beside the founder's £45."""
+    context, fake = _full_context(), Fake(_gtm_answer())
+    go_to_market.produce(context, model=fake)
+    assert fake.calls[0]["user"]["price_quotes"]["currency"] == "USD"
+    assert "founder_amounts" in go_to_market._SYSTEM.split("say that no")[0].rsplit(";", 1)[-1]
+
+
 # --------------------------------------------------------------------------- five forces
 @pytest.mark.parametrize("change", ["missing", "renamed", "extra", "duplicate"])
 def test_five_forces_rejects_a_wrong_sub_factor(change):

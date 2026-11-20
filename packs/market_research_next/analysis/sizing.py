@@ -114,6 +114,12 @@ def estimate_som_share(competitors: int, stage: str, saturation: str) -> float:
     return clamp(share, 0.005, 0.25)
 
 
+def share_text(som_share: dict) -> str:
+    """The winnable share for the reader. The rationale is the formula, kept in the data
+    for checking; printed, it read "pre launch base 2% x 1/(1 + 1/10) ..." (2026-11-20)."""
+    return (f"Winnable share is an estimate of about {som_share['value']:.1%}: what a business "
+            "at this stage usually wins, reduced for each rival already serving the area.")
+
 def positioning_factor(price: float | None, comparable: float) -> float:
     return 1.0 if price is None else clamp(price / comparable, 0.5, 2.0)
 
@@ -800,7 +806,7 @@ def render_data(data: dict) -> str:
     html = (base.render_table(("Method", "Whole market", "Reachable", "Winnable", "Confidence",
                                "How it was worked out"), rows) if rows else "")
     if data["som_share"]["value"] is not None:
-        html += f"<p>Winnable share: {base.esc(data['som_share']['rationale'])}</p>"
+        html += f"<p>{base.esc(share_text(data['som_share']))}</p>"
     if data.get("ceiling"):
         html += f"<p>{base.esc(ceiling_text(data['ceiling'], currency))}</p>"
     sources = {c["title"]: c for name in METHODS for c in data["methods"][name]["tam"]["citations"]}

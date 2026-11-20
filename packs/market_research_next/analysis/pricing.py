@@ -79,8 +79,14 @@ def _founder_price_text(context: Mapping[str, Any]) -> str | None:
                         ("Business model", facts.get("business_model"))):
         if text and text.strip().casefold() not in seen:
             seen.add(text.strip().casefold())
-            parts.append(f"{label}: {text.strip()}")
-    return "; ".join(parts) or None
+            parts.append((label, text.strip()))
+    return _joined(parts) or None
+
+
+def _joined(parts: list[tuple[str, str]]) -> str:
+    """Answers as sentences: "; " after an answer's own full stop read ".;" (2026-11-20)."""
+    return " ".join(f"{label}: {text}" + ("" if text[-1] in ".!?" else ".")
+                    for label, text in parts)
 
 
 def _sites(context: Mapping[str, Any]) -> dict[str, str]:
@@ -733,9 +739,9 @@ def validate_data(data: dict) -> None:
 
 
 def render_data(data: dict) -> str:
-    founder = data.get("founder_price_text")
-    parts = [f"<p>Founder's stated pricing: {base.esc(founder)}</p>" if founder
-             else "<p>The founder has not stated a price.</p>"]
+    # The narrative already quotes the founder's price, or says there is none; repeating
+    # it here showed the same answer twice in a row (2026-11-20 beta review).
+    parts = []
     # Only priced rivals go in the table; the rest are named once below it, so the reader
     # never sees an empty row or "none found" in a cell (2026-11-20 report template).
     priced = [c for c in data.get("competitors") or [] if c["verified"] and c["tiers"]]

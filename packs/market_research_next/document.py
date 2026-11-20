@@ -82,6 +82,17 @@ def _texts(values: Any) -> list[str]:
     return list(dict.fromkeys(str(v).strip() for v in values or [] if str(v).strip()))
 
 
+def _engine_note(text: str) -> bool:
+    """A note the engine wrote about its own pass, which is not the founder's question."""
+    from .analysis.analog_markets import UNVERIFIED_SHARING
+    from .analysis.community_discovery import ARCHIVE_FAILED
+    from .business_object.integration import ENGINE_NOTE_STARTS
+    from .business_object.readiness import ENGINE_NOTES
+
+    return (text in ENGINE_NOTES or text in (UNVERIFIED_SHARING, ARCHIVE_FAILED)
+            or text.startswith(ENGINE_NOTE_STARTS))
+
+
 def _section_block(key: str, block: dict, verdict: dict) -> dict:
     """One section as the reader sees it; its open questions go to the gaps, not here."""
     if not isinstance(block, dict):
@@ -129,13 +140,12 @@ def gaps(report: Report) -> list[dict]:
         cautions = set(_texts(block.get("cautions")))
         kind = "no_source" if key in ("sizing", "market_size") else "open"
         for text in _texts(block.get("uncertainties")):
-            if text not in cautions:
+            if text not in cautions and not _engine_note(text):
                 add(text, key, kind)
     prep = report.result.get("prep") or {}
-    from .business_object.readiness import ENGINE_NOTES
     business = prep.get("business_context") if isinstance(prep.get("business_context"), dict) else {}
     for text in _texts(business.get("limitations") or prep.get("limitations")):
-        if text not in ENGINE_NOTES:
+        if not _engine_note(text):
             add(text, None, "your_answers")
     readiness = ((business.get("readiness") or {}).get("sections") or {})
     for key, needs in readiness.items():

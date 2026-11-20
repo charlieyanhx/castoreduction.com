@@ -292,8 +292,8 @@ def test_monthly_normalization_median_and_range():
     assert any("A: Pro USD 10 per month" in f and "low confidence" in f for f in out["findings"])
     assert not any(f.startswith("C:") for f in out["findings"])
     assert "No verified public pricing for: C." in out["uncertainties"]
-    assert data["founder_price_text"] == ("Pricing: $29 per month; Unit economics: about $8 "
-                                          "cost per customer")
+    assert data["founder_price_text"] == ("Pricing: $29 per month. Unit economics: about $8 "
+                                          "cost per customer.")
 
 
 def test_agent_failure_is_partial_without_provider_text():

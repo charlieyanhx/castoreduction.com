@@ -410,6 +410,8 @@ def _names_for(listed: str, known: set[str], *, plain_ok: bool = False) -> str |
 
 def _reader_text(text: str, known: set[str]) -> str:
     text = _EM_DASH.sub(", ", text)
+    # Answers joined with "; " after their own full stop, in runs saved before 2026-11-20.
+    text = text.replace(".; ", ". ")
     text = _RESTS_ON.sub(lambda m: m.group(1) + (_names_for(m.group(2), known, plain_ok=True)
                                                  or m.group(2)), text)
     whole = _names_for(text.strip(), known) if text.strip() else None

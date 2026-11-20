@@ -49,10 +49,11 @@ null and price_quotes.category_median_per_unit is not null, it quotes that media
 its unit (for example "$20 per walk"). It quotes price_quotes.founder_price when it is
 not null, may cite price_quotes.competitor_prices and price_quotes.founder_amounts, and
 contains no other number. Write
-every quoted figure in digits, as supplied, and any other count in words. Write for the
-founder: never name these input fields, and never mention
-a quote that is null; only when every median and the stated price are null, say that no
-category median or stated price was available. positioning_link is one sentence tying
+every quoted figure in digits, as supplied, with the symbol of price_quotes.currency
+before every price (never "range from 10 to 200"), and any other count in words. Write for
+the founder: never name these input fields, and never mention
+a quote that is null; only when every median, the stated price and founder_amounts are
+empty, say that no category median or stated price was available. positioning_link is one sentence tying
 the plan to the positioning statement.
 
 Return ONLY this JSON object:
@@ -83,6 +84,8 @@ def price_quotes(context: Mapping[str, Any]) -> dict:
             "founder_price": base.stated(context, "pricing")
             if founder.get("basis") == "customer_stated" else None,
             "competitor_prices": prices,
+            "currency": pricing.get("currency") or next(
+                (t["currency"] for t in tiers if isinstance(t.get("currency"), str)), None),
             # The founder's own amounts in any answer ("the average job comes out around
             # £75"): theirs to quote. 2026-11-19, the price P quoting one failed the section.
             "founder_amounts": sorted(_money(" ".join(
