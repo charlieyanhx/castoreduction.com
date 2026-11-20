@@ -118,7 +118,8 @@ def test_the_reports_own_machinery_is_not_named():
 
 def test_many_decimals_on_small_numbers_are_cut():
     told = for_reader("<p>About 8.7037 practitioners daily, a share of 0.1315 (13.15%), $4.9999.</p>")
-    assert "8.7 practitioners" in told and "0.13 (13.15%)" in told and "$4.9999" in told
+    # A share of 10% or more reads whole, and money past its pence is rounded (2026-11-20).
+    assert "8.7 practitioners" in told and "0.13 (13%)" in told and "$5.00" in told
 
 
 def test_a_replacement_keeps_the_sentences_capital():
@@ -184,3 +185,20 @@ def test_a_positioning_narrative_that_restates_the_statement_is_not_shown_twice(
 def test_an_intake_field_is_an_answer():
     assert for_reader("<p>One intake field contains a note. Two intake fields disagree.</p>") == \
         "<p>One answer contains a note. Two answers disagree.</p>"
+
+
+def test_money_past_its_pence_and_long_shares_are_rounded():
+    # 2026-11-20 fresh run: "a unit margin of £53.6875" and "32.32% of capacity".
+    told = for_reader("<p>A margin of £53.6875 on costs of $1,234.5678, a 71.58% share, "
+                      "32.32% of capacity, a 1.75% card fee and £14.50 a dog.</p>")
+    assert "£53.69" in told and "$1,234.57" in told
+    assert "72% share" in told and "32% of capacity" in told
+    assert "1.75% card fee" in told and "£14.50 a dog" in told
+    # Under 1 is a real unit price; from 1 up, it is arithmetic past the pence.
+    told = for_reader("<p>At $0.0345 per kWh, £53.6875 per job.</p>")
+    assert "$0.0345 per kWh" in told and "£53.69 per job" in told
+
+
+def test_the_writers_names_for_the_founders_answers_are_replaced():
+    told = for_reader("<p>Fees, derived from prep. No structured intake records were given.</p>")
+    assert told == "<p>Fees, derived from your answers. No answers were given.</p>"

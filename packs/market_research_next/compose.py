@@ -61,7 +61,10 @@ Rules:
   restated capacities. When two parts of the report disagree, say so and name the figure to
   check. Never estimate a count, share, price or market size in the short answer; refer to
   "the estimate under How big this can be" instead.
-- The short answer is at most five sentences and 900 characters.
+- The short answer is at most five sentences and 900 characters. Round shares to whole
+  percents ("32%", not "32.32%").
+- A figure the founder gave as approximate ("about", "roughly", "around") that lies within a
+  few percent of the itemised total is not a disagreement; do not raise it.
 - buyers_share is the share of the counted customers in market_size.base who would buy this
   kind of product or service at all in a year (0 to 1). purchases_per_year is how many units
   of market_size.base.per one of those buyers pays for in a year at the founder's price (a
@@ -261,7 +264,10 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
     import json
 
     ask = payload(context)
-    allowed = number_guard.Allowed(number_guard.given_by(ask),
+    # A share code holds as a fraction (0.3232) is written as a percent (32%).
+    shares = {f["value"] * 100 for f in ask["worked_out_figures"]
+              if isinstance(f.get("value"), (int, float)) and 0 < f["value"] < 1}
+    allowed = number_guard.Allowed(number_guard.given_by(ask) | shares,
                                    number_guard.values_in(ask["founder_answers"]))
     writer, problem = model or _model(), None
     for _ in range(2):

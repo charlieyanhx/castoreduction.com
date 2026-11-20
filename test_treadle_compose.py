@@ -165,3 +165,14 @@ def test_the_plan_sits_under_how_to_launch():
     assert "Your first 90 days (30/60/90 plan)" in launch
     assert "<h4>First 30 days</h4><ul><li>Ask each shop on Faire" in launch
     assert "Days 31 to 60" not in launch   # an emptied period is not shown
+
+
+def test_a_share_held_as_a_fraction_may_be_written_as_a_whole_percent(monkeypatch):
+    from packs.market_research_next.analysis import economics
+
+    monkeypatch.setattr(economics, "figures", lambda ctx: {"figures": [
+        {"key": "break_even_share_of_capacity", "label": "Break-even as a share of capacity",
+         "value": 0.3232, "unit": "fraction"}]})
+    said = _answer(short_answer="Worth testing. Break-even needs 32% of capacity.")
+    data = compose.produce(_context(), model=Writer(said))["data"]
+    assert data["available"] and "32%" in data["short_answer"]

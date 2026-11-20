@@ -340,7 +340,8 @@ _LIST_SEP = re.compile(r"\s*,\s*(?:and\s+)?|\s+and\s+")
 _FIELD = re.compile(r"(?<![\w/.:=?&@#-])([a-z]+(?:_[a-z]+)+)(?![\w/@#]|\.\w)")
 #: "prep" as the writer's name for the founder's answers, not the ordinary word.
 _PREP = re.compile(r"\b((?:noted|detailed|established|outlined|described|stated|listed|given|"
-                   r"highlighted|set out|captured|recorded)\s+in\s+)prep\b|"
+                   r"highlighted|set out|captured|recorded|derived|taken|drawn)\s+(?:in|from)\s+)"
+                   r"prep\b|"
                    r"(^|[.!?]\s+|\n\s*)prep\s+(?=(?:outlines|states|says|notes|shows|lists|gives|"
                    r"records|describes)\b)")
 #: Words for the report's own machinery, and what the founder reads instead.
@@ -350,6 +351,7 @@ _MACHINERY = ((re.compile(r"\b(?:the\s+|your\s+)?(?:customer|business)\s+intake(
                           r"\byour\s+intake(?:\s+(?:notes|answers|facts))?\b|"
                           r"\bintake\s+(?:notes|answers|facts)\b|\b(?:the\s+)?accepted\s+inputs\b",
                           re.I), "your answers"),
+              (re.compile(r"\b(?:structured\s+)?intake\s+records?\b", re.I), "answers"),
               (re.compile(r"\bintake\s+fields\b", re.I), "answers"),
               (re.compile(r"\bintake\s+field\b", re.I), "answer"),
               (re.compile(r"\b(?:available\s+)?business\s+context\b", re.I), "your answers"),
@@ -373,6 +375,12 @@ _LONG_COUNT = re.compile(r"(?<![$£€\d,.])(?<!USD )(?<!GBP )(?<!EUR )(?<!CAD )
                          r"(\d[\d,]*\d)\.(\d{2,})" + _PRICE_AFTER + r"(?=\s+[A-Za-z])")
 
 
+#: Money written past its pence by a writer's arithmetic: "£53.6875" (2026-11-20).
+#: An amount under 1 keeps its decimals: "$0.0345 per kWh" is a real unit price.
+_LONG_MONEY = re.compile(r"([$£€])([1-9][\d,]*)\.(\d{3,})(?![\d%])")
+#: A share of ten percent or more written to decimals: "32.32%" reads as 32%. A small
+#: rate keeps its decimals ("a 1.75% card fee").
+_LONG_PERCENT = re.compile(r"(?<![\d.])(\d{2,3})\.\d+%")
 _EMPTY_DECIMAL_COUNT = re.compile(r"(?<![$£€\d,.])(\d[\d,]*)\.0(?![\d%])(?=\s+[A-Za-z])")
 _EMPTY_PENCE = re.compile(r"([$£€]\d{1,3}(?:,\d{3})+|[$£€]\d{3,})\.00(?!\d)")
 
@@ -421,6 +429,9 @@ def _reader_text(text: str, known: set[str]) -> str:
     text = _BOLD.sub(r"<strong>\1</strong>", text)
     text = _LONG_COUNT.sub(lambda m: f"{round(float(m.group(1).replace(',', '') + '.' + m.group(2))):,}",
                            text)
+    text = _LONG_MONEY.sub(lambda m: m.group(1) + f"{float(m.group(2).replace(',', '') + '.' + m.group(3)):,.2f}",
+                           text)
+    text = _LONG_PERCENT.sub(lambda m: f"{round(float(m.group(0)[:-1]))}%", text)
     text = _MANY_DECIMALS.sub(_cut_decimals, text)
     # "400.0 baskets" and "£2,800.00": a whole number with empty decimals. A price under
     # 100 keeps its pence ("£14.00").
