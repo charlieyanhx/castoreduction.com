@@ -19,7 +19,7 @@ import logging
 import os
 from typing import Any, Callable
 
-from .analysis import number_guard
+from .analysis import number_guard, rival_prices
 from .analysis.sizing import money
 
 _log = logging.getLogger(__name__)
@@ -82,6 +82,10 @@ Rules:
   should happen: first what settles the biggest unknowns (from how_to_find_out), then what
   the report's launch and pricing sections recommend, once those answers are in. Each action
   starts with a verb and draws only on the report; it adds no new figures or targets.
+- Set the founder's price against a rival's only as the pricing section does, or against the
+  rival tier with the same name; otherwise give the rival's range of prices. A rival's
+  cheapest tier is not the equivalent of the founder's offer, and a rival price the pricing
+  section does not list is not to be stated.
 - Plain words. No section names in code form, no markdown, no em dashes."""
 
 
@@ -194,7 +198,8 @@ def _guarded(text: str, allowed: number_guard.Allowed) -> tuple[str, list[str]]:
     return kept["narrative"], removed
 
 
-def parse(raw: dict, ask: dict, allowed: number_guard.Allowed) -> dict:
+def parse(raw: dict, ask: dict, allowed: number_guard.Allowed,
+          rivals: "rival_prices.Check | None" = None) -> dict:
     """The composition from a model answer; raises ValueError with what to fix."""
     short = raw.get("short_answer")
     if not isinstance(short, str) or not short.strip():
@@ -206,6 +211,10 @@ def parse(raw: dict, ask: dict, allowed: number_guard.Allowed) -> dict:
     if untraced:
         raise ValueError("the short answer has numbers that are not in the input: "
                          + ", ".join(untraced[:8]) + ". Remove them.")
+    wrong = rivals.wrong(short) if rivals else []
+    if wrong:
+        raise ValueError("the short answer gives a rival a price it does not publish: "
+                         + " ".join(wrong[:3]) + " Use only that rival's published prices.")
     base, found = ask["market_size"]["base"], None
     if base and raw.get("market_estimate"):
         guess = raw["market_estimate"]
@@ -269,6 +278,8 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
               if isinstance(f.get("value"), (int, float)) and 0 < f["value"] < 1}
     allowed = number_guard.Allowed(number_guard.given_by(ask) | shares,
                                    number_guard.values_in(ask["founder_answers"]))
+    rivals = rival_prices.Check(context, number_guard.values_in(ask["founder_answers"])
+                                | number_guard.given_by(ask["worked_out_figures"]) | shares)
     writer, problem = model or _model(), None
     for _ in range(2):
         body = ask if problem is None else {**ask, "previous_answer_rejected": problem}
@@ -278,7 +289,7 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
             _log.warning("composing pass unavailable: %s", type(exc).__name__)
             return _envelope({"available": False, "reason": type(exc).__name__})
         try:
-            data = parse(raw if isinstance(raw, dict) else {}, ask, allowed)
+            data = parse(raw if isinstance(raw, dict) else {}, ask, allowed, rivals)
         except (ValueError, KeyError, TypeError) as exc:
             problem = str(exc)
             continue

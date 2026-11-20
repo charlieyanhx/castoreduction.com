@@ -54,6 +54,10 @@ URL it came from, or, for a figure a statistical dataset tool returned, that too
 source_tool; an item without either does not belong in metrics.
 When context holds computed sections (sizing, pricing, competitor_count), use their
 figures as computed, cite the section, and do not recompute or contradict them.
+Set the founder's price against a rival's only as the pricing section does, or against
+the rival tier with the same name; otherwise give the rival's range of prices. A rival's
+cheapest tier is not the equivalent of the founder's offer. State a rival's price only
+when its own page in the supplied material shows it.
 Do not add status or completion claims; the backend supplies research status.
 Write for the founder, who has never seen how this report is made. Never use the words
 upstream, accepted inputs, business context, customer inputs, intake or PREP, and never

@@ -113,7 +113,7 @@ def _slack(value: float, half: float) -> float:
     return max(TOLERANCE * abs(value), half)
 
 
-def _one_step(value: float, slack: float, here: list[float]) -> bool:
+def one_step(value: float, slack: float, here: list[float]) -> bool:
     """Whether value is one sum, difference, product or ratio of two other numbers in the
     same sentence. Key figures are left out on purpose: measured 2026-11-13, allowing them
     here let 75% of wrong numbers through."""
@@ -147,7 +147,7 @@ def untraced(text: str, allowed: Allowed) -> list[str]:
                 continue
             here = [v for i, (v, _, _) in enumerate(values) if i != at
                     and not YEAR.match(matches[i].group("num"))]
-            if not _one_step(value, slack, here):
+            if not one_step(value, slack, here):
                 out.append(match.group(0).strip())
     return list(dict.fromkeys(out))
 

@@ -189,13 +189,36 @@ def _invented(numbers: list[str]) -> str | None:
             "share, price or market size yourself")
 
 
-def _cut_untraced(section: dict, allowed: "number_guard.Allowed") -> dict:
-    """The section without sentences whose numbers nothing explains, and what was cut.
-    Reached only after the writer was asked to fix them itself."""
-    if not number_guard.section_untraced(section, allowed):
-        return section
-    kept, removed = number_guard.strip(section, allowed)
-    return {**kept, "_numbers_removed": removed}
+def _rival_check(request: dict) -> "rival_prices.Check":
+    """The rivals' published prices, when the pricing section is in this writer's context."""
+    from .analysis import rival_prices
+
+    context = request.get("context") or {}
+    founder = number_guard.values_in(((context.get("prep") or {}).get("venture") or {})
+                                     .get("customer_inputs"))
+    economics = {f["value"] for f in request.get("founder_economics") or []
+                 if isinstance(f, dict) and isinstance(f.get("value"), (int, float))}
+    return rival_prices.Check(context, founder | economics)
+
+
+def _rival_problem(wrong: list[str]) -> str | None:
+    return ("these sentences give a rival a price it does not publish: " + " ".join(wrong[:3])
+            + " Use only that rival's prices from the pricing section, or drop the price"
+            if wrong else None)
+
+
+def _cut_untraced(section: dict, allowed: "number_guard.Allowed",
+                  rivals: "rival_prices.Check | None" = None) -> dict:
+    """The section without sentences whose numbers nothing explains, or that give a rival
+    a price it does not publish, and what was cut. Reached only after the writer was
+    asked to fix them itself."""
+    removed: list[str] = []
+    if number_guard.section_untraced(section, allowed):
+        section, removed = number_guard.strip(section, allowed)
+    if rivals is not None and rivals.section_wrong(section):
+        section, cut = rivals.strip(section)
+        removed += cut
+    return {**section, "_numbers_removed": removed} if removed else section
 
 
 def _written_by(section: dict) -> dict:
@@ -753,7 +776,7 @@ class LocalResearchBackend:
         one bad write-up failed the section and cost a whole correction round."""
         from treadle.execution_limits import BudgetExceeded
 
-        allowed = _number_check(request)
+        allowed, rivals = _number_check(request), _rival_check(request)
         problem, earlier = None, {}
         for attempt in range(3):
             body = request if problem is None else {**request, "previous_answer_rejected": problem}
@@ -774,9 +797,10 @@ class LocalResearchBackend:
                            _missing_metrics(section_key, section) if attempt == 1 else None)
                 if not attempt:
                     invented = number_guard.section_untraced(section, allowed)
-                    problem = "; ".join(p for p in (problem, _invented(invented)) if p) or None
+                    wrong = _rival_problem(rivals.section_wrong(section))
+                    problem = "; ".join(p for p in (problem, _invented(invented), wrong) if p) or None
                 if problem is None:
-                    return _cut_untraced(section, allowed)
+                    return _cut_untraced(section, allowed, rivals)
             except BudgetExceeded:
                 raise
             except ResearchError as exc:

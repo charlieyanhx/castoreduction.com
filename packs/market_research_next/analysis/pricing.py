@@ -53,7 +53,8 @@ Return ONLY a JSON object:
 {"competitors": [{"competitor": "a name from the supplied list", "url": "homepage or null",
   "tiers": [{"name": "tier name", "price": number or null, "currency": "ISO code or null",
     "billing_model": "one_time|per_unit|monthly|annual|usage|free|custom",
-    "unit": "what one price buys, e.g. per seat, or null", "features": ["feature"]}],
+    "unit": "what one price buys, e.g. per seat, or null", "features": ["feature"],
+    "kind": "plan|add_on"}],
   "source_urls": ["url"], "notes": "short note or null"}]}
 Rules: include only competitors from the supplied list. Record only tiers and prices the
 evidence shows. When the evidence does not show a price, leave price null; never guess or
@@ -64,6 +65,8 @@ Menu items and per-visit services are tiers too: billing_model per_unit, the ite
 name, and unit such as "per class" or "per visit". Record only what the venture sells or a
 direct substitute for it: a gym's memberships and classes, not its retail goods, branded
 clothing or gift cards.
+kind is add_on for a paid extra bought on top of a plan and never on its own (an AI
+assistant, extra messages, a setup fee); every plan, menu item or service is plan.
 billing_model is the period the price figure itself covers. A plan shown as "$5 per
 month, billed yearly" is monthly with price 5 (say "billed yearly" in the tier name);
 annual is only for a figure that is the whole year's price, such as "$60 per year"."""
@@ -225,7 +228,8 @@ def _clean_tier(raw: dict, owner: str, warnings: list[str]) -> dict:
             "currency": currency.upper() if currency else None, "billing_model": billing,
             "unit": _text_or_none(raw.get("unit")),
             "features": [f.strip() for f in features if isinstance(f, str) and f.strip()][:10],
-            "monthly_price": None if monthly is None else round(monthly, 2)}
+            "monthly_price": None if monthly is None else round(monthly, 2),
+            "kind": "add_on" if raw.get("kind") == "add_on" else "plan"}
 
 
 def _has_conflict(tiers: list[dict]) -> bool:
@@ -586,24 +590,17 @@ def _against_founder(context: dict, competitors: list[dict], median: float | Non
         f"Your price of {_money(sign, price)} a month"
     told = []
     business = _sells_to_businesses(context)
+    said = " ".join(str(s or "") for s in (base.stated(context, "pricing"),
+                                           revenue_plan.answer_to(context, "business_model")))
+    per_seat = bool(_PER_SEAT.search(said))
     for rival in competitors:
-        # An add-on is not a plan: "$19 dearer than its insurance-billing add-on" (2026-11-19).
         tiers = [t for t in rival["tiers"] if rival["verified"] and t["currency"] == code
-                 and t["monthly_price"] is not None and not _ADD_ON.search(t["name"] or "")]
+                 and t["monthly_price"] is not None]
         if business:
             tiers = [t for t in tiers if not pricing_pages.consumer_page("", t["name"])] or tiers
         monthly = [t for t in tiers if t["billing_model"] == "monthly"] or tiers
         monthly = [t for t in monthly if not _YEARLY.search(t["name"])] or monthly
-        if not monthly:
-            continue
-        low = min(monthly, key=lambda t: t["monthly_price"])
-        gap = price - low["monthly_price"]
-        if abs(gap) < 0.5:
-            told.append(f"{yours} matches {rival['competitor']}'s lowest plan, {low['name']}.")
-        else:
-            told.append(f"{yours} is {_money(sign, abs(gap))} a month "
-                        f"{'cheaper' if gap < 0 else 'dearer'} than {rival['competitor']}'s "
-                        f"lowest plan, {low['name']} at {_money(sign, low['monthly_price'])}.")
+        told += _placed(yours, price, sign, {**rival, "tiers": monthly}, per_seat=per_seat)
     if median and currency == code:
         share = (price - median) / median
         told.append(f"{yours} is {abs(share):.0%} {'below' if share < 0 else 'above'} the "
@@ -611,6 +608,68 @@ def _against_founder(context: dict, competitors: list[dict], median: float | Non
                     if abs(share) >= 0.05 else f"{yours} is in line with the category median "
                     f"of {_money(sign, median)} a month.")
     return told
+
+
+#: A price per person using the product: compared with a rival's seat bands, not its plans.
+_PER_SEAT = re.compile(r"\bper\s+(?:seat|user|practitioner|staff|member|employee|therapist|"
+                       r"clinician|agent|licen[cs]e)\b", re.I)
+#: A plan named by how many people it covers: "1 practitioner", "2 to 5 practitioners".
+_BAND = re.compile(r"^\s*(\d+)(?:\s*(?:to|-|–)\s*(\d+))?\s+(?:seats?|users?|practitioners?|"
+                   r"staff|members?|employees?|therapists?|clinicians?|agents?|licen[cs]es?)\b",
+                   re.I)
+
+
+def _placed(yours: str, price: float, sign: str, rival: dict, *, per_seat: bool) -> list[str]:
+    """Where the founder's monthly price sits among one rival's plans.
+
+    Not the rival's cheapest tier alone: 2026-11-20 it set $39 against "AI Scribe at $15",
+    an add-on, and missed that a flat $95 for 2 to 5 practitioners beats $39 each from 3.
+    An add-on is never a plan; a per-seat price is set against seat bands by headcount; any
+    other price is placed between the plans either side of it."""
+    name = rival["competitor"]
+    # An add-on is not a plan: "$19 dearer than its insurance-billing add-on" (2026-11-19).
+    plans = sorted((t for t in rival["tiers"] if t.get("kind", "plan") != "add_on"
+                    and not _ADD_ON.search(t["name"] or "")), key=lambda t: t["monthly_price"])
+    told = []
+    if per_seat and price > 0:
+        bands = [(t, int(m[1]), int(m[2] or m[1])) for t in plans if (m := _BAND.match(t["name"]))]
+        if bands:
+            told.append(_band_sentence(yours, price, sign, name, bands))
+            banded = {id(t) for t, _, _ in bands}
+            plans = [t for t in plans if id(t) not in banded]
+    if not plans:
+        return told
+    low, high = plans[0], plans[-1]
+    near = next((t for t in plans if abs(price - t["monthly_price"]) < 0.5), None)
+    if near:
+        told.append(f"{yours} matches {name}'s {near['name']} plan.")
+    elif price < low["monthly_price"] or price > high["monthly_price"]:
+        cheaper = price < low["monthly_price"]
+        end = low if cheaper else high
+        told.append(f"{yours} is {_money(sign, abs(price - end['monthly_price']))} a month "
+                    f"{'cheaper' if cheaper else 'dearer'} than {name}'s "
+                    f"{'cheapest' if cheaper else 'dearest'} plan, {end['name']} at "
+                    f"{_money(sign, end['monthly_price'])}.")
+    else:
+        below = max((t for t in plans if t["monthly_price"] < price), key=lambda t: t["monthly_price"])
+        above = min((t for t in plans if t["monthly_price"] > price), key=lambda t: t["monthly_price"])
+        told.append(f"{yours} sits between {name}'s {below['name']} at "
+                    f"{_money(sign, below['monthly_price'])} and {above['name']} at "
+                    f"{_money(sign, above['monthly_price'])}.")
+    return told
+
+
+def _band_sentence(yours: str, price: float, sign: str, name: str,
+                   bands: list[tuple[dict, int, int]]) -> str:
+    """The headcount from which a per-seat price costs more than the rival's flat band."""
+    for tier, low, high in sorted(bands, key=lambda b: b[1]):
+        dearer_from = max(low, int(tier["monthly_price"] // price) + 1)
+        if dearer_from <= high:
+            return (f"{name} charges a flat {_money(sign, tier['monthly_price'])} a month for "
+                    f"{tier['name']}; at your price, {dearer_from} cost "
+                    f"{_money(sign, price * dearer_from)} a month, so you are dearer from "
+                    f"{dearer_from}.")
+    return f"{yours} per person stays below {name}'s flat price at every size it lists."
 
 
 def _unpriced_reasons(result: Any, missing: list[str] | None = None) -> list[str]:
