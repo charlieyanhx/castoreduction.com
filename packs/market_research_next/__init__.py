@@ -22,8 +22,9 @@ from treadle.execution_limits import ExecutionLimits
 from treadle.workflow import DeterministicWorkflow, ReviewIssue
 
 from .analysis import registry as analysis_registry
+from . import compose as composing
 from .analysis import revenue_plan, trade_area
-from .contracts import task_contracts, validate_prep_input
+from .contracts import COMPOSITION, task_contracts, validate_prep_input
 from .form import form, from_form
 from .models import ExplicitPrepModel
 from .prep import REPORT_SECTIONS, prepare_recursive
@@ -54,7 +55,7 @@ DEPENDENCIES = {
 FULL_ORDER = analysis_registry.display_order(REPORT_ORDER)
 _ALL_SECTIONS = frozenset(REPORT_ORDER) | frozenset(analysis_registry.ANALYSIS)
 #: Sections a reviewer may name but never send back for correction.
-_NOT_REPAIRABLE = frozenset({"prep"}) | analysis_registry.COMPUTED
+_NOT_REPAIRABLE = frozenset({"prep", COMPOSITION}) | analysis_registry.COMPUTED
 #: Sections whose stated figures the number review compares. Research sections only: they
 #: are rewritten with the review's issues in hand, so a repair can actually fix a conflict.
 _MODEL_WRITTEN = frozenset(REPORT_ORDER)
@@ -200,7 +201,9 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
                       max_workers: int = 4, max_correction_rounds: int = 2,
                       limits: ExecutionLimits | None = ExecutionLimits(run_timeout_s=1500, task_timeout_s=480),
                       analysis: bool = True,
-                      analysis_producers: Mapping[str, Callable] | None = None) -> ReportType:
+                      analysis_producers: Mapping[str, Callable] | None = None,
+                      compose: bool = True,
+                      compose_model: Callable | None = None) -> ReportType:
     """Build an unregistered, fully injectable pack. Register once under its own key.
 
     PREP builds the recursive business object and then its research specification.
@@ -213,6 +216,10 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
 
     ``analysis=False`` builds the eight research sections alone. ``analysis_producers``
     replaces an analysis section's producer by key, for tests and other providers.
+    ``compose`` adds the composing pass (compose.py) after every other section, on
+    ``compose_model`` or the configured planning model. A build that injects
+    ``prep_model`` without a ``compose_model`` leaves the pass out, so an injected
+    planner never sits beside a real composing call.
     """
     if type(business_max_calls) is not int or not 2 <= business_max_calls <= 10:
         raise ValueError("business_max_calls must be an integer between 2 and 10")
@@ -226,6 +233,7 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
     if unknown:
         raise ValueError(f"no analysis section(s) {sorted(unknown)} in this report type")
     planned = frozenset(REPORT_ORDER) | frozenset(extra)
+    compose = compose and (compose_model is not None or prep_model is None)
 
     def optional_for(name: str) -> tuple[str, ...]:
         if name == "summary":
@@ -260,9 +268,17 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
                 origin="computed" if name in analysis_registry.COMPUTED else "llm",
                 inapplicable=rule, decided_by=("prep",) if rule is not None else (),
             ))
+        if compose:
+            # Last: it reads every section, so it waits for all of them and fails none.
+            nodes.append(Section(
+                COMPOSITION, partial(composing.produce, model=compose_model),
+                consumes=("prep",), optional=tuple(n.key for n in nodes if n.key != "prep"),
+                label=composing.LABEL, origin="llm"))
         return nodes
 
     def repair(section: Section, context: dict, issues: tuple) -> dict:
+        if section.key == COMPOSITION:
+            return section.produce(context)
         if section.key == "prep":
             # Invalid PREP is retried within the same global budget; it never silently
             # falls back to the raw description. All descendants are then refreshed.
@@ -282,7 +298,8 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
         workflow=DeterministicWorkflow(
             max_workers=max_workers, max_correction_rounds=max_correction_rounds,
             review=review if review is not None else consistency_review, repair=repair,
-            limits=limits, contracts=task_contracts(extra) if limits is not None else None,
+            limits=limits, contracts=(task_contracts(extra, compose=compose)
+                       if limits is not None else None),
         ),
     )
 

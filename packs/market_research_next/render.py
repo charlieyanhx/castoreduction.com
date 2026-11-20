@@ -12,97 +12,136 @@ from .analysis import registry as analysis_registry
 from .prep import REPORT_SECTIONS
 
 
+_STYLE = ("body{max-width:850px;margin:48px auto;padding:0 24px;color:#17242b;"
+          "font:16px/1.6 system-ui,sans-serif}h1,h2{line-height:1.2}"
+          "h2{margin-top:44px;border-top:2px solid #17242b;padding-top:20px}"
+          "h3{margin-top:28px}"
+          ".notice{padding:16px;background:#f7f1df;border-left:3px solid #8b661d}"
+          ".legend{font-size:14px;color:#3d4d55}.badge{font-size:12px;font-weight:600;"
+          "padding:1px 6px;border-radius:4px;background:#e8eef1;white-space:nowrap}"
+          ".badge.estimate{background:#f7e6c4}"
+          "p{white-space:pre-wrap}li{margin:6px 0}small{color:#52616b}"
+          "table.data{border-collapse:collapse;margin:12px 0;font-size:14px}"
+          "table.data th,table.data td{border:1px solid #cbd5db;padding:4px 8px;"
+          "text-align:left;vertical-align:top}.statement{font-size:18px;font-weight:600}"
+          ".lead{font-size:17px;padding:4px 0 4px 16px;border-left:3px solid #17242b}"
+          "@media print{body{margin:0;max-width:none}h2{break-after:avoid}}")
+
+
 def render_html(report: Report) -> str:
-    """Escape all model/customer content and preserve missing sections visibly."""
-    verdicts = {item["key"]: item for item in (report.sections or {}).get("sections", [])}
+    """The report in the template's order (document.build), every value escaped."""
+    from . import document
+
+    doc = document.build(report)
     parts = ["<!doctype html><html lang='en'><head><meta charset='utf-8'>",
              "<meta name='viewport' content='width=device-width,initial-scale=1'>",
-             "<title>Venture research report</title><style>",
-             "body{max-width:850px;margin:48px auto;padding:0 24px;color:#17242b;"
-             "font:16px/1.6 system-ui,sans-serif}h1,h2{line-height:1.2}"
-             "h2{margin-top:40px;border-top:1px solid #cbd5db;padding-top:24px}"
-             ".notice{padding:16px;background:#f7f1df;border-left:3px solid #8b661d}"
-             "p{white-space:pre-wrap}li{margin:6px 0}small{color:#52616b}"
-             "table.data{border-collapse:collapse;margin:12px 0;font-size:14px}"
-             "table.data th,table.data td{border:1px solid #cbd5db;padding:4px 8px;"
-             "text-align:left;vertical-align:top}.statement{font-size:18px;font-weight:600}"
-             "@media print{body{margin:0;max-width:none}h2{break-after:avoid}}",
-             "</style></head><body><h1>Venture research report</h1>"]
-    if not report.ok:
-        parts.append("<p class='notice'>This report contains unresolved findings or "
-                     "incomplete research. Review the limitations before using its conclusions.</p>")
-    prep = report.result.get("prep", {})
-    attrs = prep.get("venture", {}).get("attributes", {})
-    unknowns = [name.replace("_", " ") for name, item in attrs.items()
-                if item.get("basis") == "unknown"]
-    if unknowns:
-        parts.append("<p><strong>Business details still unknown:</strong> "
-                     + escape(", ".join(unknowns)) + ".</p>")
-    business = prep.get("business_context")
-    if not isinstance(business, dict) and prep.get("limitations"):
-        parts.append("<aside class='notice'><strong>Business description limitations</strong><ul>")
-        parts.extend(f"<li>{escape(item)}</li>" for item in _unique_text(prep["limitations"]))
-        parts.append("</ul></aside>")
-    if isinstance(business, dict):
-        from .business_object.readiness import ENGINE_NOTES
-
-        limitations = [item for item in _unique_text(business.get("limitations", []))
-                       if item not in ENGINE_NOTES]
-        if limitations:
-            parts.append("<aside class='notice'><strong>Business description limitations</strong><ul>")
-            parts.extend(f"<li>{escape(item)}</li>" for item in limitations)
-            parts.append("</ul></aside>")
-        readiness = business.get("readiness", {}).get("sections", {})
-        questions = _unique_text([
-            item.get("question")
-            for key in REPORT_ORDER
-            for item in readiness.get(key, {}).get("missing_requirements", [])
-            if isinstance(item, dict)
-        ])
-        if questions:
-            parts.append("<details><summary>Questions unanswered in the starting information</summary>"
-                         "<p>Section findings may address these questions through research; "
-                         "the starting business description did not establish their answers.</p><ul>")
-            parts.extend(f"<li>{escape(question)}</li>" for question in questions)
-            parts.append("</ul></details>")
-    parts.append(key_figures(report.result))
-    for key in FULL_ORDER:
-        analysis = key in analysis_registry.ANALYSIS
-        if analysis and key not in report.result and key not in verdicts:
-            continue  # not part of this report type's plan
-        label = analysis_registry.label(key) if analysis else REPORT_SECTIONS[key]["label"]
-        parts.append(f'<section><h2 id="{key}">{escape(label)}</h2>')
-        block = report.result.get(key)
-        if not isinstance(block, dict):
-            reason = plain_reason(verdicts.get(key, {}).get("reason"))
-            parts.append(f"<p class='notice'>{escape(reason)}</p></section>")
+             f"<title>{escape(doc['title'])}</title><style>{_STYLE}</style></head><body>",
+             f"<h1>{escape(doc['title'])}</h1>"]
+    if not doc["complete"]:
+        parts.append("<p class='notice'>This report is incomplete: some research did not "
+                     "finish or has unresolved findings. Each is listed under What we don't know "
+                     "yet.</p>")
+    parts.append("<p class='legend'>" + " &middot; ".join(
+        f"<span class='badge{' estimate' if name == 'Estimate' else ''}'>{escape(name)}</span> "
+        f"{escape(meaning)}" for name, meaning in doc["legend"]) + "</p>")
+    for part in doc["parts"]:
+        if part["id"] == "unknowns":
+            parts.append(_gaps_html(doc["gaps"]))
             continue
-        # research_note is the run's own account (tool counts, stop reasons): kept in the
-        # saved report for audits, never shown to the founder.
-        if not _restates_statement(block):
-            parts.append(f"<p>{escape(str(block.get('narrative', '')))}</p>")
-        if analysis and isinstance(block.get("data"), dict):
-            # The module escapes every value it renders (analysis/base.py helpers).
-            parts.append(analysis_registry.module(key).render_data(block["data"]))
-        # Metrics are the report's data, not reader text: the figures in them are shown
-        # once, with their origin, under Key figures.
-        for field, label in (("findings", "Findings"), ("assumptions", "Assumptions"),
-                             ("uncertainties", "Uncertainties")):
-            values = block.get(field, [])
-            if values:
-                parts.append(f"<h3>{label}</h3><ul>")
-                parts.extend(f"<li>{escape(str(value))}</li>" for value in values)
-                parts.append("</ul>")
+        if not part["sections"] and part["id"] != "your_business":
+            continue
+        # Double-quoted ids: the PDF's contents list reads only those (report/pdf.py).
+        parts.append(f'<section><h2 id="{part["id"]}">{escape(part["title"])}</h2>')
+        if part["id"] == "short_answer" and doc["short_answer"]:
+            parts.append(f"<p class='lead'>{escape(doc['short_answer'])}</p>")
+        if part["id"] == "your_business":
+            parts.append(key_figures(report.result))
+            parts.append(sensitivity_html(report.result))
+        if part["id"] == "size" and doc["estimate"]:
+            parts.append(_estimate_html(doc["estimate"]))
+        for section in part["sections"]:
+            parts.append(_section_html(section))
+        if part["id"] == "launch" and doc["plan"]:
+            parts.append(_plan_html(doc["plan"]))
         parts.append("</section>")
-    issues = (report.execution or {}).get("issues", [])
-    if issues:
-        parts.append("<section><h2>Unresolved review findings</h2><p>Problems the report's "
-                     "own checks found and could not fix. Read the sections they name with "
-                     "care.</p><ul>")
-        parts.extend(f"<li>{escape(plain_finding(item['message']))}</li>" for item in issues)
-        parts.append("</ul></section>")
     parts.append("</body></html>")
     return for_reader("".join(parts))
+
+
+def _section_html(section: dict) -> str:
+    from .analysis import registry as registry_
+
+    out = [f"<h3 id=\"{section['key']}\">{escape(section['title'])}</h3>"]
+    if section.get("missing"):
+        return "".join(out + [f"<p class='notice'>{escape(section['missing'])}</p>"])
+    block = {"narrative": section["narrative"], "data": section.get("data")}
+    if section["narrative"] and not _restates_statement(block):
+        out.append(f"<p>{escape(section['narrative'])}</p>")
+    if section.get("data"):
+        # The module escapes every value it renders (analysis/base.py helpers).
+        out.append(registry_.module(section["key"]).render_data(section["data"]))
+    if section.get("cautions"):
+        out.append("<div class='notice'><strong>Money cautions</strong><ul>"
+                   + "".join(f"<li>{escape(c)}</li>" for c in section["cautions"]) + "</ul></div>")
+    for field, label in (("findings", "What the research found"), ("assumptions", "Assumptions")):
+        if section.get(field):
+            out.append(f"<h4>{label}</h4><ul>"
+                       + "".join(f"<li>{escape(v)}</li>" for v in section[field]) + "</ul>")
+    return "".join(out)
+
+
+def _plan_html(plan: dict) -> str:
+    """The composing pass's 30/60/90 day plan, drawn only from the report."""
+    from .compose import PERIODS
+
+    out = ["<h3 id='first-90-days'>Your first 90 days (30/60/90 plan)</h3><p>What to do "
+           "next, in order, drawn from this report: first what settles the biggest unknowns, "
+           "then what the launch sections recommend.</p>"]
+    for key, title in PERIODS:
+        if plan.get(key):
+            out.append(f"<h4>{escape(title)}</h4><ul>"
+                       + "".join(f"<li>{escape(str(i))}</li>" for i in plan[key]) + "</ul>")
+    return "".join(out)
+
+
+def _estimate_html(found: dict) -> str:
+    """The composing pass's market estimate: the range, then each thing it rests on."""
+    lines = found.get("lines") or []
+    head = found.get("headline") or found.get("text") or ""
+    return ("<div class='notice'><p><span class='badge estimate'>Estimate</span> "
+            f"<strong>{escape(head)}</strong></p>"
+            + ("<ul>" + "".join(f"<li>{escape(line)}</li>" for line in lines) + "</ul>"
+               if lines else "") + "</div>")
+
+
+def _gaps_html(gaps: list[dict]) -> str:
+    from .document import GAP_KINDS
+
+    if not gaps:
+        return ""
+    # Questions with a step from the composing pass lead, in a table with that step; the
+    # rest follow as a list, so no cell is ever a placeholder.
+    stepped = [g for g in gaps if g.get("how")]
+    rest = [g for g in gaps if not g.get("how")]
+    out = ["<section><h2 id=\"unknowns\">What we don't know yet</h2><p>Everything this report "
+           "could not establish, in one place. Each is a question worth answering before you "
+           "rely on the parts it affects.</p>"]
+    if stepped:
+        out.append("<table class='data'><thead><tr><th>What we don't know</th><th>Affects</th>"
+                   "<th>How to find out</th></tr></thead><tbody>"
+                   + "".join(f"<tr><td>{escape(g['what'])}</td><td>{escape(g['affects'])}</td>"
+                             f"<td>{escape(g['how'])}</td></tr>" for g in stepped)
+                   + "</tbody></table>")
+    if rest:
+        if stepped:
+            out.append("<h3 id=\"also-open\">Also open</h3>")
+        out.append("<table class='data'><thead><tr><th>What we don't know</th><th>Affects</th>"
+                   "<th>Why</th></tr></thead><tbody>"
+                   + "".join(f"<tr><td>{escape(g['what'])}</td><td>{escape(g['affects'])}</td>"
+                             f"<td>{escape(GAP_KINDS.get(g['kind'], g['kind']))}</td></tr>"
+                             for g in rest)
+                   + "</tbody></table>")
+    return "".join(out) + "</section>"
 
 
 #: Engine reasons a section was not produced, and what the founder is told instead.
@@ -179,13 +218,41 @@ def key_figures(result: dict) -> str:
             + _market_rows(result))
     if not rows:
         return ""
-    html = ["<section><h2 id='key-figures'>Key figures</h2><p>The figures this report rests "
-            "on, each once, with where it came from.</p><table class='data'><thead><tr>"
+    html = ["<h3 id='key-figures'>The numbers</h3><p>The figures this report rests on, each "
+            "once, with where it came from.</p><table class='data'><thead><tr>"
             "<th>Figure</th><th>Value</th><th>Where it comes from</th></tr></thead><tbody>"]
     html += [f"<tr><td>{escape(label)}</td><td>{escape(value)}</td><td>{origin}</td></tr>"
              for label, value, origin in rows]
-    html.append("</tbody></table></section>")
+    html.append("</tbody></table>")
     return "".join(html)
+
+
+def sensitivity_html(result: dict) -> str:
+    """Break-even again with the price, the cost of one sale or the fixed costs changed:
+    the same formula on the figures above, nothing new assumed (analysis/sensitivity.py)."""
+    from .analysis import sensitivity
+
+    figures = ((result.get("revenue") or {}).get("metrics") or {}).get("economics") or []
+    found = sensitivity.rows(figures)
+    if not found:
+        return ""
+    unit = sensitivity.unit_of(figures)
+    body = "".join(
+        f"<tr><td>{escape(r['label'])}</td><td>"
+        + (escape(f"{r['break_even']:,.0f} {unit} a month") if r["break_even"] is not None
+           else "Never: each sale loses money")
+        + "</td><td>" + ("" if r["change"] is None or r["label"] == "As you stated"
+                         else escape(f"{r['change']:+.0%}")) + "</td></tr>"
+        for r in found)
+    return ("<h3 id='sensitivity'>What moves break-even (sensitivity)</h3><p>"
+            + _badge("Worked out") + "Break-even worked out again with one figure changed "
+            "at a time, from the figures above. The change column is against break-even as you "
+            "stated it.</p><table class='data'><thead><tr><th>If</th><th>Break-even</th>"
+            "<th>Change</th></tr></thead><tbody>" + body + "</tbody></table>")
+
+
+def _badge(name: str) -> str:
+    return f"<span class='badge{' estimate' if name == 'Estimate' else ''}'>{escape(name)}</span> "
 
 
 #: One Key figures row: label and value as plain text, and the origin cell as HTML that
@@ -205,8 +272,8 @@ def _currency(result: dict, revenue: dict) -> str:
 
 def _economics_rows(revenue: dict) -> list[_Row]:
     return [(str(figure.get("label")), _amount(figure["value"], str(figure.get("unit"))),
-             escape("Stated by the founder" if figure.get("basis") == "founder"
-                    else f"Calculated: {figure.get('formula')}"))
+             _badge("You said") if figure.get("basis") == "founder"
+             else _badge("Worked out") + escape(str(figure.get("formula"))))
             for figure in revenue.get("economics") or []]
 
 
@@ -220,7 +287,8 @@ def _year_rows(revenue: dict, cur: str) -> list[_Row]:
         unit = unit + "s" if unit and not unit.endswith("s") and units != 1 and " " not in unit else unit
         rows.append((f"Year {year.get('year')} revenue",
                      f"{cur}{year.get('revenue'):,.0f} ({units:,} {unit} at {cur}{year.get('price'):g})",
-                     escape(basis)))
+                     _badge("Estimate" if basis.lower().startswith("assum") else "Worked out")
+                     + escape(basis)))
     return rows
 
 
@@ -239,7 +307,8 @@ def _market_rows(result: dict) -> list[_Row]:
                  else f"{figure['value']:.1%}")
         kind = _TIER_WORDS[source_quality.classify(url).value]
         rows.append((figure["name"], shown,
-                     f"Source: <a href='{escape(url)}'>{escape(figure['citation']['title'])}</a>, "
+                     _badge("Sourced")
+                     + f"<a href='{escape(url)}'>{escape(figure['citation']['title'])}</a>, "
                      f"{escape(kind)}"))
     return rows
 

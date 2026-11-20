@@ -203,15 +203,16 @@ class TestResearchBackend(unittest.TestCase):
         }
         ctx["prep"]["venture"]["attributes"]["geography"] = {"basis": "unknown", "value": None}
         html = render_html(Report(type="example", result={"prep": ctx["prep"]}, sections=None))
-        self.assertIn("Business description limitations", html)
-        self.assertIn("Section findings may address these questions through research", html)
+        # Limitations and unanswered questions now sit in the report's one list of what is
+        # not yet known (document.gaps, 2026-11-20).
+        self.assertIn("What we don't know yet", html)
+        self.assertIn("Not in your answers", html)
         self.assertEqual(html.count("How does &lt;img"), 1)
         self.assertEqual(html.count("Description still contains &lt;script&gt;"), 1)
         self.assertNotIn("<script>", html)
         self.assertNotIn("<img ", html)
         self.assertNotIn("internal.summary", html)
-        self.assertIn("Business details still unknown:", html)
-        self.assertIn("geography", html)
+        self.assertIn("Your geography was not in your answers.", html)
 
     def test_prep_and_dependencies_reach_both_research_and_structuring(self):
         captured = []

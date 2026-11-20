@@ -175,7 +175,10 @@ def test_renderer_uses_fixed_order_and_escapes_source_text(registered):
         review=lambda result, verdicts: (),
     ))
     html = render_html(run_report(key, {"description": "Example"}))
-    positions = [html.index(f'id="{key}"') for key in REPORT_ORDER]
+    # The template's order (document.PARTS), not the engine's.
+    from packs.market_research_next.document import PARTS
+    template = [key for _, _, keys in PARTS for key in keys if key in REPORT_ORDER]
+    positions = [html.index(f'id="{key}"') for key in template]
     assert positions == sorted(positions)
     assert "<script>" not in html
     assert "&lt;script&gt;" in html
@@ -185,7 +188,8 @@ def test_renderer_uses_fixed_order_and_escapes_source_text(registered):
     from report.pdf import build_print_html
 
     printable = build_print_html(html)
-    assert 'href="#summary"' in printable
+    # The contents list follows the template's parts (document.PARTS), not sections.
+    assert 'href="#short_answer"' in printable
     assert 'id="summary"' in printable
 
 

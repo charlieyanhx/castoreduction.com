@@ -172,7 +172,7 @@ def number(value: float | None, formula: str, inputs: dict, citations: list[dict
 
 
 def _missing(formula: str, names: list[str]) -> dict:
-    note = f"Not computed: no source gave {_either(names)}."
+    note = f"No published source gave {_either(names)}, so this method could not be used."
     return {"value": None, "formula": formula, "inputs": {}, "citations": [],
             "confidence": None, "verified": False, "note": note}
 
@@ -478,6 +478,77 @@ def ceiling(figures: list[dict], customers: list[dict]) -> dict | None:
             "citations": [f["citation"] for f in customers + spends]}
 
 
+#: Words for the customer itself: a price "per client" is a price per customer.
+_CUSTOMER_WORD = re.compile(r"client|customer|account|subscriber|patient|student|member|"
+                            r"user|tenant|guest", re.I)
+
+
+def per_item(per: str | None) -> bool:
+    """Whether a price is per item (plant, job, candle) rather than per customer."""
+    return bool(per) and _family(per) is None and not _CUSTOMER_WORD.search(per)
+
+
+def estimate_base(context: dict, customers: list[dict], currency: str) -> dict | None:
+    """What an estimate can stand on when no method could size the market: a sourced count
+    of customers and the founder's price for one item. The fallback ladder's last rung
+    (the report's composing pass) supplies how many buy and how often, as labelled
+    assumptions; code does the arithmetic. None without both."""
+    from . import economics
+
+    priced = economics.price(context)
+    low, high, per, sign = ((priced[0], priced[0], priced[1], priced[2]) if priced
+                            else stated_price_range(context) or (None, None, None, None))
+    if not customers or low is None or CURRENCIES.get(currency) != sign:
+        return None
+    # A stated range is used at its middle: its two ends on top of two assumed ranges made
+    # a 27-fold spread that told the founder nothing (2026-11-20).
+    return {"customers": base.median(f["value"] for f in customers),
+            "name": customers[0]["name"] if len(customers) == 1 else None,
+            "unit": customers[0]["unit"], "geography": customers[0]["geography"],
+            "citations": [f["citation"] for f in customers],
+            "price": (low + high) / 2, "price_range": [low, high] if high != low else None,
+            "per": per, "period": _billed_every(context, per), "currency": currency}
+
+
+def _billed_every(context: dict, per: str | None) -> str | None:
+    """The period the founder bills each item over, when they say one: "£4 per plant per
+    month" -> "month"."""
+    from . import revenue_plan
+
+    text = revenue_plan.answer_to(context, "business_model") or ""
+    match = re.search(rf"\b{re.escape(per or '')}s?\s+(?:per|a|an|each)\s+(month|week|year)\b",
+                      text, re.I) if per else None
+    return match.group(1).lower() if match else None
+
+
+#: Amounts in the founder's business-model answer, with the words around them.
+_SAID_AMOUNT = re.compile(r"([$£])\s?(\d[\d,]*(?:\.\d+)?)\s*(k\b)?", re.I)
+_SAID_RATE = re.compile(r"\s*(?:ish\s*)?(?:a|an|per|each|/)\s*(?:day|week|month|year|hour)\b",
+                        re.I)
+
+
+def stated_price_range(context: dict) -> tuple[float, float, str, str] | None:
+    """The lowest and highest prices the founder states for one job, when they give a
+    range instead of one price ("maybe $150 for a small load, full truck probably $600").
+
+    Read from their business-model answer only, in one currency; an amount in a sentence
+    about what they spend, or charged by the hour, day or month, is not a price here."""
+    from . import revenue_plan
+
+    text = revenue_plan.answer_to(context, "business_model") or ""
+    amounts, signs = [], set()
+    for match in _SAID_AMOUNT.finditer(text):
+        if revenue_plan._in_a_cost(text, match.start()) or _SAID_RATE.match(text, match.end()):
+            continue
+        value = float(match.group(2).replace(",", "")) * (1000 if match.group(3) else 1)
+        if value > 0:
+            amounts.append(value)
+            signs.add(match.group(1))
+    if len(set(amounts)) < 2 or len(signs) != 1:
+        return None
+    return min(amounts), max(amounts), "job", signs.pop()
+
+
 # --------------------------------------------------------------------------- produce
 def produce(context: dict, *, model=None, session=None, env=None, now=None) -> dict:
     now = now or datetime.now(timezone.utc)
@@ -517,13 +588,19 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
                                 [f["citation"] for f in customers])
     warnings += [place_warning] if place_warning else []
     price, price_cite, price_note = founder_price(context, currency)
+    if price is not None and per_item(per):
+        # "£4 per plant per month" is £48 a plant a year, not what one customer spends: as
+        # ARPU it sized 3,940 offices at £189K (2026-11-20). The estimate rung reads it.
+        price, price_cite = None, None
+        price_note = (f"The founder's price is per {per}, not per customer, so it is not a "
+                      "yearly spend per customer.")
     count, count_source, count_warning = competitor_input(context)
     warnings += [count_warning] if count_warning else []
     stage = stage_of(base.stated(context, "stage"))
     landscape = ((base.upstream(context, "competitive_landscape") or {}).get("metrics") or {})
     saturation = landscape.get("saturation") if landscape.get("saturation") in SATURATION else "medium"
     if count is None:
-        som_share = {"value": None, "rationale": "Not computed: no competitor count was available."}
+        som_share = {"value": None, "rationale": "Needs a count of rivals, and none could be found."}
     else:
         share = estimate_som_share(count, stage, saturation)
         som_share = {"value": round(share, 4), "rationale": (
@@ -552,7 +629,8 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
             "currency": currency,
             "gaps": gaps, "warnings": list(dict.fromkeys(warnings)),
             "found": found, "missing": missing,
-            "ceiling": None if anchor else ceiling(figures, customers)}
+            "ceiling": None if anchor else ceiling(figures, customers),
+            "base": None if anchor else estimate_base(context, customers, currency)}
     cited = any(methods[m]["tam"]["value"] is not None and methods[m]["tam"]["citations"]
                 for m in METHODS)
     chosen = methods[anchor] if anchor else None
@@ -639,13 +717,20 @@ def ceiling_text(limit: dict, currency: str = "USD") -> str:
 def narrative(data: dict) -> str:
     anchor, currency = data["anchor_method"], data.get("currency", "USD")
     if anchor is None:
+        # No "n/a" and no empty table (2026-11-20): say plainly that no figure could be
+        # sourced, give the outer limit as a labelled estimate when there is one, and leave
+        # the missing inputs to the report's list of what is not yet known.
         found = data.get("found") or []
-        lead = (f"The research found {'; '.join(found)}, but no" if found else "No")
         missing = data.get("missing") or ["a sourced input"]
-        text = (f"No market size is computed. {lead} source gave "
-                f"{' or '.join(missing)}, so TAM, SAM and SOM are left out rather than "
-                "estimated.")
-        return f"{text} {ceiling_text(data['ceiling'], currency)}" if data.get("ceiling") else text
+        text = ("We could not put a sourced figure on the size of this market yet: no "
+                f"published source gave {' or '.join(missing)}"
+                + (f" (the research did find {'; '.join(found)})" if found else "") + ".")
+        if data.get("ceiling"):
+            text += (" Estimate, not a market size: " + ceiling_text(data["ceiling"], currency)
+                     + " It is the most these customers could spend, not what this venture "
+                     "can win.")
+        return text + (" A count of likely customers in your area and what each spends a year "
+                       "on this would size it; both are listed under what we don't know yet.")
     m = data["methods"][anchor]
     share = m["sam"]["inputs"]["serviceable_share"]
     text = (f"Anchored on the {anchor.replace('_', '-')} method, in {currency}: "
@@ -653,7 +738,8 @@ def narrative(data: dict) -> str:
             f"SAM {money(m['sam']['value'], currency)} (TAM x {share:.0%}), "
             + (f"SOM {money(m['som']['value'], currency)} (SAM x {data['som_share']['value']:.1%})."
                if data["som_share"]["value"] is not None
-               else "SOM not computed: no competitor count was available."))
+               else "The obtainable share needs a count of rivals, which is listed under what "
+                    "we don't know yet."))
     return f"{text} {TOP_DOWN_WARNING}" if anchor == "top_down" else text
 
 
@@ -700,15 +786,21 @@ def validate_data(data: dict) -> None:
 
 
 def render_data(data: dict) -> str:
+    """Only the methods that produced a figure: an uncomputed one is a gap, listed with the
+    report's other unknowns, never a row of "n/a" (2026-11-20)."""
     rows, currency = [], data.get("currency", "USD")
     for name in METHODS:
         m = data["methods"][name]
-        conf = m["tam"]["confidence"] or ""
-        rows.append((name.replace("_", "-"), *(money(m[part]["value"], currency)
-                                               for part in ("tam", "sam", "som")),
-                     conf, m["tam"]["note"] or m["tam"]["formula"]))
-    html = base.render_table(("Method", "TAM", "SAM", "SOM", "Confidence", "Formula"), rows)
-    html += f"<p>Obtainable share: {base.esc(data['som_share']['rationale'])}</p>"
+        if m["tam"]["value"] is None:
+            continue
+        rows.append((name.replace("_", "-"),
+                     *(money(m[part]["value"], currency) if m[part]["value"] is not None
+                       else "not yet sourced" for part in ("tam", "sam", "som")),
+                     m["tam"]["confidence"] or "", m["tam"]["formula"]))
+    html = (base.render_table(("Method", "Whole market", "Reachable", "Winnable", "Confidence",
+                               "How it was worked out"), rows) if rows else "")
+    if data["som_share"]["value"] is not None:
+        html += f"<p>Winnable share: {base.esc(data['som_share']['rationale'])}</p>"
     if data.get("ceiling"):
         html += f"<p>{base.esc(ceiling_text(data['ceiling'], currency))}</p>"
     sources = {c["title"]: c for name in METHODS for c in data["methods"][name]["tam"]["citations"]}

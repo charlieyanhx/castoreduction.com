@@ -33,6 +33,18 @@ SPEND_URL = ("https://www.ons.gov.uk/peoplepopulationandcommunity/personalandhou
              "expenditure/datasets/familyspendingworkbook1detailedexpenditureandtrends")
 SPEND_TITLE = ("Office for National Statistics, Family Spending in the UK, financial year "
                "ending 2025, Workbook 1 Table A1")
+#: UK Business Counts, local units by industry and employment size band (NM_141_1): a
+#: local unit is one site, such as an office. Checked 2026-11-20: Manchester E08000003,
+#: all industries, 2026 -> 29,740 local units.
+BUSINESS_URL = "https://www.nomisweb.co.uk/api/v01/dataset/NM_141_1.data.csv"
+BUSINESS_SOURCE = ("https://www.nomisweb.co.uk/datasets/idbrlu",
+                   "Office for National Statistics, UK Business Counts, local units by "
+                   "employment size band (Inter-Departmental Business Register)")
+#: The dataset's employment size bands: code -> (fewest, most) staff.
+BANDS = {1: (0, 4), 2: (5, 9), 3: (10, 19), 4: (20, 49), 5: (50, 99), 6: (100, 249),
+         7: (250, 499), 8: (500, 999), 9: (1000, 10**9)}
+_STAFF = re.compile(r"\b(\d{1,4})\s*(?:to|-|–)\s*(\d{1,5})\s*(?:people|staff|employees|workers|"
+                    r"desks|seats)\b", re.I)
 CENSUS_YEAR, SPEND_YEAR = 2021, 2025
 COVERED = frozenset({"England", "Wales"})
 #: The layer's maxRecordCount (read 2026-11-19). A 1.5 km circle in Canton, Cardiff holds
@@ -203,12 +215,64 @@ def _in_uk_box(lat: Any, lng: Any) -> bool:
 
 
 # --------------------------------------------------------------------------- calls
-def country(lat: float, lng: float) -> str | None:
-    """The UK country of the nearest postcode within 2 km, or None when there is none."""
+def _nearest(lat: float, lng: float) -> dict:
     data = _json(POSTCODES_URL, {"lon": lng, "lat": lat, "radius": 2000, "limit": 1})
     result = (data or {}).get("result") if isinstance(data, dict) else None
     first = result[0] if isinstance(result, list) and result else {}
-    return first.get("country") if isinstance(first, dict) else None
+    return first if isinstance(first, dict) else {}
+
+
+def country(lat: float, lng: float) -> str | None:
+    """The UK country of the nearest postcode within 2 km, or None when there is none."""
+    return _nearest(lat, lng).get("country")
+
+
+def district(lat: float, lng: float) -> tuple[str, str] | None:
+    """The local authority of the nearest postcode, as (name, ONS code), or None."""
+    nearest = _nearest(lat, lng)
+    code = (nearest.get("codes") or {}).get("admin_district")
+    return (nearest["admin_district"], code) if nearest.get("admin_district") and code else None
+
+
+def business_sites(codes: list[str], bands: tuple[int, ...] = (0,)) -> int | None:
+    """UK Business Counts local units over the local authorities and staff-size bands
+    (BANDS), latest year, or None when any authority is unanswered."""
+    text = _text(BUSINESS_URL, {"geography": ",".join(codes), "industry": "37748736",
+                                "employment_sizeband": ",".join(str(b) for b in bands),
+                                "legal_status": "0", "measures": "20100", "time": "latest",
+                                "select": "geography_code,employment_sizeband,obs_value"})
+    if text is None:
+        return None
+    counts: dict[str, int] = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        try:
+            counts[row["GEOGRAPHY_CODE"]] = (counts.get(row["GEOGRAPHY_CODE"], 0)
+                                             + int(float(row["OBS_VALUE"])))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return sum(counts.values()) if set(codes) <= set(counts) else None
+
+
+def staff_bands(text: str | None) -> tuple[tuple[int, ...], str | None]:
+    """The size bands a stated staff range overlaps ("offices of 20 to 150 people"), and
+    the range in words; all sizes (band 0) when none is stated."""
+    return bands_for(staff_range(text), BANDS, every=0)
+
+
+def staff_range(text: str | None) -> tuple[int, int] | None:
+    """A staff range the text states: "offices of 20 to 150 people" -> (20, 150)."""
+    match = _STAFF.search(text or "")
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def bands_for(span: tuple[int, int] | None, bands: dict, every) -> tuple[tuple, str | None]:
+    """A dataset's size bands that overlap the range, and the range in words; the
+    dataset's all-sizes code when no range is stated."""
+    if not span:
+        return (every,), None
+    low, high = span
+    codes = tuple(code for code, (lo, hi) in bands.items() if lo <= high and hi >= low)
+    return (codes or (every,)), f"{low} to {high} staff"
 
 
 def output_areas(lat: float, lng: float, radius_m: int) -> list[str] | None:

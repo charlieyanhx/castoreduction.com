@@ -8,6 +8,7 @@ the number review, the renderer and the customer pipeline's completeness check.
 from __future__ import annotations
 
 from functools import partial
+from html import escape
 
 from packs.market_research_next import (FULL_ORDER, REPORT_ORDER, build_report_type,
                                         number_review)
@@ -167,9 +168,10 @@ def test_every_section_runs_in_order_and_the_report_is_complete():
     assert discovery["data"]["queries"] == [] and discovery["research_status"] == "partial"
 
     page = render_html(report)
+    from packs.market_research_next.document import _label
     for key in ANALYSIS:
-        if key in report.result:
-            assert f'<h2 id="{key}">' in page and label(key) in page
+        if key in report.result:   # each section sits under its part, in plain words
+            assert f'<h3 id="{key}">' in page and escape(_label(key)) in page
     assert "<b>bold</b>" not in page            # every model string is escaped
     assert serialize_customer_report(report)["_treadle_status"] == "complete"
 

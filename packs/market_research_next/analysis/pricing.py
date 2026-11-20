@@ -426,6 +426,10 @@ def _per_unit(competitors: list[dict]) -> dict | None:
 
 
 # --------------------------------------------------------------------------- produce
+def _names(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " or " + names[-1]
+
+
 def _amount(value: float | None, currency: str | None) -> str:
     if value is None:
         return "not shown"
@@ -732,18 +736,26 @@ def render_data(data: dict) -> str:
     founder = data.get("founder_price_text")
     parts = [f"<p>Founder's stated pricing: {base.esc(founder)}</p>" if founder
              else "<p>The founder has not stated a price.</p>"]
+    # Only priced rivals go in the table; the rest are named once below it, so the reader
+    # never sees an empty row or "none found" in a cell (2026-11-20 report template).
+    priced = [c for c in data.get("competitors") or [] if c["verified"] and c["tiers"]]
+    unpriced = [c["competitor"] for c in data.get("competitors") or [] if c not in priced]
+    monthly = any(t["monthly_price"] is not None for c in priced for t in c["tiers"])
     rows = []
-    for c in data.get("competitors") or []:
-        label = c["confidence"] + (", conflicting" if c["conflict"] else "") + (
-            "" if c["verified"] else ", unverified")
-        rows += [[c["competitor"], "none found", "", "", "", label]] if not c["tiers"] else [
-            [c["competitor"], t["name"], _amount(t["price"], t["currency"]),
-             _PERIOD[t["billing_model"]] + (f", {t['unit']}" if t["unit"] else ""),
-             _amount(t["monthly_price"], t["currency"]) if t["monthly_price"] is not None
-             else "", label] for t in c["tiers"]]
+    for c in priced:
+        label = c["confidence"] + (", sources disagree" if c["conflict"] else "")
+        rows += [[c["competitor"], t["name"], _amount(t["price"], t["currency"]),
+                  _PERIOD[t["billing_model"]] + (f", {t['unit']}" if t["unit"] else ""),
+                  *([_amount(t["monthly_price"], t["currency"])
+                     if t["monthly_price"] is not None else "not billed monthly"]
+                    if monthly else []), label] for t in c["tiers"]]
     if rows:
         parts.append(base.render_table(
-            ["Competitor", "Tier", "Price", "Billing", "Per month", "Confidence"], rows))
+            ["Competitor", "Tier", "Price", "Billing", *(["Per month"] if monthly else []),
+             "Confidence"], rows))
+    if unpriced:
+        parts.append(f"<p>No published price found for {base.esc(_names(unpriced))}. They may "
+                     "quote on request; asking for a quote is the way to find out.</p>")
     if data.get("category_median_monthly") is not None:
         low, high = data["category_range_monthly"]
         cur = data.get("currency")

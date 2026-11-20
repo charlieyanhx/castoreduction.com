@@ -634,8 +634,9 @@ def test_missing_inputs_are_named_and_anchor_falls_back():
     data = size(FIGURES[0], facts={})["data"]
     bu = data["methods"]["bottom_up"]["tam"]
     assert bu["value"] is None
-    assert bu["note"] == ("Not computed: no source gave a count of potential customers or a "
-                          "yearly spend per customer in this category.")
+    assert bu["note"] == ("No published source gave a count of potential customers or a "
+                          "yearly spend per customer in this category, so this method could "
+                          "not be used.")
     assert data["anchor_method"] == "top_down"
     assert any("competitor count" in w for w in data["warnings"])
 
@@ -643,7 +644,7 @@ def test_missing_inputs_are_named_and_anchor_falls_back():
 def test_nothing_computable_is_partial():
     section = size()
     assert section["research_status"] == "partial" and section["data"]["anchor_method"] is None
-    assert section["narrative"].startswith("No market size is computed")
+    assert section["narrative"].startswith("We could not put a sourced figure")
     assert any("total yearly spend in this market" in u for u in section["uncertainties"])
     assert not any("market_value" in u or "not found in any source" in u
                    for u in section["uncertainties"])
@@ -655,7 +656,7 @@ def test_what_was_found_is_said_when_nothing_can_be_computed():
     assert section["data"]["anchor_method"] is None
     text = section["narrative"]
     assert "14,533" in text and "yearly spend per customer in this category" in text
-    assert "rather than estimated" in text
+    assert "could not put a sourced figure" in text and "n/a" not in text
 
 
 def test_bad_figures_are_skipped_with_warnings():
@@ -897,8 +898,9 @@ def test_spend_on_a_wider_category_gives_a_ceiling_and_never_a_tam():
     assert section["metrics"]["ceiling"] == 2448 * 3699
     assert section["research_status"] == "partial"
     text = section["narrative"]
-    assert text.startswith("No market size is computed")
+    assert text.startswith("We could not put a sourced figure")
     assert "$9.1M" in text and "upper limit" in text and "food away from home" in text
+    assert "Estimate, not a market size" in text
     assert "$9.1M" in sizing.render_data(data)
 
 
@@ -969,7 +971,7 @@ def test_no_competitor_count_leaves_som_uncomputed_rather_than_assuming_none():
     assert anchored["tam"]["value"] is not None and anchored["sam"]["value"] is not None
     assert anchored["som"]["value"] is None
     assert "competitor count" in anchored["som"]["note"]
-    assert "SOM not computed" in section["narrative"]
+    assert "obtainable share needs a count of rivals" in section["narrative"]
     counted = size(*FIGURES, competitor_count=places(4))["data"]
     assert counted["som_share"]["value"] is not None
 

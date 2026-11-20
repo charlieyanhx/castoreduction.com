@@ -34,7 +34,7 @@ def result():
 
 def test_each_economics_figure_says_whether_the_founder_said_it_or_it_was_worked_out():
     html = key_figures(result())
-    assert "$45 per hour" in html and "Stated by the founder" in html
+    assert "$45 per hour" in html and "You said" in html
     assert "$39 per hour" in html and "price - cost of one sale" in html
     assert "86.7%" in html and "744 hours" in html
 
@@ -54,7 +54,7 @@ def test_no_raw_metrics_dump_reaches_the_reader():
     html = render_html(Report("market_research_next", result(), None))
     assert "Calculations and figures" not in html
     assert "743.59" not in html and "0.8667" not in html
-    assert html.count("Key figures") == 1
+    assert html.count("The numbers") == 1
 
 
 def test_revenue_years_show_the_founders_currency():

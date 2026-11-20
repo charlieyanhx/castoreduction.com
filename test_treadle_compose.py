@@ -1,0 +1,167 @@
+"""The composing pass (packs/market_research_next/compose.py), added 2026-11-20.
+
+It writes the report's short answer, a labelled estimate where no published figure sized
+the market, and a step for each open question. Code owns the estimate's arithmetic and its
+disclaimer; every number the model writes must come from its input; it never fails a run.
+"""
+from __future__ import annotations
+
+import pytest
+
+from packs.market_research_next import build_report_type, compose
+from packs.market_research_next.render import render_html
+from treadle.run import Report
+
+BASE = {"customers": 10000.0, "unit": "households", "geography": "1.5 km around Kingston",
+        "citations": [{"title": "Census households"}], "price": 34.0, "per": "candle",
+        "currency": "USD"}
+QUESTION = "How many shops reorder each month is unknown."
+
+
+def _context(base: dict | None = BASE) -> dict:
+    return {"prep": {"venture": {"customer_inputs": {"intake": {"facts": {
+                "business_model": "Retail $34 a candle, sold at markets."}}}}},
+            "sizing": {"narrative": "", "uncertainties": ["No published market size."],
+                       "data": {"anchor_method": None, "base": base}},
+            "pricing": {"narrative": "Rivals sell at $28 and $40.",
+                        "uncertainties": [QUESTION]}}
+
+
+def _answer(**overrides) -> dict:
+    answer = {"short_answer": "Worth testing at markets first. Rivals sell between $28 and $40.",
+              "market_estimate": {"buyers_share": {"low": 0.05, "high": 0.2,
+                                                   "reason": "Candles are an occasional gift."},
+                                  "purchases_per_year": {"low": 1, "high": 3,
+                                                         "reason": "Bought for holidays."}},
+              "how_to_find_out": [{"question": QUESTION, "step": "Ask each shop on Faire."},
+                                  {"question": "A question nobody asked", "step": "Ignore."}]}
+    return {**answer, **overrides}
+
+
+class Writer:
+    def __init__(self, *answers):
+        self.answers, self.calls = list(answers), []
+
+    def __call__(self, *, system: str, user: str) -> dict:
+        self.calls.append(user)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def test_code_works_out_the_estimate_and_writes_its_disclaimer():
+    share = {"low": 0.05, "high": 0.2, "reason": "Occasional gift."}
+    buys = {"low": 1.0, "high": 3.0, "reason": "Holidays."}
+    found = compose.estimate(BASE, share, buys, "USD")
+    assert (found["low"], found["high"]) == (17000.0, 204000.0)
+    assert found["headline"] == "Estimate, not a sourced figure: about $17K to $200K a year."
+    for said in ("no published source gave", "10,000 households", "Census households",
+                 "$34 per candle", "5% to 20%", "each buys 1 to 3 candles a year", "the range halves"):
+        assert said in found["text"]
+    assert found["text"] == " ".join([found["headline"], *found["lines"]])
+
+
+def test_a_usable_answer_gives_short_answer_estimate_and_steps():
+    writer = Writer(_answer())
+    data = compose.produce(_context(), model=writer)["data"]
+    assert data["available"] and len(writer.calls) == 1
+    assert data["short_answer"].startswith("Worth testing")
+    assert data["estimate"]["high"] == 204000.0
+    # Only the report's own open questions get a step.
+    assert data["how_to_find_out"] == {QUESTION: "Ask each shop on Faire."}
+
+
+def test_an_invented_number_in_the_short_answer_is_sent_back_once():
+    invented = _answer(short_answer="About 4,700 shops in the state could stock it.")
+    writer = Writer(invented, _answer())
+    data = compose.produce(_context(), model=writer)["data"]
+    assert data["available"] and len(writer.calls) == 2
+    assert "previous_answer_rejected" in writer.calls[1] and "4,700" in writer.calls[1]
+    assert "4,700" not in data["short_answer"]
+
+
+@pytest.mark.parametrize("guess", [
+    {"buyers_share": {"low": 0.2, "high": 1.5, "reason": "x"},
+     "purchases_per_year": {"low": 1, "high": 2, "reason": "x"}},
+    {"buyers_share": {"low": 0.01, "high": 0.5, "reason": "x"},
+     "purchases_per_year": {"low": 1, "high": 2, "reason": "x"}},
+    {"buyers_share": {"low": 0.1, "high": 0.2, "reason": ""},
+     "purchases_per_year": {"low": 1, "high": 2, "reason": "x"}},
+])
+def test_an_indefensible_range_is_never_shown(guess):
+    writer = Writer(_answer(market_estimate=guess), _answer(market_estimate=guess))
+    data = compose.produce(_context(), model=writer)["data"]
+    assert data == {"available": False, "reason": "no usable answer"}
+
+
+def test_no_estimate_without_a_sourced_count_and_the_founders_price():
+    data = compose.produce(_context(base=None), model=Writer(_answer()))["data"]
+    assert data["available"] and data["estimate"] is None
+
+
+def test_the_pass_never_fails_the_report():
+    data = compose.produce(_context(), model=Writer(RuntimeError("provider down")))["data"]
+    assert data == {"available": False, "reason": "RuntimeError"}
+    compose.validate({"data": data})
+
+
+def test_the_report_shows_the_composition_where_the_template_puts_it():
+    composed = compose.produce(_context(), model=Writer(_answer()))
+    result = {"pricing": {"title": "Pricing", "narrative": "Rivals sell at $28 and $40.",
+                          "findings": [], "assumptions": [], "uncertainties": [QUESTION],
+                          "metrics": {}},
+              "composition": composed}
+    html = render_html(Report(type="example", result=result, sections=None))
+    assert "<p class='lead'>Worth testing at markets first." in html
+    assert "<strong>Estimate, not a sourced figure: about $17K to $200K a year.</strong>" in html
+    assert "<li>Yours: $34 per candle.</li>" in html
+    assert "<th>How to find out</th>" in html and "Ask each shop on Faire." in html
+    # A question without a step is listed, never given a placeholder step.
+    assert "Not yet" not in html
+    plain = render_html(Report(type="example", result={"pricing": result["pricing"]},
+                               sections=None))
+    assert "How to find out" not in plain and "class='lead'" not in plain
+
+
+def test_the_pass_runs_last_and_only_beside_a_real_or_named_composer():
+    keys = [s.key for s in build_report_type().sections({"description": "x"})]
+    assert keys[-1] == "composition"
+    last = build_report_type().sections({"description": "x"})[-1]
+    assert set(last.optional) == set(keys) - {"prep", "composition"}
+    injected = build_report_type(prep_model=lambda **_: {})
+    assert "composition" not in [s.key for s in injected.sections({"description": "x"})]
+    named = build_report_type(prep_model=lambda **_: {}, compose_model=lambda **_: {})
+    assert [s.key for s in named.sections({"description": "x"})][-1] == "composition"
+
+
+# --------------------------------------------------------------------------- 30/60/90
+PLAN = {"days_1_30": ["Ask each shop on Faire how often it reorders.", ""],
+        "days_31_60": ["Run a two week pre-order page for 4,700 buyers."],
+        "days_61_90": ["Set the wholesale price once the answers are in."]}
+
+
+def test_the_plan_keeps_actions_and_drops_an_invented_number():
+    data = compose.produce(_context(), model=Writer(_answer(first_90_days=PLAN)))["data"]
+    assert data["first_90_days"] == {
+        "days_1_30": ["Ask each shop on Faire how often it reorders."],
+        "days_31_60": [],
+        "days_61_90": ["Set the wholesale price once the answers are in."]}
+
+
+def test_no_plan_is_shown_when_the_answer_has_none():
+    data = compose.produce(_context(), model=Writer(_answer()))["data"]
+    assert data["first_90_days"] is None
+
+
+def test_the_plan_sits_under_how_to_launch():
+    composed = compose.produce(_context(), model=Writer(_answer(first_90_days=PLAN)))
+    result = {"go_to_market": {"title": "Go to market", "narrative": "Sell at markets.",
+                               "findings": [], "assumptions": [], "uncertainties": [],
+                               "metrics": {}},
+              "composition": composed}
+    html = render_html(Report(type="example", result=result, sections=None))
+    launch = html[html.index('<h2 id="launch">'):]
+    assert "Your first 90 days (30/60/90 plan)" in launch
+    assert "<h4>First 30 days</h4><ul><li>Ask each shop on Faire" in launch
+    assert "Days 31 to 60" not in launch   # an emptied period is not shown

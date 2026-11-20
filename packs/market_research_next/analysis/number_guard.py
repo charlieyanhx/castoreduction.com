@@ -127,6 +127,11 @@ def _one_step(value: float, slack: float, here: list[float]) -> bool:
     return False
 
 
+def sentences(text: str) -> list[str]:
+    """The text's sentences, split as the guard splits them."""
+    return [s for s in _SENTENCE.split(text or "") if s.strip()]
+
+
 def untraced(text: str, allowed: Allowed) -> list[str]:
     """The numbers in a text that nothing the writer was given explains, as written."""
     out = []

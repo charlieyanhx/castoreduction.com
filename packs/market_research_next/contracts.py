@@ -16,6 +16,9 @@ from treadle.execution_limits import TaskContract
 from .analysis import registry as analysis_registry
 from .prep import REPORT_SECTIONS, RECURSIVE_SCHEMA_VERSION, SCHEMA_VERSION, VENTURE_FIELDS
 
+#: The composing pass (compose.py): runs last, reads every section, never repaired.
+COMPOSITION = "composition"
+
 
 def _finite_json(value, path="value") -> None:
     if isinstance(value, dict):
@@ -136,7 +139,8 @@ def validate_section_input(section_key: str, context: dict) -> None:
     _finite_json(context)
     if not isinstance(context, dict):
         raise ValueError("Research requires an input object")
-    if section_key not in REPORT_SECTIONS and section_key not in analysis_registry.ANALYSIS:
+    if (section_key not in REPORT_SECTIONS and section_key not in analysis_registry.ANALYSIS
+            and section_key != COMPOSITION):
         raise ValueError("Unknown report section")
     validate_prep_output(context.get("prep"))
     for name, value in context.items():
@@ -150,9 +154,14 @@ def validate_section_input(section_key: str, context: dict) -> None:
             raise ValueError("Research received an undeclared upstream section")
 
 
-def task_contracts(analysis: tuple[str, ...] = ()) -> dict[str, TaskContract]:
+def task_contracts(analysis: tuple[str, ...] = (), *,
+                   compose: bool = False) -> dict[str, TaskContract]:
     """Return fresh policy objects; models cannot alter validation or dependencies."""
+    from . import compose as composing
+
     return {
+        **({COMPOSITION: TaskContract(partial(validate_section_input, COMPOSITION),
+                                      composing.validate)} if compose else {}),
         "prep": TaskContract(validate_prep_input, validate_prep_output),
         **{name: TaskContract(partial(validate_section_input, name),
                               validate_section_output)

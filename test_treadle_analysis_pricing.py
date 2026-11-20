@@ -357,6 +357,19 @@ def test_render_escapes_html():
     assert "Category median: USD 10 per month" in html
 
 
+def test_render_names_unpriced_rivals_once_instead_of_empty_rows():
+    # 2026-11-20: rivals with no published price showed as rows of "none found", blank
+    # cells and "none, unverified"; the report template allows no empty placeholders.
+    out, _, _ = _run([_entry("Acme", ["https://acme.com/p"], [_tier(price=10)]),
+                      _entry("Quiet", [], []), _entry("Hidden", [], [])],
+                     ["https://acme.com/p"])
+    html = pricing.render_data(out["data"])
+    assert "none found" not in html and "unverified" not in html
+    assert "<td></td>" not in html
+    assert "No published price found for Quiet or Hidden." in html
+    assert html.count("<tr>") == 2  # header and Acme
+
+
 def test_the_agent_can_open_pages_and_has_each_competitors_website():
     # Live 2026-10-30: 0 of 5 cafe prices found; the agent could not open a page, and the
     # websites Google Places returned never reached it.
