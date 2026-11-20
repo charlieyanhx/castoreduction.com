@@ -47,8 +47,6 @@ _MEMBERSHIP = re.compile(r"\b(?:membership|subscription)\b[^.$£€]{0,20}([$£�
                          r"(?:a|per|each)\s+month", re.I)
 _DISCOUNT = re.compile(r"(\d+(?:\.\d+)?)\s?%\s*(?:off|discount)", re.I)
 _MEMBERS = re.compile(r"(\d[\d,]*)\s+(?:active\s+|paying\s+)?(?:members|subscribers)\b", re.I)
-#: Days in the month a daily break-even is stated against.
-MONTH_DAYS = 30
 
 
 def _number(text: str) -> float:
@@ -92,10 +90,37 @@ def unit_cost(context: dict, unit: str | None = None, price: float | None = None
     if said:
         return _number(said.group(2))
     costs = _AVERAGE_SENTENCE.sub(" ", _CHARGE_SENTENCE.sub(" ", text))
-    parts = [_number(m.group(2)) for m in _AMOUNT.finditer(costs)]
+    found = list(_AMOUNT.finditer(costs))
+    parts = [_number(m.group(2)) for m in found]
+    total = _own_total(costs, found)
+    if total is not None:
+        parts = [total]
     if price:
         parts += [price * _number(m.group(1) or m.group(2)) / 100 for m in _FEE_SHARE.finditer(costs)]
     return sum(parts) if parts else None
+
+
+#: Words that mark an amount as the total of the others: "about $10 all in".
+_ALL_IN = re.compile(r"\b(?:all[- ]in|in\s+total|total|altogether|overall|all\s+told)\b", re.I)
+
+
+def _own_total(text: str, found: list[re.Match]) -> float | None:
+    """An amount said as a total ("all in") that is the sum of the others: the parts' own
+    total. Added in with them, "...box $1.00. About $10 a candle all in." read as $20
+    (2026-11-20). The word matters: "ink $0.90, postage $3.00" after "paper $2.10" is
+    three costs that happen to add up, not a total."""
+    if len(found) < 3:
+        return None
+    amounts = [_number(m.group(2)) for m in found]
+    for match, amount in zip(found, amounts):
+        # The clause the amount sits in: from the comma or full stop before it to the next.
+        start = max(text.rfind(",", 0, match.start()), text.rfind(". ", 0, match.start())) + 1
+        ends = [i for i in (text.find(",", match.end()), text.find(". ", match.end())) if i >= 0]
+        rest = sum(amounts) - amount
+        if (_ALL_IN.search(text[start:min(ends, default=len(text))]) and rest
+                and abs(amount - rest) <= 0.05 * amount):
+            return amount
+    return None
 
 
 def _price(context: dict) -> tuple[float, str, str] | None:
@@ -138,12 +163,41 @@ def figures(context: dict) -> dict[str, Any]:
         *(str(v) for v in base.intake_facts(context).values()))
     break_even = fixed / margin if fixed and margin and margin > 0 else None
     capacity = revenue_plan.stated_capacity(context, priced[1]) if priced else None
-    out = (unit_rows + _fixed(fixed, cur) + _break_even(break_even, priced)
+    unpaid = "" if _pays_founder(context, lines) else UNPAID
+    seat = bool(priced) and _per_seat_month(context, priced)
+    out = (unit_rows + _fixed(fixed, cur, unpaid)
+           + _break_even(break_even, priced, (capacity or {}).get("days_a_year"), seat, unpaid)
            + _capacity_rows(capacity, priced, break_even) + _starting(context, priced, break_even)
+           + _channels(context, priced, margin, fixed, unpaid)
+           + _planned_hire(context, priced, margin, fixed, cur)
            + _target(context, priced, capacity, fixed, cur)
            + _lifetime(context, priced, margin, cur)
            + _membership(context, priced, margin, fixed, cur))
     return {"figures": out}
+
+
+#: Said on a figure that leaves the founder's own pay out, so no reader takes it for a
+#: living: 4 of the 6 beta reports' break-evens did, silently (2026-11-20).
+UNPAID = ", before any pay for the founder"
+_FOUNDER_PAY = re.compile(r"\b(?:my|our|owner'?s?|founders?'?s?)\s+(?:own\s+)?(?:wages?|salary|"
+                          r"salaries|pay|drawings?)\b|\bpay(?:ing)?\s+(?:myself|ourselves)\b|"
+                          r"\bdrawings?\b", re.I)
+#: A price per person per month: "$39 per practitioner per month" is a seat, not a sale.
+_SEAT_MONTH = re.compile(r"(?:per|a|an|each)\s+[a-z]+\s+(?:per|a)\s+month\b", re.I)
+
+
+def _pays_founder(context: dict, lines: list[dict]) -> bool:
+    facts = base.intake_facts(context)
+    said = " ".join([str(facts.get("fixed_costs") or ""), str(facts.get("monthly_cost_estimate") or ""),
+                     *(str(line.get("name") or "") for line in lines)])
+    return bool(_FOUNDER_PAY.search(said))
+
+
+def _per_seat_month(context: dict, priced) -> bool:
+    if priced[1] in ("month", "sale"):
+        return False
+    said = " ".join(str(revenue_plan.answer_to(context, k) or "") for k in ("business_model", "pricing"))
+    return bool(_SEAT_MONTH.search(said))
 
 
 def _unit(context: dict, priced) -> tuple[list[dict[str, Any]], float | None]:
@@ -166,30 +220,132 @@ def _unit(context: dict, priced) -> tuple[list[dict[str, Any]], float | None]:
     return out, margin
 
 
-def _fixed(fixed: float | None, cur: str) -> list[dict[str, Any]]:
+def _fixed(fixed: float | None, cur: str, unpaid: str = "") -> list[dict[str, Any]]:
     if not fixed:
         return []
-    return [_figure("fixed_costs_month", "Fixed costs a month", fixed, f"{cur} per month",
+    return [_figure("fixed_costs_month", "Fixed costs a month" + unpaid, fixed, f"{cur} per month",
                     "sum of the stated fixed costs", "founder"),
-            _figure("fixed_costs_year", "Fixed costs a year", fixed * 12, f"{cur} per year",
+            _figure("fixed_costs_year", "Fixed costs a year" + unpaid, fixed * 12, f"{cur} per year",
                     "monthly fixed costs x 12")]
 
 
-def _break_even(break_even: float | None, priced) -> list[dict[str, Any]]:
+def _break_even(break_even: float | None, priced, days_a_year: int | None = None,
+                seat: bool = False, unpaid: str = "") -> list[dict[str, Any]]:
     if not break_even:
         return []
     unit = priced[1]
-    if unit == "month":
-        # A subscription is paid monthly: break-even is customers paying each month.
-        return [_figure("break_even_month", "Paying customers needed to break even",
-                        break_even, "paying customers",
-                        "monthly fixed costs / monthly margin per customer")]
-    return [_figure("break_even_month", "Break-even a month", break_even, f"{unit}s",
+    if unit == "month" or seat:
+        # A subscription is paid monthly: break-even is customers paying each month, and
+        # "8.7 practitioners a day" means nothing (clinic beta report, 2026-11-20).
+        noun = "paying customers" if unit == "month" else f"paying {unit}s"
+        return [_figure("break_even_month", f"{noun.capitalize()} needed to break even{unpaid}",
+                        break_even, noun, "monthly fixed costs / monthly margin per customer")]
+    # Per day worked when the founder says which days; per calendar day otherwise. Capacity
+    # counted working days while break-even divided by 30 (2026-11-20).
+    days = days_a_year or 365
+    per = f"{days} working days" if days_a_year else "365 days"
+    return [_figure("break_even_month", "Break-even a month" + unpaid, break_even, f"{unit}s",
                     "monthly fixed costs / margin on one sale"),
-            _figure("break_even_day", "Break-even a day", break_even / MONTH_DAYS, f"{unit}s",
-                    f"monthly break-even / {MONTH_DAYS}"),
-            _figure("break_even_year", "Break-even a year", break_even * 12, f"{unit}s",
+            _figure("break_even_day", ("Break-even a working day" if days_a_year else
+                                       "Break-even a day") + unpaid,
+                    break_even * 12 / days, f"{unit}s", f"monthly break-even x 12 / {per}"),
+            _figure("break_even_year", "Break-even a year" + unpaid, break_even * 12, f"{unit}s",
                     "monthly break-even x 12")]
+
+
+#: A second channel's price beside the retail one: "Wholesale $17", "trade price £9".
+_CHANNEL = re.compile(r"\b(wholesale|trade)\b[^.$£€\d]{0,20}([$£€])(\d[\d,]*(?:\.\d+)?)", re.I)
+#: What a marketplace keeps of the channel's price: "they take 15%", "a 10% commission".
+_TAKES = re.compile(r"\b(?:takes?|keeps?|commission(?:\s+of)?)\s+(?:about\s+|around\s+)?(\d+(?:\.\d+)?)\s?%"
+                    r"|(\d+(?:\.\d+)?)\s?%\s+commission", re.I)
+_SHARES = {"half": 0.5, "a half": 0.5, "a third": 1 / 3, "a quarter": 0.25, "two thirds": 2 / 3,
+           "three quarters": 0.75, "most": None}
+_CHANNEL_SHARE = re.compile(r"\b(\d+(?:\.\d+)?\s?%|half|a third|a quarter|two thirds|three quarters)"
+                            r"\s+(?:of\s+(?:it|them|sales)\s+)?(?:\w+\s+){0,1}?(wholesale|trade)\b", re.I)
+
+
+def _channels(context: dict, priced, margin: float | None, fixed: float | None,
+              unpaid: str = "") -> list[dict[str, Any]]:
+    """A second, lower channel price (wholesale, trade) beside the retail one: its margin,
+    break-even if every sale went that way, and at the founder's stated mix.
+
+    The candle beta report priced every sale at $34 retail while half the plan sold at
+    $17 wholesale less a marketplace's cut, and said so only in prose (2026-11-20)."""
+    if not priced or margin is None or priced[1] in ("month", "sale"):
+        return []
+    model = revenue_plan.answer_to(context, "business_model") or ""
+    found = _CHANNEL.search(model)
+    if not found or _number(found.group(3)) >= priced[0]:
+        return []
+    channel, price, unit, cur = found.group(1).lower(), _number(found.group(3)), priced[1], priced[2]
+    sentence = model[found.start():].split(".")[0] + "." + "".join(model[found.end():].split(".")[1:2])
+    take = _TAKES.search(sentence)
+    kept = 1 - _number(take.group(1) or take.group(2)) / 100 if take else 1.0
+    cost = priced[0] - margin
+    channel_margin = price * kept - cost
+    out = [_figure(f"{channel}_price", f"{channel.capitalize()} price", price, f"{cur} per {unit}",
+                   "stated", "founder"),
+           _figure(f"{channel}_margin", f"Margin on one {channel} sale", channel_margin,
+                   f"{cur} per {unit}", f"{channel} price" + (" less the marketplace's cut" if take
+                                                               else "") + " - cost of one sale")]
+    if fixed and channel_margin > 0:
+        out.append(_figure(f"break_even_month_all_{channel}",
+                           f"Break-even a month if every sale is {channel}{unpaid}",
+                           fixed / channel_margin, f"{unit}s",
+                           f"monthly fixed costs / margin on one {channel} sale"))
+    said = _CHANNEL_SHARE.search(" ".join(str(revenue_plan.answer_to(context, k) or "")
+                                          for k in ("success_target", "business_model")))
+    if said:
+        word = said.group(1).lower()
+        share = _number(word.rstrip("% ")) / 100 if word[0].isdigit() else _SHARES.get(word)
+        if share and 0 < share < 1:
+            blended = (1 - share) * margin + share * channel_margin
+            out += [_figure(f"{channel}_share", f"Share of sales {channel}", share, "fraction",
+                            "stated", "founder"),
+                    _figure("blended_margin", "Margin on one sale at the stated mix", blended,
+                            f"{cur} per {unit}", f"retail margin x retail share + {channel} margin "
+                            f"x {channel} share")]
+            if fixed and blended > 0:
+                out.append(_figure("break_even_month_blended",
+                                   f"Break-even a month at the stated mix{unpaid}",
+                                   fixed / blended, f"{unit}s",
+                                   "monthly fixed costs / margin at the stated mix"))
+    return out
+
+
+#: A hire the founder plans: "Hire a technician at about 50 clients, roughly £2,200 a month".
+_HIRE = re.compile(r"\b(?:hire|take\s+on|bring\s+on|add)\b[^.]*?([$£€])(\d[\d,]*(?:\.\d+)?)\s*"
+                   r"(?:a|per)\s+month\b", re.I)
+_HIRE_AT = re.compile(r"\bat\s+(?:about\s+|around\s+|roughly\s+)?(\d[\d,]*)\s+([a-z]+)", re.I)
+
+
+def _planned_hire(context: dict, priced, margin: float | None, fixed: float | None,
+                  cur: str) -> list[dict[str, Any]]:
+    """A hire the founder plans, added to fixed costs: what break-even becomes after it.
+
+    The office-care beta report called its year-two target "attainable" though the
+    founder's own planned technician moved break-even from 35 clients to 55 (2026-11-20)."""
+    said = revenue_plan.answer_to(context, "scalability") or ""
+    hire = _HIRE.search(said)
+    if not hire or not fixed:
+        return []
+    wage = _number(hire.group(2))
+    sentence = said[max(said.rfind(".", 0, hire.start()) + 1, 0):hire.end()]
+    when = _HIRE_AT.search(sentence)
+    out = [_figure("planned_hire_cost", "Planned hire a month", wage, f"{cur} per month",
+                   "stated", "founder"),
+           _figure("fixed_costs_month_after_hire", "Fixed costs a month after the planned hire",
+                   fixed + wage, f"{cur} per month", "monthly fixed costs + planned hire")]
+    if when:
+        out.append(_figure("planned_hire_at", "Planned hire when sales reach",
+                           _number(when.group(1)), when.group(2).lower(), "stated", "founder"))
+    if margin and margin > 0 and priced:
+        unit = priced[1]
+        out.append(_figure("break_even_month_after_hire", "Break-even a month after the planned hire",
+                           (fixed + wage) / margin,
+                           "paying customers" if unit == "month" else f"{unit}s",
+                           "(monthly fixed costs + planned hire) / margin on one sale"))
+    return out
 
 
 def _capacity_rows(capacity: dict | None, priced, break_even: float | None) -> list[dict[str, Any]]:

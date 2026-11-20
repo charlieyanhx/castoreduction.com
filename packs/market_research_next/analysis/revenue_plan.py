@@ -115,7 +115,9 @@ def _bounded(rate: dict, sentence: str) -> dict:
     days, weeks = _DAYS_A_WEEK.search(sentence), _WEEKS_A_YEAR.search(sentence)
     per_year = int(weeks.group(1)) if weeks else 52
     if rate["period"] == "day" and (days or weeks):
-        yearly = rate["amount"] * (int(days.group(1)) if days else 7) * per_year
+        worked = (int(days.group(1)) if days else 7) * per_year
+        # The days worked a year, so a daily break-even is per working day (2026-11-20).
+        return {**rate, "yearly": rate["amount"] * worked, "days_a_year": worked}
     elif rate["period"] == "week" and weeks:
         yearly = rate["amount"] * per_year
     else:

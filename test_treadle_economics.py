@@ -47,7 +47,7 @@ def test_break_even_comes_from_fixed_costs_and_the_margin():
         fixed_costs="Rent $3,000, insurance $1,000.")))
     assert out["fixed_costs_month"] == 4000 and out["fixed_costs_year"] == 48000
     assert out["break_even_month"] == 100 and out["break_even_year"] == 1200
-    assert out["break_even_day"] == pytest.approx(100 / 30, rel=0.01)
+    assert out["break_even_day"] == pytest.approx(100 * 12 / 365, rel=0.01)
 
 
 def test_capacity_gives_the_most_revenue_and_the_share_break_even_needs():
@@ -205,3 +205,79 @@ def test_a_target_is_not_called_first_year_when_the_founder_said_otherwise():
                                         success_target="£75,000 in year two."))["figures"]
     label = next(f["label"] for f in figures if f["key"] == "target_revenue")
     assert "First-year" not in label
+
+
+# ------------------------------------------------------------------ 2026-11-20 beta review
+def labels(result):
+    return {f["key"]: f["label"] for f in result["figures"]}
+
+
+def test_a_total_given_after_its_parts_is_not_added_to_them():
+    """Six parts then "about $10 all in" read as $20 a unit: the parts plus their own total."""
+    out = values(economics.figures(context(
+        business_model="Soap at $12 a bar.",
+        unit_economics="Oils $1.50, lye $0.50, mould wear $1.00, wrap $1.00. About $4 a bar all in.")))
+    assert out["unit_cost"] == pytest.approx(4.0)
+
+
+def test_break_even_a_day_counts_the_days_worked():
+    out = values(economics.figures(context(
+        business_model="Repairs at £60 per repair.",
+        unit_economics="Parts cost about £20 a repair.",
+        fixed_costs="Workshop £1,200, insurance £400.",
+        service_capacity="I can do 6 repairs a day, 4 days a week, 46 weeks a year.")))
+    assert out["break_even_month"] == pytest.approx(40)
+    assert out["break_even_day"] == pytest.approx(40 * 12 / (4 * 46), rel=0.001)
+
+
+def test_without_working_days_a_day_is_a_calendar_day():
+    out = values(economics.figures(context(
+        business_model="Juices at $8 per juice.",
+        unit_economics="A juice costs about $3 in fruit and cup.",
+        fixed_costs="Rent $3,000, staff $4,300.")))
+    assert out["break_even_day"] == pytest.approx(1460 * 12 / 365, rel=0.001)
+
+
+def test_a_monthly_seat_price_has_no_daily_or_yearly_break_even():
+    out = values(economics.figures(context(
+        business_model="Subscription, $25 per user per month.",
+        unit_economics="Hosting costs about $5 per user.",
+        fixed_costs="Developers $6,000, tools $400.")))
+    assert out["break_even_month"] == pytest.approx(320)
+    assert "break_even_day" not in out and "break_even_year" not in out
+
+
+def test_break_even_says_when_it_leaves_out_the_founders_pay():
+    without = labels(economics.figures(context(
+        business_model="Classes at £15 per class.", unit_economics="Each class costs £5.",
+        fixed_costs="Hall hire £800, insurance £100, instructor wages £1,100.")))
+    assert "before any pay for the founder" in without["break_even_month"]
+    assert "before any pay for the founder" in without["fixed_costs_month"]
+    paid = labels(economics.figures(context(
+        business_model="Classes at £15 per class.", unit_economics="Each class costs £5.",
+        fixed_costs="Hall hire £800, insurance £100, my wage £1,100.")))
+    assert "founder" not in paid["break_even_month"]
+
+
+def test_two_channel_prices_give_each_channel_and_the_stated_mix():
+    out = values(economics.figures(context(
+        business_model="Retail $40 a print. Wholesale $20, through a marketplace that takes 10%.",
+        unit_economics="Paper and ink about $8 a print all in.",
+        fixed_costs="Studio $2,000, assistant $1,000.",
+        success_target="Sell 3,000 prints next year, about a quarter wholesale.")))
+    assert out["wholesale_price"] == 20
+    assert out["wholesale_margin"] == pytest.approx(20 * 0.9 - 8)
+    assert out["break_even_month_all_wholesale"] == pytest.approx(3000 / 10)
+    blended = 0.75 * (40 - 8) + 0.25 * (20 * 0.9 - 8)
+    assert out["blended_margin"] == pytest.approx(blended)
+    assert out["break_even_month_blended"] == pytest.approx(3000 / blended)
+
+
+def test_a_planned_hire_is_run_through_break_even():
+    out = values(economics.figures(context(
+        business_model="Walks at £20 per walk.", unit_economics="Each walk costs £4.",
+        fixed_costs="Van £300, insurance £100, my wage £1,200.",
+        scalability="Take on a second walker at about 120 walks a month, roughly £1,600 a month.")))
+    assert out["planned_hire_cost"] == 1600
+    assert out["fixed_costs_month_after_hire"] == pytest.approx(3200)
+    assert out["break_even_month_after_hire"] == pytest.approx(200)
