@@ -121,6 +121,8 @@ WORDS: dict[str, str] = {
     "garden centre": "9.3.4", "florist": "9.3.4", "flower shop": "9.3.4",
     "pet": "9.3.5", "pet shop": "9.3.5", "pet supplies": "9.3.5", "pet grooming": "9.3.5",
     "vet": "9.3.5.3", "veterinary": "9.3.5.3", "vet clinic": "9.3.5.3", "pet clinic": "9.3.5.3",
+    "dog grooming": "9.3.5.3", "dog groomer": "9.3.5.3", "cat grooming": "9.3.5.3",
+    "dog grooming salon": "9.3.5.3", "pet sitting": "9.3.5.3", "dog daycare": "9.3.5.3",
     "gym": "9.4.1", "fitness": "9.4.1", "yoga": "9.4.1", "pilates": "9.4.1",
     "climbing wall": "9.4.1", "martial arts": "9.4.1", "dance class": "9.4.1",
     "leisure centre": "9.4.1", "sports club": "9.4.1", "swimming": "9.4.1",

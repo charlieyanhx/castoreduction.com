@@ -152,6 +152,10 @@ _SESSION_TTL_S = 7 * 24 * 3600
 _lock = Lock()
 
 
+#: An unasked message longer than this is a description, not a statement of the revenue
+#: model, and is not filed into business_model verbatim (2026-11-20).
+_VERBATIM_MODEL_WORDS = 40
+
 def _sdb() -> sqlite3.Connection:
     conn = sqlite3.connect(
         os.environ.get("JOBS_DB_PATH") or str(Path(__file__).parent / ".jobs.sqlite"),
@@ -441,8 +445,14 @@ def process_message(session_id: str, user_message: str) -> dict:
     # OTHER pack questions — '8 dollars per taco' (the PRICE) and '500 per month' (the
     # RENT) each became the business model, and the rent's 'per month' read as recurring
     # revenue, flipping the venture to hybrid mid-interview.
+    # A whole description is not an answer about the model (2026-11-20, live): an opening
+    # paragraph that said "prices are what owners pay" was stored whole as the business
+    # model, pre-filled into the survey, read for a price from its cost sentence and
+    # classified as a subscription from its rent "a month". Unasked, only a short
+    # statement is filed verbatim; an answer to the fork or the model question always is.
     from intake_tree import founder_payment_words
-    if (pending in (None, "kind_fork", "business_model")
+    statement = pending is not None or len(user_message.split()) <= _VERBATIM_MODEL_WORDS
+    if (pending in (None, "kind_fork", "business_model") and statement
             and founder_payment_words(user_message)
             and not utterance_is_not_sure(user_message)):
         session["extracted"]["business_model"] = user_message.strip()

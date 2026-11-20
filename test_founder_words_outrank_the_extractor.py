@@ -141,6 +141,25 @@ class TestAnswersLandWhereTheQuestionPointed(unittest.TestCase):
         with patch.object(intake, "call_json", return_value=resp):
             return intake.process_message(sid, text)
 
+    def test_a_long_description_is_never_the_business_model_verbatim(self):
+        """2026-11-20, live: an opening description saying "prices are what owners pay"
+        was stored whole as the business model, pre-filled into the survey's revenue-model
+        box, read for a price ("costs about £4 a dog") and, from its rent "a month",
+        classified as a subscription. A short statement about the model still lands."""
+        import intake
+        long_text = ("A grooming salon on a high street. A full groom is £45 and prices are "
+                     "what owners pay, all in. Rent is £950 a month, insurance £60 and "
+                     "software £35. Products cost about £4 a visit. I can do 6 a day, 5 days "
+                     "a week, and most owners would come from about 2 miles away.")
+        sid = self._session(extracted={"product": "a grooming salon"})
+        self._turn(sid, long_text)
+        self.assertNotEqual(intake.get_session(sid)["extracted"].get("business_model"),
+                            long_text)
+        sid = self._session(extracted={"product": "a grooming salon"})
+        self._turn(sid, "owners pay per visit")
+        self.assertEqual(intake.get_session(sid)["extracted"]["business_model"],
+                         "owners pay per visit")
+
     def test_the_rent_answer_never_becomes_the_business_model(self):
         import intake
         sid = self._session(

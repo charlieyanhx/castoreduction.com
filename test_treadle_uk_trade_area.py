@@ -248,3 +248,9 @@ def test_the_word_list_names_no_eval_venture():
 @pytest.mark.parametrize("category", ["tool and equipment rental shop", "tool hire", "equipment hire"])
 def test_tool_and_equipment_hire_is_the_tools_line(category):
     assert uk_area.spend_line(category)["code"] == "5.5"
+
+
+@pytest.mark.parametrize("category", ["dog grooming salon", "dog groomer", "cat grooming"])
+def test_pet_grooming_is_pet_services_not_hairdressing(category):
+    """2026-11-20, live: a dog grooming salon was sized on human hairdressing spend."""
+    assert uk_area.spend_line(category)["code"] == "9.3.5.3"

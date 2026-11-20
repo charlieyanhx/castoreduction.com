@@ -176,11 +176,25 @@ def _customers(text: str) -> dict | None:
 def item_price(context: dict) -> tuple[float, str, str] | None:
     """The founder's price for one item, its unit and currency: what they charge."""
     for name, patterns in _PRICE_SAID:
+        text = answer_to(context, name)
         for pattern in patterns:
-            match = pattern.search(answer_to(context, name))
-            if match:
-                return float(match.group(2)), _singular(match.group(3)), match.group(1)
+            for match in pattern.finditer(text):
+                # Only "£4 a dog" can be a cost: "charges £45 per groom" and "a £14 basket
+                # costs" say a price in their own words.
+                if pattern is not _PER_UNIT or not _in_a_cost(text, match.start()):
+                    return float(match.group(2)), _singular(match.group(3)), match.group(1)
     return None
+
+
+#: What the founder spends, said in the clause before an amount: "products cost about £4".
+_COST_WORDS = re.compile(r"\b(?:costs?|spend|spends|spent|expenses?|supplies|stock)\b", re.I)
+
+
+def _in_a_cost(text: str, at: int) -> bool:
+    """An amount in a sentence about what the founder spends is not their price
+    (2026-11-20, live: "Shampoo and products cost about £4 a dog" was read as the price)."""
+    start = max(text.rfind(c, 0, at) for c in ".;!?,\n") + 1
+    return bool(_COST_WORDS.search(text[start:at]))
 
 
 def monthly_tiers(context: dict) -> list[tuple[str, float, str]]:

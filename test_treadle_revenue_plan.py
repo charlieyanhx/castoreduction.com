@@ -194,3 +194,13 @@ def test_a_rate_for_each_resource_is_multiplied_by_how_many_there_are():
 def test_a_rate_for_each_resource_with_no_count_states_no_capacity():
     assert revenue_plan.stated_capacity(context(
         service_capacity="Each chair can do 8 cuts a day."), "cut") is None
+
+
+def test_an_amount_in_a_cost_sentence_is_not_the_price():
+    """2026-11-20, live: "Shampoo and products cost about £4 a dog" was read as the price,
+    so the margin came out at nothing and the target needed thousands of visits."""
+    said = context(business_model=("Full groom is £45. Shampoo and products cost about £4 a dog. "
+                                   "Most visits are £45 a dog."))
+    assert revenue_plan.item_price(said) == (45.0, "dog", "£")
+    only_cost = context(business_model="Products cost about £4 a dog.")
+    assert revenue_plan.item_price(only_cost) is None
