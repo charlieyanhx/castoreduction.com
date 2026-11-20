@@ -281,6 +281,8 @@ _MACHINERY = ((re.compile(r"\b(?:the\s+|your\s+)?(?:customer|business)\s+intake(
                           r"\byour\s+intake(?:\s+(?:notes|answers|facts))?\b|"
                           r"\bintake\s+(?:notes|answers|facts)\b|\b(?:the\s+)?accepted\s+inputs\b",
                           re.I), "your answers"),
+              (re.compile(r"\bintake\s+fields\b", re.I), "answers"),
+              (re.compile(r"\bintake\s+field\b", re.I), "answer"),
               (re.compile(r"\b(?:available\s+)?business\s+context\b", re.I), "your answers"),
               (re.compile(r"\bupstream\s+(?:inputs?|information|data)\b", re.I), "the information so far"),
               (re.compile(r"\bupstream(?=\s+(?:[a-z]+\s+)?(?:analysis|calculations?|sections?|figures|"

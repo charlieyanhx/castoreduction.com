@@ -179,3 +179,8 @@ def test_a_positioning_narrative_that_restates_the_statement_is_not_shown_twice(
                                                "key_differentiator", "strategy")}}}}
     page = render_html(Report("market_research_next", result, {"sections": [{"key": "positioning", "status": "ok"}]}))
     assert page.count("our shop is a refill store") == 1
+
+
+def test_an_intake_field_is_an_answer():
+    assert for_reader("<p>One intake field contains a note. Two intake fields disagree.</p>") == \
+        "<p>One answer contains a note. Two answers disagree.</p>"
