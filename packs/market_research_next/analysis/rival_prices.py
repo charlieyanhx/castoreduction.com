@@ -34,6 +34,11 @@ def _figures(data: Mapping[str, Any]) -> set[float]:
     out: set[float] = set()
     for key in ("category_median_monthly", "category_range_monthly"):
         out |= number_guard.values_in(data.get(key))
+    # Code's own comparison ("at your price, 3 cost $117") is the section's to repeat: its
+    # money only, not the "5" of "2 to 5 practitioners".
+    for sentence in data.get("founder_comparison") or []:
+        out |= {float((m.group(1) or m.group(2)).replace(",", ""))
+                for m in _MONEY.finditer(str(sentence))}
     per_unit = data.get("category_median_per_unit")
     if isinstance(per_unit, dict):
         out |= number_guard.values_in([per_unit.get("median"), per_unit.get("range")])

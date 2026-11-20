@@ -101,3 +101,27 @@ def test_writers_are_told_to_match_a_tier_or_give_the_range():
     from packs.market_research_next import writer_prompt
     for prompt in (writer_prompt.SYSTEM, compose._SYSTEM):
         assert "same name" in prompt and "range" in prompt
+
+
+def test_the_built_report_drops_unpublished_rival_prices_from_every_section():
+    """2026-11-20 fresh runs: the writers never see pricing (landscape runs before it, the
+    strategy sections take another path), so the check runs once more where every section
+    is gathered."""
+    from packs.market_research_next import document
+    from treadle.run import Report
+
+    pricing_data = {**CONTEXT["pricing"]["data"], "founder_comparison": [
+        "Cliniko charges a flat $95 a month for 2 to 5 practitioners; at your price, 3 cost "
+        "$117 a month, so you are dearer from 3."]}
+    result = {"pricing": {"narrative": "", "data": pricing_data},
+              "differentiators": {
+                  "narrative": "Barista charges $4.50 for a latte. The shop is small.",
+                  "findings": ["Tyred.io charges £49.99 to £99.99.", "Barista sells at $5.00."]},
+              "five_forces": {"narrative": "From 3 practitioners the founder pays $117 a "
+                                           "month against Barista's flat rate.", "data": {}}}
+    doc = document.build(Report(type="market_research_next", result=result,
+                                sections={"sections": [{"key": k} for k in result]}))
+    shown = {s["key"]: s for p in doc["parts"] for s in p["sections"]}
+    assert shown["differentiators"]["narrative"] == "The shop is small."
+    assert shown["differentiators"]["findings"] == ["Tyred.io charges £49.99 to £99.99."]
+    assert "$117" in shown["five_forces"]["narrative"]

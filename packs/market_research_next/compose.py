@@ -285,6 +285,15 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
         body = ask if problem is None else {**ask, "previous_answer_rejected": problem}
         try:
             raw = writer(system=_SYSTEM, user=json.dumps(body, ensure_ascii=False, default=str))
+        except ValueError as exc:
+            # Unparseable or unfinished output is a bad answer, asked for again; only a
+            # failed call ends the pass. One JSONDecodeError on 2026-11-20 left a report
+            # with no short answer. The start of the text says what went wrong.
+            _log.warning("composing answer rejected: %s %r", type(exc).__name__,
+                         str(getattr(exc, "doc", "") or "")[:200])
+            problem = ("the answer was not one complete JSON object; return only the object, "
+                       "with no text or fence around it")
+            continue
         except Exception as exc:  # the pass is optional: the report stands without it
             _log.warning("composing pass unavailable: %s", type(exc).__name__)
             return _envelope({"available": False, "reason": type(exc).__name__})

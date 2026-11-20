@@ -93,11 +93,31 @@ def _engine_note(text: str) -> bool:
             or text.startswith(ENGINE_NOTE_STARTS))
 
 
-def _section_block(key: str, block: dict, verdict: dict) -> dict:
+def _rival_check(result: dict) -> "rival_prices.Check":
+    """The last rival-price check, over every section at once. The writers mostly never
+    see the pricing section (competitive landscape runs before it; the strategy sections
+    are written elsewhere), so on 2026-11-20's fresh runs no sentence was checked there."""
+    from .analysis import economics, number_guard, rival_prices
+
+    prep = result.get("prep") if isinstance(result.get("prep"), dict) else {}
+    founder = number_guard.values_in((prep.get("venture") or {}).get("customer_inputs"))
+    try:
+        figures = number_guard.given_by([f.get("value") for f in
+                                         economics.figures(result).get("figures") or []])
+    except Exception:  # the check still runs on the founder's own figures
+        figures = set()
+    shares = {v * 100 for v in figures if 0 < v < 1}
+    return rival_prices.Check(result, founder | figures | shares)
+
+
+def _section_block(key: str, block: dict, verdict: dict,
+                   rivals: "rival_prices.Check | None" = None) -> dict:
     """One section as the reader sees it; its open questions go to the gaps, not here."""
     if not isinstance(block, dict):
         from .render import plain_reason
         return {"key": key, "title": _label(key), "missing": plain_reason(verdict.get("reason"))}
+    if rivals is not None and key != "pricing":
+        block, _ = rivals.strip(block)
     data = block.get("data") if isinstance(block.get("data"), dict) else None
     return {"key": key, "title": _label(key), "narrative": str(block.get("narrative") or ""),
             "data": data if key in analysis_registry.ANALYSIS else None,
@@ -166,14 +186,15 @@ def build(report: Report) -> dict:
     verdicts = {v["key"]: v for v in (report.sections or {}).get("sections", [])}
     planned = _planned(report, verdicts)
     placed = {key for _, _, keys in PARTS for key in keys}
+    rivals = _rival_check(report.result or {})
     parts = []
     for part_id, title, keys in PARTS:
         wanted = [k for k in keys if k in planned]
         if part_id == "appendix":
             wanted += [k for k in planned if k not in placed]
         parts.append({"id": part_id, "title": title,
-                      "sections": [_section_block(k, report.result.get(k), verdicts.get(k, {}))
-                                   for k in wanted]})
+                      "sections": [_section_block(k, report.result.get(k), verdicts.get(k, {}),
+                                                  rivals) for k in wanted]})
     composed = composition(report)
     steps = {k.casefold(): v for k, v in composed["how_to_find_out"].items()}
     found = [{**g, "how": steps.get(g["what"].casefold(), "")} for g in gaps(report)]

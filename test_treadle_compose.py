@@ -176,3 +176,15 @@ def test_a_share_held_as_a_fraction_may_be_written_as_a_whole_percent(monkeypatc
     said = _answer(short_answer="Worth testing. Break-even needs 32% of capacity.")
     data = compose.produce(_context(), model=Writer(said))["data"]
     assert data["available"] and "32%" in data["short_answer"]
+
+
+def test_a_malformed_answer_is_asked_for_again_not_given_up_on():
+    """2026-11-20 fresh clinic run: one JSONDecodeError left the report with no short
+    answer, because a parse failure was treated like a provider outage."""
+    import json
+
+    bad = json.JSONDecodeError("Expecting ',' delimiter", 'Here is the JSON: {"short', 18)
+    writer = Writer(bad, _answer())
+    data = compose.produce(_context(), model=writer)["data"]
+    assert data["available"] and len(writer.calls) == 2
+    assert "previous_answer_rejected" in writer.calls[1]
