@@ -129,7 +129,11 @@ def location_phrase(context: dict) -> str | None:
     text = _text(context, "geography") or base.intake_facts(context).get("geography")
     if not text:
         return None
-    first = re.split(r"[.;\n]", text.strip(), maxsplit=1)[0].strip(" ,")
+    # A planner's remark in brackets is not the place: "Clifton, Bristol (hotel pool venue;
+    # the catchment area is not defined)" was cut at its semicolon and could not be
+    # geocoded (2026-11-19).
+    text = re.sub(r"\s*\([^)]*\)?", "", text.strip())
+    first = re.split(r"[.;\n]", text, maxsplit=1)[0].strip(" ,")
     return _PLACE_LEAD.sub("", first)[:LOCATION_CHARS].strip() or None
 
 

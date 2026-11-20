@@ -106,3 +106,30 @@ def test_an_online_venture_and_a_failed_search_give_no_leads(monkeypatch):
     monkeypatch.setattr(limits, "charge_tool_call", lambda: None)
     assert channels.leads(_venture("Online."), registry=_Search(payload=_HITS)) == []
     assert channels.leads(_venture("In person."), registry=_Search(error="blocked")) == []
+
+
+# --- 2026-11-19 end-to-end check: a skipped channel question and a bracketed location
+def test_a_local_venture_that_never_said_how_it_sells_is_in_person():
+    ctx = {"prep": {"venture": {"attributes": {"geography": {
+        "value": "Clifton, Bristol (hotel pool venue; the catchment area is not defined)",
+        "basis": "inferred"}}}}}
+    assert channels.venture_channel(ctx) == channels.IN_PERSON
+
+
+def test_a_venture_with_no_place_and_no_channel_stays_unknown():
+    assert channels.venture_channel(context()) is None
+
+
+def test_the_planners_bracketed_remark_is_not_part_of_the_place():
+    from packs.market_research_next.analysis import competitor_count
+    ctx = {"prep": {"venture": {"attributes": {"geography": {
+        "value": "Clifton, Bristol (hotel pool venue; the catchment area is not defined)",
+        "basis": "inferred"}}}}}
+    assert competitor_count.location_phrase(ctx) == "Clifton, Bristol"
+
+
+def test_software_with_a_region_and_no_channel_answer_is_not_called_local():
+    ctx = {"prep": {"venture": {"attributes": {
+        "geography": {"value": "Ontario", "basis": "inferred"},
+        "product": {"value": "AI dental receptionist", "basis": "inferred"}}}}}
+    assert channels.venture_channel(ctx) is None
