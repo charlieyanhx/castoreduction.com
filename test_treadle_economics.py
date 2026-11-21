@@ -281,3 +281,37 @@ def test_a_planned_hire_is_run_through_break_even():
     assert out["planned_hire_cost"] == 1600
     assert out["fixed_costs_month_after_hire"] == pytest.approx(3200)
     assert out["break_even_month_after_hire"] == pytest.approx(200)
+
+
+def _tank_care(**more):
+    return context(
+        business_model="Monthly contract. £3 per tank per month plus VAT. A typical restaurant has about 20 tanks.",
+        unit_economics="Each visit costs about £7 in fuel and test kits, and filters are about £6 a client a month. "
+                       "Setting up a new client is about £300 up front.",
+        fixed_costs="Van £300, unit £400, insurance £100, my wage £1,600.",
+        service_capacity="Each client gets 2 visits a month.", **more)
+
+
+def test_a_price_per_item_and_costs_per_visit_meet_per_client():
+    """Price "per tank", costs "a visit" and "a client a month": no margin at all before,
+    so no break-even (2026-11-20 beta review). Both are put on one client a month."""
+    out = values(economics.figures(_tank_care()))
+    assert out["price"] == pytest.approx(60)          # £3 x 20 tanks
+    assert out["unit_cost"] == pytest.approx(20)      # £7 x 2 visits + £6
+    assert out["unit_margin"] == pytest.approx(40)
+    assert out["break_even_month"] == pytest.approx(2400 / 40)
+    assert "break_even_day" not in out
+    assert out["upfront_cost_per_client"] == 300
+    assert out["upfront_payback_months"] == pytest.approx(300 / 40)
+
+
+def test_the_per_client_figures_say_how_they_were_built():
+    found = {f["key"]: f for f in economics.figures(_tank_care())["figures"]}
+    assert "20" in found["price"]["formula"] and "client" in found["price"]["unit"]
+    assert "visit" in found["unit_cost"]["formula"]
+
+
+def test_a_planned_hire_reaches_break_even_per_client():
+    out = values(economics.figures(_tank_care(
+        scalability="Hire a second technician at about 40 clients, roughly £1,200 a month.")))
+    assert out["break_even_month_after_hire"] == pytest.approx(3600 / 40)

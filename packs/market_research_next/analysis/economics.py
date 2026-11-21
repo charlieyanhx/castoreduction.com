@@ -157,6 +157,9 @@ def figures(context: dict) -> dict[str, Any]:
     stated to compute from."""
     priced = _price(context)
     unit_rows, margin = _unit(context, priced)
+    client = _per_client(context, priced) if margin is None else None
+    if client:
+        priced, unit_rows, margin = client["priced"], client["rows"], client["margin"]
     lines = founder_costs.fixed_lines(context)
     fixed = sum(line["amount"] for line in lines) if lines else None
     cur = priced[2] if priced else founder_costs.symbol(
@@ -164,7 +167,7 @@ def figures(context: dict) -> dict[str, Any]:
     break_even = fixed / margin if fixed and margin and margin > 0 else None
     capacity = revenue_plan.stated_capacity(context, priced[1]) if priced else None
     unpaid = "" if _pays_founder(context, lines) else UNPAID
-    seat = bool(priced) and _per_seat_month(context, priced)
+    seat = bool(client) or (bool(priced) and _per_seat_month(context, priced))
     out = (unit_rows + _fixed(fixed, cur, unpaid)
            + _break_even(break_even, priced, (capacity or {}).get("days_a_year"), seat, unpaid)
            + _capacity_rows(capacity, priced, break_even) + _starting(context, priced, break_even)
@@ -184,6 +187,66 @@ _FOUNDER_PAY = re.compile(r"\b(?:my|our|owner'?s?|founders?'?s?)\s+(?:own\s+)?(?
                           r"\bdrawings?\b", re.I)
 #: A price per person per month: "$39 per practitioner per month" is a seat, not a sale.
 _SEAT_MONTH = re.compile(r"(?:per|a|an|each)\s+[a-z]+\s+(?:per|a)\s+month\b", re.I)
+
+
+#: How many of the priced item one customer has: "A typical restaurant has about 20 tanks".
+_TYPICAL = re.compile(r"\b(?:typical|average)\s+([a-z]+)\s+(?:has|have|holds?|needs?|takes?|keeps?)\s+"
+                      r"(?:about\s+|around\s+|roughly\s+|some\s+)?(\d[\d,]*)\s+([a-z]+)", re.I)
+_VISITS = re.compile(r"\b(\d+)\s+visits?\s+(?:a|per|each)\s+month\b", re.I)
+_PER_VISIT = re.compile(r"\b(?:each|a|per|every)\s+visit\s+costs?\s+(?:us\s+)?(?:maybe\s+|about\s+|around\s+|"
+                        r"roughly\s+)?([$£€])(\d[\d,]*(?:\.\d+)?)|([$£€])(\d[\d,]*(?:\.\d+)?)\s+(?:a|per)\s+visit\b",
+                        re.I)
+_PER_CLIENT_MONTH = re.compile(r"([$£€])(\d[\d,]*(?:\.\d+)?)\s+(?:a|per|each)\s+(client|customer|account|site)"
+                               r"\s+(?:a|per)\s+month\b", re.I)
+_UPFRONT = re.compile(r"([$£€])(\d[\d,]*(?:\.\d+)?)[^.]{0,60}?\bup[- ]?front\b", re.I)
+
+
+def _per_client(context: dict, priced) -> dict | None:
+    """Price and cost on one footing, a customer a month, when the founder priced per item
+    ("£4 per plant per month") but costed per visit and per customer ("£9 a visit",
+    "£12 a client a month"). The two never met, so the beta report had no margin and no
+    break-even of its own (2026-11-20). The price is the item price times the typical
+    count the founder gave, so it stays before VAT as quoted; costs are a visit times the
+    visits a month, plus the monthly cost per customer."""
+    if not priced or not _per_seat_month(context, priced):
+        return None
+    answers = _all_answers(context)
+    typical = next((m for m in _TYPICAL.finditer(answers)
+                    if revenue_plan.singular(m.group(3).lower()) == revenue_plan.singular(priced[1])), None)
+    costs = revenue_plan.answer_to(context, "unit_economics") or ""
+    visit, visits = _PER_VISIT.search(costs), _VISITS.search(answers)
+    monthly = _PER_CLIENT_MONTH.search(costs)
+    if not typical or not (monthly or (visit and visits)):
+        return None
+    item_price, item, cur = priced
+    count = _number(typical.group(2))
+    noun = monthly.group(3).lower() if monthly else "client"
+    per_visit = _number(visit.group(2) or visit.group(4)) if visit and visits else 0.0
+    many = int(visits.group(1)) if visit and visits else 0
+    cost = per_visit * many + (_number(monthly.group(2)) if monthly else 0.0)
+    price = item_price * count
+    margin = price - cost
+    parts = [f"{cur}{per_visit:g} a visit x {many} visits a month"] if many else []
+    parts += [f"{cur}{_number(monthly.group(2)):g} a {noun} a month"] if monthly else []
+    unit = f"{cur} per {noun} per month"
+    rows = [_figure("price", f"Price a {noun}", price, unit,
+                    f"{cur}{item_price:g} per {item} x {count:g} {item}s a typical "
+                    f"{typical.group(1).lower()}", "calculated"),
+            _figure("unit_cost", f"Cost of serving a {noun}", cost, unit, " + ".join(parts),
+                    "calculated"),
+            _figure("unit_margin", f"Margin a {noun}", margin, unit, f"price a {noun} - cost of serving one")]
+    if price:
+        rows.append(_figure("unit_margin_share", "Margin as a share of price", margin / price, "fraction",
+                            "margin / price"))
+    upfront = _UPFRONT.search(costs)
+    if upfront:
+        cost_once = _number(upfront.group(2))
+        rows.append(_figure("upfront_cost_per_client", f"Up-front cost of a new {noun}", cost_once,
+                            f"{cur} per {noun}", "stated", "founder"))
+        if margin > 0:
+            rows.append(_figure("upfront_payback_months", f"Months a new {noun} takes to repay it",
+                                cost_once / margin, "months", f"up-front cost / margin a {noun}"))
+    return {"priced": (price, noun, cur), "rows": rows, "margin": margin}
 
 
 def _pays_founder(context: dict, lines: list[dict]) -> bool:
