@@ -22,7 +22,14 @@ from treadle.execution_limits import charge_tool_call
 POSTCODES_URL = "https://api.postcodes.io/postcodes"
 #: ONS Geography's 2021 output-area population-weighted centroids (owner ONSGeography).
 CENTROIDS_URL = ("https://services-eu1.arcgis.com/6BsumkdKnml1ntNV/arcgis/rest/services/"
-                 "2021_OA_Population_Weighted_Centroid/FeatureServer/0/query")
+                 "2021_{level}_Population_Weighted_Centroid/FeatureServer/0/query")
+#: The Census areas a circle is counted in, by its radius. A service area counts in larger
+#: areas: a 12 mile circle round three towns held 1,408 output areas, ten charged calls,
+#: and with the section's own research it went past the 20 calls a section may make,
+#: which stops the whole report (2026-11-23). The same circle is 269 lower layer areas
+#: (LSOA, 183,719 households against 183,681) in two calls. Nomis's TS041 takes OA, LSOA
+#: and MSOA codes alike.
+LEVELS = ((1_500, "OA"), (25_000, "LSOA"), (10**9, "MSOA"))
 #: Census 2021 TS041 "Number of households" on Nomis, dataset NM_2059_1. It takes ONS
 #: output-area codes as they are (checked 2026-11-19: W00008871 -> 174 households).
 NOMIS_URL = "https://www.nomisweb.co.uk/api/v01/dataset/NM_2059_1.data.csv"
@@ -50,8 +57,8 @@ COVERED = frozenset({"England", "Wales"})
 #: The layer's maxRecordCount (read 2026-11-19). A 1.5 km circle in Canton, Cardiff holds
 #: 102 output areas; inner London can pass 1,000, so the circle is read page by page.
 PAGE, MAX_PAGES = 1000, 5
-#: Output-area codes per Nomis call, so the query string stays a few kilobytes.
-BATCH = 200
+#: Area codes per Nomis call: 400 nine-character codes keep the query near 4 KB.
+BATCH = 400
 #: Great Britain and Northern Ireland with a margin. postcodes.io decides; this only saves
 #: a call for a place that is plainly elsewhere (lat_min, lat_max, lng_min, lng_max).
 _UK_BOX = (49.8, 61.0, -8.7, 1.9)
@@ -275,8 +282,15 @@ def bands_for(span: tuple[int, int] | None, bands: dict, every) -> tuple[tuple, 
     return (codes or (every,)), f"{low} to {high} staff"
 
 
-def output_areas(lat: float, lng: float, radius_m: int) -> list[str] | None:
-    """Census 2021 output areas whose population-weighted centroid is in the circle.
+def level_for(radius_m: int) -> str:
+    """The Census area a circle of this radius is counted in (LEVELS)."""
+    return next(level for most, level in LEVELS if radius_m <= most)
+
+
+def output_areas(lat: float, lng: float, radius_m: int,
+                 level: str = "OA") -> list[str] | None:
+    """Census 2021 areas (output areas by default) whose population-weighted centroid is
+    in the circle.
 
     A centroid, not any overlap: an output area holds about 130 households, so the circle's
     edge moves the count by a few areas, where the US tracts it touches can add thousands.
@@ -284,7 +298,7 @@ def output_areas(lat: float, lng: float, radius_m: int) -> list[str] | None:
     """
     codes: list[str] = []
     for page in range(MAX_PAGES):
-        data = _json(CENTROIDS_URL, {
+        data = _json(CENTROIDS_URL.format(level=level), {
             "where": "1=1", "geometry": f"{lng},{lat}", "geometryType": "esriGeometryPoint",
             "inSR": "4326", "spatialRel": "esriSpatialRelIntersects", "distance": radius_m,
             "units": "esriSRUnit_Meter", "outFields": "CODE", "returnGeometry": "false",

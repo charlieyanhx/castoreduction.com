@@ -91,7 +91,8 @@ def uk(monkeypatch):
     monkeypatch.setattr(service_area, "locate", lambda names, region: SPOTS[:len(names)])
     monkeypatch.setattr(uk_area, "country", lambda lat, lng: "England")
     monkeypatch.setattr(uk_area, "output_areas",
-                        lambda lat, lng, r: seen.setdefault("circles", []).append(r)
+                        lambda lat, lng, r, level="OA": seen.setdefault("levels", []).append(level)
+                        or seen.setdefault("circles", []).append(r)
                         or (["E1", "E2"] if lng < -1.55 else ["E2", "E3"]))
     monkeypatch.setattr(uk_area, "households",
                         lambda codes: seen.update(codes=codes) or 300 * len(codes))
@@ -253,3 +254,14 @@ def test_census_rows_sum_the_size_classes_asked_for(monkeypatch):
     # A size class the reply lacks, or no key, is no count rather than a part of one.
     assert us_business.establishments([("04", "013")], ("251",), env=env) is None
     assert us_business.establishments([("04", "013")], env={}) is None
+
+
+def test_a_service_area_is_counted_in_larger_census_areas(uk):
+    # 2026-11-23: a 12 mile circle in output areas took ten calls and, with the section's
+    # own research, went past its 20 and stopped the report. Larger areas take two.
+    assert uk_area.level_for(1_500) == "OA"
+    assert uk_area.level_for(3_000) == "LSOA" and uk_area.level_for(19_312) == "LSOA"
+    assert uk_area.level_for(40_000) == "MSOA"
+    trade_area.figures(venture("North Side: Elm Park, Oakfield. About a 4 mile radius."),
+                       registry={})
+    assert uk["levels"] == ["LSOA"]

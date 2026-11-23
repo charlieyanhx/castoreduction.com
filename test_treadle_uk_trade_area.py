@@ -86,7 +86,7 @@ class Web:
         if url.startswith(uk_area.POSTCODES_URL):
             result = [{"country": self.country}] if self.country else None
             return Resp({"status": 200, "result": result})
-        if url.startswith(uk_area.CENTROIDS_URL):
+        if url.startswith(uk_area.CENTROIDS_URL.format(level="OA")):
             if self.pages is not None:
                 page = self.pages[int(params.get("resultOffset", 0)) // uk_area.PAGE]
                 return Resp({"features": [{"attributes": {"CODE": c}} for c in page],
@@ -140,7 +140,8 @@ def test_a_welsh_venture_gets_census_households_and_ons_spend_in_pounds(web, cha
 def test_the_circle_is_the_same_radius_as_the_us_one(web):
     fake = web()
     trade_area.figures(REFILL, registry=Registry())
-    centroids = next(p for u, p in fake.calls if u.startswith(uk_area.CENTROIDS_URL))
+    centroids = next(p for u, p in fake.calls
+                     if u.startswith(uk_area.CENTROIDS_URL.format(level="OA")))
     assert float(centroids["distance"]) == trade_area.RADIUS_M
     assert centroids["units"] == "esriSRUnit_Meter"
     assert centroids["geometry"] == f"{CANTON['lng']},{CANTON['lat']}"

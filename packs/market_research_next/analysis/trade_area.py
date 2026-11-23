@@ -142,7 +142,11 @@ def _uk(context: dict, spots: list[dict], circles: list[dict], place: str) -> li
         return [_business_count(total, sorted(name for name, _ in districts), staff,
                                 "Business sites (local units)", uk_area.BUSINESS_SOURCE,
                                 "nomis_uk_business_counts")]
-    codes = service_area.union(uk_area.output_areas(c["lat"], c["lng"], c["radius_m"])
+    # One level for every circle, the coarsest any of them needs, so no area is counted
+    # once as an output area and again inside a larger one.
+    level = max((uk_area.level_for(c["radius_m"]) for c in circles),
+                key=[lvl for _, lvl in uk_area.LEVELS].index)
+    codes = service_area.union(uk_area.output_areas(c["lat"], c["lng"], c["radius_m"], level)
                                for c in circles)
     total = uk_area.households(codes) if codes else None
     if not total:
