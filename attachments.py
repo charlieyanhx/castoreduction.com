@@ -186,16 +186,13 @@ def _read_media(system: str, data: bytes, mime: str) -> dict:
             break
         except Exception as exc:                             # noqa: BLE001
             said = str(exc)
-            if "INVALID_ARGUMENT" in said and thinking and "process input image" not in said:
+            if "INVALID_ARGUMENT" in said and thinking:
                 thinking = {}                # this model refuses thinking_config
                 continue
             # Busy or rate-limited: a folder of files arrives at once, and the text path
             # has a chain of models to fall to while this one has only waiting.
             if attempt + 1 < MEDIA_ATTEMPTS and any(
-                    code in said for code in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE",
-                                              # Gemini's own passing failure, measured
-                                              # 2026-11-23: the same image read on retry.
-                                              "process input image")):
+                    code in said for code in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")):
                 t.refund_model_call()
                 time.sleep(MEDIA_WAIT_S * (attempt + 1))
                 continue

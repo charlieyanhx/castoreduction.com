@@ -86,6 +86,9 @@ def extract(name: str, data: bytes) -> Extracted:
         return Extracted(name, "large", problem="The file is larger than 15 MB.")
     try:
         if ext in IMAGE:
+            if not _opens(data, ext):
+                return Extracted(name, "error", problem="The image could not be opened; it may "
+                                                        "be damaged. Try saving it again.")
             return Extracted(name, "image", media=data, mime=IMAGE[ext])
         if ext == ".pdf":
             return _pdf(name, data)
@@ -108,6 +111,21 @@ def extract(name: str, data: bytes) -> Extracted:
                                                 "damaged or password protected.")
     return Extracted(name, "unsupported",
                      problem=f"{ext or 'This kind of'} file cannot be read yet.")
+
+
+def _opens(data: bytes, ext: str) -> bool:
+    """Whether an image is whole, checked here rather than by the model, which answered a
+    damaged PNG with "Unable to process input image" (2026-11-23). Pillow cannot read
+    HEIC without a plugin, so those go to the model unchecked."""
+    if ext in (".heic", ".heif"):
+        return True
+    from PIL import Image
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.verify()
+        return True
+    except Exception:                                        # noqa: BLE001
+        return False
 
 
 def _bounded(name: str, kind: str, text: str) -> Extracted:

@@ -96,9 +96,15 @@ class ReadingFormats(unittest.TestCase):
         scan = file_text.extract("scan.pdf", pdf(""))
         self.assertEqual((scan.kind, scan.mime), ("scan", "application/pdf"))
 
-    def test_images_go_to_the_model(self):
+    def test_images_go_to_the_model_and_a_damaged_one_never_does(self):
         found = file_text.extract("notes.HEIC", b"\x00" * 10)
         self.assertEqual((found.kind, found.mime), ("image", "image/heic"))
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 20), "white").save(buf, "PNG")
+        self.assertEqual(file_text.extract("ok.png", buf.getvalue()).kind, "image")
+        damaged = file_text.extract("bad.png", buf.getvalue()[:-40] + b"x" * 40)
+        self.assertIn("damaged", damaged.problem)
 
     def test_what_cannot_be_read_says_why(self):
         self.assertIn("cannot be read yet", file_text.extract("a.exe", b"MZ").problem)
@@ -174,7 +180,10 @@ class Judging(unittest.TestCase):
 
     def test_an_image_is_checked_against_its_own_transcript(self):
         answer = founder_says(transcript=SOURCE)
-        out = attachments.read("notes.jpg", b"\xff\xd8", media_model=lambda s, d, m: answer)
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new("RGB", (40, 20), "white").save(buf, "JPEG")
+        out = attachments.read("notes.jpg", buf.getvalue(), media_model=lambda s, d, m: answer)
         self.assertEqual(out[0]["passages"], [SOURCE])         # the whole transcript
 
     def test_nothing_found_and_a_failed_call_are_said_plainly(self):
