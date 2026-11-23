@@ -28,6 +28,10 @@ log = get("attachments")
 AUTHORS = ("founder", "other", "unclear")
 MAX_PASSAGES = 40
 MAX_FIGURES = 20
+#: A founder's file this short is added whole; longer ones by the passages the model picks.
+WHOLE_WORDS = 1500
+#: The page, slide and sheet labels file_text.py adds, which are not the founder's words.
+_MARKER = re.compile(r"\[(?:page|slide|sheet) \d+\]")
 #: Tries for an image or scan when Gemini is busy, and the wait before each retry grows.
 MEDIA_ATTEMPTS = 3
 MEDIA_WAIT_S = 8
@@ -50,8 +54,9 @@ you cannot tell.
 passages: when author is "founder" or "unclear", copy word for word, in the file's own
 wording, the sentences that say what the venture offers, who buys it, where it operates,
 what it charges, what it costs to run, how it reaches customers, what evidence of demand
-exists, and what it aims for. Copy, never summarise or reword. Each passage is one to three
-consecutive sentences. At most 40. Empty when author is "other".
+exists, and what it aims for. Always include every sentence that says something is not
+known, uncertain or not decided yet. Copy, never summarise or reword. Each passage is one to
+three consecutive sentences. At most 40. Empty when author is "other".
 
 figures: numbers stated by someone other than the founder (market sizes, growth rates, a
 rival's prices, survey statistics): the figure with its unit, what it measures in a few
@@ -104,6 +109,12 @@ def shape(name: str, kind: str, answer: Any, source: str, truncated: bool = Fals
     author = answer.get("author") if answer.get("author") in AUTHORS else "unclear"
     plain = _plain(source)
     passages = []
+    if author != "other" and len(source.split()) <= WHOLE_WORDS:
+        # A short file of the founder's own goes in whole: a chosen few sentences dropped
+        # "I am not sure yet what insurance will cost" from a plan (2026-11-23), and with it
+        # the report's warning that break-even leaves a cost out.
+        answer = {**answer, "passages": [line for line in source.splitlines()
+                                         if line.strip() and not _MARKER.fullmatch(line.strip())]}
     for text in answer.get("passages") or []:
         text = str(text).strip()
         if text and _plain(text) in plain and text not in passages:
@@ -175,13 +186,16 @@ def _read_media(system: str, data: bytes, mime: str) -> dict:
             break
         except Exception as exc:                             # noqa: BLE001
             said = str(exc)
-            if "INVALID_ARGUMENT" in said and thinking:
+            if "INVALID_ARGUMENT" in said and thinking and "process input image" not in said:
                 thinking = {}                # this model refuses thinking_config
                 continue
             # Busy or rate-limited: a folder of files arrives at once, and the text path
             # has a chain of models to fall to while this one has only waiting.
             if attempt + 1 < MEDIA_ATTEMPTS and any(
-                    code in said for code in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")):
+                    code in said for code in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE",
+                                              # Gemini's own passing failure, measured
+                                              # 2026-11-23: the same image read on retry.
+                                              "process input image")):
                 t.refund_model_call()
                 time.sleep(MEDIA_WAIT_S * (attempt + 1))
                 continue

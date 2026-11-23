@@ -147,11 +147,19 @@ def founder_says(**over):
 
 
 class Judging(unittest.TestCase):
-    def test_only_the_founders_own_sentences_reach_the_survey(self):
-        out = attachments.read("plan.txt", SOURCE.encode(), model=lambda s, u: founder_says())
+    def test_a_short_file_of_the_founders_goes_in_whole_caveats_and_all(self):
+        # 2026-11-23: a picked few sentences dropped "I am not sure yet what insurance will
+        # cost", and with it the warning that break-even leaves a cost out.
+        text = SOURCE + "\nI am not sure yet what insurance will cost.\n[page 2]"
+        out = attachments.read("plan.txt", text.encode(), model=lambda s, u: founder_says())
+        self.assertEqual(out[0]["passages"], [SOURCE, "I am not sure yet what insurance will cost."])
+        self.assertEqual((out[0]["author"], out[0]["status"]), ("founder", "read"))
+
+    def test_a_long_file_gives_only_sentences_copied_word_for_word(self):
+        long = (SOURCE + " ") + "Filler about the workshop. " * (attachments.WHOLE_WORDS // 3)
+        out = attachments.read("plan.txt", long.encode(), model=lambda s, u: founder_says())
         self.assertEqual(out[0]["passages"], ["We restore vintage lamps for boutique hotels.",
                                               "Each lamp costs the hotel  £90."])
-        self.assertEqual((out[0]["author"], out[0]["status"]), ("founder", "read"))
 
     def test_someone_elses_file_gives_figures_never_passages(self):
         report = b"The lighting repair market was worth \xc2\xa31.2 billion in 2024, says a survey."
@@ -167,10 +175,10 @@ class Judging(unittest.TestCase):
     def test_an_image_is_checked_against_its_own_transcript(self):
         answer = founder_says(transcript=SOURCE)
         out = attachments.read("notes.jpg", b"\xff\xd8", media_model=lambda s, d, m: answer)
-        self.assertEqual(len(out[0]["passages"]), 2)
+        self.assertEqual(out[0]["passages"], [SOURCE])         # the whole transcript
 
     def test_nothing_found_and_a_failed_call_are_said_plainly(self):
-        empty = attachments.read("a.txt", b"Hello there", model=lambda s, u: {"author": "founder"})
+        empty = attachments.read("a.txt", b"Hello there", model=lambda s, u: {"author": "other"})
         self.assertEqual(empty[0]["status"], "unreadable")
 
         def broken(system, user):

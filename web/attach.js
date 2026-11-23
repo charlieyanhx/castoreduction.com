@@ -97,6 +97,18 @@
         head.appendChild(rm);
         row.appendChild(head);
         row.appendChild(el("div", "att-status", status(f)));
+        // A read that failed on the way (a busy model, a dropped upload) can be asked
+        // again without finding the file a second time. Restored drafts hold no file.
+        if (f.status === "unreadable" && f._file instanceof File) {
+          var again = el("button", "att-again", "Try again");
+          again.type = "button";
+          again.onclick = function () {
+            f.status = "reading";
+            changed();
+            upload(f, f._file);
+          };
+          row.appendChild(again);
+        }
         if (f.status === "read" && f.passages.length) {
           var lab = el("label", "att-mine");
           var box = document.createElement("input");
@@ -158,7 +170,7 @@
         }
         if (used + file.size > MAX_TOTAL) { report.textContent = "Up to 25 MB of files in all."; return; }
         used += file.size;
-        var f = { name: name, status: "reading", passages: [], figures: [] };
+        var f = { name: name, status: "reading", passages: [], figures: [], _file: file };
         files.push(f);
         queue.push([f, file]);
       });
