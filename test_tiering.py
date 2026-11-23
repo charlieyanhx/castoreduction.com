@@ -126,7 +126,9 @@ class TestLlmIntegration(unittest.TestCase):
              patch("llm._detect_backend", return_value="gemini"), \
              patch.dict("os.environ", {"GEMINI_API_KEY": "x" * 20}, clear=False):
             llm.call_text("s", "u")
-        self.assertEqual(seen["model"], "gemini-flash-latest")
+        # Pinned, never an alias, since gemini-flash-latest moved and slowed every run
+        # (2026-11-03, treadle/llm.py BACKEND_DEFAULTS).
+        self.assertEqual(seen["model"], "gemini-3.5-flash")
 
     def test_tier_is_part_of_the_cache_key(self):
         """Same prompt at two tiers is two different answers — one cache slot would

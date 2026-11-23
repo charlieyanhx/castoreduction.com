@@ -235,7 +235,7 @@ class AReRunIsNotASecondPurchase(_App):
         with patch.object(jobs, "run_async", lambda *a, **k: None):
             r = c.post("/plan", json={"description": BRIEF, "previous_job_id": prev})
         self.assertEqual(r.status_code, 409, r.text)
-        self.assertIn("revisions are not available", r.json()["detail"])
+        self.assertIn("revisions are not available", r.json()["detail"].lower())
         self.assertEqual(billing.balance(owner, "report"), 1,
                          "a refused re-run is not a sale")
         self.assertEqual(iteration.balance(prev), iteration.INCLUDED_CREDITS_PAID,

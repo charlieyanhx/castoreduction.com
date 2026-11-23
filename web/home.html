@@ -417,8 +417,16 @@
           });
       });
       m.appendChild(b);
+    } else if (bill && bill.configured) {
+      // Payments are set up but nothing is for sale: the free beta. "Buying not enabled"
+      // read to testers as something broken (site check, 2026-11-23).
+      m.appendChild(el("b", null, "Free"));
+      m.appendChild(el("span", null, "During the beta"));
+      $("buyNote").hidden = false;
+      $("buyNote").textContent = "Reports are free while Castor is in beta. "
+        + "Free runs reset each day; no card needed.";
     } else {
-      m.appendChild(el("b", null, "—"));
+      m.appendChild(el("b", null, "\u2013"));
       m.appendChild(el("span", null, "Buying not enabled"));
       $("buyNote").hidden = false;
       $("buyNote").textContent = "Card payments are not connected on this instance yet.";

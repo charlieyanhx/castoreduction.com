@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 PRIVATE = ("/docs", "/docs/", "/docs/README.md", "/usage", "/architecture", "/benchmarks",
-           "/api/tools", "/api/skills")
+           "/api/tools", "/api/skills", "/api/agents", "/api/agents/demand_signal_agent")
 
 
 class _Env(unittest.TestCase):

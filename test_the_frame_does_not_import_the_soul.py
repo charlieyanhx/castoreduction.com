@@ -51,6 +51,9 @@ _FRAME_FILES = {
     # layer graph. Frame by this list's own standard: stdlib and jinja2 only, and true
     # of any report the harness produces.
     "paths.py", "rendering.py",
+    # The page a browser gets for an error (2026-11-23): stdlib and fastapi only, and true
+    # of any site the harness serves.
+    "error_pages.py",
 }
 _FRAME_DIRS = (
     "core/", "treadle/", "tools/registry", "skills/registry", "agents/registry", "capabilities/",

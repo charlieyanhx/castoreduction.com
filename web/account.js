@@ -37,6 +37,12 @@
       'background:var(--surface,#fff);color:var(--text-dim,#6b7280)}' +
     '.ca-out:hover{border-color:var(--accent,#0f766e);color:var(--accent,#0f766e)}' +
     '@media print{.ca-wrap,.ca-nudge{display:none!important}}' +
+    // A phone has no room for the address beside "New report" and "Sign out": the header
+    // ran to 560 to 670px and pushed both off screen (2026-11-23). The address goes, and
+    // the header's actions wrap under the brand instead of widening the page.
+    '@media (max-width:640px){.ca-who{display:none}' +
+      '.rail{flex-wrap:wrap;row-gap:10px}' +
+      '.rail-acts{flex-wrap:wrap;justify-content:flex-end;row-gap:8px}}' +
     '.ca-nudge{position:fixed;right:16px;bottom:16px;z-index:9998;max-width:330px;' +
       'display:flex;gap:12px;align-items:flex-start;padding:14px 15px;' +
       'border-radius:13px;border:1px solid var(--line,#e5e7eb);' +

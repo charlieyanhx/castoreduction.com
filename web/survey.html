@@ -464,6 +464,14 @@
   .err { font-size: 12.5px; color: var(--warn-ink); }
   .loading { padding: 60px 0; color: var(--text-faint); font-size: 14px; }
 
+  /* Four step names, the library link and the account control need about 1,100px in one
+     row; at a tablet's 800px "Your reports" and "Sign out" sat off screen (2026-11-23). The
+     steps take their own row below that width. */
+  @media (max-width: 1100px) {
+    .rail { flex-wrap: wrap; row-gap: 10px; }
+    .steps { order: 3; width: 100%; flex-wrap: wrap; margin-left: 0; }
+    .rail-lib { margin-left: auto; }
+  }
   @media (max-width: 560px) {
     .rail { padding: 11px 16px; gap: 10px; flex-wrap: wrap; }
     .brand { white-space: nowrap; font-size: 15px; }

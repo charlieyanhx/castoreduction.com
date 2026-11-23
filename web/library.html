@@ -164,8 +164,7 @@
 <main>
   <h1>The library</h1>
   <p class="lede">Finished reports, published by the founders who commissioned them. Each
-    one is a real run: real sources, real numbers, and the report's own checks on itself.
-    Share one of yours and we take <b>$10</b> off your next.</p>
+    one is a real run: real sources, real numbers, and the report's own checks on itself.</p>
 
   <div id="shelf" class="shelf"></div>
 
@@ -207,8 +206,9 @@
   if (!reports.length) {
     const n = document.createElement("div");
     n.className = "empty";
-    n.textContent = "Nothing has been published yet. Run a report and you can be the "
-      + "first. It is worth $10 off your next one.";
+    // No "$10 off" for sharing: reports cannot be shared yet and nothing is on sale in
+    // the beta, so the offer could not be taken up (site check, 2026-11-23).
+    n.textContent = "Nothing has been published yet.";
     shelf.appendChild(n);
     return;
   }

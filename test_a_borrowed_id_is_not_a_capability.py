@@ -110,7 +110,7 @@ class TestAPreviousJobIdMustBeYours(_App):
 
         r = c.post("/plan", json={"description": BRIEF, "previous_job_id": mine})
         self.assertEqual(r.status_code, 409, r.text)
-        self.assertIn("revisions are not available", r.json()["detail"])
+        self.assertIn("revisions are not available", r.json()["detail"].lower())
         self.assertEqual(billing.balance(me, "report"), 1, "a refused revision spent a credit")
         self.assertEqual(len(jobs.list_recent(limit=50, owner_id=me)), before_jobs,
                          "a refused revision created a job")

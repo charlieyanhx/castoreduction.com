@@ -22,11 +22,14 @@ import threading
 from urllib.parse import urlencode, quote
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import auth
+import error_pages
 # Inert shared bits, defined once in routes/deps.py and re-exported here: `api.SafeUndefined`
 # and `api.TEMPLATES_DIR` are addresses the tests and older call sites already use, and
 # moving a definition should not move its address.
@@ -276,11 +279,40 @@ app = FastAPI(
 
 #: Operator views, never served to the public: on 2026-11-18 /docs on the live domain
 #: served the investor proposal and the eval scorecards to anyone.
-_OPERATOR_PATHS = ("/docs", "/usage", "/architecture", "/benchmarks", "/api/tools", "/api/skills")
+#: /api/agents joined them 2026-11-23: it listed the research agents' names, signatures and
+#: docstrings to anyone, and no page reads it.
+_OPERATOR_PATHS = ("/docs", "/usage", "/architecture", "/benchmarks", "/api/tools", "/api/skills",
+                   "/api/agents")
 
 
 def _operator_only(path: str) -> bool:
     return any(path == p or path.startswith(p + "/") for p in _OPERATOR_PATHS)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _readable_errors(request: Request, exc: StarletteHTTPException):
+    """A page for a person, JSON for the site's scripts (error_pages.py)."""
+    if error_pages.wants_page(request) and exc.status_code < 500:
+        return HTMLResponse(error_pages.page(exc.status_code, exc.detail),
+                            status_code=exc.status_code, headers=getattr(exc, "headers", None))
+    return await http_exception_handler(request, exc)
+
+
+#: Headers every response carries (site check, 2026-11-23: none were sent). No content
+#: security policy yet: the pages run inline scripts, so one needs its own pass.
+_SAFETY_HEADERS = {"X-Content-Type-Options": "nosniff",
+                   "Referrer-Policy": "strict-origin-when-cross-origin",
+                   "X-Frame-Options": "SAMEORIGIN"}
+
+
+@app.middleware("http")
+async def _safety_headers(request: Request, call_next):
+    response = await call_next(request)
+    for name, value in _SAFETY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if os.environ.get("CASTOR_ENV", "").lower() == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
 
 
 @app.middleware("http")
@@ -764,7 +796,11 @@ def auth_signup(req: AuthRequest, response: Response):
         # Deliberately the same 400 as any other invalid signup: "account already exists"
         # tells a stranger which addresses are registered.
         quota.record_login_failure(key)
-        raise HTTPException(status_code=400, detail="could not create that account")
+        # The way forward fits both cases, so it names no address (2026-11-23: a founder
+        # who had already signed up was told only that it failed).
+        raise HTTPException(status_code=400, detail=(
+            "Could not create that account. If you have signed up before, sign in or "
+            "reset your password."))
     quota.record_login_failure(key)      # counts the attempt, not a failure
     _set_session(response, acct)
     # Confirm the address now, while they are here. It is the only thing that makes the
