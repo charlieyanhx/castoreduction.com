@@ -137,6 +137,14 @@ APPROVED_BETA_FILES = frozenset({
     # 2026-11-19, the audit's security items: Google sign-in no longer keeps a password
     # nobody proved the address for; /intake/start and /match are limited.
     "auth.py", "test_google_signin.py", "test_model_side_doors_are_limited.py",
+    # 2026-11-23, the user asked that every part of the site outside report generation work
+    # as intended (e8d2add): headers that fit a phone, a page instead of raw JSON for a
+    # broken link, beta wording on the account and library pages, a stale model test.
+    "error_pages.py", "test_a_person_gets_a_page_not_json.py", "test_tiering.py",
+    "web/account.js", "web/home.html", "web/library.html",
+    # 2026-11-23, the user asked the survey to take many files, a folder or a zip, not one
+    # text file: the reader, the attach control and their tests.
+    "attachments.py", "file_text.py", "web/attach.js", "test_attaching_files.py",
 })
 
 

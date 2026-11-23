@@ -285,8 +285,20 @@ def _file_pending_answer(session: dict, pending: str | None, utterance: str) -> 
         _mark_founder_owned(session, pending)
 
 
+def clean_sources(sources: list | None) -> list[dict]:
+    """Attached sources as the session keeps them: bounded, and text only."""
+    out = []
+    for item in (sources or [])[:20]:
+        if not isinstance(item, dict) or not str(item.get("name") or "").strip():
+            continue
+        figures = [{k: str(f.get(k) or "")[:500] for k in ("figure", "about", "quote")}
+                   for f in (item.get("figures") or [])[:20] if isinstance(f, dict)]
+        out.append({"name": str(item["name"])[:200], "figures": figures})
+    return out
+
+
 def start_session(initial_message: str | None = None,
-                  owner_id: str | None = None) -> dict:
+                  owner_id: str | None = None, sources: list | None = None) -> dict:
     """
     Start a new intake conversation. Returns the opening assistant question.
     `initial_message` lets the caller pre-seed the first user message
@@ -309,6 +321,9 @@ def start_session(initial_message: str | None = None,
         # Who this notebook page belongs to. Bound at creation because the worker that
         # later reads it has no request context.
         "owner_id": owner_id,
+        # Files the founder attached that someone else wrote: their figures, kept apart
+        # from the founder's own words (attachments.py). Not read by the run yet.
+        "sources": clean_sources(sources),
     }
     save_session(session)
 

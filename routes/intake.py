@@ -12,7 +12,10 @@ confirmed brief.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from urllib.parse import unquote
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from logger import get
@@ -25,8 +28,13 @@ router = APIRouter()
 # Routes
 # ---------------------------------------------------------------------------
 class IntakeStartRequest(BaseModel):
-    """Optional initial message — if provided, the LLM processes it as the first user turn."""
+    """Optional initial message — if provided, the LLM processes it as the first user turn.
+
+    `sources` are the files the founder attached that someone else wrote: their figures,
+    each with the sentence it came from, kept apart from the founder's own words
+    (attachments.py). Stored on the session; the run does not read them yet."""
     initial_message: str | None = None
+    sources: list[dict] | None = None
 
 
 class IntakeEffortRequest(BaseModel):
@@ -80,7 +88,39 @@ def post_intake_start(req: IntakeStartRequest):
     quota.record_login_failure(key)            # counts the start; there is no "success"
     # Bound at creation: this is what makes the draft appear in THEIR notebook and
     # nobody else's.
-    return start_session(req.initial_message, owner_id=owner)
+    return start_session(req.initial_message, owner_id=owner, sources=req.sources)
+
+
+#: Files one founder may have read in the limiter's window: a folder of twenty, twice.
+FILES_PER_WINDOW = 40
+
+
+@router.post("/intake/read-file")
+async def post_intake_read_file(request: Request):
+    """Read one attached file (or a zip of them) into passages and figures.
+
+    The body is the file's bytes and X-File-Name its name, so an upload needs no form
+    parser. Nothing is kept: the bytes are read and dropped here (attachments.py)."""
+    from api import _client_ip, _current_owner
+    import attachments
+    import file_text
+    import quota
+    owner = _current_owner()
+    key = f"intake-file:{_client_ip() if quota.is_guest(owner) else owner}"
+    try:
+        quota.check_rate(key, FILES_PER_WINDOW, "That is a lot of files in a short time. "
+                         "Wait a few minutes and try again.")
+    except quota.QuotaExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
+    size = int(request.headers.get("content-length") or 0)
+    if size > file_text.MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="That file is larger than 15 MB.")
+    data = await request.body()
+    if len(data) > file_text.MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="That file is larger than 15 MB.")
+    name = unquote(request.headers.get("x-file-name") or "file")[:200]
+    quota.record_login_failure(key)            # counts the file, as intake-start does
+    return {"files": await run_in_threadpool(attachments.read, name, data)}
 
 
 @router.post("/intake/{session_id}/effort")
