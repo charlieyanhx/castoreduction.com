@@ -140,7 +140,11 @@
         var found = (body.files || []);
         var at = files.indexOf(f);
         var made = found.map(function (x) {
-          return Object.assign({}, x, { mine: x.author === "founder" && x.passages.length > 0 });
+          // A file the server could not read keeps its bytes for Try again; a zip's
+          // entries do not, since only the whole zip can be sent again.
+          var keep = x.status === "unreadable" && found.length === 1 ? { _file: file } : {};
+          return Object.assign({}, x, keep,
+                               { mine: x.author === "founder" && x.passages.length > 0 });
         });
         if (at === -1) return;               // removed while it was being read
         files.splice.apply(files, [at, 1].concat(made));
