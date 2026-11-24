@@ -273,13 +273,24 @@ def staff_range(text: str | None) -> tuple[int, int] | None:
 
 
 def bands_for(span: tuple[int, int] | None, bands: dict, every) -> tuple[tuple, str | None]:
-    """A dataset's size bands that overlap the range, and the range in words; the
-    dataset's all-sizes code when no range is stated."""
+    """A dataset's size bands that overlap the range, and the sizes they hold in words; the
+    dataset's all-sizes code when no range is stated.
+
+    The words name what was counted, not what was asked for: "offices of 5 to 25 staff"
+    counts the 5 to 49 classes, and a label of "5 to 25" put 21,318 sites under the
+    founder's range (2026-11-23)."""
     if not span:
         return (every,), None
     low, high = span
     codes = tuple(code for code, (lo, hi) in bands.items() if lo <= high and hi >= low)
-    return (codes or (every,)), f"{low} to {high} staff"
+    if not codes:
+        return (every,), None
+    lo, hi = min(bands[c][0] for c in codes), max(bands[c][1] for c in codes)
+    held = (f"up to {hi}" if lo == 0 else f"{lo} or more" if hi >= 10**9
+            else f"{lo} to {hi}") + " staff"
+    if (lo, hi) == (low, high):
+        return codes, held
+    return codes, f"{held} (the nearest size classes to {low} to {high})"
 
 
 def level_for(radius_m: int) -> str:

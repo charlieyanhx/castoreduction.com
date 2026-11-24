@@ -122,7 +122,8 @@ def test_a_venture_selling_to_offices_counts_business_sites_of_the_size_said(uk)
     found = trade_area.figures(context, registry={})
     assert uk["sites"] == (["E08000099"], (4, 5, 6))
     assert found == [{
-        "name": "Business sites (local units) with 20 to 150 staff in Northtown",
+        "name": ("Business sites (local units) with 20 to 249 staff (the nearest size classes "
+                 "to 20 to 150) in Northtown"),
         "kind": "customer_count", "value": 3940, "unit": "businesses", "geography": "Northtown",
         "year": None, "source_url": uk_area.BUSINESS_SOURCE[0],
         "source_tool": "nomis_uk_business_counts", "source_title": uk_area.BUSINESS_SOURCE[1],
@@ -231,10 +232,22 @@ def test_a_us_venture_selling_to_businesses_counts_establishments_by_size(monkey
                       target="Clinics of 20 to 150 staff")
     found = trade_area.figures(context, registry={})
     assert seen["args"] == ([("04", "013")], ("241", "242", "251"))
-    assert found[0]["name"] == ("Business sites (establishments) with 20 to 150 staff in "
-                                "Carlton County, Arizona")
+    assert found[0]["name"] == ("Business sites (establishments) with 20 to 249 staff (the "
+                                "nearest size classes to 20 to 150) in Carlton County, Arizona")
     assert found[0]["unit"] == "businesses" and found[0]["value"] == 16617
     assert found[0]["source_title"] == us_business.SOURCE[1]
+
+
+def test_a_count_says_the_staff_sizes_it_holds_not_only_the_ones_asked_for():
+    # Clearline IT (2026-11-23): "offices of 5 to 25 staff" counted the 5 to 49 classes and
+    # the report called 21,318 sites "5 to 25 staff".
+    assert uk_area.bands_for((5, 25), us_business.BANDS, "001") == (
+        ("220", "230", "241"), "5 to 49 staff (the nearest size classes to 5 to 25)")
+    assert uk_area.bands_for((10, 19), us_business.BANDS, "001") == (("230",), "10 to 19 staff")
+    assert uk_area.bands_for((500, 5000), us_business.BANDS, "001")[1] == (
+        "500 or more staff (the nearest size classes to 500 to 5000)")
+    assert uk_area.bands_for((1, 3), uk_area.BANDS, 0)[1] == (
+        "up to 4 staff (the nearest size classes to 1 to 3)")
 
 
 def test_census_rows_sum_the_size_classes_asked_for(monkeypatch):
