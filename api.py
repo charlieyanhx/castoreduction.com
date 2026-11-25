@@ -315,6 +315,34 @@ async def _safety_headers(request: Request, call_next):
     return response
 
 
+#: The site's own domain; a request for any other name under it is sent to the canonical one.
+_SITE_DOMAIN = "castor-advisory.com"
+
+
+def canonical_redirect(host: str, method: str, path: str, query: str) -> str | None:
+    """Where a page asked for under another of the site's names should go, or None.
+
+    OFF UNLESS CASTOR_CANONICAL_HOST IS SET (prepared 2026-11-25 for moving the site to
+    www.castor-advisory.com). Only reads move: a POST (a Stripe webhook, a sign-in form)
+    is answered where it lands, since a redirect would drop its body. Addresses outside
+    the site's own domain (localhost, the health check) are left alone."""
+    canonical = os.environ.get("CASTOR_CANONICAL_HOST", "").strip().lower()
+    name = (host or "").split(":")[0].strip().lower()
+    if (not canonical or method not in ("GET", "HEAD") or name == canonical
+            or not (name == _SITE_DOMAIN or name.endswith("." + _SITE_DOMAIN))):
+        return None
+    return f"https://{canonical}{path}" + (f"?{query}" if query else "")
+
+
+@app.middleware("http")
+async def _one_address(request: Request, call_next):
+    target = canonical_redirect(request.headers.get("host", ""), request.method,
+                                request.url.path, request.url.query)
+    if target:
+        return RedirectResponse(target, status_code=301)
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def _private_in_production(request: Request, call_next):
     """Operator pages answer 404 in production, as if they did not exist."""
