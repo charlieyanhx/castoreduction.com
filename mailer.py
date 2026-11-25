@@ -64,7 +64,8 @@ def base_url() -> str:
     return (os.environ.get("CASTOR_PUBLIC_URL") or "").strip().rstrip("/")
 
 
-def send(to: str, subject: str, text: str, html: str | None = None) -> bool:
+def send(to: str, subject: str, text: str, html: str | None = None,
+         reply_to: str | None = None) -> bool:
     """Send one message. True if the provider accepted it.
 
     NEVER RAISES. Every caller is in a path where failing to send is worth a log line and
@@ -84,7 +85,8 @@ def send(to: str, subject: str, text: str, html: str | None = None) -> bool:
             headers={"Authorization": f"Bearer {os.environ[KEY_ENV].strip()}",
                      "Content-Type": "application/json"},
             json={"from": sender(), "to": [to], "subject": subject,
-                  "text": text, **({"html": html} if html else {})})
+                  "text": text, **({"html": html} if html else {}),
+                  **({"reply_to": reply_to} if reply_to else {})})
         if r.status_code >= 400:
             # The body can echo the address; log the status and the provider's code only.
             log.warning("[mail] provider refused %r for %s: HTTP %s",

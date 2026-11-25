@@ -245,6 +245,9 @@
 .nav-signin{color:#2B3C2B;font-weight:600;text-decoration:none;padding:.45rem .8rem;
   border-radius:6px;transition:background .15s ease,color .15s ease}
 .nav-signin:hover{background:rgba(176,120,64,.12);color:#8A5C2E}
+    /* The map and the "Why Castor" card side by side squeezed the map to an empty sliver
+       on a phone (2026-11-25). */
+    @media (max-width: 768px) { .sit-grid { grid-template-columns: 1fr !important; } }
 </style>
 </head>
 <body>
@@ -292,7 +295,7 @@
             </div>
             <div class="hero-content">
                 <span class="section-tag">Beta Pricing Active</span>
-                <h1><span style="display: block; color: #2B3C2B; white-space: nowrap; font-size: clamp(1.5rem,4.5vw,3rem);">Research-grade market reports.</span><span style="display: block; color: #B07840; font-size: clamp(1.5rem,4.5vw,3rem);">No analyst, no wait.</span></h1>
+                <h1><span style="display: block; color: #2B3C2B; font-size: clamp(1.5rem,4.5vw,3rem);">Research-grade market reports.</span><span style="display: block; color: #B07840; font-size: clamp(1.5rem,4.5vw,3rem);">No analyst, no wait.</span></h1>
                 <p>Castor Research takes your business description and researches it the way an analyst would: your numbers and break-even, the rivals near you, pricing, buyers and market size. The report ends with a verdict and a 90-day plan, and every figure says where it came from. It takes about 15 minutes.</p>
                 <div style="display: flex; flex-direction: column; align-items: center; gap: 1rem;">
                     <a href="/start" class="cta-button primary">Generate your report <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></a>
@@ -473,7 +476,7 @@
                     <h2>The market research landscape.</h2>
                     <p style="max-width: 36rem; margin: 1rem auto 0;">Most tools serve researchers who already know what they need. We serve everyone else.</p>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: stretch;">
+                <div class="sit-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: stretch;">
                     <!-- Whitespace map -->
                     <div style="border-radius: 1rem; overflow: hidden; border: 1px solid rgba(43,60,43,0.12); background: white; padding: 1.5rem; display: flex; align-items: center;">
                         <svg viewBox="0 0 400 325" width="100%" style="display: block;">
@@ -666,7 +669,7 @@
                                 <td class="other-col" style="text-align: center; color: #C0392B; font-weight: 700;">No</td>
                             </tr>
                             <tr>
-                                <td class="row-label">Guided chat intake</td>
+                                <td class="row-label">Guided intake</td>
                                 <td class="castor-col" style="text-align: center; color: #4A7A4A; font-weight: 700;">Yes</td>
                                 <td class="other-col" style="text-align: center; color: #C0392B; font-weight: 700;">No</td>
                                 <td class="other-col" style="text-align: center; color: #C0392B; font-weight: 700;">No</td>
@@ -683,7 +686,7 @@
                             </tr>
                             <tr>
                                 <td class="row-label">Real data sourcing</td>
-                                <td class="castor-col" style="text-align: center; color: #4A7A4A; font-weight: 700;">Yes — live scraping</td>
+                                <td class="castor-col" style="text-align: center; color: #4A7A4A; font-weight: 700;">Yes: Google Places, official statistics, published prices</td>
                                 <td class="other-col" style="text-align: center; color: #4A7A4A; font-weight: 700;">Yes — 60+ sources</td>
                                 <td class="other-col" style="text-align: center; color: #4A7A4A; font-weight: 700;">Yes — 1,200+ URLs</td>
                                 <td class="other-col" style="text-align: center; color: #8A9A8A;">Unverified</td>
@@ -706,8 +709,8 @@
                                 <td class="other-col" style="text-align: center; color: #8A9A8A;">Sometimes</td>
                             </tr>
                             <tr>
-                                <td class="row-label">3-year revenue model</td>
-                                <td class="castor-col" style="text-align: center; color: #4A7A4A; font-weight: 700;">Yes</td>
+                                <td class="row-label">Revenue and break-even</td>
+                                <td class="castor-col" style="text-align: center; color: #4A7A4A; font-weight: 700;">Yes, from your own figures</td>
                                 <td class="other-col" style="text-align: center; color: #C0392B; font-weight: 700;">No</td>
                                 <td class="other-col" style="text-align: center; color: #4A7A4A; font-weight: 700;">Yes ($129 tier)</td>
                                 <td class="other-col" style="text-align: center; color: #8A9A8A;">Basic</td>
@@ -715,7 +718,7 @@
                             </tr>
                             <tr>
                                 <td class="row-label">Scales for portfolio use</td>
-                                <td class="castor-col" style="text-align: center; color: #4A7A4A; font-weight: 700;">Yes — same output every run</td>
+                                <td class="castor-col" style="text-align: center; color: #4A7A4A; font-weight: 700;">Yes: the same parts every run</td>
                                 <td class="other-col" style="text-align: center; color: #8A9A8A;">Possible</td>
                                 <td class="other-col" style="text-align: center; color: #8A9A8A;">Possible</td>
                                 <td class="other-col" style="text-align: center; color: #8A9A8A;">Possible</td>
@@ -732,10 +735,10 @@
             <div class="max-w-3xl mx-auto animate-on-scroll">
                 <div class="cta-box">
                     <span class="section-tag">Sample Report</span>
-                    <h2>See a full report before you buy.</h2>
-                    <p style="color: #5A6E5A;">We ran Castor on a real DTC product idea. The full output is available to review before you commit to a purchase.</p>
+                    <h2>See a full report before you start.</h2>
+                    <p style="color: #5A6E5A;">We ran Castor on Clearline IT, a made-up IT support firm for small law and accounting offices in Austin, Texas. The whole report is open to read, verdict, figures and 90-day plan included.</p>
                     <a href="/sample" class="cta-button primary" style="margin: 0 auto;">View sample report <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></a>
-                    <p style="color: #5A6E5A; font-size: 0.875rem; margin-top: 1rem;">Or read the <a href="/library" style="color: #2B3C2B; font-weight: 600;">library</a>: reports published by the founders who commissioned them.</p>
+                    
                 </div>
             </div>
         </section>
@@ -789,7 +792,7 @@
                             <h2 style="margin-top: 1rem; margin-bottom: 1rem;">Talk to an expert, not just a tool.</h2>
                             <p style="color: #5A6E5A; margin-bottom: 1rem;">Your report gives you the data. A conversation helps you figure out what to do with it.</p>
                             <p style="color: #5A6E5A; margin-bottom: 1.5rem;">The founder of Castor Research is a PhD candidate in marketing. Book a one-hour session to walk through your report, pressure-test your positioning, dig into a specific section, or think through your go-to-market strategy with someone who has the research background to back it up.</p>
-                            <button class="cta-button primary" onclick="openContactModal()">Book a session <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
+                            <button class="cta-button primary" onclick="openContactModal('session')">Book a session <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></button>
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 1rem;">
                             <div class="check-item">
@@ -953,7 +956,24 @@
         window.addEventListener('scroll', revealVisibleSections, { passive: true });
         revealVisibleSections();
 
-        function openContactModal() {
+        // The form as the page drew it: a sent message replaces it, and the next opening
+        // starts from a clean form again.
+        var CONTACT_FORM = null;
+        var contactTopic = 'partnership';
+
+        function openContactModal(topic) {
+            var box = document.getElementById('modalFormContent');
+            if (CONTACT_FORM === null) CONTACT_FORM = box.innerHTML;
+            else box.innerHTML = CONTACT_FORM;
+            contactTopic = topic === 'session' ? 'session' : 'partnership';
+            document.getElementById('modalTitle').textContent =
+                contactTopic === 'session' ? 'Book a session' : 'Get in touch';
+            document.querySelector('#modalFormContent > p').textContent = contactTopic === 'session'
+                ? 'Tell us what you would like to work through, and we will reply within one business day to set a time.'
+                : 'Tell us about your use case and we will follow up within one business day.';
+            document.getElementById('form-message').placeholder = contactTopic === 'session'
+                ? 'What would you like to work through? Times that suit you?'
+                : 'High-volume reports, white-labeling, API access, other...';
             document.getElementById('modalOverlay').classList.add('active');
             document.body.style.overflow = 'hidden';
             setTimeout(function () {
@@ -973,21 +993,50 @@
 
         document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
 
-        function handleFormSubmit(e) {
+        // SENT BY THE SERVER. This built a mailto: link and said "Message received" before
+        // anything was sent; with no mail app set up, the message was lost (2026-11-25).
+        async function handleFormSubmit(e) {
             e.preventDefault();
             var form = e.target;
             var btn = form.querySelector('.form-submit');
+            var note = form.querySelector('.form-error');
+            if (!note) {
+                note = document.createElement('p');
+                note.className = 'form-error';
+                note.setAttribute('role', 'alert');
+                note.style.cssText = 'color:#8C3626;font-size:0.875rem;margin-top:0.75rem;';
+                form.appendChild(note);
+            }
+            note.textContent = '';
             btn.disabled = true;
             btn.textContent = 'Sending...';
             var data = new FormData(form);
-            var bodyLines = [];
-            for (var pair of data.entries()) { bodyLines.push(pair[0] + ': ' + pair[1]); }
-            var body = bodyLines.join('\n');
-            setTimeout(function () {
-                document.getElementById('modalFormContent').innerHTML = '<div class="form-success"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg><h3>Message received.</h3><p>We will follow up at the email you provided within one business day.</p></div>';
-                window.location.href = 'mailto:' + EMAIL + '?subject=' + encodeURIComponent('Corporate Inquiry - Castor Research') + '&body=' + encodeURIComponent(body);
-                setTimeout(closeModal, 3000);
-            }, 600);
+            var payload = {topic: contactTopic, name: data.get('name') || '', email: data.get('email') || '',
+                           organization: data.get('organization') || '', message: data.get('message') || ''};
+            try {
+                var r = await fetch('/contact', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                 body: JSON.stringify(payload)});
+                if (!r.ok) {
+                    var body = {};
+                    try { body = await r.json(); } catch (x) { /* not JSON */ }
+                    var why = typeof body.detail === 'string' ? body.detail
+                        : (r.status === 422 ? 'Please check the email address and fill in every required field.'
+                                            : 'The message could not be sent just now.');
+                    throw new Error(why);
+                }
+                var done = document.createElement('div');
+                done.className = 'form-success';
+                done.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg><h3>Message sent.</h3><p></p>';
+                done.querySelector('p').textContent = 'We will reply to ' + payload.email + ' within one business day.';
+                var box = document.getElementById('modalFormContent');
+                box.innerHTML = '';
+                box.appendChild(done);
+            } catch (err) {
+                var said = err && err.message ? err.message : '';
+                note.textContent = said.indexOf(EMAIL) >= 0 ? said : (said ? said + ' ' : '') + 'You can also email ' + EMAIL + '.';
+                btn.disabled = false;
+                btn.textContent = 'Send message';
+            }
         }
     </script>
 <!-- The shared sign-in control. Without it this page showed a static "Sign in" to

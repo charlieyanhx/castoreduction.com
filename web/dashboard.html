@@ -69,7 +69,10 @@
     outline: none; border-color: var(--accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent); }
 
-  .row { display: grid; grid-template-columns: 26px minmax(0, 1fr) 128px 118px;
+  /* No dot column and no score column unless a row has one: the dot was never styled and
+     new reports carry no viability score, so cards opened on 40px of blank and squeezed
+     the title on a phone (2026-11-25). */
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
          gap: 16px; align-items: center; padding: 15px 16px; background: var(--surface);
          border: 1px solid var(--line); border-radius: var(--radius);
          margin-bottom: 9px; box-shadow: var(--shadow-1); }
@@ -118,8 +121,8 @@
   @keyframes skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .42; } }
   @media (prefers-reduced-motion: reduce) { .skel { animation: none; opacity: .7; } }
   @media (max-width: 680px) {
-    .row { grid-template-columns: 24px minmax(0, 1fr) 84px; }
-    .row .pillcell { grid-column: 2 / -1; }
+    .row { grid-template-columns: minmax(0, 1fr) auto; }
+    .row .pillcell { grid-column: 1 / -1; }
   }
   .rail-lib { font-size: 13px; font-weight: 600; text-decoration: none; padding: 7px 13px;
               border-radius: 9px; border: 1px solid var(--line); color: var(--text-dim);
@@ -202,7 +205,6 @@
     host.setAttribute("aria-busy", "true");
     for (let i = 0; i < 3; i++) {
       const row = el("div", "row skel-row");
-      row.appendChild(el("div", "dot"));
       const body = el("div");
       body.appendChild(el("div", "skel nm"));
       body.appendChild(el("div", "skel sm"));
@@ -268,7 +270,6 @@
     shown.forEach((j) => {
       const st = statusOf(j);
       const row = el("div", "row");
-      row.appendChild(el("div", "dot"));
 
       const body = el("div");
       const a = el("a", "name", j.idea_name || j.params_title || "(unnamed)");
@@ -289,12 +290,12 @@
       body.appendChild(el("div", "when", when(j.created_at)));
       row.appendChild(body);
 
-      const sc = el("div", "score");
       if (j.viability_score != null) {
+        const sc = el("div", "score");
         sc.appendChild(document.createTextNode(String(j.viability_score)));
         sc.appendChild(el("small", null, "viability"));
+        row.appendChild(sc);
       }
-      row.appendChild(sc);
 
       const cell = el("div", "pillcell");
       cell.appendChild(el("span", "pill " + st, LABEL[st]));

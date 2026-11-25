@@ -176,6 +176,9 @@
   </section>
 </main>
 
+<!-- Before the shelf script, which calls it: loaded after, every visit ended in a
+     TypeError and the shelf stayed blank, reports or none (2026-11-25). -->
+<script src="/castor-api.js"></script>
 <script>
 /* Deliberately unauthenticated. This page is the sales asset, so it must render for a
    stranger with no cookie, and it asks for nothing but the index. */
@@ -208,7 +211,12 @@
     n.className = "empty";
     // No "$10 off" for sharing: reports cannot be shared yet and nothing is on sale in
     // the beta, so the offer could not be taken up (site check, 2026-11-23).
-    n.textContent = "Nothing has been published yet.";
+    n.textContent = "Nothing has been published yet. Meanwhile, read the ";
+    const a = document.createElement("a");
+    a.href = "/sample";
+    a.textContent = "sample report";
+    n.appendChild(a);
+    n.appendChild(document.createTextNode(", a full run on a made-up IT support firm."));
     shelf.appendChild(n);
     return;
   }
@@ -230,7 +238,6 @@
 </script>
 <!-- THE PUBLIC PAGE MOST NEEDS THE WAY IN. This is written for a stranger deciding
      whether to buy, and it was the one page with no sign-in control at all. -->
-<script src="/castor-api.js"></script>
 <script src="/account.js" defer></script>
 </body>
 </html>

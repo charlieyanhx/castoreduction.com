@@ -117,6 +117,21 @@ def _treadle_report_available(job: dict) -> bool:
             and any(isinstance(report.result.get(key), dict) for key in REPORT_ORDER))
 
 
+def _treadle_title(result: dict) -> str | None:
+    """A new report's name for a list: what it is and where, as its cover says it. The brief
+    opens with "Business model: ...", so every row of a library read the same (2026-11-25)."""
+    try:
+        from packs.market_research_next.print.adapter import _place, _title
+
+        title = _title(result)
+        if title == "Venture research":
+            return None
+        where = str(_place(result).get("name") or "").split(",")[0].split(".")[0].strip()
+        return f"{title}, {where}" if where else title
+    except Exception:                                        # noqa: BLE001
+        return None                       # a list row is not worth a 500
+
+
 def _treadle_job_fields(job: dict) -> dict:
     result = job.get("result") or {}
     available = _treadle_report_available(job)
@@ -231,11 +246,14 @@ def _treadle_sample_html(job: dict) -> str:
            ".sample-in{max-width:824px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;"
            "justify-content:space-between;gap:12px}.sample-id{display:flex;align-items:center;gap:10px;"
            "min-width:0;color:#2B3C2B;text-decoration:none}.sample-id svg{width:26px;height:26px}"
-           ".sample-id b{font-weight:900;font-size:15px}.sample-tag{font-size:11px;font-weight:700;"
+           ".sample-id b{font-weight:900;font-size:15px;white-space:nowrap}"
+           ".sample-tag{font-size:11px;font-weight:700;"
            "letter-spacing:.12em;text-transform:uppercase;color:#5A6E5A;white-space:nowrap;overflow:hidden;"
            "text-overflow:ellipsis}.sample-cta{background:#2B3C2B;color:#F7F5F0;text-decoration:none;"
            "font-size:13px;font-weight:700;padding:8px 14px;border-radius:99px;white-space:nowrap}"
            ".sample-cta:hover{background:#3a4f3a}@media print{.sample-bar{display:none}}"
+           # On a phone the label wrapped the brand to "CA ST OR" (2026-11-25).
+           "@media (max-width:560px){.sample-tag{display:none}.sample-cta{font-size:12px;padding:7px 12px}}"
            "@media screen{.sample-bar ~ .doc .cover-top{display:none}}</style>"
            "<div class='sample-bar no-print'><div class='sample-in'>"
            f"<a class='sample-id' href='/' aria-label='Castor Research home'>{art.mark(26)}<b>CASTOR</b>"
@@ -403,7 +421,7 @@ def get_jobs(limit: int = 50):
             j.update(_treadle_job_fields(full))
             report = (result.get("_treadle") or {}).get("result") or {}
             summary = (report.get("summary") or {}).get("narrative") or ""
-            j["idea_name"] = j.get("params_title") or "Venture research report"
+            j["idea_name"] = _treadle_title(report) or j.get("params_title") or "Venture research report"
             j["idea_summary"] = str(summary)[:240]
             j["publishable"] = (j["report_status"] == "complete"
                                 and j["report_available"])

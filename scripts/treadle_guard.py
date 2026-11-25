@@ -157,6 +157,9 @@ APPROVED_BETA_FILES = frozenset({
     # 2026-11-25, the user asked the public pages and the sample to match the new report:
     # the landing, sign-in and progress copy, and the test that pinned the old count.
     "web/landing.html", "web/login.html", "web/progress.html", "test_pasting_the_keys_is_enough.py",
+    # 2026-11-25, the user asked for a review of the whole site with its UI and basic faults
+    # fixed: the contact form sent by the server, and the library cards.
+    "test_the_contact_form_sends.py", "mailer.py", "web/dashboard.html",
 })
 
 

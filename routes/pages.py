@@ -19,6 +19,7 @@ import re
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse,
                                RedirectResponse)
 
@@ -88,6 +89,19 @@ def _render_docs_index() -> str:
 </ul>
 </body></html>
 """
+
+
+#: The beaver mark the landing page carries inline, for every other page: browsers ask for
+#: /favicon.ico on their own, and it answered 404 (site review, 2026-11-25).
+_FAVICON = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><g transform='translate(10,8)'><ellipse cx='40' cy='38' rx='38' ry='35' fill='#B07840'/><ellipse cx='40' cy='46' rx='28' ry='24' fill='#D4A870'/><circle cx='28' cy='30' r='5.5' fill='#2B3C2B'/><circle cx='52' cy='30' r='5.5' fill='#2B3C2B'/></g></svg>"
+
+
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    from fastapi.responses import Response
+
+    return Response(_FAVICON, media_type="image/svg+xml",
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.get("/")
@@ -667,3 +681,53 @@ def docs_render(path: str):
 {html_body}
 </body></html>
 """)
+
+
+# ---------------------------------------------------------------- the contact form --
+# The landing page's form built a mailto: link and said "Message received" before anything
+# had been sent: a visitor with no mail app set up lost the message while being told it
+# arrived (site review, 2026-11-25). It is sent from the server now, through the same mail
+# service as the password and report mails, with the visitor's address as the reply-to.
+#: Where the landing page's messages go: the address the page itself names.
+CONTACT_EMAIL = "education.castor.llc@gmail.com"
+#: Messages one address may send in the limiter's window; a person writes one or two.
+CONTACT_PER_WINDOW = 5
+CONTACT_TOPICS = {"session": "Session request", "partnership": "Partnership inquiry"}
+
+
+class ContactRequest(BaseModel):
+    topic: str = Field("partnership", pattern="^(session|partnership)$")
+    name: str = Field(..., min_length=1, max_length=120)
+    email: str = Field(..., max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    organization: str = Field("", max_length=160)
+    message: str = Field(..., min_length=1, max_length=4000)
+
+
+def _line(text: str) -> str:
+    """One line: a name with a newline in it does not get to shape the subject."""
+    return " ".join(text.split())
+
+
+@router.post("/contact")
+def post_contact(body: ContactRequest):
+    import mailer
+    import quota
+    from api import _client_ip
+
+    key = f"contact:{_client_ip()}"
+    try:
+        quota.check_rate(key, CONTACT_PER_WINDOW, "That is several messages in a short time. Try again "
+                                          "in 15 minutes, or email us directly.")
+    except quota.QuotaExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from None
+    quota.record_login_failure(key)             # counts the message, as the file reader does
+    name = _line(body.name)
+    subject = f"{CONTACT_TOPICS[body.topic]} from {name}"[:150]
+    text = "\n".join((f"From: {name} <{body.email.strip()}>",
+                      f"Organization: {_line(body.organization) or 'not given'}",
+                      f"About: {CONTACT_TOPICS[body.topic]}", "", body.message.strip()))
+    if not mailer.send(CONTACT_EMAIL, subject, text, reply_to=body.email.strip()):
+        log.warning("[contact] a %s message was not sent", body.topic)
+        raise HTTPException(status_code=503, detail=(
+            f"The message could not be sent just now. Please email {CONTACT_EMAIL} instead."))
+    return {"ok": True}

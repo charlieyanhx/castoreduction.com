@@ -449,7 +449,16 @@
     $("wsFinal").hidden = done;
     $("wsFinalHint").textContent = done
       ? (st.status === "final" ? "This report is final." : "This report was re-run; the new one supersedes it.")
-      : "When you are happy with it. Rewrite and re-run stand down; the library takes it.";
+      : (TREADLE ? "When you are happy with it. Rewrite and re-run close, and the report stays as it is."
+                 : "When you are happy with it. Rewrite and re-run stand down; the library takes it.");
+    // A superseded report said so and gave no way to the report that superseded it
+    // (e2e 2026-11-23).
+    if (done && st.revised_to) {
+      const a = document.createElement("a");
+      a.href = "/jobs/" + encodeURIComponent(st.revised_to) + "/report.html";
+      a.textContent = " Open the new report.";
+      $("wsFinalHint").appendChild(a);
+    }
     if (done) {
       $("wsRewrite").disabled = true;
       $("wsRewriteHint").textContent = st.status === "final" ? "This report is final." : "This report was superseded by its re-run.";
@@ -461,7 +470,8 @@
   $("wsFinal").onclick = async () => {
     if (busy) return;
     say("");
-    try { st = merge(await api("POST", "/jobs/" + JOB + "/finalize")); paintAll(); say("Marked as final. The share offer is at the foot of the report.", true); }
+    try { st = merge(await api("POST", "/jobs/" + JOB + "/finalize")); paintAll(); say(TREADLE ? "Marked as final. Rewrite and re-run are closed for this report."
+                                                                                  : "Marked as final. The share offer is at the foot of the report.", true); }
     catch (e) { say(e.status === 422 ? e.message : explain(e, "Marking it final")); }
   };
 

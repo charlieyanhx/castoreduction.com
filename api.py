@@ -320,6 +320,9 @@ async def _private_in_production(request: Request, call_next):
     """Operator pages answer 404 in production, as if they did not exist."""
     if (os.environ.get("CASTOR_ENV", "").lower() == "production"
             and _operator_only(request.url.path)):
+        # A browser gets the same "not found" page as any other missing address.
+        if error_pages.wants_page(request):
+            return HTMLResponse(error_pages.page(404, "Not Found"), status_code=404)
         return JSONResponse({"detail": "Not Found"}, status_code=404)
     return await call_next(request)
 
