@@ -335,6 +335,22 @@ def check_login_allowed(*keys: str) -> None:
         c.close()
 
 
+def check_rate(key: str, limit: int, refusal: str) -> None:
+    """Raise QuotaExceeded when `key` has counted `limit` events in the current window.
+
+    The sign-in limiter's table and window with a limit of the caller's own: a folder of
+    twenty files is one founder's ordinary upload, not twenty failed sign-ins (2026-11-23).
+    Count an event with record_login_failure(key)."""
+    now = int(time.time())
+    c = _db()
+    try:
+        _sweep_login_failures(c, now)
+        if key and _login_failures(c, key, now) >= limit:
+            raise QuotaExceeded(refusal)
+    finally:
+        c.close()
+
+
 def record_login_failure(*keys: str) -> None:
     """Best-effort: a limiter that can 500 the login endpoint is worse than one that
     occasionally misses a count."""

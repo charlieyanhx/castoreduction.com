@@ -142,6 +142,9 @@ APPROVED_BETA_FILES = frozenset({
     # broken link, beta wording on the account and library pages, a stale model test.
     "error_pages.py", "test_a_person_gets_a_page_not_json.py", "test_tiering.py",
     "web/account.js", "web/home.html", "web/library.html",
+    # 2026-11-23, the user asked the survey to take many files, a folder or a zip, not one
+    # text file: the reader, the attach control and their tests.
+    "attachments.py", "file_text.py", "web/attach.js", "test_attaching_files.py",
 })
 
 

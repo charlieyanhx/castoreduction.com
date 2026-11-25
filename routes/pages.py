@@ -315,6 +315,15 @@ def survey_page():
     return _render_page("survey.html")
 
 
+@router.get("/attach.js")
+def attach_js():
+    """The survey's file attach control (web/attach.js), no-cache like survey.js."""
+    f = WEB_DIR / "attach.js"
+    if not f.exists():
+        raise HTTPException(status_code=404, detail="attach.js not found")
+    return FileResponse(f, media_type="application/javascript", headers=_NO_CACHE)
+
+
 @router.get("/survey.js")
 def survey_js():
     """Served from its own route rather than the /web static mount so it carries

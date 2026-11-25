@@ -57,6 +57,8 @@
   var savedStage = null;
   var originalProse = "";
   var prose = "";
+  var attached = [];          // files read into the description (web/attach.js)
+  var attach = null;
   var launchInFlight = null;
   var launchAccepted = false;
 
@@ -110,7 +112,7 @@
     if (!session) return;
     try {
       sessionStorage.setItem("castor-survey:" + session, JSON.stringify({
-        answers: draftAnswers, prose: prose, stage: stage,
+        answers: draftAnswers, prose: prose, stage: stage, attached: attached,
         report_style: "full", pipeline: "treadle"
       }));
     } catch (_) { /* Saved server answers still work if browser storage is unavailable. */ }
@@ -122,6 +124,7 @@
       if (!draft || typeof draft !== "object") return;
       draftAnswers = draft.answers && typeof draft.answers === "object" ? draft.answers : {};
       if (typeof draft.prose === "string") prose = draft.prose;
+      if (Array.isArray(draft.attached)) attached = draft.attached;
       savedStage = draft.stage;
       // Earlier drafts may contain another pipeline or output style. Restore the
       // customer's answers, while every new run uses Treadle's full analysis.
@@ -212,23 +215,17 @@
       tools.appendChild(mic);
     }
 
-    // Text upload. A .txt or .md is just a large paste, so it is read here and appended:
-    // no server round trip, no model call, nothing deferred. Formats that need a vision
-    // pass are a different question and are not accepted yet.
-    var pick = el("button", "ghost", "Attach a text file");
-    pick.type = "button";
-    var file = document.createElement("input");
-    file.type = "file";
-    file.accept = ".txt,.md,.markdown,text/plain,text/markdown";
-    file.style.display = "none";
-    file.onchange = function () { if (file.files[0]) readText(file.files[0], ta); };
-    pick.onclick = function () { file.click(); };
-    tools.appendChild(pick);
-    tools.appendChild(file);
-
+    // Files, several at once or a folder: the founder's own are added to the box above as
+    // labelled passages, other people's are kept apart as sources (web/attach.js).
+    var list = el("ul", "att-list");
     var count = el("span", "count", "");
     tools.appendChild(count);
     wrap.appendChild(tools);
+    wrap.appendChild(list);
+    attach = window.castorAttach.mount({
+      textarea: ta, tools: tools, list: list, error: err, restore: attached,
+      onChange: function (files) { attached = files; persistDraft(); }
+    });
 
     function countUp() {
       var n = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0;
@@ -238,19 +235,6 @@
     }
     ta.addEventListener("input", countUp);
     countUp();
-
-    // Drag a text file straight onto the box.
-    ["dragover", "dragenter"].forEach(function (ev) {
-      ta.addEventListener(ev, function (e) { e.preventDefault(); ta.classList.add("drop"); });
-    });
-    ["dragleave", "drop"].forEach(function (ev) {
-      ta.addEventListener(ev, function () { ta.classList.remove("drop"); });
-    });
-    ta.addEventListener("drop", function (e) {
-      e.preventDefault();
-      var f = e.dataTransfer && e.dataTransfer.files[0];
-      if (f) readText(f, ta, countUp);
-    });
 
     var ex = el("div", "examples");
     ex.appendChild(el("div", "ex-lab", "Not sure where to start? Tap one to use it"));
@@ -267,22 +251,6 @@
     go.textContent = "Continue";
     tally.textContent = "";
     paint("Tell us about your venture", OPENING_QUESTION);
-  }
-
-  function readText(f, ta, after) {
-    if (!/\.(txt|md|markdown)$/i.test(f.name)) {
-      err.textContent = "Text files only for now (.txt or .md). Paste anything else in.";
-      return;
-    }
-    if (f.size > 400000) { err.textContent = "That file is very large. Paste the relevant part instead."; return; }
-    var fr = new FileReader();
-    fr.onload = function () {
-      ta.value = (ta.value ? ta.value + "\n\n" : "") + String(fr.result || "").trim();
-      err.textContent = "";
-      if (after) after();
-      ta.dispatchEvent(new Event("input"));
-    };
-    fr.readAsText(f);
   }
 
   /* ---- questions -------------------------------------------------------------- */
@@ -537,6 +505,22 @@
       });
       summary.appendChild(list);
     });
+    var read = attached.filter(function (f) { return f.status === "read"; });
+    if (read.length) {
+      summary.appendChild(el("h2", null, "Files you attached"));
+      var files = el("dl");
+      read.forEach(function (f) {
+        files.appendChild(el("dt", null, f.name));
+        files.appendChild(el("dd", "answer-copy", f.mine
+          ? "Its passages are part of your description above."
+          : "Kept as a source, not as your own words" + (f.figures.length
+            ? ": " + f.figures.slice(0, 4).map(function (x) {
+                return x.figure + (x.about ? " (" + x.about + ")" : "");
+              }).join("; ") + (f.figures.length > 4 ? "; and more" : "") + "."
+            : ".")));
+      });
+      summary.appendChild(files);
+    }
     wrap.appendChild(summary);
 
     var next = el("div", "next");
@@ -602,9 +586,14 @@
           if (ta) ta.focus();
           return;
         }
+        if (attach && attach.busy()) {
+          err.textContent = "Still reading your files. Continue once they are done.";
+          return;
+        }
         go.textContent = "Reading…";
         if (!session || prose !== originalProse) {
-          var s = await api("POST", "/intake/start", { initial_message: prose });
+          var s = await api("POST", "/intake/start", {
+            initial_message: prose, sources: attach ? attach.sources() : [] });
           session = s.session_id;
           originalProse = prose;
           draftAnswers = {};
