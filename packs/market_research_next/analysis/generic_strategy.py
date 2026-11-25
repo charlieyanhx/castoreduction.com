@@ -209,7 +209,7 @@ def render_data(data: dict) -> str:
                           ((r["requirement"], r["status"], r["gap"])
                            for r in data["requirements_fit"] if r["status"] != "not_relevant")),
         "".join(f"<p>Not relevant to this business: {base.esc(r['requirement'])} "
-                f"({base.esc(r['gap'])}).</p>"
+                f"({base.esc(r['gap'].rstrip(' .'))}).</p>"
                 for r in data["requirements_fit"] if r["status"] == "not_relevant"),
         "<h4>Risks</h4>",
         base.render_table(("Risk", "Relevance", "Note"),

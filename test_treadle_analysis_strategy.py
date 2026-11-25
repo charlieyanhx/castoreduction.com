@@ -479,6 +479,10 @@ def test_a_requirement_that_does_not_fit_the_business_is_set_aside():
     assert "Not relevant to this business" in html and first in html
     table = html.split("<h4>Risks</h4>")[0].split("Not relevant to this business")[0]
     assert first not in table
+    # 2026-11-25: a reason ending in a full stop printed "(... research.)."
+    answer["requirements_fit"][0]["gap"] = "a single shop does no basic research."
+    html = generic_strategy.render_data(generic_strategy.produce(context, model=Fake(answer))["data"])
+    assert "(a single shop does no basic research)." in html and ".)." not in html
     answer["requirements_fit"][0]["gap"] = ""
     with pytest.raises(Exception):
         generic_strategy.validate_data(generic_strategy.produce(context, model=Fake(answer))["data"])
