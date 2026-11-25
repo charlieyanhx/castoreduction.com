@@ -161,7 +161,7 @@ def _treadle_printed_html(job: dict) -> str | None:
 ANSWER_LABELS = {
     "status_quo": "What customers use today", "monthly_cost_estimate": "Monthly running cost",
     "customer_evidence": "Customer feedback so far", "named_competitors": "Closest competitor",
-    "success_target": "First-year target", "business_model": "How it makes money",
+    "success_target": "Your goal", "business_model": "How it makes money",
     "delivery_mode": "In person or online", "geography": "Location",
     "service_capacity": "Capacity", "scalability": "Can it scale",
     "acquisition_channels": "How customers find it", "unit_economics": "Price and unit cost",
@@ -212,6 +212,36 @@ def _treadle_frame(job: dict) -> tuple[str, str]:
         job_id=job["id"], intake_facts=facts, synthesis={"provenance": {}}, treadle=True,
         labels=ANSWER_LABELS, rerun=items(report)) + env.get_template("treadle_workshop_skin.html").render()
     return chrome, sidebar
+
+
+def _treadle_sample_html(job: dict) -> str:
+    """The public sample: the printed report under a bar that says what it is and offers a
+    report of one's own. No PDF or library link, both of which are the owner's."""
+    from html import escape
+
+    from packs.market_research_next.customer_pipeline import customer_report, render_customer_report
+    from packs.market_research_next.print import art
+    from packs.market_research_next.print.adapter import _title
+
+    printed = _treadle_printed_html(job)
+    page = printed if printed is not None else render_customer_report(job.get("result") or {})
+    title = _title(customer_report(job.get("result") or {}).result or {})
+    bar = ("<style>.sample-bar{position:sticky;top:0;z-index:40;background:rgba(247,245,240,.95);"
+           "border-bottom:1px solid #E2DED6;font-family:Inter,system-ui,sans-serif}"
+           ".sample-in{max-width:824px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;"
+           "justify-content:space-between;gap:12px}.sample-id{display:flex;align-items:center;gap:10px;"
+           "min-width:0;color:#2B3C2B;text-decoration:none}.sample-id svg{width:26px;height:26px}"
+           ".sample-id b{font-weight:900;font-size:15px}.sample-tag{font-size:11px;font-weight:700;"
+           "letter-spacing:.12em;text-transform:uppercase;color:#5A6E5A;white-space:nowrap;overflow:hidden;"
+           "text-overflow:ellipsis}.sample-cta{background:#2B3C2B;color:#F7F5F0;text-decoration:none;"
+           "font-size:13px;font-weight:700;padding:8px 14px;border-radius:99px;white-space:nowrap}"
+           ".sample-cta:hover{background:#3a4f3a}@media print{.sample-bar{display:none}}"
+           "@media screen{.sample-bar ~ .doc .cover-top{display:none}}</style>"
+           "<div class='sample-bar no-print'><div class='sample-in'>"
+           f"<a class='sample-id' href='/' aria-label='Castor Research home'>{art.mark(26)}<b>CASTOR</b>"
+           f"<span class='sample-tag'>Sample report: {escape(title)}</span></a>"
+           "<a class='sample-cta' href='/start'>Start your own report</a></div></div>")
+    return page.replace("<body>", "<body>" + bar, 1)
 
 
 def _treadle_unavailable_html(job: dict) -> str:
@@ -971,6 +1001,12 @@ def get_sample_report():
     j = jobs.get_unscoped(sample_id)
     if not j or j.get("kind") != "plan" or j.get("state") != "complete":
         raise HTTPException(status_code=404, detail="no sample report is configured")
+    if _is_treadle(j):
+        # The new report as its owner sees it, less the workshop and the owner's links: the
+        # sample was still an old-pipeline report with a viability score (2026-11-25).
+        if not _treadle_report_available(j):
+            raise HTTPException(status_code=404, detail="the sample report did not complete")
+        return HTMLResponse(_treadle_sample_html(j))
     if halt_reason(j):
         raise HTTPException(status_code=404, detail="the sample report did not complete")
     from report.verifier import blocking_findings

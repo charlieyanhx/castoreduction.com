@@ -154,6 +154,9 @@ APPROVED_BETA_FILES = frozenset({
     # 2026-11-25, the user asked to finish the report review: the brief calls the founder's
     # target "goal", not "year-one goal", when the answer gives its own period.
     "intake.py",
+    # 2026-11-25, the user asked the public pages and the sample to match the new report:
+    # the landing, sign-in and progress copy, and the test that pinned the old count.
+    "web/landing.html", "web/login.html", "web/progress.html", "test_pasting_the_keys_is_enough.py",
 })
 
 

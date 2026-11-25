@@ -197,6 +197,9 @@ def test_money_past_its_pence_and_long_shares_are_rounded():
     # Under 1 is a real unit price; from 1 up, it is arithmetic past the pence.
     told = for_reader("<p>At $0.0345 per kWh, £53.6875 per job.</p>")
     assert "$0.0345 per kWh" in told and "£53.69 per job" in told
+    # 2026-11-25: "average receipts of $2,660,025.01"; a large sum drops its cents.
+    told = for_reader("<p>Receipts of $2,660,025.01, VAT of £15,833.40, a price of $9,999.99.</p>")
+    assert "$2,660,025," in told and "£15,833," in told and "$9,999.99" in told
 
 
 def test_the_writers_names_for_the_founders_answers_are_replaced():

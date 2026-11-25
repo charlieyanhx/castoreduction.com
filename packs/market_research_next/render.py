@@ -432,6 +432,9 @@ _LONG_MONEY = re.compile(r"([$£€])([1-9][\d,]*)\.(\d{3,})(?![\d%])")
 #: A share of ten percent or more written to decimals: "32.32%" reads as 32%. A small
 #: rate keeps its decimals ("a 1.75% card fee").
 _LONG_PERCENT = re.compile(r"(?<![\d.])(\d{2,3})\.\d+%")
+#: Cents on a large sum: "average receipts of $2,660,025.01" reads as $2,660,025. Ten
+#: thousand and up only, so a price ("$99.50") keeps its cents (2026-11-25).
+_BIG_CENTS = re.compile(r"([$£€])(\d[\d,]*)\.(\d{2})(?![\d%])")
 _EMPTY_DECIMAL_COUNT = re.compile(r"(?<![$£€\d,.])(\d[\d,]*)\.0(?![\d%])(?=\s+[A-Za-z])")
 _EMPTY_PENCE = re.compile(r"([$£€]\d{1,3}(?:,\d{3})+|[$£€]\d{3,})\.00(?!\d)")
 
@@ -485,6 +488,9 @@ def _reader_text(text: str, known: set[str]) -> str:
     text = _LONG_MONEY.sub(lambda m: m.group(1) + f"{float(m.group(2).replace(',', '') + '.' + m.group(3)):,.2f}",
                            text)
     text = _LONG_PERCENT.sub(lambda m: f"{round(float(m.group(0)[:-1]))}%", text)
+    text = _BIG_CENTS.sub(lambda m: m.group(0) if float(m.group(2).replace(",", "")) < 10_000
+                          else m.group(1) + f"{round(float(m.group(2).replace(',', '') + '.' + m.group(3))):,}",
+                          text)
     text = _MANY_DECIMALS.sub(_cut_decimals, text)
     # "400.0 baskets" and "£2,800.00": a whole number with empty decimals. A price under
     # 100 keeps its pence ("£14.00").

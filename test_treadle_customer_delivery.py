@@ -183,3 +183,17 @@ def test_public_route_does_not_render_an_accidentally_listed_treadle_receipt(del
         response = client.get(f"/library/{jid}/report.html")
     assert response.status_code == 404
     assert SECRET not in response.text
+
+
+def test_a_new_report_named_as_the_sample_is_served_without_the_owners_tools(delivery, monkeypatch):
+    # 2026-11-25: /sample only knew the old renderer, so the public sample was a
+    # viability-score report the product no longer makes.
+    client, seed = delivery
+    jid = seed()
+    monkeypatch.setenv("CASTOR_SAMPLE_JOB_ID", jid)
+    stranger = TestClient(client.app, base_url="https://testserver")
+    page = stranger.get("/sample")
+    assert page.status_code == 200, page.text[:300]
+    assert "Sample report" in page.text and "Start your own report" in page.text
+    assert "/workshop.js" not in page.text and f"/jobs/{jid}/report.pdf" not in page.text
+    assert stranger.get(f"/jobs/{jid}/report.html").status_code == 404

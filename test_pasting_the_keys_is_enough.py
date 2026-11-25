@@ -250,14 +250,9 @@ class TestTheCopyDoesNotOverstate(unittest.TestCase):
     that page. It is only worth more while it is true.
     """
 
-    def test_the_invariant_count_matches_the_gates_package(self):
-        import re
-        detectors = set()
-        for p in Path("gates").glob("*.py"):
-            detectors |= set(re.findall(r"^def (d\d{2}_[a-z_]+)", p.read_text(), re.M))
-        claimed = re.search(r"(\d+) automated invariants",
-                            Path("web/login.html").read_text())
-        self.assertIsNotNone(claimed, "the login page stopped naming a number")
-        self.assertEqual(int(claimed.group(1)), len(detectors),
-                         f"the page claims {claimed.group(1)} and gates/ has "
-                         f"{len(detectors)}")
+    def test_the_login_page_claims_no_count_the_reports_do_not_run(self):
+        # 2026-11-25: "63 automated invariants" counted gates/, the old pipeline's checks;
+        # reports come from the Treadle pack now and none of those run on them.
+        page = Path("web/login.html").read_text()
+        self.assertNotRegex(page, r"\d+ automated invariants")
+        self.assertNotIn("six minutes", page)
