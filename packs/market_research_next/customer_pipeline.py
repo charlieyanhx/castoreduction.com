@@ -209,6 +209,7 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
                           progress: Callable | None = None,
                           prep_model: Callable | None = None,
                           business_model: Callable | None = None,
+                          compose_model: Callable | None = None,
                           research: Callable | None = None,
                           review: Callable | None = None,
                           limits: ExecutionLimits = _DEFAULT_LIMITS,
@@ -244,10 +245,16 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
         prep_model = ExplicitPrepModel()
         if business_model is None:
             business_model = ExplicitPrepModel(model=prep_model.model_name, max_tokens=12000)
+        if compose_model is None:
+            # The pack leaves the composing pass out when a prep model is injected without
+            # one, which this path always did: no customer report had a verdict, headline,
+            # first steps or 90-day plan from 2026-11-20 to 2026-11-25.
+            from .compose import _model as composing_model
+            compose_model = composing_model()
     key = "market_research_customer_" + uuid4().hex
     pack = build_report_type(
         key=key, prep_model=prep_model, business_model=business_model,
-        research=research, review=review, max_workers=4, max_correction_rounds=2,
+        compose_model=compose_model, research=research, review=review, max_workers=4, max_correction_rounds=2,
         business_max_calls=6, business_max_depth=6, limits=limits,
         analysis=analysis, analysis_producers=analysis_producers,
     )

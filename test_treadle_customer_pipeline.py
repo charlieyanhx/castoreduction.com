@@ -239,3 +239,22 @@ def test_an_unfinished_run_is_explained_in_the_founders_words():
     assert "stopped before" in failed and "partial report" in partial
     for told in (failed, partial):
         assert "Treadle" not in told and "_" not in told
+
+
+def test_a_customer_run_gets_the_composing_pass(monkeypatch):
+    # 2026-11-25: the pipeline injected a prep model with no composing model, and the pack
+    # leaves the pass out then, so no customer report had a verdict or first steps.
+    import packs.market_research_next.customer_pipeline as pipeline
+
+    seen = {}
+
+    def capture(**kwargs):
+        seen.update(kwargs)
+        raise RuntimeError("stop after the build")
+
+    monkeypatch.setattr(pipeline, "validate_customer_pipeline_config", lambda: None)
+    monkeypatch.setattr(pipeline, "build_report_type", capture)
+    monkeypatch.setenv("TREADLE_PREP_MODEL", "claude-opus-5-5")
+    with pytest.raises(RuntimeError, match="stop after the build"):
+        run_customer_pipeline("A van that cleans carpets in Bath.")
+    assert seen["compose_model"] is not None
