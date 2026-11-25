@@ -181,6 +181,24 @@ def test_the_pool_opens_and_a_chat_turn_reads_the_report(workshop):
     assert answer.call_args.args[1] == DESCRIPTION
 
 
+def test_a_partial_report_can_be_asked_about(workshop):
+    # e2e 2026-11-23: a partial report's chat answered 409 "state=error" while its pool,
+    # credits and re-run were offered on the same page.
+    client, seed = workshop
+    import jobs
+    jid = seed()
+    jobs.update(jid, state="error", error="CustomerPipelineIncomplete: Some sections could not be finished.",
+                result={**jobs.get(jid)["result"], "_treadle_status": "incomplete"})
+    assert client.get(f"/jobs/{jid}/iteration").json()["workshop"]["balance"] == 10
+    a, b = _enabled()
+    with a, b, patch("report.workshop_treadle.answer",
+                     return_value={"text": "See [Exhibit 1].", "citations": [], "refused": False,
+                                   "usd": 0.01}):
+        r = client.post(f"/jobs/{jid}/chat", json={"message": "What decides it?"})
+    assert r.status_code == 200, r.text
+    assert "state=" not in r.text
+
+
 def test_a_rewrite_recomposes_and_refunds_when_withheld(workshop):
     client, seed = workshop
     jid = seed()

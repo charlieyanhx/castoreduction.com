@@ -96,6 +96,14 @@ class Content(unittest.TestCase):
             print_html(report, date=date, test_brief=True)
         self.assertTrue(all("second person" in e for e in caught.exception.result.errors))
 
+    def test_a_rival_with_no_rating_is_not_printed_as_none(self):
+        # e2e 2026-11-23: "Austin IT Managed Support None | 0" in the rival map's list
+        report, date = load("coffee-shop-portland")
+        report.result["competitor_count"]["data"]["competitors"][0]["rating"] = None
+        html = print_html(report, date=date, test_brief=True, rules=LOOSE)[0]
+        self.assertNotIn("None |", html)
+        self.assertIn("no rating yet", html)
+
     def test_a_verdict_off_the_scale_is_not_printed_as_one(self):
         report, date = load("coffee-shop-portland", composition={"verdict": "Looks promising"})
         doc = to_print(report, date=date)

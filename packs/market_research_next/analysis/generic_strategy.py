@@ -64,6 +64,7 @@ FLAGS = {
 }
 STUCK_THRESHOLD = 3
 NOT_ASSESSABLE = "not assessable before launch"
+NO_EVIDENCE = "No evidence for this in the founder's answers yet."
 REQUIRED = ("five_forces",)
 OPTIONAL = ("pricing", "sizing")
 _DATA_FIELDS = {"five_forces": ("forces", "governing_forces", "profit_potential", "implications"),
@@ -108,7 +109,8 @@ flag false with reason "{NOT_ASSESSABLE}".
 
 Return ONLY this JSON object:
 {"recommendation": "differentiation", "focus_basis": null, "confidence": "High|Medium|Low",
- "requirements_fit": [{"requirement": "exact text", "status": "partial", "gap": "text"}],
+ "requirements_fit": [{"requirement": "exact text", "status": "partial", "gap": "what is missing"},
+                      {"requirement": "exact text", "status": "met", "gap": "the evidence"}],
  "risks": [{"risk": "exact text", "relevance": "High|Medium|Low", "note": "text"}],
  "stuck_in_the_middle": {"low_relative_profitability": {"flag": false, "reason": "text"}},
  "narrative": "nonempty prose", "findings": ["finding naming its section"],
@@ -236,9 +238,7 @@ def _normalise(raw: Mapping[str, Any]) -> dict:
     rec = _lower(raw.get("recommendation"))
     basis = _lower(raw.get("focus_basis")) or None
     wanted = requirements_for(rec, basis)
-    fit = [{"requirement": _canon(r.get("requirement"), wanted), "status": _lower(r.get("status")),
-            "gap": _strip(r.get("gap")) if r.get("gap") is not None else ""}
-           for r in _objects(raw.get("requirements_fit"))]
+    fit = [_fit_row(r, wanted) for r in _objects(raw.get("requirements_fit"))]
     risks = [{"risk": _canon(r.get("risk"), RISKS.get(rec, ())),
               "relevance": _rating(r.get("relevance")),
               "note": _strip(r.get("note"))} for r in _objects(raw.get("risks"))]
@@ -253,6 +253,18 @@ def _normalise(raw: Mapping[str, Any]) -> dict:
             "requirements_fit": fit, "risks": risks,
             "stuck_in_the_middle": {"flags": flags, "flag_count": count,
                                     "likely_stuck": count >= STUCK_THRESHOLD}}
+
+
+def _fit_row(row: Mapping[str, Any], wanted: tuple[str, ...]) -> dict:
+    status = _lower(row.get("status"))
+    said = row.get("gap") if row.get("gap") is not None else row.get("evidence")
+    gap = _strip(said) if said is not None else ""
+    # A met requirement with nothing behind it is not shown as met, and it no longer fails
+    # the section: the e2e run of 2026-11-23 lost strategy, positioning and go-to-market
+    # because the model left a met row's evidence blank twice.
+    if status == "met" and not (isinstance(gap, str) and gap.strip()):
+        status, gap = "partial", NO_EVIDENCE
+    return {"requirement": _canon(row.get("requirement"), wanted), "status": status, "gap": gap}
 
 
 def _payload(context: Mapping[str, Any]) -> dict:

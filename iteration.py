@@ -20,6 +20,7 @@ turn now, a mark is a note, and a re-run is priced from the pool like everything
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from typing import Any, NamedTuple, Optional
@@ -280,7 +281,11 @@ def endow(job_id: str, paid: bool) -> dict:
     so a second call changes nothing. Not a purchase, so not behind the payment seam:
     the report itself was paid for, or was the free allowance, and the caller says which.
     """
-    n = INCLUDED_CREDITS_PAID if paid else INCLUDED_CREDITS_FREE
+    beta = not paid and os.environ.get("CASTOR_PAYWALL_OFF", "") == "1"
+    # In the beta nothing can be bought, so a free report's ten never reached a Rewrite and
+    # a Re-run (10 and 20) and testers saw neither (e2e 2026-11-23): it opens as paid does.
+    n = INCLUDED_CREDITS_PAID if paid or beta else INCLUDED_CREDITS_FREE
+    kind = "paid" if paid else "beta" if beta else "free"
     with _LOCK:
         st = get_state(job_id)
         pool = _pool(st)
@@ -288,9 +293,8 @@ def endow(job_id: str, paid: bool) -> dict:
         # endowment on top would be the free credits one purchase was never meant to buy.
         if any(line.get("what") in (INCLUDED, MOVED) for line in pool.get("ledger") or []):
             return st
-        _add(st, n, INCLUDED, "paid" if paid else "free")
-        log.info("[workshop] %s opens with %d credit(s) (%s report)",
-                 job_id[:8], n, "paid" if paid else "free")
+        _add(st, n, INCLUDED, kind)
+        log.info("[workshop] %s opens with %d credit(s) (%s report)", job_id[:8], n, kind)
         return _save(job_id, st, pool=True)
 
 

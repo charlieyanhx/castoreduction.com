@@ -146,14 +146,18 @@ def _ready_to_answer(j: dict) -> dict:
     """
     from llm import backend_configured, paid_backend_allowed
     from report import workshop
-    if (_why := halt_reason(j)):
+    result = j.get("result") or {}
+    # A partial new report is stored as state error with its sections, and the pool and
+    # credits already serve it; asking halt_reason first answered its chat with the raw
+    # "state=error" (e2e 2026-11-23).
+    if _is_treadle(j):
+        if not _treadle_report_available(j):
+            raise HTTPException(status_code=409,
+                                detail="the workshop is not available for this run, which "
+                                       "produced no report")
+    elif (_why := halt_reason(j)):
         raise HTTPException(status_code=409,
                             detail=f"the workshop needs a finished report: {_why}")
-    result = j.get("result") or {}
-    if _is_treadle(j) and not _treadle_report_available(j):
-        raise HTTPException(status_code=409,
-                            detail="the workshop is not available for this run, which "
-                                   "produced no report")
     if not result:
         # `complete` with nothing stored: halt_reason reads state and result.error and
         # this is neither, but an empty evidence layer is not a report to talk about.

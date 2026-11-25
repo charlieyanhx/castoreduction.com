@@ -678,10 +678,21 @@ def test_a_met_requirement_states_its_evidence():
     context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
     answer = _strategy_answer()
     answer["requirements_fit"][0] = {**answer["requirements_fit"][0], "status": "met", "gap": ""}
-    with pytest.raises(Exception):
-        generic_strategy.validate_data(generic_strategy.produce(context, model=Fake(answer))["data"])
+    with pytest.raises(ValueError):
+        generic_strategy.validate_data({**generic_strategy.produce(
+            context, model=Fake(_strategy_answer()))["data"],
+            "requirements_fit": answer["requirements_fit"]})
+    # 2026-11-23 e2e: a blank met row twice in a row cost strategy, positioning and
+    # go-to-market; now it reads as partial with the missing evidence named.
+    row = generic_strategy.produce(context, model=Fake(answer))["data"]["requirements_fit"][0]
+    assert (row["status"], row["gap"]) == ("partial", generic_strategy.NO_EVIDENCE)
     answer["requirements_fit"][0]["gap"] = "the founder's answers name a pastry chef"
-    generic_strategy.validate_data(generic_strategy.produce(context, model=Fake(answer))["data"])
+    row = generic_strategy.produce(context, model=Fake(answer))["data"]["requirements_fit"][0]
+    assert row["status"] == "met"
+    answer["requirements_fit"][0] = {**answer["requirements_fit"][0], "gap": None,
+                                     "evidence": "the founder's answers name a pastry chef"}
+    row = generic_strategy.produce(context, model=Fake(answer))["data"]["requirements_fit"][0]
+    assert (row["status"], row["gap"]) == ("met", "the founder's answers name a pastry chef")
 
 
 def test_flags_that_cannot_be_assessed_before_launch_are_not_counted_as_no():

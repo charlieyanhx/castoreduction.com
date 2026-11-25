@@ -58,7 +58,7 @@ def _paid_event(kind, account, session_id, job=None):
 class _TempDB(unittest.TestCase):
     KEYS = ("JOBS_DB_PATH", "CASTOR_DAILY_RUNS", "CASTOR_REQUIRE_LOGIN",
             "CASTOR_ALLOW_UNPAID_CREDITS", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET",
-            "STRIPE_PRICE_REPORT", "STRIPE_PRICE_WORKSHOP", "CASTOR_STUB_REPORT")
+            "STRIPE_PRICE_REPORT", "STRIPE_PRICE_WORKSHOP", "CASTOR_STUB_REPORT", "CASTOR_PAYWALL_OFF")
 
     def setUp(self):
         self._old = {k: os.environ.get(k) for k in self.KEYS}
@@ -118,6 +118,15 @@ class TheEndowment(_TempDB):
         it.endow("free-1", paid=True)
         self.assertEqual(it.balance("free-1"), 10,
                          "the kind is fixed at the first endow; a later call cannot upgrade it")
+
+    def test_a_beta_report_opens_with_enough_for_a_rewrite_and_a_rerun(self):
+        """e2e 2026-11-23: with the paywall off nothing is buyable, so ten credits kept every
+        beta tester from Rewrite (10) and Re-run (20)."""
+        import iteration as it
+        os.environ["CASTOR_PAYWALL_OFF"] = "1"
+        it.endow("beta-1", paid=False)
+        self.assertEqual(it.balance("beta-1"), it.COST_REWRITE + it.COST_RERUN)
+        self.assertEqual(it.get_state("beta-1")["workshop"]["ledger"][0]["ref"], "beta")
 
     def test_the_endowment_is_not_behind_the_payment_seam(self):
         """The report itself was paid for or was the allowance. That is the seam."""

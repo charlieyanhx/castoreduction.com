@@ -192,7 +192,10 @@ class _Build:
         svg = charts.rival_map(rivals, self.map) if self.map else ""
         if svg:
             ranked = sorted(rivals, key=lambda r: -(r.get("reviews") or 0))
-            items = tuple((str(r.get("name")), f"{r.get('rating', '')} | {r.get('reviews') or 0:,}") for r in ranked)
+            # A rival with no Google rating printed "None | 0" (e2e 2026-11-23).
+            items = tuple((str(r.get("name")),
+                           f"{r['rating']} | {r.get('reviews') or 0:,}" if r.get("rating") is not None
+                           else "no rating yet") for r in ranked)
             site = self.map.get("site")
             where = (f"Pin: {site.get('formatted')}, the place named in the brief, as Google Places located it; "
                      "it marks the named street or town, not a confirmed address." if site else
