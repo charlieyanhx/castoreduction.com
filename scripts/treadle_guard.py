@@ -160,6 +160,9 @@ APPROVED_BETA_FILES = frozenset({
     # 2026-11-25, the user asked for a review of the whole site with its UI and basic faults
     # fixed: the contact form sent by the server, and the library cards.
     "test_the_contact_form_sends.py", "mailer.py", "web/dashboard.html",
+    # 2026-11-25, the user asked to prepare the move to www without switching it on.
+    "config/cloudflared/config.www.yml", "docs/go-live-www.md",
+    "test_the_site_answers_on_one_address.py",
 })
 
 
