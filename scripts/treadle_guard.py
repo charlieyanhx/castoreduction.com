@@ -145,6 +145,12 @@ APPROVED_BETA_FILES = frozenset({
     # 2026-11-23, the user asked the survey to take many files, a folder or a zip, not one
     # text file: the reader, the attach control and their tests.
     "attachments.py", "file_text.py", "web/attach.js", "test_attaching_files.py",
+    # 2026-11-25, the user asked to commit the print step and set up the beta (a0968c0,
+    # 0a2c046): the report page and the workshop on new reports, its credits and docs.
+    "docs/README.md", "iteration.py", "report/rerun_treadle.py", "report/rewrite_treadle.py",
+    "report/workshop_treadle.py", "scripts/dev_workshop_server.py",
+    "templates/treadle_chrome.html", "templates/treadle_workshop_skin.html",
+    "templates/workshop.html", "web/workshop.js",
 })
 
 
