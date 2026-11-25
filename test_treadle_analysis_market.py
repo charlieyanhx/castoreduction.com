@@ -146,13 +146,15 @@ def test_pages_are_followed_and_a_stopped_search_is_a_floor():
     last = {"places": [place(f"Late {n}") for n in range(5)]}
     session = Session(Resp(full), Resp(last))
     section = checked(cc, cc.produce(CAFE, session=session, env=KEY_ENV))
-    assert [c["json"].get("pageToken") for c in session.calls] == [None, "more"]
+    # two search pages, then one lookup of the founder's location for the map's pin
+    assert [c["json"].get("pageToken") for c in session.calls[:2]] == [None, "more"]
+    assert session.calls[2]["json"]["pageSize"] == 1 and len(session.calls) == 3
     assert section["data"]["count"] == 25 and section["data"]["count_is_floor"] is False
     assert not any("at least" in u for u in section["uncertainties"])
     # Google still had more after the last page we may read: the count is a lower bound.
     session = Session(*[Resp(full) for _ in range(cc.MAX_PAGES)])
     section = checked(cc, cc.produce(CAFE, session=session, env=KEY_ENV))
-    assert len(session.calls) == cc.MAX_PAGES
+    assert len(session.calls) == cc.MAX_PAGES + 1  # the pages, then the site lookup
     data = section["data"]
     assert data["count_is_floor"] is True and section["metrics"]["count_is_floor"] is True
     assert f'at least {data["count"]}' in section["narrative"]
@@ -175,8 +177,9 @@ def test_only_places_of_the_same_trade_are_counted():
                                                                "The Meadow"]
     assert "3 other places" in section["narrative"]
     assert "bakery" in section["narrative"] and "restaurant" in section["narrative"]
-    # The findings keep Google's order among real competitors; review counts do not pick them.
-    assert section["findings"][0].startswith("Barista")
+    # The findings speak of real competitors only: the restaurant with more reviews is not one.
+    assert section["findings"][0].startswith("3 businesses of this kind within 1.6 km")
+    assert "The most reviewed is Sterling, with 835 reviews." in section["findings"]
     assert not any("Papa Haydn" in f for f in section["findings"])
 
 

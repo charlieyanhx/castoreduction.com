@@ -289,7 +289,10 @@ def test_monthly_normalization_median_and_range():
     assert [e["tier"] for e in data["excluded_from_median"]] == ["Setup"]
     assert any("EUR" in w for w in data["warnings"])
     assert out["research_status"] == "completed"
-    assert any("A: Pro USD 10 per month" in f and "low confidence" in f for f in out["findings"])
+    assert any(f.startswith("A: ") and "published prices, from USD 10" in f and "low confidence" in f
+               for f in out["findings"])
+    # one finding per priced rival, never one per tier: the table lists the tiers
+    assert len([f for f in out["findings"] if f.startswith(("A: ", "B: "))]) == 2
     assert not any(f.startswith("C:") for f in out["findings"])
     assert "No verified public pricing for: C." in out["uncertainties"]
     assert data["founder_price_text"] == ("Pricing: $29 per month. Unit economics: about $8 "

@@ -537,10 +537,7 @@ def post_plan(req: PlanRequest):
     """Start the recursive business PREP and bounded Treadle report workflow."""
     from api import _client_ip, _current_owner, paywall_off
     import billing
-    from packs.market_research_next.customer_pipeline import (
-        run_customer_pipeline, run_customer_pipeline_in_child,
-        validate_customer_pipeline_config,
-    )
+    from packs.market_research_next.customer_pipeline import validate_customer_pipeline_config
 
     # Capture request ownership before dispatching a background worker. A revision
     # reference still requires ownership before we disclose that revisions are disabled.
@@ -595,6 +592,25 @@ def post_plan(req: PlanRequest):
         jobs.discard(job_id)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
+    launch_report(job_id, owner, req.description, req.intake,
+                  req.geo if "geo" in req.model_fields_set else None, paid_credit=paid_credit)
+    return {"job_id": job_id, "previous_job_id": None}
+
+
+def launch_report(job_id: str, owner: str, description: str, intake: dict | None,
+                  geo: str | None, *, paid_credit: bool, failed=None) -> None:
+    """Run one new report on the worker: the survey's submit and the workshop's re-run.
+
+    The caller has created the job, taken its run slot and paid for it; this releases the
+    slot when the run ends and gives a report credit back when a paid run fails.
+    `failed(exc)` is the re-run's own refund, called when a run raised and left nothing
+    to read. `geo` None is no stated geography (the old API's US default is not one).
+    """
+    import billing
+    from packs.market_research_next.customer_pipeline import (
+        run_customer_pipeline, run_customer_pipeline_in_child,
+    )
+
     # 2026-11-19: with CASTOR_MAX_RUNS above one the report runs in a process of its own,
     # so several can run at once without sharing a ledger; unset, it runs on the worker
     # thread exactly as before. Everything below the call stays in this process.
@@ -606,9 +622,7 @@ def post_plan(req: PlanRequest):
         """Checkpoint research, release the slot, and refund failed paid runs."""
         try:
             result = pipeline(
-                req.description, intake=req.intake, report_style="full",
-                # The old API's US default is not a customer-stated geography.
-                geo=req.geo if "geo" in req.model_fields_set else None,
+                description, intake=intake, report_style="full", geo=geo,
                 progress=progress,
             )
         except BaseException as exc:
@@ -620,6 +634,11 @@ def post_plan(req: PlanRequest):
                               job_id[:8], err)
             elif not _readable(exc):
                 quota.refund_daily_run(job_id)
+            if failed is not None and not _readable(exc):
+                try:
+                    failed(exc)
+                except Exception as err:                 # noqa: BLE001
+                    log.error("[workshop] could not refund the re-run %s: %s", job_id[:8], err)
             raise
         finally:
             quota.release_run_slot(owner)
@@ -631,7 +650,6 @@ def post_plan(req: PlanRequest):
 
     # Unset, the call is the one it always was; stubs of run_async(job_id, fn) still fit.
     jobs.run_async(job_id, work, **({"isolated": True} if isolated else {}))
-    return {"job_id": job_id, "previous_job_id": None}
 
 
 @router.post("/full")

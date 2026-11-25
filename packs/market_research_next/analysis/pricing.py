@@ -586,8 +586,8 @@ def _against_founder(context: dict, competitors: list[dict], median: float | Non
         return []
     name, price, sign = min(plans, key=lambda plan: plan[1])
     code = _CODES.get(sign)
-    yours = f"Your {name} plan at {_money(sign, price)} a month" if name != "price" else \
-        f"Your price of {_money(sign, price)} a month"
+    yours = f"The founder's {name} plan at {_money(sign, price)} a month" if name != "price" else \
+        f"The founder's price of {_money(sign, price)} a month"
     told = []
     business = _sells_to_businesses(context)
     said = " ".join(str(s or "") for s in (base.stated(context, "pricing"),
@@ -666,8 +666,8 @@ def _band_sentence(yours: str, price: float, sign: str, name: str,
         dearer_from = max(low, int(tier["monthly_price"] // price) + 1)
         if dearer_from <= high:
             return (f"{name} charges a flat {_money(sign, tier['monthly_price'])} a month for "
-                    f"{tier['name']}; at your price, {dearer_from} cost "
-                    f"{_money(sign, price * dearer_from)} a month, so you are dearer from "
+                    f"{tier['name']}; at the founder's price, {dearer_from} cost "
+                    f"{_money(sign, price * dearer_from)} a month, so the founder is dearer from "
                     f"{dearer_from}.")
     return f"{yours} per person stays below {name}'s flat price at every size it lists."
 
@@ -679,13 +679,35 @@ def _unpriced_reasons(result: Any, missing: list[str] | None = None) -> list[str
             and (missing is None or step.args["competitor"] in missing)]
 
 
+def rival_findings(priced: list[dict]) -> list[str]:
+    """One finding per rival: how many prices it publishes and their range.
+
+    The pricing table lists every tier. Findings that listed them again, one line per tier,
+    said nothing the table did not (2026-11-20 beta review: 16 rows for one roaster's bags)."""
+    out = []
+    for c in priced:
+        shown = [t for t in c["tiers"] if t["price"] is not None]
+        if not shown:
+            continue
+        sites = len(c.get("source_domains") or [])
+        where = f"{c['confidence']} confidence, from {sites} website{'' if sites == 1 else 's'}"
+        if len(shown) == 1:
+            out.append(f"{c['competitor']}: {_tier_text(shown[0])} ({where}).")
+            continue
+        currencies = {t["currency"] for t in shown}
+        prices = sorted(t["price"] for t in shown)
+        cur = shown[0]["currency"] if len(currencies) == 1 else None
+        span = (f"from {_amount(prices[0], cur)} to {_amount(prices[-1], cur)}" if cur
+                else "in more than one currency")
+        out.append(f"{c['competitor']}: {len(shown)} published prices, {span} ({where}).")
+    return out
+
+
 def _assemble(founder, levels, competitors, median, span, currency, excluded, warnings,
               result) -> dict:
     priced = [c for c in competitors if c["verified"]
               and any(t["price"] is not None for t in c["tiers"])]
-    findings = [f"{c['competitor']}: {_tier_text(t)} ({c['confidence']} confidence, "
-                f"{len(c['source_domains'])} source domain(s))"
-                for c in priced for t in c["tiers"] if t["price"] is not None]
+    findings = rival_findings(priced)
     narrative = [f"Public pricing was confirmed for {len(priced)} of {len(competitors)} "
                  "competitors researched."]
     per_unit = _per_unit(competitors)

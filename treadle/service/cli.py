@@ -117,6 +117,8 @@ def _run(service: Service, args: argparse.Namespace) -> int:
         if status.get("html"):
             Path(f"{args.out}.html").write_text(service.report_html(started["run_id"]),
                                                 encoding="utf-8")
+        if status.get("pdf"):
+            Path(f"{args.out}.pdf").write_bytes(service.report_pdf(started["run_id"]))
     _print(status)
     return 0 if status.get("ok") else 1
 

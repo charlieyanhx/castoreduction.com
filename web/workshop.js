@@ -9,6 +9,10 @@
   const FACTS = CFG.facts || {};
   const CURRENT_STYLE = CFG.style || "";
   const HAS_WRITING = CFG.hasWriting ? 1 : 0;
+  // A new report: the analyst cites exhibits and sections, a rewrite recomposes the
+  // verdict, summary and plans, and there is no style to pick.
+  const TREADLE = CFG.kind === "treadle";
+  const LABELS = CFG.labels || {};
   const STYLE_NAMES = {memo: "Decision memo", full: "Full report", operating: "Operating plan"};
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g,
@@ -110,7 +114,14 @@
     const cite = (s) => s.replace(/\[([a-z_][a-z0-9_.\[\]]*(?:\s*,\s*[a-z_][a-z0-9_.\[\]]*)*)\]/gi, (m, inner) =>
       inner.split(",").map((p) => p.trim()).filter(Boolean).map((p) =>
         '<a class="cite" href="#' + slug(p) + '" title="' + esc(p) + '">' + esc(p.split(".").pop()) + "</a>").join(", "));
-    const inline = (s) => cite(esc(s)).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    // "[Exhibit 3]" in a new report's answer links to the exhibit on the page.
+    const pill = (n, text) => '<a class="cite" href="#exhibit-' + n + '" title="Go to Exhibit ' + n + '">' + text + "</a>";
+    const exhibits = (s) => s.replace(/\[(Exhibits?\s+\d+(?:\s*(?:,|and)\s*\d+)*)\]/g, (m, inner) => {
+      const ns = inner.match(/\d+/g);
+      return ns.length === 1 ? pill(ns[0], "Exhibit " + ns[0])
+        : '<span class="cite-w">Exhibits</span> ' + ns.map((n) => pill(n, n)).join(", ");
+    });
+    const inline = (s) => (TREADLE ? exhibits(esc(s)) : cite(esc(s))).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     const blocks = String(text || "").trim().split(/\n\s*\n/);
     return blocks.map((b) => {
       const lines = b.split("\n");
@@ -158,7 +169,7 @@
       a.onclick = (ev) => {
         const id = decodeURIComponent((a.getAttribute("href") || "").slice(1));
         const target = document.getElementById(id);
-        if (!target) { ev.preventDefault(); say("This cites " + a.title + ", a value the appendix does not list.", true); return; }
+        if (!target) { ev.preventDefault(); say("This cites " + a.title + (TREADLE ? ", which this report does not have." : ", a value the appendix does not list."), true); return; }
         ev.preventDefault();
         target.scrollIntoView({behavior: "smooth", block: "center"});
         target.classList.remove("ws-flash"); void target.offsetWidth; target.classList.add("ws-flash");
@@ -379,7 +390,8 @@
     const from = stood.length ? (stood[stood.length - 1].chat_read || 0) : 0;
     const asked = ((st && st.chat) || []).slice(from).some((t) => t.role === "founder" && !t.refused);
     const sel = $("wsStyle");
-    if (!sel.options.length) {
+    sel.hidden = TREADLE;
+    if (!TREADLE && !sel.options.length) {
       sel.innerHTML = '<option value="">' + (CURRENT_STYLE ? "Keep the " + (STYLE_NAMES[CURRENT_STYLE] || CURRENT_STYLE).toLowerCase() : "Keep the style") + "</option>" +
         Object.keys(STYLE_NAMES).filter((k) => k !== CURRENT_STYLE).map((k) => '<option value="' + k + '">As a ' + STYLE_NAMES[k].toLowerCase() + "</option>").join("");
       sel.onchange = paintRewrite;
@@ -389,8 +401,9 @@
     const rw = cost("rewrite", 10);
     $("wsRewrite").disabled = busy || !can || bal() < rw;
     $("wsRewriteHint").textContent = !HAS_WRITING ? "This report has no written analysis to rewrite."
-      : !can ? "Leave a note, ask for a change, or pick another style first."
+      : !can ? (TREADLE ? "Leave a note or ask for a change first." : "Leave a note, ask for a change, or pick another style first.")
       : bal() < rw ? "Needs " + rw + " credits; you have " + bal() + "."
+      : TREADLE ? "The research and every figure stay; the verdict, summary, next steps and 90-day plan are written again. About a minute."
       : "The facts stay; the writing changes. About three minutes.";
     $("wsHistory").hidden = !stood.length;
     $("wsHistory").textContent = stood.length ? "Rewritten " + stood.length + (stood.length === 1 ? " time" : " times") + " · previous drafts kept" : "";
@@ -404,7 +417,8 @@
     const t0 = Date.now();
     btn.disabled = true;
     const tick = setInterval(() => { btn.textContent = "Rewriting · " + Math.round((Date.now() - t0) / 1000) + "s"; }, 1000);
-    $("wsRewriteHint").textContent = "Writing the report again with your notes. About three minutes; keep this page open.";
+    $("wsRewriteHint").textContent = TREADLE ? "Writing the verdict and plans again with your notes. About a minute; keep this page open."
+      : "Writing the report again with your notes. About three minutes; keep this page open.";
     try {
       const out = await api("POST", "/jobs/" + JOB + "/rewrite", style ? {style: style} : {});
       if (out.withheld) {
@@ -455,7 +469,7 @@
      THE RESEARCH AGAIN, from corrected inputs, as a new report. Priced from the pool like
      everything else (st.workshop.costs.rerun); what the pool has left moves to the new
      report, so the founder keeps working there with the same credits. */
-  const label = (f) => f.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+  const label = (f) => LABELS[f] || f.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
   function paintRerunPrice() {
     const price = cost("rerun", 20);
     const short = bal() < price;
@@ -466,13 +480,126 @@
     $("wsRerunGo").disabled = busy || short || settled();
     $("wsRerunGo").textContent = "Re-run · " + price;
   }
-  function paintRerun() {
+  function paintRerun() { if (TREADLE) paintReview(); else paintRerunFields(); }
+
+  /* ---- re-run, on a new report ----------------------------------------------------------
+     A view of its own over the whole panel: the report's assumptions to correct, its open
+     questions to answer, the survey answers to change. Each is saved as an input edit the
+     moment it is saved here (assumptions "a:…", questions "q:…", answers by field name), so
+     nothing is lost if the founder leaves; the re-run reads them all from the server. */
+  const RV = CFG.rerun || {assumptions: [], questions: []};
+  let rvTab = "assumptions", rvEditing = null;
+  const rvItems = () => ({
+    assumptions: (RV.assumptions || []).map((i) => ({key: i.key, text: i.text, group: i.part})),
+    questions: (RV.questions || []).map((i) => ({key: i.key, text: i.text, how: i.how,
+      group: i.how ? "Settle these first" : i.part})),
+    answers: ((CFG.order || []).filter((f) => f in FACTS)).map((f) => ({key: f, text: FACTS[f] || "", title: label(f),
+      group: "From your survey"})),
+  });
+  const rvVerb = {assumptions: ["Correct this", "Your correction"], questions: ["Answer this", "Your answer"],
+                  answers: ["Change this", "Your new answer"]};
+  function rvEdits() {
+    const e = (st && st.input_edits) || {};
+    const count = (pre) => Object.keys(e).filter((k) => pre ? k.startsWith(pre) : !/^[aq]:/.test(k)).length;
+    return {all: e, a: count("a:"), q: count("q:"), s: count("")};
+  }
+  function rvSummary() {
+    const c = rvEdits(), bits = [];
+    if (c.a) bits.push(c.a + (c.a === 1 ? " assumption corrected" : " assumptions corrected"));
+    if (c.q) bits.push(c.q + (c.q === 1 ? " question answered" : " questions answered"));
+    if (c.s) bits.push(c.s + (c.s === 1 ? " answer changed" : " answers changed"));
+    return bits.join(" · ");
+  }
+  function rvCard(tab, it, edits) {
+    const mine = edits[it.key];
+    const has = mine !== undefined && mine !== "";
+    const [verb, yours] = rvVerb[tab];
+    const head = it.title ? '<div class="ws-item-k">' + esc(it.title) + (tab === "answers" && !FACTS[it.key] ? ' <em class="skip">not answered</em>' : "") + "</div>" : "";
+    const body = tab === "answers" && !it.text ? "" : '<p class="ws-item-t' + (has && tab !== "questions" ? " struck" : "") + '">' + esc(it.text) + "</p>";
+    const how = it.how ? '<p class="ws-item-how"><span>Suggested step</span>' + esc(it.how) + "</p>" : "";
+    if (rvEditing === it.key) {
+      return '<div class="ws-item editing" data-key="' + esc(it.key) + '">' + head + body + how +
+        '<textarea class="ws-item-in" rows="3" maxlength="2000" aria-label="' + esc(yours) + '" placeholder="' +
+        esc(tab === "questions" ? "What you know about this" : "What is true instead") + '">' + esc(has ? mine : (tab === "answers" ? it.text : "")) + "</textarea>" +
+        '<div class="ws-item-acts"><button type="button" class="ws-btn quiet" data-act="cancel">Cancel</button>' +
+        '<button type="button" class="ws-btn" data-act="save">Save</button></div></div>';
+    }
+    const answer = has ? '<div class="ws-item-a"><span>' + esc(yours) + "</span>" + esc(mine) + "</div>" : "";
+    const acts = has
+      ? '<button type="button" class="ws-link" data-act="edit">Edit</button><button type="button" class="ws-link quiet" data-act="clear">Remove</button>'
+      : '<button type="button" class="ws-link" data-act="edit">' + esc(verb) + "</button>";
+    return '<div class="ws-item' + (has ? " done" : "") + '" data-key="' + esc(it.key) + '">' + head + body + how + answer +
+      '<div class="ws-item-acts">' + acts + "</div></div>";
+  }
+  async function rvSave(k, value) {
+    try { st = merge(await api("PATCH", "/jobs/" + JOB + "/input-edits", {field: k, value: value})); rvEditing = null; paintReview(); }
+    catch (e) { say(explain(e, "That change")); }
+  }
+  function paintReview() {
+    paintRerunPrice();
+    const c = rvEdits(), all = rvItems();
+    $("wsRvSummary").textContent = rvSummary();
+    $("wsRvCount").textContent = rvSummary() || "Nothing changed yet; your notes still ride along.";
+    document.querySelectorAll(".ws-rv-tabs [data-tab]").forEach((b) => {
+      const t = b.dataset.tab;
+      b.setAttribute("aria-selected", String(t === rvTab));
+      b.querySelector("b").textContent = all[t].length;
+      b.onclick = () => { rvTab = t; rvEditing = null; paintReview(); $("wsFixes").scrollTop = 0; };
+    });
+    const list = all[rvTab];
+    let html = "", group = null;
+    list.forEach((it) => {
+      if (it.group !== group) { group = it.group; html += '<div class="ws-item-g">' + esc(group) + "</div>"; }
+      html += rvCard(rvTab, it, c.all);
+    });
+    $("wsFixes").innerHTML = html || '<div class="ws-empty">' + (rvTab === "answers"
+      ? "This report was run from a written brief, so there are no survey answers to change."
+      : rvTab === "questions" ? "The report left no questions open." : "The report made no assumptions to correct.") + "</div>";
+    $("wsFixes").querySelectorAll(".ws-item").forEach((card) => {
+      const k = card.dataset.key;
+      card.querySelectorAll("[data-act]").forEach((b) => {
+        b.onclick = async () => {
+          const act = b.dataset.act;
+          if (act === "edit") { rvEditing = k; paintReview(); const t = $("wsFixes").querySelector(".editing textarea"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } return; }
+          if (act === "cancel") { rvEditing = null; paintReview(); return; }
+          if (act === "clear") { await rvSave(k, ""); return; }
+          const v = card.querySelector("textarea").value.trim();
+          // an answer saved as it was is no change at all
+          await rvSave(k, rvTab === "answers" && v === String(FACTS[k] || "") ? "" : v);
+        };
+      });
+      const t = card.querySelector("textarea");
+      if (t) t.onkeydown = (e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) card.querySelector('[data-act="save"]').click(); if (e.key === "Escape") { e.stopPropagation(); rvEditing = null; paintReview(); } };
+    });
+  }
+  function review(yes) {
+    const ws = $("ws");
+    ws.classList.toggle("rv", !!yes);
+    $("wsRv").hidden = !yes;
+    if (yes) { say(""); paintReview(); $("wsRvBack").focus({preventScroll: true}); }
+    else { $("wsRerunConfirm").innerHTML = ""; const o = $("wsRvOpen"); if (o) o.focus({preventScroll: true}); }
+  }
+  if (TREADLE) {
+    $("wsRvOpen").onclick = () => review(true);
+    $("wsRvBack").onclick = () => review(false);
+  }
+
+  function paintRerunFields() {
     paintRerunPrice();
     const edits = (st && st.input_edits) || {};
-    const fields = Object.keys(FACTS || {});
-    $("wsFixes").innerHTML = fields.length ? fields.map((f) =>
-      '<div class="ws-fix"><span class="ws-lab">' + esc(label(f)) + (edits[f] !== undefined ? " · corrected" : "") + "</span>" +
-      '<input data-fix="' + esc(f) + '" class="' + (edits[f] !== undefined ? "edited" : "") + '" value="' + esc(edits[f] !== undefined ? edits[f] : FACTS[f]) + '"></div>').join("")
+    // tojson sorts the facts by key; CFG.order is the order the page was given them in.
+    const fields = (CFG.order || []).filter((f) => f in FACTS).concat(Object.keys(FACTS || {}).filter((f) => !(CFG.order || []).includes(f)));
+    const field = (f) => {
+      const v = edits[f] !== undefined ? edits[f] : FACTS[f];
+      const cls = edits[f] !== undefined ? "edited" : "";
+      const id = "wsFix-" + f;
+      return '<div class="ws-fix"><label class="ws-lab" for="' + esc(id) + '">' + esc(label(f)) +
+        (edits[f] !== undefined ? ' <em>corrected</em>' : (TREADLE && !FACTS[f] ? ' <em class="skip">not answered</em>' : "")) + "</label>" +
+        (TREADLE
+          ? '<textarea id="' + esc(id) + '" data-fix="' + esc(f) + '" class="' + cls + '" rows="2">' + esc(v) + "</textarea>"
+          : '<input id="' + esc(id) + '" data-fix="' + esc(f) + '" class="' + cls + '" value="' + esc(v) + '">') + "</div>";
+    };
+    $("wsFixes").innerHTML = fields.length ? fields.map(field).join("")
       : '<div class="ws-empty">This report was run from a written brief, so there are no survey answers to correct; your notes still ride the re-run.</div>';
     $("wsFixes").querySelectorAll("[data-fix]").forEach((el) => {
       el.onchange = async () => {
@@ -488,8 +615,9 @@
     const price = cost("rerun", 20);
     const box = $("wsRerunConfirm");
     const notes = ((st && st.notes) || []).length, edits = Object.keys((st && st.input_edits) || {}).length;
-    box.innerHTML = '<div class="ws-confirm">This starts a new run with ' + edits + " corrected input" + (edits === 1 ? "" : "s") +
-      " and " + notes + " note" + (notes === 1 ? "" : "s") + " as corrections. About fifteen minutes, " + price +
+    const what = TREADLE ? (rvSummary() || "no changes") : edits + " corrected input" + (edits === 1 ? "" : "s");
+    box.innerHTML = '<div class="ws-confirm">This starts a new run with ' + what +
+      " and " + notes + " note" + (notes === 1 ? "" : "s") + " as corrections. About " + (TREADLE ? "twenty" : "fifteen") + " minutes, " + price +
       " credits from this report's pool; the " + Math.max(0, bal() - price) + " left move to the new report." +
       '<div class="ws-row"><button class="ws-btn quiet" type="button" data-no>Not yet</button>' +
       '<button class="ws-btn" type="button" data-yes>Start the re-run</button></div></div>';
@@ -592,8 +720,9 @@
     try {
       if (sessionStorage.getItem("ws-rewritten-" + JOB)) {
         sessionStorage.removeItem("ws-rewritten-" + JOB);
-        say("Rewritten. The analyst report above is the new draft; the previous one is kept.", true);
-        const s = document.getElementById("synthesis"); if (s) s.scrollIntoView({behavior: "smooth", block: "start"});
+        say(TREADLE ? "Rewritten. The summary and plans are the new version; the previous one is kept."
+          : "Rewritten. The analyst report above is the new draft; the previous one is kept.", true);
+        const s = document.getElementById(TREADLE ? "summary" : "synthesis"); if (s) s.scrollIntoView({behavior: "smooth", block: "start"});
       }
     } catch (e) { /* no storage */ }
     let want = window.innerWidth >= 1180;

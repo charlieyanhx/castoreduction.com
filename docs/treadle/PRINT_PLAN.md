@@ -1,6 +1,35 @@
 # Print: the report's final step
 
-Plan, 2026-11-20. Status: for review, nothing built.
+Plan, 2026-11-20. Status, 2026-11-23: built, uncommitted on treadle/phase-0.
+
+- **Print** (phases 2 to 4, 6, 7): `treadle/print/` (model, theme, layout, checker, pdf) and
+  `packs/market_research_next/print/` (adapter, charts, art, html_blocks, theme, disclosures).
+  A run of a printing type saves `report.pdf` beside `report.html`, dated by the run's start;
+  `GET /runs/{id}/report.pdf` serves it; the CLI writes `<out>.pdf`. A refusal or browser
+  failure never fails the run and is recorded in status.json. Same report, same HTML and
+  same PDF bytes (Chrome's timestamps are rewritten in place; a new Chrome may change bytes).
+  `scripts/treadle_print.py` prints any saved run; `scripts/treadle_print_fixtures.py` builds
+  the six fixtures. Tests: test_treadle_print_frame, _pack, _service, _site_map,
+  _competitor_site, _competitor_search_area, _open_questions_once.
+- **Upstream** (items 1 to 12): all done in code. Item 11 (market size) relies on the
+  fallbacks the template work added; item 12 also covers rival and community findings.
+- **Measured**: all 240 saved runs print without a crash; the refusals are content those runs
+  stored before the fixes. Fresh runs (2026-11-23) return verdicts across the scale, write in
+  third person, keep their map data, centre, site, stated radius and named rivals.
+- **Product** (2026-11-23): a new report's page is the printed document in a header bar
+  (PDF, Reports, Workshop; `templates/treadle_chrome.html`); the download is the print step's
+  PDF, cached by page hash under `out/print/`. A report the print refuses (old stored text)
+  falls back to the plain renderer in the same frame. The workshop works on these reports:
+  the analyst reads the report as text (`print.report_text`, `report/workshop_treadle.py`)
+  and links "[Exhibit N]" to the exhibit; Rewrite recomposes the verdict, short answer,
+  next steps and 90-day plan with the founder's notes (`report/rewrite_treadle.py`,
+  `compose.produce(notes=)`), withheld and refunded if it would break a house rule; Re-run
+  starts a new report from the corrected survey answers, paid from the pool, refunded if it
+  produces nothing (`routes/jobs.py` `_treadle_rerun`, `routes/research.launch_report`). The
+  sidebar wears the report's palette (`templates/treadle_workshop_skin.html`). Tests:
+  test_treadle_workshop. `scripts/dev_workshop_server.py` seeds one at `/dev/claim?kind=new`.
+- **Open**: static Inter files (Chrome embeds the variable font as Type 3); a cover library
+  beyond the five beta places; api.py's checkout change needs a server restart to go live.
 
 ## Goal
 

@@ -1288,8 +1288,8 @@ def billing_checkout(req: CheckoutRequest, request: Request):
     if req.job_id:
         job = _owned_job(req.job_id, request)
         if req.kind == "workshop":
-            from routes.jobs import _require_legacy_report
-            _require_legacy_report(job, "Workshop purchases")
+            from routes.jobs import require_workshop
+            require_workshop(job, "Workshop purchases")
     base = str(request.base_url).rstrip("/")
     if os.environ.get("CASTOR_ENV", "").lower() == "production":
         base = base.replace("http://", "https://", 1)

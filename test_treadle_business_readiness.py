@@ -151,8 +151,13 @@ def test_numeric_population_and_price_need_type_units_period_currency(artifact):
     assert section(artifact, "market_size")["status"] == "sufficient_input"
     assert section(artifact, "revenue")["status"] == "sufficient_input"
     artifact["accepted"]["facts"][1]["value"] = "1000"
-    artifact["accepted"]["facts"][2]["qualifiers"].pop("currency")
     assert "market_size.base" not in section(artifact, "market_size")["available_requirement_ids"]
+    # A stated price with what it is charged for answers the pricing question; a per-job
+    # price has no billing period, and a currency code is not needed to know it was stated.
+    artifact["accepted"]["facts"][2]["qualifiers"].pop("currency")
+    artifact["accepted"]["facts"][2]["qualifiers"].pop("period")
+    assert "revenue.pricing" in section(artifact, "revenue")["available_requirement_ids"]
+    artifact["accepted"]["facts"][2]["qualifiers"]["unit"] = ""
     assert "revenue.pricing" not in section(artifact, "revenue")["available_requirement_ids"]
 
 
@@ -293,3 +298,18 @@ def test_projection_is_pure_and_returns_independent_objects(artifact):
     first["sections"]["summary"]["available_requirement_ids"].clear()
     assert second["sections"]["summary"]["available_requirement_ids"]
     assert artifact == original
+
+
+def test_a_rival_named_under_the_business_answers_the_competitor_question(artifact):
+    # 2026-11-20 beta: "Halfords and the Otley Road shops" were filed under the company
+    assert "competitive_landscape.competitors" not in section(artifact, "competitive_landscape")["available_requirement_ids"]
+    artifact["accepted"]["facts"].append(fact("rival", "competitor", "Halfords", owner="company"))
+    assert "competitive_landscape.competitors" in section(artifact, "competitive_landscape")["available_requirement_ids"]
+
+
+def test_one_area_stated_anywhere_answers_where_to_search(artifact):
+    assert "competitive_landscape.scope" not in section(artifact, "competitive_landscape")["available_requirement_ids"]
+    artifact["accepted"]["facts"].append(fact("area", "geography", "North Leeds", owner="company"))
+    assert "competitive_landscape.scope" in section(artifact, "competitive_landscape")["available_requirement_ids"]
+    artifact["accepted"]["facts"].append(fact("area2", "geography", "York", owner="company"))
+    assert "competitive_landscape.scope" not in section(artifact, "competitive_landscape")["available_requirement_ids"]

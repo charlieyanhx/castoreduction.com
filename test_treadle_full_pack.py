@@ -143,7 +143,7 @@ def run_full(key, **overrides):
 def test_every_section_runs_in_order_and_the_report_is_complete():
     report = run_full("full_pack_offline")
     verdicts = {v["key"]: v for v in report.sections["sections"]}
-    assert set(verdicts) == {"prep", *FULL_ORDER}
+    assert set(verdicts) == {"prep", *FULL_ORDER, "site_map"}
     assert set(FULL_ORDER) == set(REPORT_ORDER) | set(ANALYSIS)
     bad = {k: (v["status"], v["reason"]) for k, v in verdicts.items()
            if v["status"] not in ("ok", "not_applicable")}

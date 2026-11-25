@@ -27,8 +27,14 @@
 
   <div class="ws-body" id="wsBody">
     <div class="ws-intro" id="wsIntro">
+      {% if treadle %}
+      <p>Ask about anything in this report. The analyst answers from the report itself and
+        points to the exhibit or section each number comes from; where the research did not
+        look, it says so.</p>
+      {% else %}
       <p>Ask about anything in this report. The analyst answers from the report's own
         evidence and cites the numbers it uses; where the research did not look, it says so.</p>
+      {% endif %}
       <p>Select any passage on the page to <b>explain</b> it or leave a <b>note</b> for the
         next rewrite. Each answer costs one credit; notes are free.</p>
       <div class="ws-chips" id="wsChips"></div>
@@ -64,6 +70,13 @@
         <select id="wsStyle" aria-label="Report style for the rewrite"></select>
         <span class="ws-hint" id="wsRewriteHint"></span>
       </div>
+      {% if treadle %}
+      <div class="ws-rerun-open">
+        <button class="ws-btn quiet" id="wsRvOpen" type="button">Review assumptions and re-run</button>
+        <span class="ws-hint" id="wsRerunHint"></span>
+        <span class="ws-hint" id="wsRvSummary"></span>
+      </div>
+      {% else %}
       <details class="ws-rerun" id="wsRerun">
         <summary>Re-run the research <span class="ws-hint" id="wsRerunHint"></span></summary>
         <div class="ws-rerun-body">
@@ -78,12 +91,39 @@
           <div id="wsRerunConfirm"></div>
         </div>
       </details>
+      {% endif %}
       <div class="ws-row ws-final">
         <button class="ws-link" id="wsFinal" type="button">Mark this report as final</button>
         <span class="ws-hint" id="wsFinalHint"></span>
       </div>
     </div>
   </div>
+  {% if treadle %}
+  <section class="ws-rv" id="wsRv" hidden aria-label="Re-run the research">
+    <div class="ws-rv-top">
+      <button class="ws-rv-back" id="wsRvBack" type="button">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>Back to the analyst</button>
+      <h3>Re-run the research</h3>
+      <p>Correct what the report assumed, answer what it could not find out, or change one of
+        your survey answers. The research then runs again as a new report, in about twenty
+        minutes; this report stays as it is.</p>
+      <div class="ws-rv-tabs" role="tablist" aria-label="What to change">
+        <button type="button" role="tab" data-tab="assumptions" aria-selected="true">Assumptions <b></b></button>
+        <button type="button" role="tab" data-tab="questions" aria-selected="false">Questions <b></b></button>
+        <button type="button" role="tab" data-tab="answers" aria-selected="false">Survey <b></b></button>
+      </div>
+    </div>
+    <div class="ws-rv-list" id="wsFixes" role="tabpanel"></div>
+    <div class="ws-rv-foot">
+      <div class="ws-rv-go">
+        <span class="ws-rv-count" id="wsRvCount"></span>
+        <button class="ws-btn" id="wsRerunGo" type="button">Re-run</button>
+      </div>
+      <span class="ws-hint" id="wsRerunCost"></span>
+      <div id="wsRerunConfirm"></div>
+    </div>
+  </section>
+  {% endif %}
 </aside>
 
 <div class="ws-sel" id="wsSel" hidden role="toolbar" aria-label="Selected passage">
@@ -95,8 +135,12 @@
   window.WORKSHOP = {
     job: {{ job_id|tojson }},
     facts: {{ (intake_facts or {})|tojson }},
+    order: {{ (intake_facts or {})|list|tojson }},
     style: {{ ((synthesis.provenance.style if synthesis and synthesis.provenance else "") or "")|tojson }},
-    hasWriting: {{ (1 if synthesis else 0)|tojson }}
+    hasWriting: {{ (1 if synthesis else 0)|tojson }},
+    kind: {{ ("treadle" if treadle else "")|tojson }},
+    labels: {{ (labels or {})|tojson }},
+    rerun: {{ (rerun or {})|tojson }}
   };
 </script>
 <script src="/workshop.js" defer></script>

@@ -190,7 +190,7 @@ def test_a_stated_price_range_is_used_at_its_middle_and_says_so():
          "price": 375.0, "price_range": [150.0, 600.0], "per": "job", "currency": "USD"},
         {"low": 0.1, "high": 0.2, "reason": "r."}, {"low": 1, "high": 2, "reason": "r."}, "USD")
     assert (found["low"], found["high"]) == (37500.0, 150000.0)
-    assert ("Yours: $150 to $600 per job. We used the middle, $375, because the mix of "
+    assert ("The founder's price: $150 to $600 per job. We used the middle, $375, because the mix of "
             "cheaper and dearer jobs is not known.") in found["text"]
     assert "each buys 1 to 2 jobs a year" in found["text"]
 

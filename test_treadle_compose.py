@@ -28,7 +28,12 @@ def _context(base: dict | None = BASE) -> dict:
 
 
 def _answer(**overrides) -> dict:
-    answer = {"short_answer": "Worth testing at markets first. Rivals sell between $28 and $40.",
+    answer = {"verdict": "Test before committing",
+              "headline": "Rivals sell between $28 and $40, and repeat orders are not yet counted.",
+              "rationale": "Market sales show demand. Reorders are unmeasured. A count of shops decides it.",
+              "deciding_question": "How many shops reorder each month.",
+              "figures_to_check": [],
+              "short_answer": "Worth testing at markets first. Rivals sell between $28 and $40.",
               "market_estimate": {"buyers_share": {"low": 0.05, "high": 0.2,
                                                    "reason": "Candles are an occasional gift."},
                                   "purchases_per_year": {"low": 1, "high": 3,
@@ -115,7 +120,7 @@ def test_the_report_shows_the_composition_where_the_template_puts_it():
     html = render_html(Report(type="example", result=result, sections=None))
     assert "<p class='lead'>Worth testing at markets first." in html
     assert "<strong>Estimate, not a sourced figure: about $17K to $200K a year.</strong>" in html
-    assert "<li>Yours: $34 per candle.</li>" in html
+    assert "<li>The founder&#x27;s price: $34 per candle.</li>" in html
     assert "<th>How to find out</th>" in html and "Ask each shop on Faire." in html
     # A question without a step is listed, never given a placeholder step.
     assert "Not yet" not in html
@@ -128,7 +133,9 @@ def test_the_pass_runs_last_and_only_beside_a_real_or_named_composer():
     keys = [s.key for s in build_report_type().sections({"description": "x"})]
     assert keys[-1] == "composition"
     last = build_report_type().sections({"description": "x"})[-1]
-    assert set(last.optional) == set(keys) - {"prep", "composition"}
+    # every section but the map data, which no writer and not the composer reads
+    assert "site_map" in keys and "site_map" not in last.optional
+    assert set(last.optional) == set(keys) - {"prep", "composition", "site_map"}
     injected = build_report_type(prep_model=lambda **_: {})
     assert "composition" not in [s.key for s in injected.sections({"description": "x"})]
     named = build_report_type(prep_model=lambda **_: {}, compose_model=lambda **_: {})
@@ -162,7 +169,7 @@ def test_the_plan_sits_under_how_to_launch():
               "composition": composed}
     html = render_html(Report(type="example", result=result, sections=None))
     launch = html[html.index('<h2 id="launch">'):]
-    assert "Your first 90 days (30/60/90 plan)" in launch
+    assert "The first 90 days (30/60/90 plan)" in launch
     assert "<h4>First 30 days</h4><ul><li>Ask each shop on Faire" in launch
     assert "Days 31 to 60" not in launch   # an emptied period is not shown
 
@@ -188,3 +195,34 @@ def test_a_malformed_answer_is_asked_for_again_not_given_up_on():
     data = compose.produce(_context(), model=writer)["data"]
     assert data["available"] and len(writer.calls) == 2
     assert "previous_answer_rejected" in writer.calls[1]
+
+
+@pytest.mark.parametrize("change, said", [
+    ({"verdict": "Looks promising"}, "verdict must be exactly one of"),
+    ({"headline": "Rivals sell at $99 and the business should do well."}, "not in the input"),
+    ({"rationale": "Your price is above the rivals'. Demand is unproven."}, "third person"),
+    ({"headline": " ".join(["word"] * 30)}, "too long"),
+    ({"deciding_question": ""}, "deciding_question is required"),
+])
+def test_the_verdict_is_held_to_the_short_answers_rules(change, said):
+    with pytest.raises(ValueError, match=said):
+        compose.parse(_answer(**change), compose.payload(_context()), _allowed())
+
+
+def test_a_verdict_on_the_scale_with_its_reasons_is_kept():
+    out = compose.parse(_answer(figures_to_check=["Fixed costs appear as $28 and $40."]),
+                        compose.payload(_context()), _allowed())
+    assert out["verdict"] in compose.VERDICTS and out["headline"].startswith("Rivals sell")
+    assert out["figures_to_check"] == ["Fixed costs appear as $28 and $40."]
+
+
+def test_a_short_answer_in_the_second_person_is_sent_back():
+    with pytest.raises(ValueError, match="third person"):
+        compose.parse(_answer(short_answer="Your idea is worth testing. Rivals sell at $28."),
+                      compose.payload(_context()), _allowed())
+
+
+def _allowed():
+    from packs.market_research_next.analysis import number_guard
+    ask = compose.payload(_context())
+    return number_guard.Allowed(number_guard.given_by(ask), number_guard.values_in(ask["founder_answers"]))

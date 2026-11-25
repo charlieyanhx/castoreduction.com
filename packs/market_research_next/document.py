@@ -11,6 +11,7 @@ can take the same structure.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from treadle.run import Report
@@ -21,15 +22,15 @@ from .prep import REPORT_SECTIONS
 
 #: The template's parts, in the order a founder reads them, and the sections in each.
 PARTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("short_answer", "The short answer", ("summary",)),
-    ("your_business", "Your business on paper", ("revenue",)),
-    ("customers", "Who will buy", ("target_personas", "customer_voice", "community_discovery")),
-    ("competition", "Who you're up against",
+    ("short_answer", "Executive summary", ("summary",)),
+    ("your_business", "The business on paper", ("revenue",)),
+    ("customers", "Customers", ("target_personas", "customer_voice", "community_discovery")),
+    ("competition", "Competition",
      ("competitive_landscape", "competitor_count", "pricing", "differentiators")),
-    ("size", "How big this can be", ("market_size", "sizing")),
-    ("win", "How to win", ("positioning", "generic_strategy", "five_forces", "analog_markets")),
-    ("launch", "How to launch", ("go_to_market",)),
-    ("unknowns", "What we don't know yet", ()),
+    ("size", "Market size", ("market_size", "sizing")),
+    ("win", "Strategy", ("positioning", "generic_strategy", "five_forces", "analog_markets")),
+    ("launch", "Launch plan", ("go_to_market",)),
+    ("unknowns", "Open questions", ()),
     ("appendix", "Appendix", ("multi_perspective",)),
 )
 #: Section headings in plain words, with the framework's own name after them: a founder
@@ -39,18 +40,18 @@ PLAIN_TITLES = {
     "revenue": "Revenue and break-even",
     "five_forces": "Pressures in this market (Porter's five forces)",
     "generic_strategy": "How to compete (Porter's generic strategies)",
-    "positioning": "Positioning (where you sit against rivals)",
+    "positioning": "Positioning (where the business sits against rivals)",
     "sizing": "Sizing the market (TAM, SAM and SOM)",
     "analog_markets": "Lessons from similar markets (analog markets)",
     "multi_perspective": "Three points of view (simulated, not evidence)",
-    "competitor_count": "Rivals near you",
-    "community_discovery": "Where your customers talk",
+    "competitor_count": "Rivals nearby",
+    "community_discovery": "Where customers talk",
     "go_to_market": "The 4 Ps: product, price, place and promotion",
     "target_personas": "Target customers (personas)",
 }
 #: What each label on a figure means, shown once at the top of the report.
-LEGEND = (("You said", "the figure is yours, from your answers"),
-          ("Worked out", "calculated from your figures"),
+LEGEND = (("Founder", "from the founder's answers, not independently checked"),
+          ("Worked out", "calculated from the founder's figures"),
           ("Sourced", "from a published source, linked"),
           ("Estimate", "our assumption where no source exists, with the reason"))
 #: Kinds of gap, as the reader sees them.
@@ -58,7 +59,7 @@ GAP_KINDS = {
     "open": "Open question",
     "no_source": "No published figure",
     "unfinished": "Research did not finish",
-    "your_answers": "Not in your answers",
+    "your_answers": "Not in the founder's answers",
     "check": "Unresolved check",
 }
 
@@ -79,7 +80,13 @@ def _part_of(key: str) -> str:
 
 
 def _texts(values: Any) -> list[str]:
-    return list(dict.fromkeys(str(v).strip() for v in values or [] if str(v).strip()))
+    """Section texts once each, an em dash a writer slipped in read as a comma (the writers
+    are told not to use one; on 2026-11-23 an open question still carried one)."""
+    return list(dict.fromkeys(_no_dash(str(v).strip()) for v in values or [] if str(v).strip()))
+
+
+def _no_dash(text: str) -> str:
+    return re.sub(r"\s*\u2014\s*", ", ", text)
 
 
 def _engine_note(text: str) -> bool:
@@ -175,10 +182,46 @@ def gaps(report: Report) -> list[dict]:
     attrs = (prep.get("venture") or {}).get("attributes") or {}
     for name, item in attrs.items():
         if isinstance(item, dict) and item.get("basis") == "unknown":
-            add(f"Your {name.replace('_', ' ')} was not in your answers.", None, "your_answers")
+            add(f"The {name.replace('_', ' ')} was not in the founder's answers.", None, "your_answers")
     for issue in (report.execution or {}).get("issues", []) or []:
         add(plain_finding(str(issue.get("message") or "")), None, "check")
     return found
+
+
+#: Words that say nothing about what a question asks.
+_QUESTION_WORDS = frozenset("""a an and are as at be by can could do does each exact for from has have how
+in into is it its long make of on or over per rather remain remains specific than that the their there
+these this to unstated unverified using what whether which while will with within without would""".split())
+#: Two questions are the same when the shorter shares this much of its content with the other.
+_SAME_QUESTION = 0.75
+_MIN_WORDS = 4
+
+
+def _content_words(text: str) -> frozenset[str]:
+    words = (w.rstrip("s") for w in re.findall(r"[a-z]+", text.lower()))
+    return frozenset(w for w in words if len(w) > 2 and w not in _QUESTION_WORDS)
+
+
+def merge_similar(found: list[dict]) -> list[dict]:
+    """One question once, however many sections asked it in their own words.
+
+    The 2026-11-20 beta asked what makes a clinic "small" five ways in one report. Two
+    questions are the same when the shorter one's content words mostly appear in the other;
+    the wording with a recommended step is kept, in the place the first one stood."""
+    kept: list[dict] = []
+    words: list[frozenset[str]] = []
+    for gap in found:
+        mine = _content_words(gap["what"])
+        same = next((i for i, theirs in enumerate(words)
+                     if min(len(mine), len(theirs)) >= _MIN_WORDS
+                     and len(mine & theirs) / min(len(mine), len(theirs)) >= _SAME_QUESTION), None)
+        if same is None:
+            kept.append(gap)
+            words.append(mine)
+        elif gap.get("how") and not kept[same].get("how"):
+            kept[same] = gap
+            words[same] = mine
+    return kept
 
 
 def build(report: Report) -> dict:
@@ -197,7 +240,7 @@ def build(report: Report) -> dict:
                                                   rivals) for k in wanted]})
     composed = composition(report)
     steps = {k.casefold(): v for k, v in composed["how_to_find_out"].items()}
-    found = [{**g, "how": steps.get(g["what"].casefold(), "")} for g in gaps(report)]
+    found = merge_similar([{**g, "how": steps.get(g["what"].casefold(), "")} for g in gaps(report)])
     return {"title": "Venture research report", "legend": LEGEND, "parts": parts,
             "gaps": found, "complete": bool(report.ok),
             "short_answer": composed["short_answer"], "estimate": composed["estimate"],

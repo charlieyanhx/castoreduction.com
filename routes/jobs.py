@@ -91,6 +91,15 @@ def _require_legacy_report(job: dict, operation: str) -> None:
             "You can open or download the report, or start a new survey."))
 
 
+def require_workshop(job: dict, operation: str) -> None:
+    """The workshop works on a new report only when there is a report to work on: a run
+    that produced no sections gets no pool, no credits and no checkout."""
+    if _is_treadle(job) and not _treadle_report_available(job):
+        raise HTTPException(status_code=409, detail=(
+            f"{operation}: not available for this run, which produced no report. "
+            "Start a new survey."))
+
+
 def _treadle_report_available(job: dict) -> bool:
     """An ended run may retain useful sections despite an incomplete verdict."""
     result = job.get("result") or {}
@@ -117,18 +126,92 @@ def _treadle_job_fields(job: dict) -> dict:
             "report_url": f"/jobs/{job['id']}/report.html" if available else None}
 
 
+def _job_day(job: dict):
+    """The day a job was made, the date its printed report carries (UTC, from epoch seconds
+    or an ISO date); 1 January 2000 when it is unknown, so a print never reads the clock."""
+    import datetime as dt
+
+    raw = job.get("created_at")
+    try:
+        if isinstance(raw, (int, float)):
+            return dt.datetime.fromtimestamp(raw, dt.timezone.utc).date()
+        return dt.date.fromisoformat(str(raw or "")[:10])
+    except (ValueError, OverflowError, OSError):
+        return dt.date(2000, 1, 1)
+
+
+def _treadle_printed_html(job: dict) -> str | None:
+    """The report as the print step lays it out, the same document as its PDF; None when
+    the print refuses it (status.json-style reasons go to the log) or cannot lay it out."""
+    from packs.market_research_next.customer_pipeline import customer_report
+    from packs.market_research_next.print import print_html
+
+    day = _job_day(job)
+    try:
+        html, _ = print_html(customer_report(job.get("result") or {}), date=f"{day.day} {day:%B %Y}")
+        return html
+    except Exception as exc:                                   # noqa: BLE001
+        errors = getattr(getattr(exc, "result", None), "errors", None)
+        log.warning("[print] job %s not printed: %s", str(job.get("id"))[:8],
+                    "; ".join(errors[:3]) if errors else type(exc).__name__)
+        return None
+
+
+#: The survey's questions by a short name, for the workshop's re-run panel.
+ANSWER_LABELS = {
+    "status_quo": "What customers use today", "monthly_cost_estimate": "Monthly running cost",
+    "customer_evidence": "Customer feedback so far", "named_competitors": "Closest competitor",
+    "success_target": "First-year target", "business_model": "How it makes money",
+    "delivery_mode": "In person or online", "geography": "Location",
+    "service_capacity": "Capacity", "scalability": "Can it scale",
+    "acquisition_channels": "How customers find it", "unit_economics": "Price and unit cost",
+    "fixed_costs": "Fixed costs", "constraints": "Rules and constraints",
+}
+
+
 def _treadle_report_html(job: dict, *, navigation: bool = True) -> str:
-    """One renderer for the owned browser view and PDF, with no legacy workshop."""
-    from html import escape
+    """The new report's page: the printed document, with the header, the download and (for
+    its owner) the workshop around it. A report the print refuses (text stored before a
+    house rule) is drawn by the plain renderer instead, in the same frame, so a founder
+    always has the page and the workshop."""
     from packs.market_research_next.customer_pipeline import render_customer_report
 
-    page = render_customer_report(job.get("result") or {})
-    if navigation:
-        job_id = escape(str(job["id"]), quote=True)
-        nav = (f'<nav class="no-print"><a href="/jobs/{job_id}/report.pdf">'
-               'Download PDF</a> · <a href="/dashboard.html">My reports</a></nav>')
-        page = page.replace("<body>", "<body>" + nav, 1)
-    return page
+    printed = _treadle_printed_html(job)
+    page = printed if printed is not None else render_customer_report(job.get("result") or {})
+    if not navigation:
+        return page
+    chrome, sidebar = _treadle_frame(job)
+    return page.replace("<body>", "<body>" + chrome, 1).replace("</body>", sidebar + "</body>", 1)
+
+
+def _treadle_frame(job: dict) -> tuple[str, str]:
+    """The header bar and the workshop sidebar for a new report's page."""
+    from jinja2 import Environment, FileSystemLoader, select_autoescape
+    import survey_questions as sq
+    from packs.market_research_next.analysis.base import intake_facts
+    from packs.market_research_next.customer_pipeline import customer_report
+    from packs.market_research_next.print import CASTOR, art
+    from packs.market_research_next.print.adapter import _title
+
+    report = customer_report(job.get("result") or {})
+    env = Environment(loader=FileSystemLoader(str(TEMPLATES_DIR)), autoescape=select_autoescape())
+    # The printed page sets these on :root; a page the plain renderer drew has none, and
+    # :where() gives them no weight, so they fill in only where the page left them unset.
+    tokens = (":where(:root){" + "".join(f"--{k}:{v};" for k, v in CASTOR.tokens)
+              + f"--family:{CASTOR.family};}}")
+    chrome = env.get_template("treadle_chrome.html").render(
+        job_id=job["id"], title=_title(report.result or {}), mark=art.mark(26), workshop=True,
+        tokens=tokens, incomplete=(job.get("result") or {}).get("_treadle_status") == "incomplete")
+    # Every survey question in survey order, the skipped ones empty, so a re-run can
+    # answer a question the first run went without.
+    answered = intake_facts(report.result or {})
+    facts = {field: answered.get(field, "") for field in sq.FIELDS}
+    from report.rerun_treadle import items
+
+    sidebar = env.get_template("workshop.html").render(
+        job_id=job["id"], intake_facts=facts, synthesis={"provenance": {}}, treadle=True,
+        labels=ANSWER_LABELS, rerun=items(report)) + env.get_template("treadle_workshop_skin.html").render()
+    return chrome, sidebar
 
 
 def _treadle_unavailable_html(job: dict) -> str:
@@ -485,7 +568,7 @@ def get_iteration(job_id: str):
     job = _owned_job(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="job not found")
-    _require_legacy_report(job, "The report workshop")
+    require_workshop(job, "The report workshop")
     import iteration
     st = opened_state(job_id)
     return {**st, "workshop": iteration.workshop_view(st)}
@@ -527,7 +610,7 @@ def post_credits(job_id: str, body: dict | None = None):
     job = _owned_job(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="job not found")
-    _require_legacy_report(job, "Workshop credits")
+    require_workshop(job, "Workshop credits")
     import iteration
     kind = str((body or {}).get("kind") or "workshop")
     packs = max(1, int((body or {}).get("packs") or 1))
@@ -539,6 +622,10 @@ def post_credits(job_id: str, body: dict | None = None):
             "credits_added": iteration.PACK_WORKSHOP * packs}
 
 
+#: The longest correction or answer the re-run takes, in characters.
+MAX_INPUT_EDIT = 2000
+
+
 @router.patch("/jobs/{job_id}/input-edits")
 def patch_input_edit(job_id: str, body: dict | None = None):
     """Wave E channel 3: fix a wrong INPUT before the one regeneration. An empty value
@@ -546,9 +633,11 @@ def patch_input_edit(job_id: str, body: dict | None = None):
     if not _owned_job(job_id):
         raise HTTPException(status_code=404, detail="job not found")
     import iteration
+    field, value = str((body or {}).get("field") or ""), str((body or {}).get("value") or "")
+    if len(field) > 64 or len(value) > MAX_INPUT_EDIT:
+        raise HTTPException(status_code=422, detail=f"keep a correction under {MAX_INPUT_EDIT} characters")
     try:
-        st = iteration.set_input_edit(job_id, str((body or {}).get("field") or ""),
-                                      str((body or {}).get("value") or ""))
+        st = iteration.set_input_edit(job_id, field, value)
         return {"ok": True, "input_edits": st["input_edits"]}
     except iteration.IterationError as e:
         raise HTTPException(status_code=422, detail=str(e))
@@ -556,14 +645,95 @@ def patch_input_edit(job_id: str, body: dict | None = None):
 
 @router.post("/jobs/{job_id}/revise")
 def post_revise(job_id: str):
-    """Reject legacy full-report reruns until Treadle supports revisions."""
-    if not _owned_job(job_id):
+    """RE-RUN: the research again as a new report, from the founder's corrected answers.
+
+    New reports only; the old revision flow stays shut. The re-run is paid from this
+    report's workshop pool (iteration.COST_RERUN), and what the pool has left moves to
+    the new report. A run that dies without a report to read gives both back and
+    reopens this one. Returns {job_id, previous_job_id}; the page follows the new job.
+    """
+    j = _owned_job(job_id)
+    if not j:
         raise HTTPException(status_code=404, detail="job not found")
-    # Old reports may store memo/operating formats and legacy workshop credits.
-    # Refuse before rebuilding their request or touching any of those entitlements.
-    raise HTTPException(
-        status_code=409,
-        detail="Revisions are not available yet. Start a new report.")
+    if not _is_treadle(j):
+        # Old reports may store memo/operating formats and legacy workshop credits.
+        # Refuse before rebuilding their request or touching any of those entitlements.
+        raise HTTPException(
+            status_code=409,
+            detail="Revisions are not available yet. Start a new report.")
+    return _treadle_rerun(job_id, j)
+
+
+def corrected_intake(intake: dict | None, edits: dict) -> dict | None:
+    """The survey record with the founder's corrections in place of what they first
+    typed. A corrected field is a fact, never an unknown."""
+    if not edits:
+        return intake
+    record = dict(intake or {})
+    record["facts"] = {**(record.get("facts") or {}), **edits}
+    for key in ("unknowns", "unanswered"):
+        if isinstance(record.get(key), list):
+            record[key] = [f for f in record[key] if f not in edits]
+    return record
+
+
+def _treadle_rerun(job_id: str, j: dict) -> dict:
+    import iteration
+    import quota
+    from api import _client_ip, _current_owner
+    from packs.market_research_next.customer_pipeline import validate_customer_pipeline_config
+    from routes.research import launch_report
+
+    if not _treadle_report_available(j):
+        raise HTTPException(status_code=409, detail="this run produced no report to re-run")
+    st = opened_state(job_id)
+    if st.get("status") in ("final", "revised"):
+        raise HTTPException(status_code=409, detail=(
+            "this report is final" if st.get("status") == "final"
+            else "this report was already re-run; work on the new one"))
+    params = j.get("params") or {}
+    description = str(params.get("description") or "")
+    if len(description) < 30:
+        raise HTTPException(status_code=422, detail="the original brief is missing")
+    try:
+        validate_customer_pipeline_config()
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    cost = iteration.COST_RERUN
+    if not iteration.spend(job_id, cost, "rerun"):
+        return JSONResponse(status_code=402, content={
+            "detail": f"a re-run costs {cost} credits", "balance": iteration.balance(job_id),
+            "cost": cost, "pack": iteration.WORKSHOP_PACK})
+    import survey_questions as sq
+    from packs.market_research_next.customer_pipeline import customer_report
+    from report import rerun_treadle
+
+    owner = _current_owner()
+    edits = dict(st.get("input_edits") or {})
+    intake = corrected_intake(params.get("intake"), rerun_treadle.survey_edits(edits, sq.FIELDS))
+    found = rerun_treadle.items(customer_report(j.get("result") or {}))
+    brief = " ".join(p for p in (iteration.build_revision_brief(job_id, description, fields=sq.FIELDS),
+                                 rerun_treadle.brief_additions(edits, found)) if p)
+    new_id = jobs.create("plan", {**params, "description": brief, "intake": intake,
+                                  "previous_job_id": job_id}, owner_id=owner)
+    try:
+        quota.claim_run_slot(owner, job_id=new_id, count_daily=False, client_ip=_client_ip())
+    except quota.QuotaExceeded as exc:
+        iteration.refund(job_id, cost, "rerun refund: no run slot", ref=new_id)
+        jobs.discard(new_id)
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    iteration.transfer_pool(job_id, new_id)
+    iteration.mark_revised(job_id, new_id)
+    iteration.carry_forward(job_id, new_id)
+
+    def failed(_exc: BaseException) -> None:
+        iteration.transfer_pool(new_id, job_id)
+        iteration.refund(job_id, cost, "rerun refund: the run produced no report", ref=new_id)
+        iteration.reopen(job_id)
+
+    launch_report(new_id, owner, brief, intake, None, paid_credit=False, failed=failed)
+    log.info("[rerun] %s re-run as %s (%d change(s))", job_id[:8], new_id[:8], len(edits))
+    return {"job_id": new_id, "previous_job_id": job_id}
 
 
 @router.post("/jobs/{job_id}/finalize")
@@ -949,6 +1119,37 @@ def get_job_report_html(job_id: str, debug: int = 0, force: int = 0,
     return HTMLResponse(content=html)
 
 
+def _treadle_pdf(job: dict) -> bytes | None:
+    """The print step's PDF of a new report, made once and kept beside the job's other
+    output: the same report gives the same bytes, so a cached copy is the report.
+
+    Keyed by the printed page's hash, so a rewrite (a new composition) prints afresh. None
+    when the print refuses the report or no browser is available; the caller then falls back
+    to the old converter rather than leave a founder without a PDF."""
+    import hashlib
+
+    from treadle.print import PrintUnavailable, render_pdf
+    from paths import PROJECT_ROOT
+
+    html = _treadle_printed_html(job)
+    if html is None:
+        return None
+    digest = hashlib.sha256(html.encode("utf-8")).hexdigest()[:16]
+    cache = PROJECT_ROOT / "out" / "print" / f"{job['id']}-{digest}.pdf"
+    if cache.is_file():
+        return cache.read_bytes()
+    try:
+        pdf = render_pdf(html, day=_job_day(job))
+    except PrintUnavailable as exc:
+        log.warning("[print] no browser for job %s: %s", str(job["id"])[:8], exc)
+        return None
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache.with_suffix(".tmp")
+    tmp.write_bytes(pdf)
+    tmp.replace(cache)
+    return pdf
+
+
 @router.get("/jobs/{job_id}/report.pdf")
 def get_job_report_pdf(job_id: str, force: int = 0):
     """
@@ -988,6 +1189,10 @@ def get_job_report_pdf(job_id: str, force: int = 0):
     # annotate=0: report/pdf._strip_no_print would drop the refine blocks anyway, but
     # the script tag is not inside one and would run in the headless browser.
     if treadle:
+        printed = _treadle_pdf(j)
+        if printed is not None:
+            return Response(content=printed, media_type="application/pdf", headers={
+                "Content-Disposition": f'attachment; filename="market-research-{job_id[:8]}.pdf"'})
         html_body = _treadle_report_html(j, navigation=False)
     else:
         html_response = get_job_report_html(job_id, force=force, annotate=0)

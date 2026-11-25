@@ -49,11 +49,19 @@ _INTERNAL = re.compile(r"\bupstream\b|\baccepted (?:business|customer)\b|\bbusin
                        r"\b(?:the|your) intake\b|\bintake (?:form|survey|answers?|facts?|data)\b",
                        re.I)
 _PREP_WORD = re.compile(r"\bPREP\b")
-READER_RULE = ("\n\nWrite for the founder, who has never seen how this report is made. Never "
-               "use the words upstream, accepted inputs, business context, customer inputs, "
-               "intake or PREP, and never refer to \"this section\" or say what the text "
-               "synthesizes. Name the thing itself: your pricing, the market sizing, what you "
-               "told us.")
+READER_RULE = ("\n\nWrite for the founder and anyone they share the report with (a lender, a "
+               "landlord, an investor), who have never seen how this report is made. Write in "
+               "the third person: the founder, the business, or the business by its kind (the "
+               "shop, the service); never you or your, except inside the founder's own quoted "
+               "words. Never use the words upstream, accepted inputs, business context, "
+               "customer inputs, intake or PREP, and never refer to \"this section\" or say "
+               "what the text synthesizes. Name the thing itself: the founder's pricing, the "
+               "market sizing, the founder's answers.")
+#: Second person outside quoted words: the report is read by people other than the founder
+#: (2026-11-20), so it speaks of the founder, never to them. The print checker uses the same rule.
+#: "you" on its own, not inside a compound such as do-it-yourself or pick-your-own.
+_SECOND = re.compile(r"(?<![\w-])you(?:r|rs|rself|'re|'ve|'ll|'d)?(?![\w-])", re.I)
+_QUOTED = re.compile(r"\"[^\"]*\"|“[^”]*”")
 
 
 def internal_words(value: Mapping[str, Any]) -> str:
@@ -65,11 +73,27 @@ def internal_words(value: Mapping[str, Any]) -> str:
     return ", ".join(dict.fromkeys(found))
 
 
+def second_person(value: Mapping[str, Any]) -> list[str]:
+    """Reader text that addresses the founder as you, outside quoted words."""
+    texts = [str(item) for field in _READER_FIELDS for item in (
+        value.get(field) if isinstance(value.get(field), list) else [value.get(field) or ""])]
+    return [t for t in texts if _SECOND.search(_QUOTED.sub("", t))]
+
+
 def reader_problem(value: Mapping[str, Any]) -> str | None:
-    """The re-ask message for internal words in reader text; None when there are none."""
+    """The re-ask message for reader text that breaks the reader rules; None when it keeps them."""
     words = internal_words(value)
-    return (f"the text a founder reads uses this report's internal words ({words}); say "
-            "what is meant in the founder's terms" if words else None)
+    if words:
+        return (f"the text a founder reads uses this report's internal words ({words}); say "
+                "what is meant in the founder's terms")
+    if second_person(value):
+        return ("the text addresses the founder as you or your; write in the third person (the "
+                "founder, the business) except inside the founder's quoted words")
+    texts = [str(item) for field in _READER_FIELDS for item in (
+        value.get(field) if isinstance(value.get(field), list) else [value.get(field) or ""])]
+    if any("\u2014" in t for t in texts):
+        return "the text uses an em dash; use a comma, a colon or a new sentence instead"
+    return None
 
 
 class AnalysisError(ValueError):

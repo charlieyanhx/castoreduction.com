@@ -127,7 +127,7 @@ def unknown_costs(context: dict) -> str | None:
     only = (" Only " + " and ".join(f"{line['name']} ({cur}{line['amount']:,.0f} a month)"
                                     for line in named) + " is named so far."
             if named else "")
-    return ("Your monthly costs are not worked out yet, so no break-even is given here: covering "
+    return ("The monthly costs are not worked out yet, so no break-even is given here: covering "
             "one cost is not covering them all." + only)
 
 

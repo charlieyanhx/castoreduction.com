@@ -372,9 +372,10 @@ NO_POOL = "Treadle reports open no workshop pool yet; restore when they do"
 
 
 class TheRunOpensItsWorkshop(_App):
-    def test_a_treadle_run_opens_no_workshop_yet(self):
-        """Today's contract, paid or free: the run spends the report credit, endows no
-        pool, and the workshop answers 409 rather than reading the report as legacy."""
+    def test_a_treadle_run_opens_no_workshop_without_a_report(self):
+        """Paid or free: the run spends the report credit and endows nothing at submit; a
+        run with no report to work on gets no workshop (409), never a legacy reading. A
+        new report with sections opens its pool on first read: test_treadle_workshop."""
         import billing
         import iteration as it
         self._sell()

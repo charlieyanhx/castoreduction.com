@@ -207,10 +207,23 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
                            "which trail Reddit by days and can miss new or small communities.")
     return base.envelope(
         LABEL, _narrative(data, failures), data=data, status=status,
-        findings=[f'r/{s["name"]}: {s["subscribers"]:,} members, {s["match_tier"]} match'
-                  for s in subreddits[:5]],
+        findings=_findings(subreddits),
         assumptions=assumptions, uncertainties=uncertainties,
         metrics={"subreddits": [s["name"] for s in subreddits], "quality": data["quality"]})
+
+
+def _findings(subreddits: list[dict]) -> list[str]:
+    """What the list shows, said once. The table lists each community; five of its rows
+    restated as findings said nothing more (2026-11-23 review of the saved runs)."""
+    if not subreddits:
+        return []
+    exact = [s for s in subreddits if s.get("match_tier") == "exact"]
+    largest = max(subreddits, key=lambda s: s.get("subscribers") or 0)
+    told = [f"{len(subreddits)} communit{'y' if len(subreddits) == 1 else 'ies'} found, "
+            f"{len(exact)} of them an exact match for the search."]
+    if largest.get("subscribers"):
+        told.append(f'The largest is r/{largest["name"]}, with {largest["subscribers"]:,} members.')
+    return told
 
 
 # --------------------------------------------------------------------------- screen

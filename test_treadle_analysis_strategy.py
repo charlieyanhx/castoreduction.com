@@ -670,3 +670,24 @@ def test_the_price_p_may_quote_the_founders_own_amounts_from_any_answer():
     with pytest.raises(ValueError, match="not in the supplied data"):
         go_to_market._check_price({"summary": "Charge £45, £85 or £99.", "actions": []},
                                   {**quotes, "founder_amounts": []})
+
+
+def test_a_met_requirement_states_its_evidence():
+    # 2026-11-20 beta: "creative flair: met" with nothing behind it read as a grade from nowhere
+    context = _context()
+    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
+    answer = _strategy_answer()
+    answer["requirements_fit"][0] = {**answer["requirements_fit"][0], "status": "met", "gap": ""}
+    with pytest.raises(Exception):
+        generic_strategy.validate_data(generic_strategy.produce(context, model=Fake(answer))["data"])
+    answer["requirements_fit"][0]["gap"] = "the founder's answers name a pastry chef"
+    generic_strategy.validate_data(generic_strategy.produce(context, model=Fake(answer))["data"])
+
+
+def test_flags_that_cannot_be_assessed_before_launch_are_not_counted_as_no():
+    # 2026-11-20 beta: "Stuck in the middle: 0 of 6 flags, not likely stuck" before opening
+    context = _context()
+    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
+    html = generic_strategy.render_data(generic_strategy.produce(context, model=Fake(_strategy_answer()))["data"])
+    assert "0 of 0 assessable flags (6 not assessable before launch), not yet assessable" in html
+    assert "0 of 6 flags" not in html

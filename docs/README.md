@@ -6,6 +6,7 @@ Start with the current implementation and distinguish it from planned changes.
 | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Current execution flow and module responsibilities |
 | [RESEARCH_REVIEW_DESIGN.md](RESEARCH_REVIEW_DESIGN.md) | Proposed adaptive planning, evidence review, and targeted repair |
+| [INVESTOR_DISCOVERY_PROPOSAL.md](INVESTOR_DISCOVERY_PROPOSAL.md) | Future founder-controlled sharing and investor discovery, with IP and confidentiality boundaries |
 | [CLEANUP_REVIEW.md](CLEANUP_REVIEW.md) | Repository cleanup, findings, verification, and remaining limitations |
 | [REPORT_SPEC.md](REPORT_SPEC.md) | Report requirements |
 | [REPORT_METHODOLOGY.md](REPORT_METHODOLOGY.md) | Methodology and evidence expectations |

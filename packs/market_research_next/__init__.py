@@ -24,7 +24,7 @@ from treadle.workflow import DeterministicWorkflow, ReviewIssue
 from .analysis import registry as analysis_registry
 from . import compose as composing
 from .analysis import revenue_plan, trade_area
-from .contracts import COMPOSITION, task_contracts, validate_prep_input
+from .contracts import COMPOSITION, SITE_MAP, task_contracts, validate_prep_input
 from .form import form, from_form
 from .models import ExplicitPrepModel
 from .prep import REPORT_SECTIONS, prepare_recursive
@@ -55,7 +55,7 @@ DEPENDENCIES = {
 FULL_ORDER = analysis_registry.display_order(REPORT_ORDER)
 _ALL_SECTIONS = frozenset(REPORT_ORDER) | frozenset(analysis_registry.ANALYSIS)
 #: Sections a reviewer may name but never send back for correction.
-_NOT_REPAIRABLE = frozenset({"prep", COMPOSITION}) | analysis_registry.COMPUTED
+_NOT_REPAIRABLE = frozenset({"prep", COMPOSITION, SITE_MAP}) | analysis_registry.COMPUTED
 #: Sections whose stated figures the number review compares. Research sections only: they
 #: are rewritten with the review's issues in hand, so a repair can actually fix a conflict.
 _MODEL_WRITTEN = frozenset(REPORT_ORDER)
@@ -188,6 +188,14 @@ def _render(report) -> str:
     return render_html(report)
 
 
+def _print(report, *, date: str):
+    """The printed report: checked print HTML, or treadle.print.Refused. Imported on use, so
+    a run that never prints never loads the print code or its fonts."""
+    from .print import print_html
+
+    return print_html(report, date=date)
+
+
 def _produce_analysis(key: str, context: dict) -> dict:
     """An analysis section with its default collaborators. Module-level, so it pickles
     into the isolated worker that runs it."""
@@ -268,16 +276,24 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
                 origin="computed" if name in analysis_registry.COMPUTED else "llm",
                 inapplicable=rule, decided_by=("prep",) if rule is not None else (),
             ))
+        if "competitor_count" in extra:
+            # Map data for the printed report, kept in the run; no writer reads it.
+            from . import site_map
+            # Optional: with no local search (an online or national venture) there is
+            # nothing to map, and the section says so rather than being skipped.
+            nodes.append(Section(SITE_MAP, site_map.produce, consumes=("prep",),
+                                 optional=("competitor_count",), label=site_map.LABEL,
+                                 origin="computed"))
         if compose:
             # Last: it reads every section, so it waits for all of them and fails none.
             nodes.append(Section(
                 COMPOSITION, partial(composing.produce, model=compose_model),
-                consumes=("prep",), optional=tuple(n.key for n in nodes if n.key != "prep"),
+                consumes=("prep",), optional=tuple(n.key for n in nodes if n.key not in ("prep", SITE_MAP)),
                 label=composing.LABEL, origin="llm"))
         return nodes
 
     def repair(section: Section, context: dict, issues: tuple) -> dict:
-        if section.key == COMPOSITION:
+        if section.key in (COMPOSITION, SITE_MAP):
             return section.produce(context)
         if section.key == "prep":
             # Invalid PREP is retried within the same global budget; it never silently
@@ -294,7 +310,8 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
     return ReportType(
         key=key, label="Market research · PREP workflow",
         description="Eight-section venture report with recursive business PREP and bounded execution.",
-        sections=sections, validate=validate, render=_render, form=form, from_form=from_form,
+        sections=sections, validate=validate, render=_render, printer=_print, form=form,
+        from_form=from_form,
         workflow=DeterministicWorkflow(
             max_workers=max_workers, max_correction_rounds=max_correction_rounds,
             review=review if review is not None else consistency_review, repair=repair,

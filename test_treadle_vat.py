@@ -107,7 +107,7 @@ def test_a_uk_venture_above_the_threshold_with_no_price_basis_is_told():
                     unit_economics="Stock costs about half, so a £14 basket costs about £7.",
                     success_target="About 35 sales a day, so maybe £130k in the first year.")
     told = " ".join(vat.checks(facts))
-    assert "£90,000" in told and "If your prices are what customers pay" in told
+    assert "£90,000" in told and "If the prices are what customers pay" in told
 
 
 def test_below_the_threshold_with_no_basis_nothing_is_said():

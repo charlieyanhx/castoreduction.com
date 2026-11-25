@@ -94,7 +94,7 @@ def _plan_html(plan: dict) -> str:
     """The composing pass's 30/60/90 day plan, drawn only from the report."""
     from .compose import PERIODS
 
-    out = ["<h3 id='first-90-days'>Your first 90 days (30/60/90 plan)</h3><p>What to do "
+    out = ["<h3 id='first-90-days'>The first 90 days (30/60/90 plan)</h3><p>What to do "
            "next, in order, drawn from this report: first what settles the biggest unknowns, "
            "then what the launch sections recommend.</p>"]
     for key, title in PERIODS:
@@ -124,7 +124,7 @@ def _gaps_html(gaps: list[dict]) -> str:
     stepped = [g for g in gaps if g.get("how")]
     rest = [g for g in gaps if not g.get("how")]
     out = ["<section><h2 id=\"unknowns\">What we don't know yet</h2><p>Everything this report "
-           "could not establish, in one place. Each is a question worth answering before you "
+           "could not establish, in one place. Each is a question worth answering before "
            "rely on the parts it affects.</p>"]
     if stepped:
         out.append("<table class='data'><thead><tr><th>What we don't know</th><th>Affects</th>"
@@ -241,12 +241,12 @@ def sensitivity_html(result: dict) -> str:
         f"<tr><td>{escape(r['label'])}</td><td>"
         + (escape(f"{r['break_even']:,.0f} {unit} a month") if r["break_even"] is not None
            else "Never: each sale loses money")
-        + "</td><td>" + ("" if r["change"] is None or r["label"] == "As you stated"
+        + "</td><td>" + ("" if r["change"] is None or r["label"] == "As stated"
                          else escape(f"{r['change']:+.0%}")) + "</td></tr>"
         for r in found)
     return ("<h3 id='sensitivity'>What moves break-even (sensitivity)</h3><p>"
             + _badge("Worked out") + "Break-even worked out again with one figure changed "
-            "at a time, from the figures above. The change column is against break-even as you "
+            "at a time, from the figures above. The change column is against break-even as "
             "stated it.</p><table class='data'><thead><tr><th>If</th><th>Break-even</th>"
             "<th>Change</th></tr></thead><tbody>" + body + "</tbody></table>")
 
@@ -272,7 +272,7 @@ def _currency(result: dict, revenue: dict) -> str:
 
 def _economics_rows(revenue: dict) -> list[_Row]:
     return [(str(figure.get("label")), _amount(figure["value"], str(figure.get("unit"))),
-             _badge("You said") if figure.get("basis") == "founder"
+             _badge("Founder") if figure.get("basis") == "founder"
              else _badge("Worked out") + escape(str(figure.get("formula"))))
             for figure in revenue.get("economics") or []]
 
@@ -350,11 +350,11 @@ _PREP = re.compile(r"\b((?:noted|detailed|established|outlined|described|stated|
 _MACHINERY = ((re.compile(r"\b(?:the\s+|your\s+)?(?:customer|business)\s+intake(?:\s+(?:notes|answers|facts))?\b|"
                           r"\byour\s+intake(?:\s+(?:notes|answers|facts))?\b|"
                           r"\bintake\s+(?:notes|answers|facts)\b|\b(?:the\s+)?accepted\s+inputs\b",
-                          re.I), "your answers"),
+                          re.I), "the founder's answers"),
               (re.compile(r"\b(?:structured\s+)?intake\s+records?\b", re.I), "answers"),
               (re.compile(r"\bintake\s+fields\b", re.I), "answers"),
               (re.compile(r"\bintake\s+field\b", re.I), "answer"),
-              (re.compile(r"\b(?:available\s+)?business\s+context\b", re.I), "your answers"),
+              (re.compile(r"\b(?:available\s+)?business\s+context\b", re.I), "the founder's answers"),
               (re.compile(r"\bupstream\s+(?:inputs?|information|data)\b", re.I), "the information so far"),
               (re.compile(r"\bupstream(?=\s+(?:[a-z]+\s+)?(?:analysis|calculations?|sections?|figures|"
                           r"research|estimates?)\b)", re.I), "earlier"))
@@ -392,7 +392,7 @@ def _known_keys() -> set[str]:
 def _key_name(key: str) -> str:
     from .analysis.base import section_label
 
-    return "Your answers" if key == "prep" else section_label(key)
+    return "The founder's answers" if key == "prep" else section_label(key)
 
 
 def _names_for(listed: str, known: set[str], *, plain_ok: bool = False) -> str | None:
@@ -422,8 +422,8 @@ def _reader_text(text: str, known: set[str]) -> str:
                          or m.group(0), text)
     text = _FIELD.sub(lambda m: _key_name(m.group(1)) if m.group(1) in known
                       else m.group(1).replace("_", " "), text)
-    text = _PREP.sub(lambda m: m.group(1) + "your answers" if m.group(1)
-                     else m.group(2) + "Your answers ", text)
+    text = _PREP.sub(lambda m: m.group(1) + "the founder's answers" if m.group(1)
+                     else m.group(2) + "The founder's answers ", text)
     for pattern, told in _MACHINERY:
         text = pattern.sub(lambda m, t=told: t[:1].upper() + t[1:] if m.group(0)[0].isupper() else t,
                            text)

@@ -98,6 +98,12 @@ ANSWER = ("The obtainable revenue is about $645,289 a year [market_sizing.som.mi
           "- The least certain input is rent, which the brief did not state.\n"
           "- The verdict would change if the average ticket fell below the low case "
           "[market_sizing.som.low].")
+# A new (Treadle) report: the analyst reads the printed report, so it cites exhibits.
+TREADLE_ANSWER = ("The verdict rests on whether demand at the stated price fills the seats; the "
+                  "break-even point is in [Exhibit 2] and the rival prices in [Exhibit 9].\n\n"
+                  "- The least certain input is the number of customers a day, which the "
+                  "founder estimated and nobody has counted.\n"
+                  "- Counting the queue at the two nearest rivals for a week would settle it.")
 INVENTED = "Rent on that block runs about $9,400 a month, which the model did not include."
 
 
@@ -118,11 +124,53 @@ class _FakeAnthropic:
             if m.get("role") == "user":
                 last = str(m.get("content") or "").lower()
                 break
+        system = " ".join(str(b.get("text") or "") for b in kw.get("system") or []
+                          if isinstance(b, dict))
         if "fail" in last:
             raise RuntimeError("the fake backend was asked to fail")
         if "invent" in last:
             return _Stream(_message(INVENTED), 2)
-        return _Stream(_message(ANSWER), 12 if "slow" in last else 2.5)
+        text = TREADLE_ANSWER if "THE REPORT, as the founder reads it" in system else ANSWER
+        return _Stream(_message(text), 12 if "slow" in last else 2.5)
+
+
+#: A saved new-report run that prints under every house rule (a run from 2026-11-23).
+NEW_RUN = Path(os.environ.get("CASTOR_DEV_TREADLE_RUN")
+               or ROOT / "out" / "treadle-scorecard" / "8fc3b22ea06034364e3882d6bd425548")
+
+
+def _seed_new_report(jobs, iteration):
+    """A finished new report from NEW_RUN, owned by nobody until /dev/claim?kind=new."""
+    from packs.market_research_next.customer_pipeline import serialize_customer_report
+    from treadle.run import Report
+
+    if not (NEW_RUN / "report.json").is_file():
+        print(f"  no new-report run at {NEW_RUN}; /dev/claim?kind=new is off", flush=True)
+        return None
+    raw = json.loads((NEW_RUN / "report.json").read_text(encoding="utf-8"))
+    for key in ("stale", "disclosures", "open_inputs"):
+        raw[key] = tuple(raw.get(key) or ())
+    brief = json.loads((NEW_RUN / "brief.json").read_text(encoding="utf-8"))
+    jid = jobs.create("plan", {"description": brief["description"], "pipeline": "treadle",
+                               "intake": brief.get("intake")})
+    jobs.update(jid, state="complete", result=serialize_customer_report(Report(**raw)))
+    iteration.endow(jid, paid=True)
+    return jid
+
+
+def _fake_composer(system: str, user: str) -> dict:
+    """The composing pass, as a stand-in: the stored composition, with a new headline that
+    shows the founder's notes were read."""
+    body = json.loads(user)
+    time.sleep(3)
+    notes = body.get("founder_notes") or ""
+    return {"verdict": "Test before committing",
+            "headline": "Rewritten with the founder's notes: the verdict rests on a measured count of daily customers.",
+            "rationale": "The rewrite read the notes." + (" It was asked about the lease." if "lease" in notes else ""),
+            "deciding_question": "How many customers a day does the site draw?",
+            "figures_to_check": [], "market_estimate": None,
+            "short_answer": "The plan should be tested before committing. The deciding unknown is the number of customers a day, which nobody has counted.",
+            "how_to_find_out": [], "first_90_days": None}
 
 
 def main() -> None:
@@ -159,18 +207,22 @@ def main() -> None:
     jobs.update(jid, state="complete", result=result)
     iteration.endow(jid, paid=True)
 
+    new_jid = _seed_new_report(jobs, iteration)
+
     @api.app.get("/dev/claim")
-    def claim(request: Request, spend: int = 0):
+    def claim(request: Request, spend: int = 0, kind: str = ""):
         """Hand the seeded report to whoever is asking, then send them to it. `spend`
-        drains that many credits first, to see the empty-pool state."""
+        drains that many credits first, to see the empty-pool state. `kind=new` is the
+        new (Treadle) report."""
         from fastapi.responses import RedirectResponse
         owner = api._current_owner(request)
+        target = new_jid if kind == "new" and new_jid else jid
         if spend:
-            iteration.spend(jid, spend, "dev: drained")
+            iteration.spend(target, spend, "dev: drained")
         c = jobs._conn()
-        c.execute("UPDATE jobs SET owner_id = ? WHERE id = ?", (owner, jid))
+        c.execute("UPDATE jobs SET owner_id = ? WHERE id = ?", (owner, target))
         c.commit(); c.close()
-        return RedirectResponse(f"/jobs/{jid}/report.html")
+        return RedirectResponse(f"/jobs/{target}/report.html")
 
     def fake_run_plan(description, *a, progress=None, **kw):
         """The research, replaced by the fixture: the same finished report for any brief,
@@ -181,8 +233,10 @@ def main() -> None:
         out.pop("_stub", None)
         return out
 
-    print(f"\n  open  http://127.0.0.1:{PORT}/dev/claim\n", flush=True)
-    with patch("anthropic.Anthropic", _FakeAnthropic):
+    print(f"\n  open  http://127.0.0.1:{PORT}/dev/claim"
+          f"\n  new   http://127.0.0.1:{PORT}/dev/claim?kind=new\n", flush=True)
+    with patch("anthropic.Anthropic", _FakeAnthropic), \
+            patch("packs.market_research_next.compose._model", lambda: _fake_composer):
         if fast:
             with patch("plan.run_plan", fake_run_plan):
                 uvicorn.run(api.app, host="127.0.0.1", port=PORT, log_level="warning")

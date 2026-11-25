@@ -182,8 +182,11 @@ def create_app(*, out_dir: Path, prep_model: str | None = None, port: int = 8779
     execute = runner if runner is not None else _live_runner(prep_model)
     # The store's report type is a stable label: the live runner registers a fresh key
     # per process, and a run id reused after a restart must still match its first request.
+    # An injected (offline) runner is for testing the pages; it skips printing, which
+    # starts a browser. The live runner prints report.pdf like the service.
     store = RunStore(out_dir, execute=lambda _key, brief, _survey, directory: execute(
-        brief, directory), render=render_html)
+        brief, directory), render=render_html,
+        printer=(lambda _report, _started: None) if runner is not None else None)
     example_path = ROOT / "docs/treadle/example_hybrid_venture.json"
     example = json.loads(example_path.read_text(encoding="utf-8"))
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}

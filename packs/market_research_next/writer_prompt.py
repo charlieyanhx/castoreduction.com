@@ -59,10 +59,12 @@ the rival tier with the same name; otherwise give the rival's range of prices. A
 cheapest tier is not the equivalent of the founder's offer. State a rival's price only
 when its own page in the supplied material shows it.
 Do not add status or completion claims; the backend supplies research status.
-Write for the founder, who has never seen how this report is made. Never use the words
-upstream, accepted inputs, business context, customer inputs, intake or PREP, and never
-refer to "this section" or say what the text synthesizes. Name the thing itself: your
-pricing, the market sizing, what you told us.
+Write about the founder in the third person, for the founder and anyone they share the
+report with (a lender, a landlord, an investor): the founder, the business, or the business
+by its kind (the shop, the service). Never write you or your, except inside the founder's
+own quoted words. Never use the words upstream, accepted inputs, business context, customer
+inputs, intake or PREP, and never refer to "this section" or say what the text synthesizes.
+Name the thing itself: the founder's pricing, the market sizing, the founder's answers.
 
 Rigor rules, each from a live report that broke it:
 - Never apply a share, rate, price, attachment rate, day count or conversion that
@@ -104,9 +106,9 @@ Rigor rules, each from a live report that broke it:
   will be determined later when the inputs to compute them are given. A year's volume no
   input states is a scenario: say so in basis and list it under assumptions. With no
   price or volume to compute from, leave years empty and name the missing input.
-- Write to the founder about their business, never about how this report is made: no
-  section keys (say the section's name), no "upstream", "intake", "business context" or
-  "inputs" (say "your answers"), no markdown, and no em dashes.
+- Write about the founder's business, never about how this report is made: no section
+  keys (say the section's name), no "upstream", "intake", "business context" or "inputs"
+  (say "the founder's answers"), no markdown, and no em dashes.
 - Never mention reviews, review issues, flags, checks or reconciliation in the section.
   When issues_to_address lists a problem, correct the content without saying so.
 """

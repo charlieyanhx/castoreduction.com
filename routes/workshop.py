@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 import jobs
 from logger import get
-from routes.jobs import halt_reason, opened_state
+from routes.jobs import _is_treadle, _treadle_report_available, halt_reason, opened_state
 
 log = get("api")
 
@@ -117,8 +117,8 @@ def get_workshop(job_id: str):
     job = _owned_job(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="job not found")
-    from routes.jobs import _require_legacy_report
-    _require_legacy_report(job, "Workshop credits")
+    from routes.jobs import require_workshop
+    require_workshop(job, "Workshop credits")
     import iteration
     st = opened_state(job_id)
     ledger = list(((st.get("workshop") or {}).get("ledger")) or [])
@@ -150,9 +150,10 @@ def _ready_to_answer(j: dict) -> dict:
         raise HTTPException(status_code=409,
                             detail=f"the workshop needs a finished report: {_why}")
     result = j.get("result") or {}
-    if result.get("_pipeline") == "treadle" or (j.get("params") or {}).get("pipeline") == "treadle":
+    if _is_treadle(j) and not _treadle_report_available(j):
         raise HTTPException(status_code=409,
-                            detail="Workshop actions are not available for these reports yet.")
+                            detail="the workshop is not available for this run, which "
+                                   "produced no report")
     if not result:
         # `complete` with nothing stored: halt_reason reads state and result.error and
         # this is neither, but an empty evidence layer is not a report to talk about.
@@ -193,9 +194,9 @@ def _turn(job_id: str, j: dict, message: str, quote: str | None) -> dict:
     costs = {**iteration.COSTS, "pack": iteration.WORKSHOP_PACK,
              "balance": iteration.balance(job_id)}
     try:
-        out = workshop.answer(result, str(params.get("description") or ""),
-                              iteration.chat_history(job_id), iteration.pinned_notes(st),
-                              message, quote, costs=costs)
+        out = _answer(j)(str(params.get("description") or ""),
+                         iteration.chat_history(job_id), iteration.pinned_notes(st),
+                         message, quote, costs=costs)
     except AuthError as e:
         # The operator's variable goes to the log; the founder gets the sentence.
         iteration.refund(job_id, cost, f"{reason}: not enabled")
@@ -213,6 +214,21 @@ def _turn(job_id: str, j: dict, message: str, quote: str | None) -> dict:
     iteration.add_turn(job_id, "analyst", out["text"], citations=out["citations"],
                        refused=out["refused"], usd=out["usd"])
     return {**out, "cost": cost, "balance": iteration.balance(job_id)}
+
+
+def _answer(j: dict):
+    """The analyst for this report: the new reports' reads the printed report as text,
+    the old one reads the fact layer. Same arguments after the report, same answer."""
+    from functools import partial
+
+    result = j.get("result") or {}
+    if _is_treadle(j):
+        from packs.market_research_next.customer_pipeline import customer_report
+        from packs.market_research_next.print import report_text
+        from report import workshop_treadle
+        return partial(workshop_treadle.answer, report_text(customer_report(result)))
+    from report import workshop
+    return partial(workshop.answer, result)
 
 
 # ------------------------------------------------------------------------- the chat --
@@ -281,9 +297,8 @@ def post_rewrite(job_id: str, req: RewriteRequest | None = None):
     import iteration
     from report.synthesis import DEFAULT_STYLE, STYLES
     result = j.get("result") or {}
-    if result.get("_pipeline") == "treadle" or (j.get("params") or {}).get("pipeline") == "treadle":
-        raise HTTPException(status_code=409,
-                            detail="Workshop actions are not available for these reports yet.")
+    if _is_treadle(j):
+        return _recompose(job_id, j)
     if result.get("_stub"):
         raise HTTPException(
             status_code=409,
@@ -348,3 +363,62 @@ def post_rewrite(job_id: str, req: RewriteRequest | None = None):
     return {"ok": True, "receipt": receipt, "balance": iteration.balance(job_id),
             "withheld": False}
 
+
+
+def _recompose(job_id: str, j: dict):
+    """REWRITE for a new report: the composing pass again over the stored sections, with
+    the founder's notes and the workshop requests since the last rewrite. The verdict,
+    the short answer, the next steps and the 90-day plan change; the research and every
+    figure stay. Same price, lease and refund rules as the old rewrite (post_rewrite)."""
+    import iteration
+    from report.rewrite_treadle import recompose
+
+    if not _treadle_report_available(j):
+        raise HTTPException(status_code=409, detail="this run produced no report to rewrite")
+    st = iteration.get_state(job_id)
+    if st.get("status") in ("final", "revised"):
+        raise HTTPException(status_code=409, detail="this report is final; start a re-run instead"
+                            if st.get("status") == "final" else "this report was re-run; "
+                            "work on the new one")
+    inputs = iteration.rewrite_inputs(job_id)
+    if not inputs.notes and not inputs.requests:
+        raise HTTPException(
+            status_code=422,
+            detail="nothing to rewrite from: leave a note on the report, or ask for the "
+                   "change in the workshop")
+    cost = iteration.COST_REWRITE
+    if not iteration.begin_rewrite(job_id):
+        raise HTTPException(status_code=409,
+                            detail="a rewrite of this report is already running; wait for "
+                                   "it to finish")
+    try:
+        if not iteration.spend(job_id, cost, "rewrite"):
+            return JSONResponse(status_code=402, content={
+                "ok": False, "detail": f"a rewrite costs {cost} credits",
+                "balance": iteration.balance(job_id), "cost": cost,
+                "pack": iteration.WORKSHOP_PACK})
+        try:
+            out = recompose(j.get("result") or {}, inputs.notes, inputs.requests)
+        except Exception as e:                               # noqa: BLE001 - refunded, then surfaced
+            iteration.refund(job_id, cost, "rewrite refund: the composing pass raised")
+            log.error("[rewrite] %s recompose failed: %s: %s", job_id[:8], type(e).__name__, e)
+            raise HTTPException(status_code=502,
+                                detail=f"the rewrite could not be written ({type(e).__name__}); "
+                                       f"the {cost} credits were returned")
+        previous = ((j.get("result") or {}).get("_treadle") or {}).get("result", {}).get("composition")
+        receipt = dict(out.receipt, credits=cost, withheld=out.withheld)
+        summary = {"verdict": ((previous or {}).get("data") or {}).get("verdict")}
+        if out.withheld:
+            iteration.refund(job_id, cost, "rewrite refund: withheld")
+            receipt.update(reason=out.reason, refunded=cost)
+            iteration.record_rewrite(job_id, summary, receipt)
+            return {"ok": False, "receipt": receipt, "balance": iteration.balance(job_id),
+                    "withheld": True, "refunded": cost,
+                    "reason": f"{out.reason}, so the previous version is kept and the "
+                              f"{cost} credits were returned"}
+        jobs.update(job_id, result=out.result)
+        iteration.record_rewrite(job_id, summary, receipt, chat_read=inputs.chat_read)
+    finally:
+        iteration.end_rewrite(job_id)
+    log.info("[rewrite] %s recomposed: %s", job_id[:8], receipt.get("verdict"))
+    return {"ok": True, "receipt": receipt, "balance": iteration.balance(job_id), "withheld": False}

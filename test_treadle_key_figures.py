@@ -34,7 +34,7 @@ def result():
 
 def test_each_economics_figure_says_whether_the_founder_said_it_or_it_was_worked_out():
     html = key_figures(result())
-    assert "$45 per hour" in html and "You said" in html
+    assert "$45 per hour" in html and "Founder" in html
     assert "$39 per hour" in html and "price - cost of one sale" in html
     assert "86.7%" in html and "744 hours" in html
 

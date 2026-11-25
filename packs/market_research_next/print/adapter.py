@@ -1,0 +1,445 @@
+"""A market-research report as a print document. The only file that knows where each value
+lives in a report: the verdict in the composition, the figures in revenue's economics, tables
+in each section's own renderer, chart inputs in section data, the gaps in document.build.
+
+Nothing here writes a sentence about the venture. Words come from the report; the adapter
+chooses which block shows them, and labels (titles, captions, source lines) that describe
+the page rather than the business.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from treadle.print import (Card, Chart, Chip, Columns, Cover, Doc, Exhibit, Heading, Items, Lead, Meta, Notice,
+                           Panel, Para, Part, Ranked, Rating, Rules, Section, Steps, Table, Tiles, text)
+
+from .. import document, render
+from ..compose import VERDICTS
+from . import art, charts, disclosures
+from .html_blocks import CHIP_KINDS, RawTable, blocks
+
+#: Engine text a reader must never see (PRINT_PLAN house rules); print refuses a report with any.
+RULES = Rules(forbidden=("pre launch base", "early customers base", "clamped to [", "Code checks that",
+                         "Support review excluded", "archive lookup failed", ".;", "Positioning factor"))
+LABEL_NAMES = {"You said": "Founder"}
+FORCES = (("entry", "Threat of entry"), ("rivalry", "Rivalry among existing competitors"),
+          ("buyer", "Bargaining power of buyers"), ("supplier", "Bargaining power of suppliers"),
+          ("substitutes", "Threat of substitutes"))
+SOURCES = {
+    "key-figures": "Castor report. Each row's label states where the figure comes from.",
+    "sensitivity": "Castor report, worked out again from the figures in The numbers.",
+    "community_discovery": "Reddit's open archives, searched during the run.",
+    "competitor_count": "Google Places, searched during the run.",
+    "pricing": "Competitors' own websites, as read during the run.",
+    "sizing": "Castor report, worked out from the sourced figures in The numbers.",
+    "unknowns": "Castor report: open questions gathered from every section, with the recommended next steps.",
+}
+DEFAULT_SOURCE = "Castor analysis of the founder's answers and the research in this report."
+TABLE_TITLES = {
+    "key-figures": "The figures this report rests on", "sensitivity": "What moves break-even",
+    "competitor_count": "Businesses of this kind nearby", "pricing": "Published competitor prices",
+    "sizing": "Market size by method", "positioning": "Positioning statement, field by field",
+    "community_discovery": "Communities where customers talk",
+}
+
+
+@dataclass(frozen=True)
+class Figures:
+    """revenue.metrics.economics by key, with the currency symbol."""
+    by_key: dict
+    sym: str
+
+    def value(self, key: str) -> float | None:
+        f = self.by_key.get(key)
+        return float(f["value"]) if f and isinstance(f.get("value"), (int, float)) else None
+
+    def unit(self, key: str) -> str:
+        unit = str((self.by_key.get(key) or {}).get("unit") or "")
+        return re.sub(r"^[$£€]\s*(per\s+)?", "", unit).strip()
+
+
+def _figures(result: dict) -> Figures:
+    revenue = (result.get("revenue") or {}).get("metrics") or {}
+    econ = {f.get("key"): f for f in revenue.get("economics") or [] if isinstance(f, dict)}
+    return Figures(econ, render._currency(result, revenue) or "$")
+
+
+def _km(value) -> str:
+    """A distance as a reader writes it: 3.218 becomes 3.2, 1.5 stays 1.5, 2.0 becomes 2."""
+    return f"{round(float(value), 1):g}"
+
+
+#: Households within 1.5 km that make a place read as a city, or as a town, on the cover.
+CITY_HOUSEHOLDS, TOWN_HOUSEHOLDS = 15_000, 4_000
+
+
+def _nearby_households(result: dict) -> float | None:
+    for f in ((result.get("market_size") or {}).get("metrics") or {}).get("figures") or []:
+        name = str((f or {}).get("name") or "").lower()
+        if "households within" in name and isinstance(f.get("value"), (int, float)):
+            return float(f["value"])
+    return None
+
+
+def _place(result: dict) -> dict:
+    """{"name", "kind"} for the cover drawing, from what the run kept: the place the rival
+    search used, and how many households live within 1.5 km of it (city, town or rural). With
+    no local search the venture has no single place, and the cover shows none."""
+    if isinstance(result.get("place"), dict):
+        return result["place"]
+    cc = (result.get("competitor_count") or {}).get("data") or {}
+    if not (cc.get("available") and cc.get("location")):
+        return {"name": "", "kind": "online"}
+    homes = _nearby_households(result)
+    kind = ("city" if homes is None or homes >= CITY_HOUSEHOLDS else
+            "town" if homes >= TOWN_HOUSEHOLDS else "rural")
+    return {"name": str(cc["location"]), "kind": kind}
+
+
+def _title(result: dict) -> str:
+    attrs = ((result.get("prep") or {}).get("venture") or {}).get("attributes") or {}
+    product = attrs.get("product")
+    name = str(product.get("value") if isinstance(product, dict) else product or "").strip()
+    return (name[:1].upper() + name[1:]) if name else "Venture research"
+
+
+def _subtitle(place: dict) -> str:
+    name = str(place.get("name") or "")
+    return re.split(r"[.:;]", name)[0].strip() if name else "No single location"
+
+
+class _Build:
+    def __init__(self, report, date: str, test_brief: bool):
+        self.report, self.result, self.date, self.test_brief = report, report.result or {}, date, test_brief
+        self.doc = document.build(report)
+        self.fig = _figures(self.result)
+        self.sym = self.fig.sym
+        comp = ((self.result.get("composition") or {}).get("data") or {})
+        self.comp = comp if comp.get("available") else {}
+        self.map = self._map()
+        self.place = _place(self.result)
+
+    def _map(self) -> dict | None:
+        """The saved map data, with the rival search's own centre and site when the run kept
+        them (competitor_count since 2026-11-23): those outrank anything saved beside the map."""
+        saved = ((self.result.get("site_map") or {}).get("data") or {})
+        if not saved.get("available") or not saved.get("features"):
+            return None
+        cc = (self.result.get("competitor_count") or {}).get("data") or {}
+        found = dict(saved)
+        if isinstance(cc.get("site"), dict):
+            found["site"] = cc["site"]
+        if isinstance(cc.get("centre"), dict) and cc.get("radius_km"):
+            found["ring"] = {**cc["centre"], "radius_km": float(cc["radius_km"])}
+        return found
+
+    # ---- tables from the web renderer ----
+    def section_blocks(self, html: str, key: str, title: str) -> list:
+        out = []
+        for b in blocks(render.for_reader(html)):
+            if isinstance(b, RawTable):
+                out.append(self.exhibit(b, key, title))
+            else:
+                out.append(b)
+        return out
+
+    def exhibit(self, t: RawTable, key: str, section_title: str) -> Exhibit:
+        if t.lead_in:
+            title = t.lead_in
+        elif t.after_heading and key in ("generic_strategy", "five_forces", "analog_markets"):
+            title = re.sub(r":\s*(High|Medium|Low)$", r" (overall: \1)", t.after_heading)
+        else:
+            title = TABLE_TITLES.get(key, section_title)
+        return Exhibit(title=title, body=Table(head=t.head, rows=t.rows), source=SOURCES.get(key, DEFAULT_SOURCE))
+
+    # ---- charts ----
+    def business_charts(self) -> list:
+        f, out = self.fig, []
+        price, cost, margin = f.value("price"), f.value("unit_cost"), f.value("unit_margin")
+        unit = f.unit("price") or "sale"
+        if price and cost is not None and margin and price > cost:
+            share = f.value("unit_margin_share")
+            out.append(Exhibit(title="One sale, from price to margin",
+                               body=Chart(charts.waterfall(price, cost, margin, share, unit, self.sym), "one sale",
+                                          drawn=(price, cost, margin), source=(price, cost, margin)),
+                               source="Castor report: the founder's price and cost of one sale; margin worked out."))
+        fixed, be = f.value("fixed_costs_month"), f.value("break_even_month")
+        plan = f.value("starting_volume_month")
+        if price and cost is not None and fixed and be and price > cost:
+            given = (price, cost, fixed, be) + ((plan,) if plan else ())
+            out.append(Exhibit(title="Revenue and costs a month against sales volume",
+                               body=Chart(charts.breakeven_lines(price, cost, fixed, be, plan, unit, self.sym),
+                                          "break-even", drawn=given, source=given),
+                               source="Castor report, worked out from the founder's figures.",
+                               note=("The dashed line is the founder's own expected sales at first." if plan else
+                                     "The founder gave no expected sales, so only break-even is marked.")))
+        years = [y for y in ((self.result.get("revenue") or {}).get("metrics") or {}).get("years") or []
+                 if isinstance(y.get("revenue"), (int, float))]
+        if len(years) >= 2:
+            rows = [(f"Year {y.get('year')}", float(y["revenue"]), str(y.get("basis") or "").lower().startswith("assum"))
+                    for y in years]
+            vals = tuple(r[1] for r in rows)
+            out.append(Exhibit(title="Revenue by year", body=Chart(charts.years(rows, self.sym), "years", vals, vals),
+                               source="Castor report.",
+                               note="Solid: worked out from the founder's figures. Hatched: an estimate; its assumption is in The numbers."))
+        return out
+
+    def rival_charts(self) -> list:
+        cc = (self.result.get("competitor_count") or {}).get("data") or {}
+        rivals = [r for r in cc.get("competitors") or [] if isinstance(r, dict)]
+        out = []
+        svg = charts.rival_map(rivals, self.map) if self.map else ""
+        if svg:
+            ranked = sorted(rivals, key=lambda r: -(r.get("reviews") or 0))
+            items = tuple((str(r.get("name")), f"{r.get('rating', '')} | {r.get('reviews') or 0:,}") for r in ranked)
+            site = self.map.get("site")
+            where = (f"Pin: {site.get('formatted')}, the place named in the brief, as Google Places located it; "
+                     "it marks the named street or town, not a confirmed address." if site else
+                     f"No pin: the brief names several areas ({self.map.get('areas')}), so no single point stands "
+                     "for the site; the map is centred on the rivals.")
+            ring = ("" if self.map.get("ring") else
+                    f" The {_km(cc.get('radius_km') or 1.6)} km search radius is not drawn: the run did not keep the centre it was measured from.")
+            out.append(Exhibit(title="Where the rivals are", body=Ranked(Chart(svg, "map"), items),
+                               source="Google Places, searched during the run; streets and water from OpenStreetMap.",
+                               note=f"Numbered by Google review count; dot size follows reviews. {where}{ring}"))
+        scatter = charts.rival_scatter(rivals)
+        if scatter:
+            nums = tuple(float(v) for r in rivals for v in (r.get("rating"), r.get("reviews")) if isinstance(v, (int, float)))
+            out.append(Exhibit(title="Rivals by rating and number of reviews", body=Chart(scatter, "scatter", source=nums),
+                               source=SOURCES["competitor_count"],
+                               note="Dashed lines mark the medians. Top right: established and well rated."))
+        return out
+
+    def price_chart(self) -> list:
+        """Rival prices against the founder's, drawn only where the pricing section judged them
+        comparable: a monthly median (plans billed by the month or year) or a per-item median
+        in one unit. A bag of coffee beans is not a latte; print does not make that call."""
+        data = (self.result.get("pricing") or {}).get("data") or {}
+        price = self.fig.value("price")
+        per_unit = data.get("category_median_per_unit") if isinstance(data.get("category_median_per_unit"), dict) else None
+        monthly = data.get("category_median_monthly") is not None
+        if not price or not (monthly or per_unit):
+            return []
+        cur = str(data.get("currency") or (per_unit or {}).get("currency") or "")
+        pts = []
+        for rival in data.get("competitors") or []:
+            for tier in rival.get("tiers") or []:
+                if tier.get("kind") == "add_on" or (cur and tier.get("currency") not in (None, cur)):
+                    continue
+                if monthly:
+                    v = tier.get("monthly_price")
+                elif str(tier.get("unit") or "") == per_unit.get("unit"):
+                    v = tier.get("price")
+                else:
+                    continue
+                if isinstance(v, (int, float)) and v > 0:
+                    pts.append((str(rival.get("competitor")), float(v), str(tier.get("name") or "")))
+        basis = "A month, as published" if monthly else f"As published, {per_unit['unit']}"
+        svg = charts.price_ladder(pts, [(price, "Founder's price")], self.sym, basis)
+        if not svg:
+            return []
+        given = tuple(p[1] for p in pts) + (price,)
+        return [Exhibit(title="Published rival prices against the founder's price", body=Chart(svg, "prices", given, given),
+                        source=SOURCES["pricing"],
+                        note="Each dot is one published plan; add-ons are left out. The table above says what each covers.")]
+
+    def size_charts(self) -> list:
+        data = (self.result.get("sizing") or {}).get("data") or {}
+        method = (data.get("methods") or {}).get(data.get("anchor_method") or "") or {}
+        layers = [(name, (method.get(k) or {}).get("value")) for name, k in
+                  (("Whole market", "tam"), ("Reachable", "sam"), ("Winnable", "som"))]
+        if all(isinstance(v, (int, float)) and v > 0 for _, v in layers):
+            vals = tuple(float(v) for _, v in layers)
+            return [Exhibit(title="Market layers", body=Chart(charts.nested_market(layers, self.sym), "layers", vals, vals),
+                            source=SOURCES["sizing"], note="Square areas are proportional to each figure.")]
+        est = self.doc.get("estimate") or {}
+        low, high = est.get("low"), est.get("high")
+        if isinstance(low, (int, float)) and isinstance(high, (int, float)) and high > low > 0:
+            ceiling = data.get("ceiling") if isinstance(data.get("ceiling"), (int, float)) else None
+            given = (low, high) + ((ceiling,) if ceiling else ())
+            return [Exhibit(title="Castor's estimate of yearly spend", body=Chart(
+                charts.range_bar(low, high, ceiling, self.sym, "Log scale" if ceiling else ""), "estimate", given, given),
+                source="Castor report: a sourced count and the founder's price; buyer share and frequency are estimates.",
+                note="The range rests on the two assumptions listed with the estimate.")]
+        return []
+
+    def forces_chart(self) -> list:
+        forces = ((self.result.get("five_forces") or {}).get("data") or {}).get("forces") or {}
+        rows = [(name, str((forces.get(k) or {}).get("rating") or ""),
+                 [str(s.get("rating") or "") for s in (forces.get(k) or {}).get("subfactors") or []])
+                for k, name in FORCES if forces.get(k)]
+        if not rows:
+            return []
+        return [Exhibit(title="Pressures in this market, sub-factor by sub-factor", body=Chart(charts.forces_matrix(rows), "forces"),
+                        source=DEFAULT_SOURCE, note="Each dot is one sub-factor from the tables that follow.")]
+
+    # ---- pages ----
+    def verdict(self) -> Rating | None:
+        v = str(self.comp.get("verdict") or "")
+        if v not in VERDICTS:
+            return None
+        return Rating(label="Verdict", value=v, scale=VERDICTS, headline=str(self.comp.get("headline") or ""),
+                      body=str(self.comp.get("rationale") or ""), footnote_title="What decides it",
+                      footnote=str(self.comp.get("deciding_question") or ""))
+
+    def tiles(self) -> Tiles | None:
+        f, tiles = self.fig, []
+        be, unit = f.value("break_even_month"), f.unit("break_even_month")
+        if be:
+            tiles.append((f"{be:,.0f}", f"{unit or 'sales'} a month to break even"))
+        margin = f.value("unit_margin")
+        if margin is not None:
+            tiles.append((charts.fmt_money(margin, self.sym), f"margin on one sale, per {f.unit('unit_margin') or 'sale'}"))
+        cc = (self.result.get("competitor_count") or {}).get("data") or {}
+        if isinstance(cc.get("count"), int):
+            tiles.append((f"{cc['count']}", f"rivals of this kind within {_km(cc.get('radius_km') or 1.6)} km"))
+        target = f.value("target_revenue")
+        if target and len(tiles) < 3:
+            tiles.append((charts.fmt_money(target, self.sym), "the founder's revenue target a year"))
+        return Tiles(tuple(tiles[:3])) if tiles else None
+
+    def lead(self) -> Lead:
+        out: list = []
+        rating = self.verdict()
+        out.append(rating if rating else Para(text(self.doc.get("short_answer") or "")))
+        tiles = self.tiles()
+        if tiles:
+            out.append(tiles)
+        be = self.fig.value("break_even_month")
+        if be:
+            plan = self.fig.value("starting_volume_month")
+            cap_year = self.fig.value("capacity_year")
+            cap = cap_year / 12 if cap_year else None
+            unit = self.fig.unit("break_even_month") or "sales"
+            given = (be,) + ((plan,) if plan else ()) + ((cap,) if cap else ())
+            out.append(Panel(title="Break-even a month", body=Chart(charts.bullet(plan, be, cap, unit), "bullet", given, given)))
+        counts = self.label_counts()
+        if counts:
+            out.append(Panel(title="Where the figures come from",
+                             body=Chart(charts.evidence_meter(counts, LABEL_NAMES), "labels", tuple(counts.values()),
+                                        tuple(counts.values()))))
+        # From the gaps, not the composition: document.gaps leaves engine notes out (a failed
+        # archive lookup reached the first steps when read from the composition directly).
+        steps = [(g["what"], g["how"]) for g in self.doc.get("gaps") or [] if g.get("how")][:2]
+        checks = [str(c) for c in self.comp.get("figures_to_check") or []]
+        left = Steps(title="Recommended first steps", items=tuple((q.rstrip(".") + ".", s) for q, s in steps)) if steps else None
+        right = Panel(title="Figures to check", body=Items(tuple(text(c) for c in checks))) if checks else None
+        if left and right:
+            out.append(Columns((left, right)))
+        elif left or right:
+            out.append(left or right)
+        return Lead(eyebrow="At a glance", blocks=tuple(out))
+
+    def label_counts(self) -> dict:
+        counts: dict[str, int] = {}
+        for f in self.fig.by_key.values():
+            k = "You said" if f.get("basis") == "founder" else "Worked out"
+            counts[k] = counts.get(k, 0) + 1
+        for y in ((self.result.get("revenue") or {}).get("metrics") or {}).get("years") or []:
+            k = "Estimate" if str(y.get("basis") or "").lower().startswith("assum") else "Worked out"
+            counts[k] = counts.get(k, 0) + 1
+        sourced = len(((self.result.get("market_size") or {}).get("metrics") or {}).get("figures") or [])
+        sourced += sum(len([t for t in r.get("tiers") or [] if t.get("kind") != "add_on"])
+                       for r in ((self.result.get("pricing") or {}).get("data") or {}).get("competitors") or [])
+        if sourced:
+            counts["Sourced"] = sourced
+        return counts
+
+    def gaps_part(self, part: dict) -> Part:
+        gaps = self.doc.get("gaps") or []
+        stepped = [g for g in gaps if g.get("how")]
+        rest = [g for g in gaps if not g.get("how")]
+        intro: list = [Para(text("Everything this report could not establish, in one place: first the questions "
+                                 "with a recommended next step, then the rest by the part of the report they affect."))]
+        counts: dict[str, int] = {}
+        for g in gaps:
+            counts[g["affects"]] = counts.get(g["affects"], 0) + 1
+        if counts:
+            intro.append(Exhibit(title="Open questions by the part of the report they affect",
+                                 body=Chart(charts.gaps_by_part([["", a] for a in [g["affects"] for g in gaps]]), "gaps",
+                                            tuple(counts.values()), tuple(counts.values())),
+                                 source=SOURCES["unknowns"]))
+        if stepped:
+            intro.append(Exhibit(title="Priority questions, with a recommended next step",
+                                 body=Table(head=("Question", "Affects", "Recommended next step"),
+                                            rows=tuple((g["what"], g["affects"], g["how"]) for g in stepped)),
+                                 source=SOURCES["unknowns"]))
+        if rest:
+            groups, rows = [], []
+            by_part: dict[str, list] = {}
+            for g in rest:
+                by_part.setdefault(g["affects"], []).append(g)
+            for name, items in sorted(by_part.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+                groups.append((len(rows), f"{name} ({len(items)})"))
+                kinds = document.GAP_KINDS
+                rows += [(g["what"], kinds.get(g["kind"], g["kind"])) for g in items]
+            intro.append(Exhibit(title="Further open questions, by the part of the report they affect",
+                                 body=Table(head=("Question", "Why it is open"), rows=tuple(rows), groups=tuple(groups)),
+                                 source=SOURCES["unknowns"]))
+        return Part(id=part["id"], title=part["title"], icon_svg=art.icon(part["id"], 28), intro=tuple(intro), sections=())
+
+    def part(self, part: dict) -> Part | None:
+        pid = part["id"]
+        if pid == "unknowns":
+            return self.gaps_part(part)
+        intro: list = []
+        sections: list = []
+        if pid == "short_answer":
+            rating = self.verdict()
+            if rating:
+                intro.append(rating)
+            elif self.doc.get("short_answer"):
+                intro.append(Para(text(self.doc["short_answer"])))
+        if pid == "your_business":
+            figs = self.section_blocks(render.key_figures(self.result), "key-figures", "The numbers")
+            sens = self.section_blocks(render.sensitivity_html(self.result), "sensitivity", "What moves break-even")
+            body = figs + self.business_charts() + sens
+            if body:
+                sections.append(Section(title="The numbers", blocks=tuple(body)))
+        for s in part["sections"]:
+            body = self.section_blocks(render._section_html(s), s["key"], s["title"])
+            body += {"competitor_count": self.rival_charts, "pricing": self.price_chart, "sizing": self.size_charts,
+                     "five_forces": self.forces_chart}.get(s["key"], lambda: [])()
+            if pid == "size" and s["key"] == "sizing" and self.doc.get("estimate"):
+                est = self.doc["estimate"]
+                lines = [str(x) for x in est.get("lines") or []]
+                body.insert(0, Card(kind="assumptions", title="Castor's estimate",
+                                    items=tuple(text(x) for x in [str(est.get("headline") or est.get("text") or "")] + lines if x)))
+            sections.append(Section(title=s["title"], blocks=tuple(body)))
+        if pid == "launch" and self.doc.get("plan"):
+            from ..compose import PERIODS
+            plan = self.doc["plan"]
+            body = []
+            for key, title in PERIODS:
+                if plan.get(key):
+                    body += [Heading(title), Items(tuple(text(str(i)) for i in plan[key]))]
+            sections.append(Section(title="The first 90 days", blocks=tuple(body)))
+        if not sections and not intro:
+            return None
+        return Part(id=pid, title=part["title"], icon_svg=art.icon(pid, 28), intro=tuple(intro), sections=tuple(sections))
+
+    def build(self) -> Doc:
+        title, sub = _title(self.result), _subtitle(self.place)
+        rating = self.verdict()
+        headline = (rating.headline if rating else
+                    re.split(r"(?<=[.!?])\s", self.doc.get("short_answer") or "")[0])
+        letter = self.sym == "$"
+        cover = Cover(kicker="Market and feasibility research" + (" | Test brief" if self.test_brief else ""),
+                      title=title, subtitle=sub, headline=headline, art_svg=art.cover_scene(self.place),
+                      footer_left=f"Prepared by Castor Research | {self.date}", footer_right="castor-advisory.com",
+                      badge=("Verdict", rating.value) if rating else ())
+        parts = tuple(p for p in (self.part(p) for p in self.doc["parts"]) if p)
+        legend = tuple((CHIP_KINDS.get(name, "ink"), LABEL_NAMES.get(name, name), meaning)
+                       for name, meaning in self.doc["legend"])
+        meta = Meta(title="Venture research report", running=f"Castor Research  |  {title}, {sub}",
+                    page_size="letter" if letter else "A4",
+                    footer_note=("Test brief. " if self.test_brief else "") + "See the disclosures at the end of this report.")
+        return Doc(meta=meta, cover=cover, lead=self.lead(), parts=parts, legend=legend,
+                   disclosures=disclosures.sections(self.result, has_map=bool(self.map), test_brief=self.test_brief))
+
+
+def to_print(report, *, date: str, test_brief: bool = False) -> Doc:
+    """The report as a print document. `date` is the run's own date, given by the caller, so
+    printing the same run twice gives the same document."""
+    return _Build(report, date, test_brief).build()

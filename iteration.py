@@ -284,7 +284,9 @@ def endow(job_id: str, paid: bool) -> dict:
     with _LOCK:
         st = get_state(job_id)
         pool = _pool(st)
-        if any(line.get("what") == INCLUDED for line in pool.get("ledger") or []):
+        # A re-run's report opened with what its parent had left (transfer_pool); a second
+        # endowment on top would be the free credits one purchase was never meant to buy.
+        if any(line.get("what") in (INCLUDED, MOVED) for line in pool.get("ledger") or []):
             return st
         _add(st, n, INCLUDED, "paid" if paid else "free")
         log.info("[workshop] %s opens with %d credit(s) (%s report)",
@@ -772,16 +774,19 @@ def set_input_edit(job_id: str, field: str, value: str) -> dict:
         return _save(job_id, st)
 
 
-def build_revision_brief(job_id: str, description: str) -> str:
+def build_revision_brief(job_id: str, description: str, fields=None) -> str:
     """The amended brief the regeneration runs on. Two of the three channels ride here:
     input edits as correction lines in the phrasing the extractors parse, and the
     founder's notes (marks and sidebar notes alike) as feedback the next run must
     address. Questions deliberately do NOT ride the brief; they carry into the new job's
     own Q&A so they are answered against the NEW artifact rather than steering its
-    research."""
+    research. `fields`, when given, limits the correction lines to those input edits (a new
+    report's re-run writes its other edits itself: report/rerun_treadle.py)."""
     st = get_state(job_id)
     parts = [description]
     edits = st.get("input_edits") or {}
+    if fields is not None:
+        edits = {f: v for f, v in edits.items() if f in set(fields)}
     if edits:
         parts.append("Corrections from the founder's review (these OVERRIDE anything "
                      "contradictory above): "
@@ -809,6 +814,16 @@ def mark_revised(job_id: str, new_job_id: str) -> dict:
         st = get_state(job_id)
         st["status"] = "revised"
         st["revised_to"] = new_job_id
+        return _save(job_id, st)
+
+
+def reopen(job_id: str) -> dict:
+    """Undo mark_revised: the re-run it pointed at produced nothing to read."""
+    with _LOCK:
+        st = get_state(job_id)
+        if st.get("status") == "revised":
+            st["status"] = "draft"
+        st["revised_to"] = None
         return _save(job_id, st)
 
 

@@ -80,3 +80,37 @@ def test_the_winnable_share_is_a_sentence_not_the_formula():
              "saturation 1, clamped to [0.5%, 25%]; competitor count from Google Places."}
     text = sizing.share_text(share)
     assert "1.8%" in text and "x 1/(1" not in text and "clamped" not in text
+
+
+def test_the_sizing_table_says_how_in_words_not_the_formula():
+    method = {"tam": {"value": 1000.0, "confidence": "medium", "formula":
+                      "TAM = comparable_price x positioning_factor x customers", "citations": []},
+              "sam": {"value": 300.0}, "som": {"value": 6.0}}
+    empty = {"tam": {"value": None, "citations": []}}
+    data = {"methods": {"top_down": empty, "bottom_up": empty, "value_theory": method},
+            "som_share": {"value": None}, "warnings": [], "currency": "USD"}
+    html = sizing.render_data(data)
+    assert "positioning_factor" not in html and "TAM =" not in html
+    assert "scaled by how the founder&#x27;s price compares" in html
+
+
+def test_a_section_that_addresses_the_founder_as_you_is_sent_back():
+    from packs.market_research_next.analysis import base
+    assert "third person" in base.reader_problem({"narrative": "Your price is above the rivals'."})
+    assert base.reader_problem({"findings": ['The founder said "you get it in an hour".']}) is None
+    assert base.reader_problem({"narrative": "The founder's price is above the rivals'."}) is None
+
+
+def test_the_writers_are_told_to_write_in_the_third_person():
+    from packs.market_research_next import compose, writer_prompt
+    from packs.market_research_next.analysis import base
+    for prompt in (writer_prompt.SYSTEM, base.READER_RULE, compose._SYSTEM):
+        assert "third person" in prompt.lower()
+    assert "your pricing" not in writer_prompt.SYSTEM and 'say "your answers"' not in writer_prompt.SYSTEM
+
+
+def test_an_em_dash_is_sent_back_and_never_reaches_the_open_questions():
+    from packs.market_research_next.analysis import base
+    from packs.market_research_next.document import _texts
+    assert "em dash" in base.reader_problem({"uncertainties": ["Buyers by type—gift shops and inns."]})
+    assert _texts(["Buyers by type — gift shops and inns."]) == ["Buyers by type, gift shops and inns."]

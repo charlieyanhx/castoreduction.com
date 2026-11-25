@@ -679,9 +679,10 @@ def _method(name: str, inputs: dict, founder: tuple, som_share: dict, now: datet
         value = comparable * factor * customers if not need else None
         ins = {"comparable_price": comparable, "positioning_factor": factor, "customers": customers}
         cites = comparable_c + customers_c + ([price_cite] if price is not None else [])
-        assumptions.append("Positioning factor is 1.0: no founder price." if price is None else
-                           "Positioning factor is the founder's price over the comparable, "
-                           "clamped to [0.5, 2.0].")
+        assumptions.append("With no founder price, the typical rival price is used as it is."
+                           if price is None else
+                           "The typical rival price is scaled by how the founder's price compares "
+                           "with it, never below half or above double.")
     if need:
         tam = _missing(formula, need)
         return {"tam": tam, "sam": _missing("SAM = TAM x serviceable_share", need),
@@ -735,7 +736,7 @@ def narrative(data: dict) -> str:
             text += (" Estimate, not a market size: " + ceiling_text(data["ceiling"], currency)
                      + " It is the most these customers could spend, not what this venture "
                      "can win.")
-        return text + (" A count of likely customers in your area and what each spends a year "
+        return text + (" A count of likely customers in the area and what each spends a year "
                        "on this would size it; both are listed under what we don't know yet.")
     m = data["methods"][anchor]
     share = m["sam"]["inputs"]["serviceable_share"]
@@ -791,6 +792,15 @@ def validate_data(data: dict) -> None:
             raise ValueError(f"{field} must be a list of text")
 
 
+#: How each method works, as the reader reads it. The stored formula ("TAM = comparable_price
+#: x positioning_factor x customers") is the engine's record; printed, it was the last engine
+#: text in the beta reports (2026-11-20 review).
+HOW = {"top_down": "The published total for this market",
+       "bottom_up": "Customers counted, times what each pays a year",
+       "value_theory": "Customers counted, times the typical rival price a year, scaled by how "
+                       "the founder's price compares (between half and double)"}
+
+
 def render_data(data: dict) -> str:
     """Only the methods that produced a figure: an uncomputed one is a gap, listed with the
     report's other unknowns, never a row of "n/a" (2026-11-20)."""
@@ -802,7 +812,7 @@ def render_data(data: dict) -> str:
         rows.append((name.replace("_", "-"),
                      *(money(m[part]["value"], currency) if m[part]["value"] is not None
                        else "not yet sourced" for part in ("tam", "sam", "som")),
-                     m["tam"]["confidence"] or "", m["tam"]["formula"]))
+                     m["tam"]["confidence"] or "", HOW.get(name, "")))
     html = (base.render_table(("Method", "Whole market", "Reachable", "Winnable", "Confidence",
                                "How it was worked out"), rows) if rows else "")
     if data["som_share"]["value"] is not None:

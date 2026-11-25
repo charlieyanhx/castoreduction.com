@@ -69,6 +69,7 @@ def _routes(service: Service) -> list[tuple[str, re.Pattern, tuple[str, ...], Ca
         ("GET", rf"/runs/{_ID}", (), lambda m, *_: s.run(m[1])),
         ("GET", rf"/runs/{_ID}/events", (), run_events),
         ("GET", rf"/runs/{_ID}/report\.json", (), lambda m, *_: s.report(m[1])),
+        ("GET", rf"/runs/{_ID}/report\.pdf", (), lambda m, *_: _Pdf(s.report_pdf(m[1]))),
         ("GET", rf"/runs/{_ID}/report", (), lambda m, *_: _Html(s.report_html(m[1]))),
     ]
     return [(method, re.compile(path), fields, fn) for method, path, fields, fn in table]
@@ -76,6 +77,10 @@ def _routes(service: Service) -> list[tuple[str, re.Pattern, tuple[str, ...], Ca
 
 class _Html(str):
     """A handler's HTML answer, as opposed to its JSON one."""
+
+
+class _Pdf(bytes):
+    """A handler's PDF answer: sent as a download, never rendered in the service's origin."""
 
 
 def _need(body: dict, name: str) -> Any:
@@ -169,6 +174,16 @@ class _Handler(BaseHTTPRequestHandler):
         return body
 
     def _send(self, status: int, payload: Any) -> None:
+        if isinstance(payload, _Pdf):
+            self.send_response(status)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Disposition", 'attachment; filename="report.pdf"')
+            self.send_header("Content-Length", str(len(payload)))
+            for name, value in SECURITY_HEADERS.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(bytes(payload))
+            return
         html = isinstance(payload, _Html)
         data = (str(payload) if html else json.dumps(payload, ensure_ascii=False,
                                                      allow_nan=False)).encode("utf-8")

@@ -97,7 +97,8 @@ texts (focus uses the list of its basis, directed at the particular strategic ta
 {_listing(REQUIREMENTS)}
 status is met, partial or unmet, or not_relevant when the requirement does not apply to
 a business of this kind and size (a single shop does no basic research); gap says what is
-missing, or for not_relevant why it does not apply (empty only when met).
+missing; for met, the evidence that it is met, naming the founder's answers or a section;
+for not_relevant, why it does not apply.
 risks rates every risk of the chosen strategy, using exactly these texts:
 {_listing(RISKS)}
 stuck_in_the_middle answers each of these six questions with flag true or false and a
@@ -159,8 +160,10 @@ def validate_data(data: dict) -> None:
         if row.get("status") not in FIT_STATUSES:
             raise ValueError("requirement status must be met, partial or unmet")
         gap = row.get("gap")
-        if not isinstance(gap, str) or (row["status"] != "met" and not gap.strip()):
-            raise ValueError("a partial or unmet requirement needs its gap")
+        if not isinstance(gap, str) or not gap.strip():
+            # "creative flair: met" with nothing behind it read as a grade from nowhere
+            # (2026-11-20 beta review): a met requirement states its evidence.
+            raise ValueError("a met requirement needs its evidence, and a partial or unmet one its gap")
     for row in _rows(data.get("risks"), "risk", RISKS[rec]):
         if row.get("relevance") not in RATINGS:
             raise ValueError("risk relevance must be High, Medium or Low")
@@ -183,12 +186,24 @@ def render_data(data: dict) -> str:
     if data.get("focus_basis"):
         rec += f" ({data['focus_basis']} basis)"
     stuck = data["stuck_in_the_middle"]
-    verdict = "likely stuck in the middle" if stuck["likely_stuck"] else "not likely stuck"
+    flags = stuck["flags"]
+    unassessed = sum(f["reason"].lower().rstrip(".") == NOT_ASSESSABLE for f in flags.values())
+    assessed = len(flags) - unassessed
+    # A flag that cannot be assessed before launch is not a "no": counting it as one printed
+    # "0 of 6 flags, not likely stuck" for ventures that had not opened (2026-11-20 beta).
+    if stuck["likely_stuck"]:
+        verdict = "likely stuck in the middle"
+    elif assessed < STUCK_THRESHOLD:
+        verdict = "not yet assessable"
+    else:
+        verdict = "not likely stuck"
+    counted = (f"{stuck['flag_count']} of {assessed} assessable flags"
+               + (f" ({unassessed} not assessable before launch)" if unassessed else ""))
     return "".join((
         f"<p>Recommended strategy: {base.esc(rec)}. "
         f"Confidence: {base.esc(data['confidence'])}.</p>",
         "<h4>Requirements fit</h4>",
-        base.render_table(("Requirement", "Status", "Gap"),
+        base.render_table(("Requirement", "Status", "Evidence or gap"),
                           ((r["requirement"], r["status"], r["gap"])
                            for r in data["requirements_fit"] if r["status"] != "not_relevant")),
         "".join(f"<p>Not relevant to this business: {base.esc(r['requirement'])} "
@@ -197,8 +212,7 @@ def render_data(data: dict) -> str:
         "<h4>Risks</h4>",
         base.render_table(("Risk", "Relevance", "Note"),
                           ((r["risk"], r["relevance"], r["note"]) for r in data["risks"])),
-        f"<h4>Stuck in the middle: {base.esc(stuck['flag_count'])} of {len(FLAGS)} flags, "
-        f"{base.esc(verdict)}</h4>",
+        f"<h4>Stuck in the middle: {base.esc(counted)}, {base.esc(verdict)}</h4>",
         base.render_table(("Question", "Flag", "Reason"),
                           ((FLAGS[k], "yes" if f["flag"] else "no", f["reason"])
                            for k, f in stuck["flags"].items())),

@@ -18,6 +18,8 @@ from .prep import REPORT_SECTIONS, RECURSIVE_SCHEMA_VERSION, SCHEMA_VERSION, VEN
 
 #: The composing pass (compose.py): runs last, reads every section, never repaired.
 COMPOSITION = "composition"
+#: Map data kept for the printed report (site_map.py); never read by a writer.
+SITE_MAP = "site_map"
 
 
 def _finite_json(value, path="value") -> None:
@@ -140,7 +142,7 @@ def validate_section_input(section_key: str, context: dict) -> None:
     if not isinstance(context, dict):
         raise ValueError("Research requires an input object")
     if (section_key not in REPORT_SECTIONS and section_key not in analysis_registry.ANALYSIS
-            and section_key != COMPOSITION):
+            and section_key not in (COMPOSITION, SITE_MAP)):
         raise ValueError("Unknown report section")
     validate_prep_output(context.get("prep"))
     for name, value in context.items():
@@ -158,8 +160,11 @@ def task_contracts(analysis: tuple[str, ...] = (), *,
                    compose: bool = False) -> dict[str, TaskContract]:
     """Return fresh policy objects; models cannot alter validation or dependencies."""
     from . import compose as composing
+    from . import site_map
 
     return {
+        **({SITE_MAP: TaskContract(partial(validate_section_input, SITE_MAP), site_map.validate)}
+           if "competitor_count" in analysis else {}),
         **({COMPOSITION: TaskContract(partial(validate_section_input, COMPOSITION),
                                       composing.validate)} if compose else {}),
         "prep": TaskContract(validate_prep_input, validate_prep_output),

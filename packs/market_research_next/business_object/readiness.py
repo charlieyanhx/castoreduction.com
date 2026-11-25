@@ -311,6 +311,11 @@ def _scope_evidence(doc, offering, *, geography_only=False):
             if _geography(value):
                 records.append((_normalized(value), doc.fact_evidence([fact]) |
                                 doc.node_evidence([offering]) | doc.scope_link(offering, node_id)))
+    if not records:
+        # One area stated anywhere in the answers still says where to search for rivals.
+        anywhere = [fact for fact in doc.facts if fact.get("key") == "geography" and _geography(fact.get("value"))]
+        if len({_normalized(f["value"]) for f in anywhere}) == 1:
+            return doc.fact_evidence(anywhere) | doc.node_evidence([offering])
     if len({record[0] for record in records}) == 1:
         return records[0][1]
     return None
@@ -361,11 +366,13 @@ def _scoped_numbers(doc, offering, *, kind):
 
 
 def _pricing(doc, offering):
+    """A stated price with what it is charged for answers the pricing question. A currency
+    code and a billing period are not required: "basic tune £45" is a price per job with no
+    period, and asking "What numeric unit price ... apply?" of it read, in the 2026-11-20
+    beta, as the report not having read the founder's answers."""
     for node_id in sorted(doc.scope_nodes(offering)):
         for fact in doc.for_node(node_id, {"unit_price"}):
-            qualifiers = _qualifiers(fact)
-            if (_number(fact.get("value")) and _counting_unit(qualifiers.get("unit"))
-                    and _currency(qualifiers.get("currency")) and _period(qualifiers.get("period"))):
+            if _number(fact.get("value")) and _counting_unit(_qualifiers(fact).get("unit")):
                 return doc.fact_evidence([fact]) | doc.node_evidence([offering]) | doc.scope_link(offering, node_id)
     return None
 
@@ -373,6 +380,18 @@ def _pricing(doc, offering):
 def _offering_text(doc, offering, keys):
     facts = [fact for fact in doc.for_node(offering["id"], keys) if _text(fact.get("value"))]
     return doc.fact_evidence(facts) if facts else None
+
+
+def _named_rivals(doc, offering):
+    """Rivals or alternatives the founder named, on the offering or anywhere in their answers:
+    the extraction often files "Halfords and the Otley Road shops" under the business, not the
+    service, and the report then asked which competitors were stated (2026-11-20 beta)."""
+    own = _offering_text(doc, offering, {"alternative", "competitor"})
+    if own is not None:
+        return own
+    facts = [fact for fact in doc.facts if fact.get("key") in {"alternative", "competitor"}
+             and _text(fact.get("value"))]
+    return doc.fact_evidence(facts) | doc.node_evidence([offering]) if facts else None
 
 
 def _comparison(doc, offering):
@@ -430,7 +449,7 @@ def _match(doc, identifier):
     if identifier == "revenue.adoption":
         return _all_offerings(doc, lambda offering: _scoped_numbers(doc, offering, kind="adoption"))
     if suffix in {"alternatives", "competitors"}:
-        return _all_offerings(doc, lambda offering: _offering_text(doc, offering, {"alternative", "competitor"}))
+        return _all_offerings(doc, lambda offering: _named_rivals(doc, offering))
     if identifier == "differentiators.comparison":
         return _all_offerings(doc, lambda offering: _comparison(doc, offering))
     if identifier == "customer_voice.observations":

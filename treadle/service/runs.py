@@ -8,6 +8,8 @@ One directory per run under `out_dir`, named by its id:
     events.jsonl   treadle.run/1 events (treadle.service.events)
     report.json    the Report, when there is one
     report.html    the pack's own rendering, when the pack renders
+    report.pdf     the pack's printed report, when the pack prints and the print passed
+                   its house rules (status.json says why when it did not)
 
 A RUN IS NEVER STARTED TWICE. A caller may name the run id (an idempotency key): the
 same request under the same id hands back the run that exists, a different one is a
@@ -68,6 +70,44 @@ def engine_renderer(report: Report) -> Optional[str]:
     return render(report) if render is not None else None
 
 
+def engine_printer(report: Report, started_at: float) -> Optional[bytes]:
+    """The report type's printed PDF, dated by the run's start, if it declares a printer.
+    Raises treadle.print.Refused or PrintUnavailable; the caller records why."""
+    import datetime as dt
+
+    from treadle.registry import get
+
+    try:
+        printer = get(report.type).printer
+    except KeyError:
+        return None
+    if printer is None:
+        return None
+    from treadle.print import render_pdf
+
+    day = dt.datetime.fromtimestamp(started_at, dt.timezone.utc).date()
+    html, _ = printer(report, date=f"{day.day} {day:%B %Y}")
+    return render_pdf(html, day=day)
+
+
+def _printed(printer: Callable, report: Report, started_at: float, directory: Path) -> dict:
+    """Print the report beside its HTML. Printing never fails a run: a refusal keeps the
+    rules it broke, any other failure only its class (a browser error can carry paths)."""
+    try:
+        pdf = printer(report, started_at)
+    except Exception as exc:                                       # noqa: BLE001
+        result = getattr(exc, "result", None)
+        if result is not None and getattr(result, "errors", None):
+            return {"pdf": False, "print": {"refused": list(result.errors[:10])}}
+        return {"pdf": False, "print": {"error_type": type(exc).__name__}}
+    if pdf is None:
+        return {"pdf": False}
+    temporary = directory / "report.pdf.tmp"
+    temporary.write_bytes(pdf)
+    temporary.replace(directory / "report.pdf")
+    return {"pdf": True}
+
+
 def write_json(path: Path, value: object) -> None:
     """Write through a temporary file, so a reader sees the old file or the new, whole."""
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -82,13 +122,15 @@ def same_json(a: object, b: object) -> bool:
 
 class RunStore:
     def __init__(self, out_dir: Path, *, execute: Optional[Executor] = None,
-                 render: Optional[Renderer] = None, max_running: int = 1):
+                 render: Optional[Renderer] = None, printer: Optional[Callable] = None,
+                 max_running: int = 1):
         if type(max_running) is not int or max_running < 1:
             raise ValueError("max_running must be a positive integer")
         self.out_dir = Path(out_dir).resolve()
         self.out_dir.mkdir(parents=True, exist_ok=True)
         self._execute = execute or engine_executor
         self._render = render or engine_renderer
+        self._printer = printer or engine_printer
         self._max_running = max_running
         self._pool = ThreadPoolExecutor(max_workers=max_running,
                                         thread_name_prefix="treadle-run")
@@ -160,9 +202,12 @@ class RunStore:
             html = self._render(report)
             if html is not None:
                 (directory / "report.html").write_text(html, encoding="utf-8")
+            with self._lock:
+                started_at = self._jobs[run_id]["started_at"]
+            printed = _printed(self._printer, report, started_at, directory)
             execution = report.execution or {}
             update = {"status": COMPLETED if report.ok else INCOMPLETE, "ok": report.ok,
-                      "html": html is not None,
+                      "html": html is not None, **printed,
                       "correction_rounds": execution.get("correction_rounds", 0),
                       "stop_reason": execution.get("stop_reason"),
                       "usage": execution.get("usage")}
@@ -185,6 +230,17 @@ class RunStore:
 
     def html(self, run_id: str) -> str:
         return self._artifact(run_id, "report.html")
+
+    def pdf(self, run_id: str) -> bytes:
+        job, directory = self._lookup(run_id)
+        if job["status"] not in (COMPLETED, INCOMPLETE):
+            raise ServiceError("unavailable", "Report is not available.",
+                               detail={"status": job["status"]})
+        path = directory / "report.pdf"
+        if not path.is_file():
+            raise ServiceError("unavailable", "No printed report: this type does not print, "
+                                              "or the print did not pass its checks.")
+        return path.read_bytes()
 
     def wait(self, run_id: str, timeout: Optional[float] = None) -> dict:
         """Block until a run this store started finishes; its status either way."""

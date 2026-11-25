@@ -78,21 +78,23 @@ def test_owned_html_and_raw_receipt_remain_available(delivery, status):
 
 
 @pytest.mark.parametrize("status", ["complete", "incomplete"])
-def test_pdf_exports_the_same_treadle_sections_and_limitations(delivery, status):
+def test_pdf_exports_the_same_treadle_sections_and_limitations(delivery, status, tmp_path):
+    # The print step's PDF (treadle.print): the printed page, never the page's header.
     client, seed = delivery
     jid = seed(status)
-    with patch("report.pdf.available_engine", return_value="test"), \
-            patch("report.pdf.render_pdf", return_value=b"%PDF-test") as render:
+    with patch("paths.PROJECT_ROOT", tmp_path), \
+            patch("report.pdf.render_pdf", side_effect=AssertionError("old converter")), \
+            patch("treadle.print.render_pdf", return_value=b"%PDF-test") as render:
         response = client.get(f"/jobs/{jid}/report.pdf")
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/pdf"
     assert f'market-research-{jid[:8]}.pdf' in response.headers["content-disposition"]
-    html, meta = render.call_args.args
+    assert response.content == b"%PDF-test"
+    html = render.call_args.args[0]
     assert SECRET in html
-    assert "My reports" not in html
-    assert meta["job_id"] == jid
+    assert "My reports" not in html and "/workshop.js" not in html
     if status == "incomplete":
-        assert "incomplete" in html.lower()
+        assert "Research did not finish" in html
 
 
 @pytest.mark.parametrize("status,state", [("failed", "error"), ("failed", "complete"),
@@ -137,11 +139,11 @@ def test_missing_receipt_cannot_fall_back_to_legacy_report(delivery, result):
 def test_legacy_only_operations_refuse_before_spending_or_running(delivery):
     client, seed = delivery
     jid = seed()
+    # The workshop (iteration, credits, revise) works on these reports: test_treadle_workshop.
     operations = [("get", "onepager.html", None), ("get", "trace", None),
-                  ("get", "share", None), ("get", "iteration", None),
-                  ("post", "share", {}), ("post", "credits", {}),
-                  ("post", "regenerate", {"section": "product"}),
-                  ("post", "revise", None)]
+                  ("get", "share", None),
+                  ("post", "share", {}),
+                  ("post", "regenerate", {"section": "product"})]
     with patch("api.post_plan", side_effect=AssertionError("legacy pipeline")), \
             patch("four_ps.regenerate_section", side_effect=AssertionError("model call")), \
             patch("sharing.publish", side_effect=AssertionError("public share")):

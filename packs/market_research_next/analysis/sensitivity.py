@@ -33,7 +33,7 @@ def rows(figures: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if not price or cost is None or not fixed or price <= cost:
         return []
     base = fixed / (price - cost)
-    out = [{"label": "As you stated", "break_even": base, "change": None}]
+    out = [{"label": "As stated", "break_even": base, "change": None}]
     for what, by, label in SCENARIOS:
         p = price * (1 + by) if what == "price" else price
         c = cost * (1 + by) if what == "unit_cost" else cost

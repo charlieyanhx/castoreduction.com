@@ -56,7 +56,7 @@ def test_section_keys_in_prose_become_section_names():
 def test_a_list_of_sections_names_the_founders_answers_for_prep():
     told = for_reader("<td>prep, target_personas</td><p>Rests on: positioning, target_personas, prep</p>")
     assert "prep" not in told and "target_personas" not in told
-    assert "Your answers" in told and "Target personas" in told
+    assert "The founder's answers" in told and "Target personas" in told
 
 
 def test_prep_inside_ordinary_words_is_left_alone():
@@ -105,9 +105,9 @@ def test_a_key_ending_a_sentence_and_prep_in_prose_are_named():
                       "as noted in prep.</li><li>price rests on pricing, positioning, and prep</li>"
                       "<li>prep outlines the limits.</li><li>See a_b.example for more.</li>")
     assert "target_personas" not in told and "Target personas." in told
-    assert "as noted in your answers." in told
-    assert "rests on Pricing, Positioning, Your answers" in told
-    assert "Your answers outlines" in told and "a_b.example" in told
+    assert "as noted in the founder's answers." in told
+    assert "rests on Pricing, Positioning, The founder's answers" in told
+    assert "The founder's answers outlines" in told and "a_b.example" in told
 
 
 def test_the_reports_own_machinery_is_not_named():
@@ -128,7 +128,7 @@ def test_a_replacement_keeps_the_sentences_capital():
 
 def test_the_survey_is_called_the_founders_answers():
     told = for_reader("<p>Your intake notes highlight limits, as named in your business intake.</p>")
-    assert told == "<p>Your answers highlight limits, as named in your answers.</p>"
+    assert told == "<p>The founder's answers highlight limits, as named in the founder's answers.</p>"
 
 
 # --- review 2026-11-18: real prices and real words are left alone
@@ -149,8 +149,8 @@ def test_a_rate_over_time_is_a_count():
 def test_more_ways_of_naming_the_reports_own_steps():
     told = for_reader("<p>Upstream economic analysis shows a gap. Analysis of accepted inputs "
                       "shows it. In the customer intake, each visit costs £9.</p>")
-    assert told == ("<p>Earlier economic analysis shows a gap. Analysis of your answers "
-                    "shows it. In your answers, each visit costs £9.</p>")
+    assert told == ("<p>Earlier economic analysis shows a gap. Analysis of the founder's answers "
+                    "shows it. In the founder's answers, each visit costs £9.</p>")
 
 
 # --- 2026-11-19 journey check
@@ -201,4 +201,4 @@ def test_money_past_its_pence_and_long_shares_are_rounded():
 
 def test_the_writers_names_for_the_founders_answers_are_replaced():
     told = for_reader("<p>Fees, derived from prep. No structured intake records were given.</p>")
-    assert told == "<p>Fees, derived from your answers. No answers were given.</p>"
+    assert told == "<p>Fees, derived from the founder's answers. No answers were given.</p>"

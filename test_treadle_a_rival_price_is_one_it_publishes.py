@@ -88,7 +88,10 @@ def test_without_pricing_the_check_lets_everything_through():
 def test_the_short_answer_is_sent_back_for_an_unpublished_rival_price():
     ask = {"market_size": {"base": None}, "open_questions": []}
     allowed = number_guard.Allowed({4.5, 5.0})
-    raw = {"short_answer": "Barista charges $4.50 to $5.00 for lattes. Test the weekday trade."}
+    raw = {"verdict": "Test before committing", "headline": "Weekday demand is not yet measured.",
+           "rationale": "Weekend sales show interest. Weekday trade is unknown.",
+           "deciding_question": "Whether weekday trade matches the weekend.",
+           "short_answer": "Barista charges $4.50 to $5.00 for lattes. Test the weekday trade."}
     try:
         compose.parse(raw, ask, allowed, rival_prices.Check(CONTEXT, keys=set()))
     except ValueError as exc:

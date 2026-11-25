@@ -273,6 +273,10 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
                 _read_progress(path, offset, verdicts, steps)
                 report = future.result()
         result = serialize_customer_report(report)
+        # The last step: the printed report, checked against its house rules. The PDF is
+        # made from the same report when it is first opened; whether it can be is settled here.
+        from .print import checked
+        result["_print"] = checked(report)
         _checkpoint(progress, result)
         if result["_treadle_status"] != "complete":
             raise CustomerPipelineIncomplete(result)

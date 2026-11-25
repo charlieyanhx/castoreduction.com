@@ -132,6 +132,9 @@ class Service:
     def report_html(self, run_id: str) -> str:
         return self.runs.html(run_id)
 
+    def report_pdf(self, run_id: str) -> bytes:
+        return self.runs.pdf(run_id)
+
 
 def _report_type(key: Any) -> ReportType:
     if not isinstance(key, str):

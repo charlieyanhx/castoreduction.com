@@ -65,6 +65,10 @@ class ReportType:
     #: Report -> HTML. Optional; the service serves a rendered page only for a type that
     #: declares one, and the JSON report either way.
     render: Optional[Callable[[Any], str]] = None
+    #: (Report, date="19 November 2026") -> (checked print HTML, treadle.print.Result).
+    #: Optional; the service prints a PDF beside the HTML for a type that declares one, and
+    #: raises treadle.print.Refused for a report that breaks the print house rules.
+    printer: Optional[Callable[..., Any]] = None
     #: A FIXED QUESTIONNAIRE, for a type whose questions are written rather than derived
     #: from its inputs: () -> JSON the service serves as treadle.form/1, and `from_form`,
     #: answers -> the brief. A type has a derived survey or a form, never both.

@@ -64,7 +64,7 @@ def checks(context: dict) -> list[str]:
     """What the reader is told about VAT; empty when the answers raise nothing."""
     kind = basis(context)
     if kind == "excluded":
-        told = ["Your prices are quoted before VAT, so the VAT added to each bill is collected "
+        told = ["The prices are quoted before VAT, so the VAT added to each bill is collected "
                 "for the tax authority and is not income: revenue, margins and break-even here "
                 "use the price before VAT."]
         told += [f"£{gross:,.0f} includes VAT: before VAT it is £{gross / (1 + VAT_RATE):,.0f}, "
@@ -81,12 +81,12 @@ def checks(context: dict) -> list[str]:
     each = (f" A £{priced[0]:,.2f} {priced[1]} leaves £{priced[0] * (1 - VAT_SHARE_OF_GROSS):,.2f}."
             if priced and priced[2] == "£" else "")
     if registered(context):
-        return ["Your prices include VAT, so a sixth of each is VAT and not income." + each]
+        return ["The prices include VAT, so a sixth of each is VAT and not income." + each]
     target = revenue_plan.money_target(revenue_plan.answer_to(context, "success_target"))
     if not target or target < THRESHOLD_GBP:
         return []
     vat = target * VAT_SHARE_OF_GROSS
-    return [f"Your target of £{target:,.0f} a year is above the £{THRESHOLD_GBP:,} VAT "
+    return [f"The founder's target of £{target:,.0f} a year is above the £{THRESHOLD_GBP:,} VAT "
             "registration threshold, so the business would have to register. With prices "
             f"quoted all in, a sixth of each is then VAT: £{target:,.0f} of takings leaves "
             f"£{target - vat:,.0f} after £{vat:,.0f} of VAT." + each]
@@ -154,7 +154,7 @@ def _unsaid_basis(context: dict) -> list[str]:
         return []
     vat = yearly * VAT_SHARE_OF_GROSS
     return [f"At £{yearly:,.0f} a year the business is above the £{THRESHOLD_GBP:,} VAT "
-            "registration threshold and would have to register. If your prices are what "
+            "registration threshold and would have to register. If the prices are what "
             "customers pay (prices to the public include VAT), a sixth of takings is then VAT: "
             f"£{yearly:,.0f} leaves £{yearly - vat:,.0f} after £{vat:,.0f}, and margins shrink "
             "to match."]
