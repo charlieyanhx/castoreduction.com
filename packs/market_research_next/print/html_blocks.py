@@ -7,6 +7,7 @@ h3, h4, p, ul, ol, li, table, blockquote, div.notice, span.badge and links.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from html.parser import HTMLParser
 
@@ -15,6 +16,11 @@ from treadle.print import Card, Chip, Heading, Items, Notice, Para, Quote, Run, 
 #: The legend's labels, and the chip colour each one takes.
 CHIP_KINDS = {"You said": "accent", "Founder": "accent", "Worked out": "ink", "Sourced": "ok", "Estimate": "warn"}
 _VOID = {"br", "img", "hr", "meta", "link", "input"}
+#: A paragraph longer than this reads as a wall: the Clearline IT summary ran to about
+#: 2,600 characters with its open questions numbered inline (2026-11-25).
+LONG_PARA = 600
+SENTENCES_PER_PARA = 3
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9$£€\"(])")
 
 
 @dataclass
@@ -161,10 +167,10 @@ def blocks(html: str) -> list:
                 out.append(Notice(runs(n)))
         elif n.tag == "p":
             text = _squash(n.text())
-            if text.endswith(":") and len(text) < 90 and nxt is not None and nxt.tag in ("table", "ul"):
+            if text.endswith(":") and len(text) < 90 and nxt is not None and nxt.tag == "table":
                 lead_in = text[:-1]
             elif text:
-                out.append(Para(runs(n)))
+                out.extend(_readable(runs(n)))
         elif n.tag in ("ul", "ol"):
             out.append(Items(items=tuple(runs(li) for li in _children(n, "li")), ordered=n.tag == "ol"))
         elif n.tag == "blockquote":
@@ -176,6 +182,51 @@ def blocks(html: str) -> list:
             out.extend(blocks("".join(_html(c) for c in n.children)))
         i += 1
     return out
+
+
+def _sentences(text: str) -> list[str]:
+    return [x for x in _SENTENCE_END.split(text) if x.strip()]
+
+
+def _paras(text: str) -> list:
+    said = _sentences(text)
+    return [Para((Run(" ".join(said[i:i + SENTENCES_PER_PARA])),))
+            for i in range(0, len(said), SENTENCES_PER_PARA)]
+
+
+def _enumerated(text: str) -> tuple[str, list[str], str] | None:
+    """The text before an inline "1. ... 2. ..." run, its items and what follows the last
+    one, or None. An item number starts the text or follows a sentence or a colon, so
+    "Year 1. In Year 2." is not taken for a list."""
+    marks, pos = [], 0
+    for n in range(1, 21):
+        m = re.compile(rf"(?:^|(?<=[.:;]\s)){n}\.\s+(?=[A-Z])").search(text, pos)
+        if not m:
+            break
+        marks.append(m)
+        pos = m.end()
+    if len(marks) < 2:
+        return None
+    ends = [m.start() for m in marks[1:]] + [len(text)]
+    items = [text[m.end():end].strip() for m, end in zip(marks, ends)]
+    last = _sentences(items[-1])
+    items[-1], tail = " ".join(last[:2]), " ".join(last[2:])
+    return text[:marks[0].start()].strip(), items, tail
+
+
+def _readable(text_runs: Text) -> list:
+    """One paragraph as the reader should meet it: whole when short or linked, otherwise
+    in paragraphs of a few sentences with any inline numbered run set out as a list."""
+    text = "".join(r.text for r in text_runs)
+    if len(text) <= LONG_PARA or any(r.href for r in text_runs):
+        return [Para(text_runs)]
+    found = _enumerated(text)
+    if not found:
+        return _paras(text)
+    head, items, tail = found
+    return ((_paras(head) if head else [])
+            + [Items(items=tuple((Run(i),) for i in items), ordered=True)]
+            + (_paras(tail) if tail else []))
 
 
 def _html(n) -> str:

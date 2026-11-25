@@ -157,6 +157,22 @@ def stated_radius_m(context: dict) -> int | None:
     return int(min(high, max(low, value)))
 
 
+def stated_unit(context: dict) -> str:
+    """"mi" when the founder gave the service area in miles, else "km"."""
+    text = " ".join(filter(None, (_text(context, "geography"), base.intake_facts(context).get("geography"))))
+    m = _STATED_RADIUS.search(text or "")
+    return "mi" if m and m.group(2).lower().startswith("mi") else "km"
+
+
+def distance(km: float, unit: str = "km") -> str:
+    """A distance in the founder's own unit: "15 miles" read back as "24.1 km" in a report
+    for an Austin firm (2026-11-25)."""
+    if unit == "mi":
+        miles = round(km / 1.60934, 1)
+        return f"{miles:g} mile{'' if miles == 1 else 's'}"
+    return f"{round(km, 1):g} km"
+
+
 def named_rivals(context: dict) -> list[str]:
     """The rivals the founder named, as names to look up; at most NAMED_LOOKUPS."""
     text = _text(context, "named_competitors") or base.intake_facts(context).get("named_competitors") or ""
@@ -345,7 +361,7 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     stats = summarize(competitors)
     data = {"available": True, "query": query, "location": location,
             "competitors": competitors, "other_places": other, "count_is_floor": more,
-            "farther_away": farther, "radius_km": radius / 1000,
+            "farther_away": farther, "radius_km": radius / 1000, "distance_unit": stated_unit(context),
             "radius_stated": radius != RADIUS_M, "named_found": [p["name"] for p in looked_up], **stats,
             "centre": {"lat": round(centre[0], 6), "lng": round(centre[1], 6)} if centre else None,
             "site": site(location, key, session)}
@@ -424,13 +440,14 @@ def _kinds(places: list[dict]) -> str:
 
 def _narrative(data: dict) -> str:
     count = f'at least {data["count"]}' if data["count_is_floor"] else str(data["count"])
+    unit = data.get("distance_unit", "km")
     text = f'Google Places lists {count} open businesses of this kind for "{data["query"]}".'
     if data.get("farther_away"):
         text += (f' {data["farther_away"]} more place{"s" if data["farther_away"] > 1 else ""} '
-                 f"farther than {round(data.get('radius_km', RADIUS_M / 1000), 1):g} km from the search "
+                 f"farther than {distance(data.get('radius_km', RADIUS_M / 1000), unit)} from the search "
                  "area were left out.")
     if data.get("radius_stated"):
-        text += (f" The search covers {data['radius_km']:g} km around it, the service area the "
+        text += (f" The search covers {distance(data['radius_km'], unit)} around it, the service area the "
                  "founder stated.")
     if data.get("named_found"):
         names = data["named_found"]
@@ -454,9 +471,9 @@ def _findings(data: dict) -> list[str]:
     rivals = data["competitors"]
     if not rivals:
         return []
-    radius = round(data.get("radius_km", RADIUS_M / 1000), 1)
+    radius = distance(data.get("radius_km", RADIUS_M / 1000), data.get("distance_unit", "km"))
     count = f'at least {data["count"]}' if data["count_is_floor"] else str(data["count"])
-    told = [f"{count} businesses of this kind within {radius:g} km of the search area."]
+    told = [f"{count} businesses of this kind within {radius} of the search area."]
     reviewed = [c for c in rivals if c.get("reviews")]
     if reviewed:
         top = max(reviewed, key=lambda c: c["reviews"])

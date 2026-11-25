@@ -96,6 +96,19 @@ class Content(unittest.TestCase):
             print_html(report, date=date, test_brief=True)
         self.assertTrue(all("second person" in e for e in caught.exception.result.errors))
 
+    def test_no_paragraph_is_a_wall_of_words(self):
+        """2026-11-25: summaries of 2,600 to 4,800 characters, with numbered questions and
+        markdown bullets run inline. A long sentence may stand; a wall may not."""
+        from treadle.print import Para
+        for slug in slugs():
+            report, date = load(slug)
+            doc = to_print(report, date=date, test_brief=True)
+            paras = [b for p in doc.parts for b in (*p.intro, *(x for s in p.sections for x in s.blocks))
+                     if isinstance(b, Para)]
+            longest = max(len("".join(r.text for r in b.runs)) for b in paras)
+            self.assertLess(longest, 1200, slug)
+            self.assertFalse([b for b in paras if "**" in "".join(r.text for r in b.runs)], slug)
+
     def test_a_rival_with_no_rating_is_not_printed_as_none(self):
         # e2e 2026-11-23: "Austin IT Managed Support None | 0" in the rival map's list
         report, date = load("coffee-shop-portland")

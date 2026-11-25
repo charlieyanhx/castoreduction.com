@@ -76,7 +76,7 @@ def _section_html(section: dict) -> str:
         return "".join(out + [f"<p class='notice'>{escape(section['missing'])}</p>"])
     block = {"narrative": section["narrative"], "data": section.get("data")}
     if section["narrative"] and not _restates_statement(block):
-        out.append(f"<p>{escape(section['narrative'])}</p>")
+        out.append(prose_html(section["narrative"]))
     if section.get("data"):
         # The module escapes every value it renders (analysis/base.py helpers).
         out.append(registry_.module(section["key"]).render_data(section["data"]))
@@ -87,6 +87,57 @@ def _section_html(section: dict) -> str:
         if section.get(field):
             out.append(f"<h4>{label}</h4><ul>"
                        + "".join(f"<li>{escape(v)}</li>" for v in section[field]) + "</ul>")
+    return "".join(out)
+
+
+_MD_ITEM = re.compile(r"^\s*(?:[-*\u2022]|(\d+)[.)])\s+(.*)$")
+_MD_HEADING = re.compile(r"^\s*#{1,6}\s+(.*?)\s*#*\s*$")
+
+
+def _md_inline(text: str) -> str:
+    return escape(re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: m.group(1) or m.group(2), text).strip())
+
+
+def prose_html(text: str) -> str:
+    """A writer's narrative as paragraphs, headings and lists. Writers answer in markdown
+    ("### Purchase Criteria", "- **Buying Triggers:** ..."), and one <p> around all of it
+    printed a 1,100-character paragraph with the dashes inline (Clearline IT, 2026-11-25)."""
+    out: list[str] = []
+    para: list[str] = []
+    items: list[str] = []
+    ordered = False
+
+    def flush_para() -> None:
+        if para:
+            out.append(f"<p>{_md_inline(' '.join(para))}</p>")
+            para.clear()
+
+    def flush_items() -> None:
+        if items:
+            tag = "ol" if ordered else "ul"
+            out.append(f"<{tag}>" + "".join(f"<li>{_md_inline(i)}</li>" for i in items) + f"</{tag}>")
+            items.clear()
+
+    for line in str(text).splitlines():
+        heading, item = _MD_HEADING.match(line), _MD_ITEM.match(line)
+        if not line.strip():
+            flush_para()
+            flush_items()
+        elif heading:
+            flush_para()
+            flush_items()
+            out.append(f"<h4>{_md_inline(heading.group(1))}</h4>")
+        elif item:
+            flush_para()
+            if not items:
+                ordered = item.group(1) is not None
+            items.append(item.group(2))
+        elif items:
+            items[-1] += " " + line.strip()
+        else:
+            para.append(line.strip())
+    flush_para()
+    flush_items()
     return "".join(out)
 
 

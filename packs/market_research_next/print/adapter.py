@@ -8,6 +8,7 @@ the page rather than the business.
 """
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
@@ -15,6 +16,7 @@ from treadle.print import (Card, Chart, Chip, Columns, Cover, Doc, Exhibit, Head
                            Panel, Para, Part, Ranked, Rating, Rules, Section, Steps, Table, Tiles, text)
 
 from .. import document, render
+from ..analysis.competitor_count import distance
 from ..compose import VERDICTS
 from . import art, charts, disclosures
 from .html_blocks import CHIP_KINDS, RawTable, blocks
@@ -59,15 +61,27 @@ class Figures:
         return re.sub(r"^[$£€]\s*(per\s+)?", "", unit).strip()
 
 
+def _break_even_row(result: dict) -> dict:
+    """The revenue section's own break-even row (code's, from the founder's costs), or {}."""
+    rows = ((result.get("revenue") or {}).get("metrics") or {}).get("break_even") or []
+    row = rows[0] if len(rows) == 1 and isinstance(rows[0], dict) else {}
+    return row if all(isinstance(row.get(k), (int, float)) for k in ("units", "fixed_cost", "unit_margin")) else {}
+
+
 def _figures(result: dict) -> Figures:
     revenue = (result.get("revenue") or {}).get("metrics") or {}
     econ = {f.get("key"): f for f in revenue.get("economics") or [] if isinstance(f, dict)}
+    row = _break_even_row(result)
+    if row and "break_even_month" not in econ and str(row.get("period") or "month") == "month":
+        # A per-seat subscription left economics empty while break-even stood, and the
+        # report drew none of it: no tiles, no break-even chart (Clearline IT, 2026-11-25).
+        unit = re.sub(r"-months?$", "s", str(row.get("unit") or "sales"))
+        econ = {**econ,
+                # Whole seats, as the writers and the composing pass put it: 139.1 is 140.
+                "break_even_month": {"value": math.ceil(row["units"] - 1e-9), "unit": unit},
+                "unit_margin": econ.get("unit_margin") or {"value": row["unit_margin"], "unit": unit.rstrip("s")},
+                "fixed_costs_month": econ.get("fixed_costs_month") or {"value": row["fixed_cost"]}}
     return Figures(econ, render._currency(result, revenue) or "$")
-
-
-def _km(value) -> str:
-    """A distance as a reader writes it: 3.218 becomes 3.2, 1.5 stays 1.5, 2.0 becomes 2."""
-    return f"{round(float(value), 1):g}"
 
 
 #: Households within 1.5 km that make a place read as a city, or as a town, on the cover.
@@ -174,6 +188,16 @@ class _Build:
                                source="Castor report, worked out from the founder's figures.",
                                note=("The dashed line is the founder's own expected sales at first." if plan else
                                      "The founder gave no expected sales, so only break-even is marked.")))
+        items = [(str(i.get("name")), float(i["amount"])) for i in _break_even_row(self.result).get("fixed_items") or []
+                 if isinstance(i, dict) and i.get("name") and isinstance(i.get("amount"), (int, float)) and i["amount"] > 0]
+        bars = charts.cost_bars(items, self.sym)
+        if bars:
+            amounts = tuple(a for _, a in items)
+            fixed = _break_even_row(self.result)["fixed_cost"]
+            out.append(Exhibit(title="Fixed costs a month, by item", body=Chart(bars, "fixed costs", amounts, amounts),
+                               source="The founder's answers.",
+                               note=(f"Together {charts.fmt_money(fixed, self.sym)} a month, which break-even must cover."
+                                     if abs(sum(amounts) - fixed) < 0.5 else "")))
         years = [y for y in ((self.result.get("revenue") or {}).get("metrics") or {}).get("years") or []
                  if isinstance(y.get("revenue"), (int, float))]
         if len(years) >= 2:
@@ -202,7 +226,7 @@ class _Build:
                      f"No pin: the brief names several areas ({self.map.get('areas')}), so no single point stands "
                      "for the site; the map is centred on the rivals.")
             ring = ("" if self.map.get("ring") else
-                    f" The {_km(cc.get('radius_km') or 1.6)} km search radius is not drawn: the run did not keep the centre it was measured from.")
+                    f" The {distance(cc.get('radius_km') or 1.6, cc.get('distance_unit', 'km'))} search radius is not drawn: the run did not keep the centre it was measured from.")
             out.append(Exhibit(title="Where the rivals are", body=Ranked(Chart(svg, "map"), items),
                                source="Google Places, searched during the run; streets and water from OpenStreetMap.",
                                note=f"Numbered by Google review count; dot size follows reviews. {where}{ring}"))
@@ -296,7 +320,8 @@ class _Build:
             tiles.append((charts.fmt_money(margin, self.sym), f"margin on one sale, per {f.unit('unit_margin') or 'sale'}"))
         cc = (self.result.get("competitor_count") or {}).get("data") or {}
         if isinstance(cc.get("count"), int):
-            tiles.append((f"{cc['count']}", f"rivals of this kind within {_km(cc.get('radius_km') or 1.6)} km"))
+            tiles.append((f"{cc['count']}", "rivals of this kind within "
+                          + distance(cc.get("radius_km") or 1.6, cc.get("distance_unit", "km"))))
         target = f.value("target_revenue")
         if target and len(tiles) < 3:
             tiles.append((charts.fmt_money(target, self.sym), "the founder's revenue target a year"))
@@ -315,8 +340,12 @@ class _Build:
             cap_year = self.fig.value("capacity_year")
             cap = cap_year / 12 if cap_year else None
             unit = self.fig.unit("break_even_month") or "sales"
-            given = (be,) + ((plan,) if plan else ()) + ((cap,) if cap else ())
-            out.append(Panel(title="Break-even a month", body=Chart(charts.bullet(plan, be, cap, unit), "bullet", given, given)))
+            # Alone on its scale the bar said nothing (Clearline IT, 2026-11-25): it is drawn
+            # only against the founder's expected sales or capacity.
+            if plan or cap:
+                given = (be,) + ((plan,) if plan else ()) + ((cap,) if cap else ())
+                out.append(Panel(title="Break-even a month",
+                                 body=Chart(charts.bullet(plan, be, cap, unit), "bullet", given, given)))
         counts = self.label_counts()
         if counts:
             out.append(Panel(title="Where the figures come from",
@@ -326,7 +355,9 @@ class _Build:
         # archive lookup reached the first steps when read from the composition directly).
         steps = [(g["what"], g["how"]) for g in self.doc.get("gaps") or [] if g.get("how")][:2]
         checks = [str(c) for c in self.comp.get("figures_to_check") or []]
-        left = Steps(title="Recommended first steps", items=tuple((q.rstrip(".") + ".", s) for q, s in steps)) if steps else None
+        left = Steps(title="Recommended first steps",
+                     items=tuple((q if q.rstrip().endswith(("?", "!")) else q.rstrip(".") + ".", s)
+                                 for q, s in steps)) if steps else None
         right = Panel(title="Figures to check", body=Items(tuple(text(c) for c in checks))) if checks else None
         if left and right:
             out.append(Columns((left, right)))

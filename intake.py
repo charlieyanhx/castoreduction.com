@@ -779,7 +779,9 @@ def _synthesize_from_extracted(ex: dict) -> str:
         ("status_quo", "What customers do today instead: {}."),
         ("monthly_cost_estimate", "Founder's estimated monthly operating cost: {}."),
         ("customer_evidence", "Customer conversations so far: {}."),
-        ("success_target", "The founder's year-one goal: {}."),
+        # "year-one goal" over "600 seats by the end of year two" read as a contradiction
+        # the founder never wrote (2026-11-25); the answer says its own period.
+        ("success_target", "The founder's goal: {}."),
         ("real_traction", "Traction to date: {}."),
         ("regulatory", "Known regulatory requirements: {}."),
         ("local_anchor", "Founder-supplied local figure: {}."),
@@ -842,7 +844,8 @@ _PARSE_LABELS: tuple[tuple[str, str], ...] = (
     ("status_quo", "What customers do today instead:"),
     ("monthly_cost_estimate", "Founder's estimated monthly operating cost:"),
     ("customer_evidence", "Customer conversations so far:"),
-    ("success_target", "The founder's year-one goal:"),
+    ("success_target", "The founder's year-one goal:"),   # briefs written before 2026-11-25
+    ("success_target", "The founder's goal:"),
     ("real_traction", "Traction to date:"),
     ("regulatory", "Known regulatory requirements:"),
     ("local_anchor", "Founder-supplied local figure:"),

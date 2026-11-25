@@ -151,6 +151,9 @@ APPROVED_BETA_FILES = frozenset({
     "report/workshop_treadle.py", "scripts/dev_workshop_server.py",
     "templates/treadle_chrome.html", "templates/treadle_workshop_skin.html",
     "templates/workshop.html", "web/workshop.js",
+    # 2026-11-25, the user asked to finish the report review: the brief calls the founder's
+    # target "goal", not "year-one goal", when the answer gives its own period.
+    "intake.py",
 })
 
 

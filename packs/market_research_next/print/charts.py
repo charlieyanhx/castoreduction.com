@@ -111,6 +111,23 @@ def bullet(plan: float | None, breakeven: float, capacity: float | None, unit: s
     return svg(w, 66, "".join(body), "Break-even against expected sales and capacity")
 
 
+def cost_bars(items: list[tuple[str, float]], sym: str) -> str:
+    """The founder's fixed costs a month, largest first, each as stated."""
+    items = sorted(items, key=lambda kv: -kv[1])
+    if len(items) < 2:
+        return ""
+    w, row = 640, 26
+    top = items[0][1]
+    body = []
+    for i, (name, amount) in enumerate(items):
+        y = 4 + i * row
+        body.append(t(170, y + 14, name, 9, "end", 600))
+        body.append(f'<rect x="180" y="{y + 3}" width="{380 * amount / top:.1f}" height="15" rx="2" '
+                    f'fill="{BRONZE}" fill-opacity="{.4 + .6 * amount / top:.2f}"/>')
+        body.append(t(186 + 380 * amount / top, y + 14, fmt_money(amount, sym), 9, "start", 700))
+    return svg(w, row * len(items) + 10, "".join(body), "Fixed costs a month by item")
+
+
 # ---- your business -------------------------------------------------------------------------------
 def waterfall(price: float, cost: float, margin: float, share: float | None, unit: str, sym: str) -> str:
     """One sale, from price to margin: the three figures as The numbers states them."""
@@ -432,9 +449,11 @@ def gaps_by_part(rows: list[list[str]]) -> str:
     h = row * len(items) + 10
     top = items[0][1]
     body = []
+    # The label column fits "Points of view (simulated, not evidence)", which ran off the
+    # left edge at 170 (2026-11-25).
     for i, (name, n) in enumerate(items):
         y = 4 + i * row
-        body.append(t(170, y + 13, name, 9, "end", 600))
-        body.append(f'<rect x="180" y="{y + 2}" width="{400 * n / top:.1f}" height="14" rx="2" fill="{INK}" fill-opacity="{.35 + .65 * n / top:.2f}"/>')
-        body.append(t(186 + 400 * n / top, y + 13, str(n), 9, "start", 700))
+        body.append(t(225, y + 13, name, 9, "end", 600))
+        body.append(f'<rect x="235" y="{y + 2}" width="{360 * n / top:.1f}" height="14" rx="2" fill="{INK}" fill-opacity="{.35 + .65 * n / top:.2f}"/>')
+        body.append(t(241 + 360 * n / top, y + 13, str(n), 9, "start", 700))
     return svg(w, h, "".join(body), "Open questions by part of the report")
