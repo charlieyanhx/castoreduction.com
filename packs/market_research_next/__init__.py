@@ -139,6 +139,14 @@ def _usable_review(payload: Any) -> bool:
             and isinstance(payload.get("issues"), list))
 
 
+def _for_review(result: dict) -> dict:
+    """The report as the reviewer reads it: without the map's street and water shapes,
+    which no section's text rests on. With them a Denver run sent the reviewer about four
+    million tokens, the call hit its 90 seconds and the provider's quota, and the run was
+    stopped twice on 2026-11-30."""
+    return {key: value for key, value in result.items() if key != SITE_MAP}
+
+
 def _model_review(result: dict, verdicts: tuple,
                   candidates: tuple[ReviewIssue, ...] = ()) -> tuple[ReviewIssue, ...]:
     from treadle.llm import call_json
@@ -148,7 +156,7 @@ def _model_review(result: dict, verdicts: tuple,
         return call_json(
             _REVIEW_RULES
             + (_CANDIDATE_RULE if candidates else ""),
-            json.dumps({"report": result, "sections": [v.as_dict() for v in verdicts],
+            json.dumps({"report": _for_review(result), "sections": [v.as_dict() for v in verdicts],
                         **({"candidate_number_conflicts": [
                             {"message": c.message, "sections": list(c.repair)} for c in candidates]}
                            if candidates else {})}, ensure_ascii=False),

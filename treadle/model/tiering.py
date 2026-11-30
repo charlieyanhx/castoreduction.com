@@ -32,7 +32,7 @@ _TIERS = (UTILITY, REASONING, CRITICAL)
 # has nothing cheaper (or nothing stronger) and the default stands.
 _LADDER: dict[str, dict[str, str]] = {
     "gemini": {UTILITY: "gemini-flash-lite-latest"},
-    "anthropic": {UTILITY: "claude-haiku-4-5", CRITICAL: "claude-sonnet-4-5"},
+    "anthropic": {UTILITY: "claude-haiku-4-5", CRITICAL: "claude-sonnet-5-5"},  # sonnet-4-5 retired 2026-11-30
     "groq": {UTILITY: "llama-3.1-8b-instant"},
 }
 

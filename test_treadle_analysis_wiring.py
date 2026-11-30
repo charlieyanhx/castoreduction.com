@@ -293,3 +293,23 @@ def test_a_dataset_figure_must_be_a_value_its_tool_returned():
                 "source_tool": "acs_demographics"}]
     out = _ground_metrics("market_size", {"figures": figures}, material)
     assert [f["name"] for f in out["figures"]] == ["households"]
+
+
+def test_the_reviewer_is_not_sent_the_map_shapes(monkeypatch):
+    # 2026-11-30: the saved map was 15.9 million of a report's 16 million characters; the
+    # reviewer was sent all of it, hit its 90 seconds and the provider's quota, twice.
+    import json
+    import treadle.llm
+
+    sent = {}
+
+    def record(system, user, **kwargs):
+        sent["user"] = user
+        return {"issues": []}
+
+    monkeypatch.setattr(treadle.llm, "call_json", record)
+    _model_review({"prep": {}, "market_size": {"narrative": "sized"},
+                   "site_map": {"data": {"features": ["x" * 1000] * 100}}},
+                  (SectionResult("market_size", "ok"),))
+    report = json.loads(sent["user"])["report"]
+    assert "site_map" not in report and report["market_size"] == {"narrative": "sized"}

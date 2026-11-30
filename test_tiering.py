@@ -49,7 +49,7 @@ class TestModelSelection(unittest.TestCase):
 
     def test_critical_upgrades_where_an_upgrade_exists(self):
         self.assertEqual(model_for(CRITICAL, "anthropic", "claude-haiku-4-5"),
-                         "claude-sonnet-4-5")
+                         "claude-sonnet-5-5")
 
     def test_backend_without_a_cheap_tier_falls_back_to_the_default(self):
         """No downgrade available is not an error — it is the default model."""
