@@ -27,7 +27,15 @@ def sources_used(result: dict, has_map: bool) -> list[str]:
     return found
 
 
-def sections(result: dict, *, has_map: bool, test_brief: bool) -> tuple[tuple[str, str], ...]:
+#: Shown when every section finished and the final cross-check did not (customer_pipeline).
+UNCHECKED = ("The final cross-check", (
+    "Every section of this report finished. The last step of a run, an automated read-through that "
+    "compares the sections with each other, did not finish in time on this run, so figures that appear "
+    "in more than one section were not compared by that step."))
+
+
+def sections(result: dict, *, has_map: bool, test_brief: bool,
+             unchecked: bool = False) -> tuple[tuple[str, str], ...]:
     used = sources_used(result, has_map)
     named = ", ".join(used[:-1]) + (" and " + used[-1] if len(used) > 1 else used[0] if used else "")
     items = [
@@ -45,6 +53,8 @@ def sections(result: dict, *, has_map: bool, test_brief: bool) -> tuple[tuple[st
     ]
     if test_brief:
         items.append(TEST_BRIEF)
+    if unchecked:
+        items.append(UNCHECKED)
     items += [
         ("Sources, method and errors", (
             (f"Data were obtained from {named}. " if named else "")

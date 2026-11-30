@@ -197,3 +197,29 @@ def test_a_new_report_named_as_the_sample_is_served_without_the_owners_tools(del
     assert "Sample report" in page.text and "Start your own report" in page.text
     assert "/workshop.js" not in page.text and f"/jobs/{jid}/report.pdf" not in page.text
     assert stranger.get(f"/jobs/{jid}/report.html").status_code == 404
+
+
+def _report_with(issues, failed=0):
+    keys = ("prep",) + REPORT_ORDER
+    values = {key: {"narrative": SECRET + ": " + key} for key in keys}
+    values["prep"] = {"venture": {"attributes": {}}}
+    verdicts = [{"key": key, "status": "ok", "reason": ""} for key in keys]
+    return Report("market_research_next", values, {"sections": verdicts, "failed": failed},
+                  execution={"issues": issues, "stop_reason": issues[0]["code"] if issues else None})
+
+
+def test_a_review_that_did_not_finish_does_not_make_a_finished_report_partial():
+    # 2026-11-30: the final review hung past its 90 seconds after every section had finished,
+    # and the report was labelled "some sections could not be finished".
+    from packs.market_research_next.customer_pipeline import review_unfinished
+    from packs.market_research_next.print import disclosures
+
+    hung = _report_with([{"code": "review_deadline", "message": "Report review did not complete: timeout"}])
+    assert serialize_customer_report(hung)["_treadle_status"] == "complete"
+    assert review_unfinished(hung)
+    told = dict(disclosures.sections({}, has_map=False, test_brief=False, unchecked=True))
+    assert "did not finish in time" in told["The final cross-check"]
+    # A section that failed is still a partial report, review or no review.
+    broken = _report_with([{"code": "section_failed", "message": "pricing: failed"}])
+    assert serialize_customer_report(broken)["_treadle_status"] != "complete"
+    assert not review_unfinished(broken)

@@ -32,6 +32,15 @@ def test_an_itemised_unit_cost_is_added_up_and_the_charge_left_out():
     assert out["unit_margin"] == pytest.approx(9.0)
 
 
+def test_an_average_price_said_without_a_verb_is_not_a_cost():
+    # 2026-11-30 demo run: "Average job $85, parts about $15 a job." read as a $100 cost
+    # and a margin of -$15, so the report's charts said each job lost money.
+    out = values(economics.figures(context(
+        business_model="Pay per job: tune-up $89, flat repair $25. The average job is about $85.",
+        unit_economics="Average job $85, parts about $15 a job.")))
+    assert (out["unit_cost"], out["unit_margin"]) == (15, 70)
+
+
 def test_a_total_given_before_its_parts_is_the_unit_cost():
     out = values(economics.figures(context(
         business_model="Hire at £10 per item.",

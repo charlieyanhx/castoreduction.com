@@ -122,6 +122,22 @@ def _read_progress(path: Path, offset: int, verdicts: dict[str, dict],
     return offset, changed
 
 
+#: Stops that only mean the final cross-check did not finish: every section had already.
+_REVIEW_ONLY = frozenset({"review_deadline", "review_failed"})
+
+
+def review_unfinished(report: Report) -> bool:
+    """True when the run's only problem is that its final review did not finish.
+
+    A review that hung past its 90 seconds (2026-11-30, every section done) labelled the
+    report partial, "some sections could not be finished", which was untrue, and counted
+    the run as failed. The report is complete and says the cross-check did not run."""
+    issues = (report.execution or {}).get("issues") or []
+    return (bool(issues) and all(isinstance(i, dict) and i.get("code") in _REVIEW_ONLY for i in issues)
+            and not (report.result or {}).get("error")
+            and not (report.sections or {}).get("failed"))
+
+
 def serialize_customer_report(report: Report) -> dict:
     """Persist the complete engine receipt, including failed or skipped sections."""
     report = replace(report, type=REPORT_TYPE)
@@ -132,10 +148,11 @@ def serialize_customer_report(report: Report) -> dict:
                                              if k not in REPORT_ORDER and k in verdicts)
     # Report.ok does not treat every skipped section as an error on the legacy path;
     # this fixed report requires every planned output and a successful PREP receipt.
-    complete = (report.ok and not report.stale
-                and all(verdicts.get(key, {}).get("status") in _DONE for key in steps)
-                and all(isinstance(report.result.get(key), dict) for key in steps
-                        if verdicts.get(key, {}).get("status") == "ok"))
+    sections_done = (all(verdicts.get(key, {}).get("status") in _DONE for key in steps)
+                     and all(isinstance(report.result.get(key), dict) for key in steps
+                             if verdicts.get(key, {}).get("status") == "ok"))
+    unchecked = review_unfinished(report)
+    complete = (report.ok or unchecked) and not report.stale and sections_done
     has_sections = any(isinstance(report.result.get(key), dict) for key in REPORT_ORDER)
     status = "complete" if complete else "incomplete" if has_sections else "failed"
     payload = _progress_result(verdicts, status=status, steps=steps)

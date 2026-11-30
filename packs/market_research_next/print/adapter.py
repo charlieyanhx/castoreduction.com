@@ -17,6 +17,7 @@ from treadle.print import (Card, Chart, Chip, Columns, Cover, Doc, Exhibit, Head
 
 from .. import document, render
 from ..analysis.competitor_count import distance
+from ..customer_pipeline import review_unfinished
 from ..compose import VERDICTS
 from . import art, charts, disclosures
 from .html_blocks import CHIP_KINDS, RawTable, blocks
@@ -470,7 +471,8 @@ class _Build:
                     page_size="letter" if letter else "A4",
                     footer_note=("Test brief. " if self.test_brief else "") + "See the disclosures at the end of this report.")
         return Doc(meta=meta, cover=cover, lead=self.lead(), parts=parts, legend=legend,
-                   disclosures=disclosures.sections(self.result, has_map=bool(self.map), test_brief=self.test_brief))
+                   disclosures=disclosures.sections(self.result, has_map=bool(self.map), test_brief=self.test_brief,
+                                                    unchecked=review_unfinished(self.report)))
 
 
 def to_print(report, *, date: str, test_brief: bool = False) -> Doc:

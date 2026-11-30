@@ -42,6 +42,10 @@ _FEE_SHARE = re.compile(r"(?:\b(?:card|payment|processing|platform|booking|trans
                         r"(\d+(?:\.\d+)?)\s?%|(\d+(?:\.\d+)?)\s?%\s+(?:card|payment|processing|"
                         r"platform|booking|transaction)\b)", re.I)
 _AVERAGE_SENTENCE = re.compile(r"[^.]*\baverage\s+[a-z]+\s+(?:is|costs?|comes|works)\b[^.]*\.?", re.I)
+#: The same price said without a verb, "Average job $85, parts $15": only the phrase goes,
+#: since the rest of the sentence is the cost (read as $100 on 2026-11-30).
+_AVERAGE_PHRASE = re.compile(r"\baverage\s+(?!about\b|around\b|roughly\b)[a-z]+\s*(?::|=|of|at)?\s*(?:about\s+|around\s+|roughly\s+)?"
+                             r"[$£€]\d[\d,]*(?:\.\d+)?", re.I)
 #: A second, monthly stream beside a per-use price: "membership $10 a month".
 _MEMBERSHIP = re.compile(r"\b(?:membership|subscription)\b[^.$£€]{0,20}([$£€])(\d+(?:\.\d+)?)\s*"
                          r"(?:a|per|each)\s+month", re.I)
@@ -89,7 +93,7 @@ def unit_cost(context: dict, unit: str | None = None, price: float | None = None
     said = _COSTS.search(text)
     if said:
         return _number(said.group(2))
-    costs = _AVERAGE_SENTENCE.sub(" ", _CHARGE_SENTENCE.sub(" ", text))
+    costs = _AVERAGE_PHRASE.sub(" ", _AVERAGE_SENTENCE.sub(" ", _CHARGE_SENTENCE.sub(" ", text)))
     found = list(_AMOUNT.finditer(costs))
     parts = [_number(m.group(2)) for m in found]
     total = _own_total(costs, found)
