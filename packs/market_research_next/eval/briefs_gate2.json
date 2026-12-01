@@ -1,0 +1,106 @@
+{
+  "corpus": "market_research_next/eval/gate2",
+  "about": "Unseen briefs for Gate 2, written by a partner without seeing the product or its reports. Answers are the partner's words, unchanged. Never tune the product against these before they are run.",
+  "cases": [
+    {
+      "id": "golf_studio",
+      "probe": "local US venue whose revenue target is above its capacity (written by partner)",
+      "answers": {
+        "description": "A 3-bay indoor golf simulator studio in Logan Square. You book a bay by the hour, up to 4 players per bay. Launch-monitor simulators, about 200 courses, a driving-range mode. Beer and wine only, no kitchen. For people aged 25-45 in Logan Square, Avondale and Bucktown who want to keep playing golf through the Chicago winter, plus small office groups.",
+        "status_quo": "Five Iron Golf in Bucktown, X-Golf, the Diversey driving range in summer, or they just don't play from November to March.",
+        "monthly_cost_estimate": "About $29,000 a month.",
+        "customer_evidence": "We rented one simulator and set it up at a brewery for two weekends. 60 sessions booked. People said $45 an hour was fine and asked for later hours on weeknights.",
+        "named_competitors": "Five Iron Golf (Bucktown location on Elston Ave). X-Golf South Loop.",
+        "success_target": "$900,000 in revenue.",
+        "business_model": "Hourly bay rental, flat $45 an hour per bay. Leagues later.",
+        "delivery_mode": "In person.",
+        "geography": "Milwaukee Ave, close to the Logan Square Blue Line stop. People would come from about 3 miles away, 15-20 minutes.",
+        "service_capacity": "3 bays. Open 70 hours a week (Mon-Fri 4pm-midnight = 40 hours, Sat-Sun 9am-midnight = 30 hours). So 210 bay-hours a week.",
+        "scalability": "No. Fixed at 3 bays. Another bay costs about $60,000 and we have no more room.",
+        "acquisition_channels": "Instagram, Google Maps, winter leagues, office party bookings, people who can't get a bay at Five Iron.",
+        "unit_economics": "About $6 per bay-hour (cleaning, card fees, electricity, balls). We charge $45 per bay-hour.",
+        "fixed_costs": "Rent $9,500. Staff $13,000 (2 full-time, 1 part-time). Simulator software $900 (3 x $300). Insurance $1,100. Utilities $1,600. Equipment loan $2,900.",
+        "constraints": "City business licence. Liquor licence for the beer and wine takes months. Ceilings must be at least 10 ft."
+      }
+    },
+    {
+      "id": "label_saas",
+      "probe": "B2B software whose two cost answers contradict each other (written by partner)",
+      "answers": {
+        "description": "Web app for small bakeries, sauce makers and snack brands (1-20 staff) that sell in shops. You type in a recipe. It makes an FDA-style Nutrition Facts panel and an allergen statement. Its main feature: when a supplier swaps an ingredient (new flour, new chocolate), it flags every label that now needs a change.",
+        "status_quo": "ReciPal, a spreadsheet, or paying a lab or a dietitian per label.",
+        "monthly_cost_estimate": "About $2,500 a month.",
+        "customer_evidence": "9 bakeries from a Facebook group used a beta for 6 weeks. 6 said the supplier-swap alert was the best part. 2 said they would stay on ReciPal because they already have all their recipes in it.",
+        "named_competitors": "ReciPal.",
+        "success_target": "300 paying customers by month 12.",
+        "business_model": "Subscription. Starter $39 a month, Pro $99 a month. I expect about 70% Starter and 30% Pro.",
+        "delivery_mode": "Online.",
+        "geography": "US and Canada.",
+        "service_capacity": "No real limit. Support time is the limit, maybe 500 customers per support person.",
+        "scalability": "Scales easily.",
+        "acquisition_channels": "Food-maker Facebook groups, farmers' market associations, co-packers who refer clients, SEO for \"nutrition label maker\".",
+        "unit_economics": "About $4 per customer per month (hosting, email, support tools). We charge $39 or $99.",
+        "fixed_costs": "Contract developer $7,500, part-time registered dietitian who checks labels $2,400, hosting $450, support and email tools $300, E&O insurance $250, accountant $300.",
+        "constraints": "Labels must follow FDA rules. We need E&O insurance in case a label is wrong."
+      }
+    },
+    {
+      "id": "litter_subscription",
+      "probe": "consumer subscription that loses money on each new subscriber (written by partner)",
+      "answers": {
+        "description": "A 12 lb box of clumping, flushable-safe-for-septic? no, compostable grass-seed cat litter, sent every month. For cat owners in apartments who hate hauling clay litter up stairs and want something that is not silica or clay.",
+        "status_quo": "Clay litter from Chewy or Costco, PrettyLitter, pine pellets.",
+        "monthly_cost_estimate": "About $12,000 a month with ads, plus the cost of each box.",
+        "customer_evidence": "40 friends-of-friends tried free boxes. Most liked the weight and the smell. 5 said their cat would not use it.",
+        "named_competitors": "PrettyLitter.",
+        "success_target": "2,000 active subscribers by the end of month 12.",
+        "business_model": "Subscription, $26 a month for one 12 lb box.",
+        "delivery_mode": "Online.",
+        "geography": "Contiguous US only.",
+        "service_capacity": "Our co-packer can make 15,000 boxes a month.",
+        "scalability": "Scales easily up to the co-packer limit.",
+        "acquisition_channels": "Meta and TikTok ads, cat influencers, Reddit. Ads cost about $45 per new subscriber right now.",
+        "unit_economics": "Litter $7.40, box and insert $1.60, shipping $9.80, pick-and-pack $3.00, card fee $0.78. We charge $26.",
+        "fixed_costs": "Part-time customer service $1,600, Shopify and apps $180, warehouse storage $350, product insurance $120, design contractor $500. Ads are $9,000 on top.",
+        "constraints": "Monthly churn is about 8% from the test group."
+      }
+    },
+    {
+      "id": "tool_library_uk",
+      "probe": "UK lending shop whose revenue target does not cover fixed costs (written by partner)",
+      "answers": {
+        "description": "A small shop plus 24-hour lockers. People borrow things they use twice a year: drills, carpet cleaners, pressure washers, ladders, tents, sewing machines. Book online, pick up from a locker, bring back. For renters and first-time buyers in south Bristol.",
+        "status_quo": "Buying the thing, borrowing from a neighbour, Facebook groups, HSS Hire.",
+        "monthly_cost_estimate": "About £3,800 a month.",
+        "customer_evidence": "We ran a sign-up page. 310 local people left their email. We lent 25 items from a garage for a month. People liked the price. They hated picking up only on Saturdays, which is why we want lockers.",
+        "named_competitors": "Library of Things in London. HSS Hire for trade kit.",
+        "success_target": "About £18,000 in revenue and 250 members.",
+        "business_model": "Pay per day. Drill £6 a day, carpet cleaner £9 a day. Optional membership £5 a month for 20% off.",
+        "delivery_mode": "Both. Booking online, pick-up in person.",
+        "geography": "Bedminster, Bristol. People would come from about 2 miles: Southville, Totterdown, Windmill Hill.",
+        "service_capacity": "120 items to start. Most go out for 2-3 days. Maybe 40 loans a week at first.",
+        "scalability": "Capacity grows only when we buy more stock or add a locker site.",
+        "acquisition_channels": "Nextdoor, local Facebook groups, flyers in cafés, the council's sustainability newsletter.",
+        "unit_economics": "Each loan costs us about £2.30: cleaning and safety check £1.20, wear £1.00, card fee £0.10. Average loan is about £7.50.",
+        "fixed_costs": "Rent £1,450, one part-time staff member £1,900, locker software £120, insurance £95, broadband £35.",
+        "constraints": "Electric tools need PAT testing. We want a council grant. First stock costs about £14,000 one time."
+      }
+    },
+    {
+      "id": "garage_rehearsal",
+      "probe": "thin marketplace idea with almost nothing stated (written by partner)",
+      "answers": {
+        "description": "airbnb but for garages, bands rent them to practice in. by the hour",
+        "status_quo": "rehearsal studios i guess",
+        "customer_evidence": "showed some friends in bands they liked it",
+        "named_competitors": "peerspace kinda",
+        "success_target": "lots of users",
+        "business_model": "take a cut",
+        "delivery_mode": "online",
+        "geography": "US, start in LA probably",
+        "scalability": "yes",
+        "acquisition_channels": "instagram tiktok"
+      }
+    }
+  ]
+}

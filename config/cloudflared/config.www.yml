@@ -1,0 +1,22 @@
+# STAGED, NOT IN USE. The tunnel reads ~/.cloudflared/config.yml. This is that file with
+# www.castor-advisory.com and the bare domain added, for the move to www (docs/go-live-www.md).
+# Copy it over ~/.cloudflared/config.yml and restart the tunnel only at cutover.
+tunnel: ba0a84dd-22a9-490a-976a-7da757de8c0f
+credentials-file: /Users/charlieyan/.cloudflared/ba0a84dd-22a9-490a-976a-7da757de8c0f.json
+# Force HTTP/2 (TCP) instead of the default QUIC (UDP). QUIC was timing out with
+# "no recent network activity" every ~16 min on this network (Clash Verge proxy
+# throttles idle UDP), causing brief tunnel drops = "Failed to fetch". HTTP/2
+# over TCP is robust through proxies/NAT and is Cloudflare's recommended fallback.
+protocol: http2
+ingress:
+  - hostname: shuttle.principleofprocrastination.com
+    service: http://localhost:8001
+  - hostname: www.castor-advisory.com
+    service: http://localhost:8765
+  - hostname: castor-advisory.com
+    service: http://localhost:8765
+  - hostname: castor.castor-advisory.com
+    service: http://localhost:8765
+  - hostname: app.castor-advisory.com
+    service: http://localhost:8765
+  - service: http_status:404

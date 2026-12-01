@@ -1,0 +1,149 @@
+{
+  "scorecard": "treadle.scorecard/1",
+  "label": "fix-label-2026-11-18",
+  "report_type": "market_research_next",
+  "corpus": "packs/market_research_next/eval/briefs_gate2.json",
+  "cases": {
+    "golf_studio": {
+      "run_id": "97b0d963e6da2f2f5297a39baa1d09ef",
+      "status": "missing"
+    },
+    "label_saas": {
+      "run_id": "914b02a366aa64efc5f1f1162df42e7e",
+      "probe": "B2B software whose two cost answers contradict each other (written by partner)",
+      "status": "completed",
+      "ok": true,
+      "seconds": 328,
+      "correction_rounds": 0,
+      "stop_reason": "completed",
+      "cost_usd": 0.0,
+      "tokens": {
+        "gemini-3.5-flash": {
+          "calls": 7,
+          "in": 46006,
+          "out": 16833
+        },
+        "gemini-3.5-flash-lite": {
+          "calls": 1,
+          "in": 913,
+          "out": 5
+        },
+        "gemini-3.6-flash": {
+          "calls": 33,
+          "in": 399874,
+          "out": 18280
+        },
+        "gemini-3.8-flash": {
+          "calls": 3,
+          "in": 48637,
+          "out": 1333
+        }
+      },
+      "model_calls": 44,
+      "tool_calls": 23,
+      "verdicts": {
+        "ok": 17,
+        "not_applicable": 1
+      },
+      "object": {
+        "nodes": 16,
+        "facts": 10,
+        "relationships": 10,
+        "gaps": 1,
+        "quarantined": 1
+      },
+      "totals": {
+        "usable_evidence": 13,
+        "numbers": 259,
+        "metrics": 7,
+        "partial_sections": 0
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 4,
+          "metrics": 2,
+          "numbers": 68
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "written_by": "gemini-3.8-flash",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 13
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 37
+        },
+        "market_size": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 5,
+          "findings": 4,
+          "uncertainties": 3,
+          "metrics": 1,
+          "numbers": 27
+        },
+        "revenue": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 4,
+          "metrics": 3,
+          "numbers": 77
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "written_by": "gemini-3.8-flash",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 12
+        },
+        "competitive_landscape": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 4,
+          "findings": 5,
+          "uncertainties": 1,
+          "metrics": 1,
+          "numbers": 14
+        },
+        "customer_voice": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 4,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 11
+        }
+      }
+    },
+    "litter_subscription": {
+      "run_id": "12f0aaa28258a57a929572f60dab7fb2",
+      "status": "missing"
+    },
+    "tool_library_uk": {
+      "run_id": "c10894d83719249dc41481418ff95bd6",
+      "status": "missing"
+    },
+    "garage_rehearsal": {
+      "run_id": "c5308404fd831b703f623b3159945a96",
+      "status": "missing"
+    }
+  }
+}

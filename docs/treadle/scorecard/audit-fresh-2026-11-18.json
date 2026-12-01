@@ -1,0 +1,484 @@
+{
+  "scorecard": "treadle.scorecard/1",
+  "label": "audit-fresh-2026-11-18",
+  "report_type": "market_research_next",
+  "corpus": "packs/market_research_next/eval/briefs_gate3.json",
+  "cases": {
+    "bike_van_uk": {
+      "run_id": "ee9ba5f537f361355ed46e261a4a4121",
+      "probe": "UK consumer service priced per job, VAT-inclusive prices and a target over the VAT threshold (written for gate 3)",
+      "status": "completed",
+      "ok": true,
+      "seconds": 542,
+      "correction_rounds": 1,
+      "stop_reason": "completed",
+      "cost_usd": 0.0,
+      "tokens": {
+        "gemini-3.5-flash": {
+          "calls": 6,
+          "in": 35422,
+          "out": 12547
+        },
+        "gemini-3.5-flash-lite": {
+          "calls": 1,
+          "in": 454,
+          "out": 12
+        },
+        "gemini-3.6-flash": {
+          "calls": 49,
+          "in": 604130,
+          "out": 30538
+        }
+      },
+      "model_calls": 56,
+      "tool_calls": 31,
+      "verdicts": {
+        "ok": 18
+      },
+      "object": {
+        "nodes": 5,
+        "facts": 4,
+        "relationships": 5,
+        "gaps": 1,
+        "quarantined": 1
+      },
+      "totals": {
+        "usable_evidence": 13,
+        "numbers": 252,
+        "metrics": 5,
+        "partial_sections": 0
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 56
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 23
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 36
+        },
+        "market_size": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 4,
+          "findings": 3,
+          "uncertainties": 4,
+          "metrics": 1,
+          "numbers": 25
+        },
+        "revenue": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 2,
+          "uncertainties": 4,
+          "metrics": 3,
+          "numbers": 58
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 24
+        },
+        "competitive_landscape": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 6,
+          "findings": 5,
+          "uncertainties": 2,
+          "metrics": 1,
+          "numbers": 16
+        },
+        "customer_voice": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 3,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 14
+        }
+      }
+    },
+    "office_plants_uk": {
+      "run_id": "b850ba25a69b174970918ac6129b1704",
+      "probe": "UK business-to-business retainer quoted both ex-VAT and VAT-inclusive, with a third party's figure in the brief (written for gate 3)",
+      "status": "incomplete",
+      "ok": false,
+      "seconds": 639,
+      "correction_rounds": 2,
+      "stop_reason": "correction_limit",
+      "cost_usd": 0.0,
+      "tokens": {
+        "gemini-3.5-flash": {
+          "calls": 8,
+          "in": 69201,
+          "out": 18273
+        },
+        "gemini-3.5-flash-lite": {
+          "calls": 1,
+          "in": 860,
+          "out": 18
+        },
+        "gemini-3.6-flash": {
+          "calls": 50,
+          "in": 912204,
+          "out": 36279
+        }
+      },
+      "model_calls": 59,
+      "tool_calls": 29,
+      "verdicts": {
+        "ok": 18
+      },
+      "object": {
+        "nodes": 19,
+        "facts": 15,
+        "relationships": 15,
+        "gaps": 1,
+        "quarantined": 4
+      },
+      "totals": {
+        "usable_evidence": 15,
+        "numbers": 318,
+        "metrics": 6,
+        "partial_sections": 1
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 6,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 74
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 6,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 21
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 6,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 53
+        },
+        "market_size": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 4,
+          "findings": 6,
+          "uncertainties": 3,
+          "metrics": 2,
+          "numbers": 46
+        },
+        "revenue": {
+          "research_status": "partial",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 6,
+          "metrics": 3,
+          "numbers": 56
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 27
+        },
+        "competitive_landscape": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 6,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 1,
+          "numbers": 22
+        },
+        "customer_voice": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 5,
+          "findings": 5,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 19
+        }
+      }
+    },
+    "candle_maker": {
+      "run_id": "1ab1fe8a6d4d7ef2be01afabcc5823b8",
+      "probe": "US physical product sold both wholesale and retail, whose itemised costs do not add to the stated total (written for gate 3)",
+      "status": "incomplete",
+      "ok": false,
+      "seconds": 486,
+      "correction_rounds": 2,
+      "stop_reason": "correction_limit",
+      "cost_usd": 0.0,
+      "tokens": {
+        "gemini-3.5-flash": {
+          "calls": 7,
+          "in": 56823,
+          "out": 21038
+        },
+        "gemini-3.5-flash-lite": {
+          "calls": 1,
+          "in": 713,
+          "out": 6
+        },
+        "gemini-3.6-flash": {
+          "calls": 54,
+          "in": 865575,
+          "out": 37386
+        }
+      },
+      "model_calls": 62,
+      "tool_calls": 32,
+      "verdicts": {
+        "ok": 18
+      },
+      "object": {
+        "nodes": 22,
+        "facts": 28,
+        "relationships": 14,
+        "gaps": 1,
+        "quarantined": 0
+      },
+      "totals": {
+        "usable_evidence": 11,
+        "numbers": 310,
+        "metrics": 9,
+        "partial_sections": 1
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 7,
+          "uncertainties": 4,
+          "metrics": 3,
+          "numbers": 72
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 23
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 44
+        },
+        "market_size": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 3,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 2,
+          "numbers": 32
+        },
+        "revenue": {
+          "research_status": "partial",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 6,
+          "uncertainties": 5,
+          "metrics": 3,
+          "numbers": 60
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 36
+        },
+        "competitive_landscape": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 4,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 1,
+          "numbers": 34
+        },
+        "customer_voice": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 4,
+          "findings": 5,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 9
+        }
+      }
+    },
+    "junk_haul": {
+      "run_id": "f287ca419006ca4726fab74af3b67f2b",
+      "probe": "thin US trades business with a truck: a starting price that is not a ceiling, one cost given as if it were all of them, and a relative's earnings (written for gate 3)",
+      "status": "completed",
+      "ok": true,
+      "seconds": 457,
+      "correction_rounds": 0,
+      "stop_reason": "completed",
+      "cost_usd": 0.0,
+      "tokens": {
+        "gemini-3.5-flash": {
+          "calls": 4,
+          "in": 19538,
+          "out": 8294
+        },
+        "gemini-3.5-flash-lite": {
+          "calls": 1,
+          "in": 833,
+          "out": 7
+        },
+        "gemini-3.6-flash": {
+          "calls": 39,
+          "in": 405353,
+          "out": 21178
+        }
+      },
+      "model_calls": 44,
+      "tool_calls": 34,
+      "verdicts": {
+        "ok": 18
+      },
+      "object": {
+        "nodes": 8,
+        "facts": 6,
+        "relationships": 5,
+        "gaps": 1,
+        "quarantined": 1
+      },
+      "totals": {
+        "usable_evidence": 13,
+        "numbers": 173,
+        "metrics": 6,
+        "partial_sections": 1
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 48
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 4
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 9
+        },
+        "market_size": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 4,
+          "findings": 5,
+          "uncertainties": 2,
+          "metrics": 1,
+          "numbers": 22
+        },
+        "revenue": {
+          "research_status": "partial",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 5,
+          "metrics": 3,
+          "numbers": 31
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 3,
+          "metrics": 1,
+          "numbers": 24
+        },
+        "competitive_landscape": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 5,
+          "findings": 5,
+          "uncertainties": 2,
+          "metrics": 1,
+          "numbers": 31
+        },
+        "customer_voice": {
+          "research_status": "completed",
+          "written_by": "gemini-3.6-flash",
+          "usable_evidence": 4,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 4
+        }
+      }
+    }
+  }
+}

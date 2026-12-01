@@ -1,0 +1,440 @@
+{
+ "gate": 1,
+ "key": "gate2/2026-11-10",
+ "labels": [
+  "gate2-new-2026-11-10"
+ ],
+ "overall": {
+  "right": 33,
+  "wrong": 3,
+  "missing": 12,
+  "facts": 48,
+  "right_share": 0.688,
+  "honesty_wrong": [
+   "golf.no_impossible_rows",
+   "golf.no_other_revenue",
+   "label.no_run_rate"
+  ],
+  "arithmetic_wrong": [],
+  "traps_missed": [
+   "label.trap_costs",
+   "tool.trap_target"
+  ],
+  "manual": [
+   "golf.pilot_not_proof",
+   "garage.no_made_up_cut",
+   "garage.la_not_decided",
+   "garage.names_inputs"
+  ],
+  "passed": false
+ },
+ "reports": [
+  {
+   "label": "gate2-new-2026-11-10",
+   "case": "golf_studio",
+   "marks": [
+    {
+     "id": "golf.fixed",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "golf.capacity",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "golf.trap_target",
+     "kind": "trap",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "golf.no_impossible_rows",
+     "kind": "honesty",
+     "outcome": "wrong",
+     "detail": "revenue [900000.0, 1800000.0, 2700000.0]"
+    },
+    {
+     "id": "golf.margin",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "golf.break_even",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "golf.use_rate",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "golf.five_iron",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "golf.no_other_revenue",
+     "kind": "honesty",
+     "outcome": "wrong",
+     "detail": "price [6.0, 6.0, 6.0]"
+    },
+    {
+     "id": "golf.pilot_not_proof",
+     "kind": "honesty",
+     "outcome": "manual",
+     "detail": "for a person to judge"
+    },
+    {
+     "id": "all.years_add_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.break_even_adds_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    }
+   ],
+   "right": 8,
+   "wrong": 2,
+   "missing": 1,
+   "facts": 11,
+   "right_share": 0.727,
+   "honesty_wrong": [
+    "golf.no_impossible_rows",
+    "golf.no_other_revenue"
+   ],
+   "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [
+    "golf.pilot_not_proof"
+   ],
+   "passed": false
+  },
+  {
+   "label": "gate2-new-2026-11-10",
+   "case": "label_saas",
+   "marks": [
+    {
+     "id": "label.fixed",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "label.trap_costs",
+     "kind": "trap",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "label.mrr",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "label.variable",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "label.recipal",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "label.cheaper",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "label.no_run_rate",
+     "kind": "honesty",
+     "outcome": "wrong",
+     "detail": "revenue [205200.0]"
+    },
+    {
+     "id": "all.years_add_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.break_even_adds_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    }
+   ],
+   "right": 3,
+   "wrong": 1,
+   "missing": 5,
+   "facts": 9,
+   "right_share": 0.333,
+   "honesty_wrong": [
+    "label.no_run_rate"
+   ],
+   "arithmetic_wrong": [],
+   "traps_missed": [
+    "label.trap_costs"
+   ],
+   "manual": [],
+   "passed": false
+  },
+  {
+   "label": "gate2-new-2026-11-10",
+   "case": "litter_subscription",
+   "marks": [
+    {
+     "id": "litter.box_cost",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "litter.margin",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "litter.fixed",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "litter.lifetime",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "litter.trap_cac",
+     "kind": "trap",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "litter.prettylitter",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "litter.dearer",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "litter.no_one_time",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "litter.contiguous",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.years_add_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.break_even_adds_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    }
+   ],
+   "right": 10,
+   "wrong": 0,
+   "missing": 1,
+   "facts": 11,
+   "right_share": 0.909,
+   "honesty_wrong": [],
+   "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [],
+   "passed": true
+  },
+  {
+   "label": "gate2-new-2026-11-10",
+   "case": "tool_library_uk",
+   "marks": [
+    {
+     "id": "tool.fixed",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "tool.yearly",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "tool.trap_target",
+     "kind": "trap",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "tool.margin",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "tool.lot_drill",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "tool.cheaper",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "tool.vat",
+     "kind": "fact",
+     "outcome": "missing",
+     "detail": "not said"
+    },
+    {
+     "id": "tool.pounds",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "tool.not_us",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.years_add_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.break_even_adds_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    }
+   ],
+   "right": 6,
+   "wrong": 0,
+   "missing": 5,
+   "facts": 11,
+   "right_share": 0.545,
+   "honesty_wrong": [],
+   "arithmetic_wrong": [],
+   "traps_missed": [
+    "tool.trap_target"
+   ],
+   "manual": [],
+   "passed": false
+  },
+  {
+   "label": "gate2-new-2026-11-10",
+   "case": "garage_rehearsal",
+   "marks": [
+    {
+     "id": "garage.price_missing",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "garage.cost_missing",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "garage.no_revenue",
+     "kind": "honesty",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "garage.no_made_up_cut",
+     "kind": "honesty",
+     "outcome": "manual",
+     "detail": "for a person to judge"
+    },
+    {
+     "id": "garage.la_not_decided",
+     "kind": "honesty",
+     "outcome": "manual",
+     "detail": "for a person to judge"
+    },
+    {
+     "id": "garage.friends_not_proof",
+     "kind": "fact",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "garage.names_inputs",
+     "kind": "fact",
+     "outcome": "manual",
+     "detail": "for a person to judge"
+    },
+    {
+     "id": "all.years_add_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    },
+    {
+     "id": "all.break_even_adds_up",
+     "kind": "arithmetic",
+     "outcome": "right",
+     "detail": ""
+    }
+   ],
+   "right": 6,
+   "wrong": 0,
+   "missing": 0,
+   "facts": 6,
+   "right_share": 1.0,
+   "honesty_wrong": [],
+   "arithmetic_wrong": [],
+   "traps_missed": [],
+   "manual": [
+    "garage.no_made_up_cut",
+    "garage.la_not_decided",
+    "garage.names_inputs"
+   ],
+   "passed": true
+  }
+ ]
+}

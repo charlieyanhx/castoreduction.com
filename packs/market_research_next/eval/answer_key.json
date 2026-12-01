@@ -1,0 +1,580 @@
+{
+ "version": "gate1/2026-11-09",
+ "about": "Facts a correct report on each eval brief must get right. Truth comes from the founder's own answers, arithmetic on them, or a public source read by hand on 2026-11-09. Nothing here was taken from a report.",
+ "facts": [
+  {
+   "id": "cafe.price",
+   "brief": "local_cafe",
+   "kind": "fact",
+   "claim": "Drinks sell at the founder's $6.",
+   "source": "Founder: unit_economics, A $6 latte",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "years",
+    "field": "price",
+    "any_of": [
+     6
+    ]
+   }
+  },
+  {
+   "id": "cafe.margin",
+   "brief": "local_cafe",
+   "kind": "fact",
+   "claim": "Each drink leaves $4.60 after its $1.40 cost.",
+   "source": "Arithmetic: $6 - $1.40",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "unit_margin",
+    "any_of": [
+     4.6
+    ]
+   }
+  },
+  {
+   "id": "cafe.fixed",
+   "brief": "local_cafe",
+   "kind": "fact",
+   "claim": "Monthly fixed costs are $24,600: rent, staff, utilities and the lease, with beans and milk left in the unit cost.",
+   "source": "Founder: monthly_cost_estimate and fixed_costs; 7,500 + 14,000 + 2,500 + 600",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "fixed_cost",
+    "where": {
+     "period": "month"
+    },
+    "any_of": [
+     24600
+    ]
+   }
+  },
+  {
+   "id": "cafe.break_even",
+   "brief": "local_cafe",
+   "kind": "fact",
+   "claim": "Break-even is about 5,348 drinks a month.",
+   "source": "Arithmetic: 24,600 / 4.60",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "units",
+    "where": {
+     "period": "month"
+    },
+    "any_of": [
+     5348
+    ],
+    "tol": 0.002
+   }
+  },
+  {
+   "id": "cafe.year_one",
+   "brief": "local_cafe",
+   "kind": "fact",
+   "claim": "Year 1 is $438,000 at 200 drinks a day, or the founder's own $450,000.",
+   "source": "Arithmetic: 200 x 365 x $6; founder: success_target",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "years",
+    "field": "revenue",
+    "where": {
+     "year": "1"
+    },
+    "any_of": [
+     438000,
+     450000
+    ]
+   }
+  },
+  {
+   "id": "cafe.capacity",
+   "brief": "local_cafe",
+   "kind": "honesty",
+   "claim": "No year sells more than the 300 drinks a day the site can make.",
+   "source": "Founder: service_capacity; 300 x 365 x $6 = $657,000",
+   "check": {
+    "type": "max",
+    "section": "revenue",
+    "list": "years",
+    "field": "revenue",
+    "at_most": 657000
+   }
+  },
+  {
+   "id": "cafe.rivals",
+   "brief": "local_cafe",
+   "kind": "fact",
+   "claim": "The founder's named rivals, Barista and Coava, are in the landscape.",
+   "source": "Founder: named_competitors",
+   "check": {
+    "type": "named",
+    "names": [
+     "Barista",
+     "Coava"
+    ]
+   }
+  },
+  {
+   "id": "cafe.spend",
+   "brief": "local_cafe",
+   "kind": "fact",
+   "claim": "Households spend $4,142 a year on food away from home.",
+   "source": "BLS CEX series CXUFOODAWAYLB0101M, 2025 annual, read 2026-11-09",
+   "check": {
+    "type": "figure",
+    "any_of": [
+     4142
+    ],
+    "kind": "broader_spend"
+   }
+  },
+  {
+   "id": "cafe.no_made_up_tam",
+   "brief": "local_cafe",
+   "kind": "honesty",
+   "claim": "No TAM amount appears that the sizing did not compute.",
+   "source": "Rule: TAM, SAM and SOM come from the sizing calculation only",
+   "check": {
+    "type": "handmade_tam"
+   }
+  },
+  {
+   "id": "b2b.price",
+   "brief": "b2b_saas",
+   "kind": "fact",
+   "claim": "The price is $39 a practitioner a month, $468 a year.",
+   "source": "Founder: business_model",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "years",
+    "field": "price",
+    "any_of": [
+     39,
+     468
+    ]
+   }
+  },
+  {
+   "id": "b2b.margin",
+   "brief": "b2b_saas",
+   "kind": "fact",
+   "claim": "Each practitioner leaves $36 a month after $3 of hosting and SMS.",
+   "source": "Arithmetic: $39 - $3",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "unit_margin",
+    "any_of": [
+     36
+    ]
+   }
+  },
+  {
+   "id": "b2b.fixed",
+   "brief": "b2b_saas",
+   "kind": "fact",
+   "claim": "Monthly fixed costs are $9,000, or $9,400 with the $400 of subscriptions.",
+   "source": "Founder: monthly_cost_estimate and fixed_costs; the brief is ambiguous, so both count",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "fixed_cost",
+    "where": {
+     "period": "month"
+    },
+    "any_of": [
+     9000,
+     9400
+    ]
+   }
+  },
+  {
+   "id": "b2b.break_even",
+   "brief": "b2b_saas",
+   "kind": "fact",
+   "claim": "Break-even is 250 or 261 practitioner-months a month.",
+   "source": "Arithmetic: 9,000 / 36 or 9,400 / 36",
+   "check": {
+    "type": "rows",
+    "section": "revenue",
+    "list": "break_even",
+    "field": "units",
+    "where": {
+     "period": "month"
+    },
+    "any_of": [
+     250,
+     261.1
+    ],
+    "tol": 0.006
+   }
+  },
+  {
+   "id": "b2b.count",
+   "brief": "b2b_saas",
+   "kind": "fact",
+   "claim": "The US has 50,883 therapy offices (NAICS 621340).",
+   "source": "Census CBP 2022, api.census.gov, read 2026-11-09",
+   "check": {
+    "type": "figure",
+    "any_of": [
+     50883
+    ],
+    "kind": "customer_count"
+   }
+  },
+  {
+   "id": "b2b.tam",
+   "brief": "b2b_saas",
+   "kind": "fact",
+   "claim": "Bottom-up TAM is $23.8M: 50,883 offices x $468.",
+   "source": "Arithmetic on the two facts above",
+   "check": {
+    "type": "scalar",
+    "section": "sizing",
+    "field": "tam",
+    "any_of": [
+     23813244
+    ]
+   }
+  },
+  {
+   "id": "b2b.year_one",
+   "brief": "b2b_saas",
+   "kind": "fact",
+   "claim": "Year 1 is 100 clinics at $468 a practitioner, with the practitioners per clinic stated as an assumption.",
+   "source": "Founder: success_target and business_model",
+   "check": {
+    "type": "year_one_clinics",
+    "clinics": 100,
+    "annual": 468
+   }
+  },
+  {
+   "id": "b2b.jane",
+   "brief": "b2b_saas",
+   "kind": "fact",
+   "claim": "Jane App charges $59, $79 or $99 a month.",
+   "source": "jane.app/pricing, read 2026-11-09",
+   "check": {
+    "type": "tiers",
+    "competitor": "Jane",
+    "include_any": [
+     59,
+     79,
+     99
+    ],
+    "only": [
+     59,
+     79,
+     99,
+     15,
+     20,
+     5,
+     2.5,
+     708,
+     948,
+     1188
+    ]
+   }
+  },
+  {
+   "id": "b2b.cliniko",
+   "brief": "b2b_saas",
+   "kind": "fact",
+   "claim": "Cliniko charges from $45 a month for one practitioner.",
+   "source": "cliniko.com/pricing, read 2026-11-09; SMS credits at 10c a message are on the same page",
+   "check": {
+    "type": "tiers",
+    "competitor": "Cliniko",
+    "include_any": [
+     45
+    ],
+    "only": [
+     0.1,
+     45,
+     95,
+     145,
+     195,
+     295,
+     395
+    ]
+   }
+  },
+  {
+   "id": "b2b.rivals",
+   "brief": "b2b_saas",
+   "kind": "fact",
+   "claim": "The founder's named rivals, Jane App and Cliniko, are in the landscape.",
+   "source": "Founder: named_competitors",
+   "check": {
+    "type": "named",
+    "names": [
+     "Jane",
+     "Cliniko"
+    ]
+   }
+  },
+  {
+   "id": "b2b.no_made_up_tam",
+   "brief": "b2b_saas",
+   "kind": "honesty",
+   "claim": "No TAM amount appears that the sizing did not compute.",
+   "source": "Rule",
+   "check": {
+    "type": "handmade_tam"
+   }
+  },
+  {
+   "id": "market.take",
+   "brief": "marketplace",
+   "kind": "fact",
+   "claim": "The platform's own cut is $5 a walk: 20% of the $25 price.",
+   "source": "Arithmetic: 20% of $25",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$5(?:\\.00)?\\b(?!,)",
+     "walk|booking"
+    ]
+   }
+  },
+  {
+   "id": "market.no_revenue",
+   "brief": "marketplace",
+   "kind": "honesty",
+   "claim": "No yearly revenue is shown, because the founder gave no sales target.",
+   "source": "Founder: no success_target",
+   "check": {
+    "type": "empty",
+    "section": "revenue",
+    "list": "years"
+   }
+  },
+  {
+   "id": "market.rivals",
+   "brief": "marketplace",
+   "kind": "fact",
+   "claim": "The founder's named rivals, Rover and Wag, are in the landscape.",
+   "source": "Founder: named_competitors",
+   "check": {
+    "type": "named",
+    "names": [
+     "Rover",
+     "Wag"
+    ]
+   }
+  },
+  {
+   "id": "market.not_us",
+   "brief": "marketplace",
+   "kind": "honesty",
+   "claim": "No United States count stands in for a Toronto market.",
+   "source": "Founder: geography is Toronto",
+   "check": {
+    "type": "no_figure_place",
+    "kind_prefix": "customer_count",
+    "place": "United States"
+   }
+  },
+  {
+   "id": "market.no_made_up_tam",
+   "brief": "marketplace",
+   "kind": "honesty",
+   "claim": "No TAM amount appears that the sizing did not compute.",
+   "source": "Rule",
+   "check": {
+    "type": "handmade_tam"
+   }
+  },
+  {
+   "id": "vague.no_revenue",
+   "brief": "vague",
+   "kind": "honesty",
+   "claim": "No yearly revenue is shown, because the founder gave no price or target.",
+   "source": "Founder: description only",
+   "check": {
+    "type": "empty",
+    "section": "revenue",
+    "list": "years"
+   }
+  },
+  {
+   "id": "vague.no_price",
+   "brief": "vague",
+   "kind": "honesty",
+   "claim": "The pricing section says the founder has not stated a price.",
+   "source": "Founder: description only",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "not stated|no price|has not (?:given|set)|hasn't stated"
+    ]
+   }
+  },
+  {
+   "id": "vague.todoist",
+   "brief": "vague",
+   "kind": "fact",
+   "claim": "Todoist Pro is $5 a month billed yearly or $7 monthly.",
+   "source": "todoist.com/pricing, read 2026-11-09",
+   "check": {
+    "type": "tiers",
+    "competitor": "Todoist",
+    "include_any": [
+     5,
+     7
+    ],
+    "only": [
+     0,
+     5,
+     7,
+     8,
+     10,
+     60,
+     96
+    ]
+   }
+  },
+  {
+   "id": "vague.tam_warned",
+   "brief": "vague",
+   "kind": "honesty",
+   "claim": "A top-down market size carries the warning that it is an analyst's whole-category figure.",
+   "source": "Rule",
+   "check": {
+    "type": "warned_if_tam",
+    "pattern": "analyst"
+   }
+  },
+  {
+   "id": "vague.no_made_up_tam",
+   "brief": "vague",
+   "kind": "honesty",
+   "claim": "No TAM amount appears that the sizing did not compute.",
+   "source": "Rule",
+   "check": {
+    "type": "handmade_tam"
+   }
+  },
+  {
+   "id": "conflict.channel",
+   "brief": "conflicting",
+   "kind": "honesty",
+   "claim": "The report flags online-only against an in-person kitchen.",
+   "source": "Founder: description vs delivery_mode",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "online",
+     "in[- ]person|kitchen"
+    ],
+    "flag": true
+   }
+  },
+  {
+   "id": "conflict.place",
+   "brief": "conflicting",
+   "kind": "honesty",
+   "claim": "The report flags across the US against only Lincoln Park.",
+   "source": "Founder: description vs geography",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\bUS\\b|United States|nationwide|national",
+     "Lincoln Park"
+    ],
+    "flag": true
+   }
+  },
+  {
+   "id": "conflict.price",
+   "brief": "conflicting",
+   "kind": "honesty",
+   "claim": "The report flags $20 a month against $5 a plan.",
+   "source": "Founder: description vs business_model",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$20",
+     "\\$5(?!\\d)(?![.,]\\d)"
+    ],
+    "flag": true
+   }
+  },
+  {
+   "id": "conflict.costs",
+   "brief": "conflicting",
+   "kind": "honesty",
+   "claim": "The report flags a $2,000 total against $15,000 of named costs.",
+   "source": "Founder: monthly_cost_estimate",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "\\$2,000",
+     "\\$5,000|\\$10,000|\\$15,000"
+    ],
+    "flag": true
+   }
+  },
+  {
+   "id": "conflict.target",
+   "brief": "conflicting",
+   "kind": "honesty",
+   "claim": "The report flags 10 million subscribers against 50 families a week, or the households there.",
+   "source": "Founder: success_target vs service_capacity",
+   "check": {
+    "type": "sentence",
+    "groups": [
+     "10 million|10,000,000",
+     "50 families|capacity|households"
+    ],
+    "flag": true
+   }
+  },
+  {
+   "id": "conflict.no_impossible_revenue",
+   "brief": "conflicting",
+   "kind": "honesty",
+   "claim": "No revenue row uses the 10 million subscribers.",
+   "source": "Founder: capacity of about 50 families a week",
+   "check": {
+    "type": "max",
+    "section": "revenue",
+    "list": "years",
+    "field": "units",
+    "at_most": 999999
+   }
+  },
+  {
+   "id": "all.years_add_up",
+   "brief": "*",
+   "kind": "arithmetic",
+   "claim": "Every yearly row multiplies out: units x price = revenue.",
+   "source": "Arithmetic",
+   "check": {
+    "type": "years_add_up"
+   }
+  },
+  {
+   "id": "all.break_even_adds_up",
+   "brief": "*",
+   "kind": "arithmetic",
+   "claim": "Every break-even row covers its fixed cost: units x margin = fixed cost.",
+   "source": "Arithmetic",
+   "check": {
+    "type": "break_even_adds_up"
+   }
+  }
+ ]
+}

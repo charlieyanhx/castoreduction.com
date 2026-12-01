@@ -1,0 +1,234 @@
+{
+  "scorecard": "treadle.scorecard/1",
+  "label": "rerun-partner-2026-11-11",
+  "report_type": "market_research_next",
+  "corpus": "packs/market_research_next/eval/briefs_gate2.json",
+  "cases": {
+    "golf_studio": {
+      "run_id": "49cac14ecab4abc93f4c30e2e79508e4",
+      "status": "missing"
+    },
+    "label_saas": {
+      "run_id": "149fc03669396f2fb4cb7ad668d8dc7c",
+      "probe": "B2B software whose two cost answers contradict each other (written by partner)",
+      "status": "completed",
+      "ok": true,
+      "seconds": 225,
+      "correction_rounds": 0,
+      "stop_reason": "completed",
+      "cost_usd": 0.0,
+      "tokens": {
+        "gemini-3.5-flash": {
+          "calls": 42,
+          "in": 522270,
+          "out": 33693
+        },
+        "gemini-flash-lite-latest": {
+          "calls": 1,
+          "in": 913,
+          "out": 5
+        }
+      },
+      "model_calls": 43,
+      "tool_calls": 25,
+      "verdicts": {
+        "ok": 17,
+        "not_applicable": 1
+      },
+      "object": {
+        "nodes": 14,
+        "facts": 14,
+        "relationships": 8,
+        "gaps": 2,
+        "quarantined": 2
+      },
+      "totals": {
+        "usable_evidence": 14,
+        "numbers": 290,
+        "metrics": 5,
+        "partial_sections": 0
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 52
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 3,
+          "uncertainties": 2,
+          "metrics": 0,
+          "numbers": 8
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 33
+        },
+        "market_size": {
+          "research_status": "completed",
+          "usable_evidence": 6,
+          "findings": 3,
+          "uncertainties": 3,
+          "metrics": 1,
+          "numbers": 53
+        },
+        "revenue": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 4,
+          "metrics": 2,
+          "numbers": 81
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 1,
+          "numbers": 27
+        },
+        "competitive_landscape": {
+          "research_status": "completed",
+          "usable_evidence": 5,
+          "findings": 4,
+          "uncertainties": 2,
+          "metrics": 1,
+          "numbers": 22
+        },
+        "customer_voice": {
+          "research_status": "completed",
+          "usable_evidence": 3,
+          "findings": 4,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 14
+        }
+      }
+    },
+    "litter_subscription": {
+      "run_id": "cfa6224d3c09c85733e8acb70dfa295f",
+      "status": "missing"
+    },
+    "tool_library_uk": {
+      "run_id": "e1ed46e66cf30bae4061b160ce9cd7a4",
+      "status": "missing"
+    },
+    "garage_rehearsal": {
+      "run_id": "4d2ee5a6733864c7d4df7a9be3d0718f",
+      "probe": "thin marketplace idea with almost nothing stated (written by partner)",
+      "status": "completed",
+      "ok": true,
+      "seconds": 249,
+      "correction_rounds": 0,
+      "stop_reason": "completed",
+      "cost_usd": 0.0,
+      "tokens": {
+        "gemini-3.5-flash": {
+          "calls": 47,
+          "in": 426033,
+          "out": 28469
+        },
+        "gemini-flash-lite-latest": {
+          "calls": 1,
+          "in": 474,
+          "out": 5
+        }
+      },
+      "model_calls": 48,
+      "tool_calls": 30,
+      "verdicts": {
+        "ok": 17,
+        "not_applicable": 1
+      },
+      "object": {
+        "nodes": 9,
+        "facts": 8,
+        "relationships": 8,
+        "gaps": 2,
+        "quarantined": 0
+      },
+      "totals": {
+        "usable_evidence": 13,
+        "numbers": 99,
+        "metrics": 6,
+        "partial_sections": 2
+      },
+      "sections": {
+        "summary": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 5,
+          "uncertainties": 4,
+          "metrics": 0,
+          "numbers": 10
+        },
+        "target_personas": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 3,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 4
+        },
+        "multi_perspective": {
+          "research_status": "simulated",
+          "usable_evidence": null,
+          "findings": 3,
+          "uncertainties": 3,
+          "metrics": 0,
+          "numbers": 6
+        },
+        "market_size": {
+          "research_status": "completed",
+          "usable_evidence": 6,
+          "findings": 4,
+          "uncertainties": 3,
+          "metrics": 1,
+          "numbers": 19
+        },
+        "revenue": {
+          "research_status": "partial",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 5,
+          "metrics": 2,
+          "numbers": 22
+        },
+        "differentiators": {
+          "research_status": "derived",
+          "usable_evidence": null,
+          "findings": 4,
+          "uncertainties": 3,
+          "metrics": 2,
+          "numbers": 18
+        },
+        "competitive_landscape": {
+          "research_status": "completed",
+          "usable_evidence": 5,
+          "findings": 4,
+          "uncertainties": 3,
+          "metrics": 1,
+          "numbers": 16
+        },
+        "customer_voice": {
+          "research_status": "partial",
+          "usable_evidence": 2,
+          "findings": 3,
+          "uncertainties": 4,
+          "metrics": 0,
+          "numbers": 4
+        }
+      }
+    }
+  }
+}

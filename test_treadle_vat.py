@@ -1,0 +1,115 @@
+"""Whether a founder's prices carry VAT, told to the revenue writer as a founder check.
+
+Found 2026-11-18 on unseen briefs: a price quoted "plus VAT" was counted with the VAT in
+it, so margin and break-even were overstated; and an all-in price on a target above the
+registration threshold was never said to lose a sixth to VAT.
+"""
+from __future__ import annotations
+
+from packs.market_research_next.analysis import vat
+
+
+def context(**facts):
+    return {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+
+
+def test_a_price_before_vat_is_named_and_the_vat_is_not_income():
+    for said in ("£30 per visit plus VAT.", "£30 a visit + VAT.", "£30 per visit ex VAT.",
+                 "£30 per visit, excluding VAT."):
+        assert vat.basis(context(business_model=said)) == "excluded", said
+        told = vat.checks(context(business_model=said))
+        assert len(told) == 1 and "before VAT" in told[0] and "not income" in told[0]
+
+
+def test_an_all_in_price_above_the_threshold_loses_a_sixth_to_vat():
+    facts = context(business_model="The average visit is about £60. Those are the prices people pay, all in.",
+                    success_target="£120k turnover in year two.",
+                    constraints="I'm not VAT registered yet.")
+    assert vat.basis(facts) == "included"
+    told = " ".join(vat.checks(facts))
+    assert "£90,000" in told and "£120,000" in told
+    assert "£100,000" in told and "£20,000" in told
+    assert "£50.00" in told
+
+
+def test_below_the_threshold_nothing_is_said():
+    facts = context(business_model="£60 a visit, all in.", success_target="£40,000 in year one.")
+    assert vat.checks(facts) == []
+
+
+def test_a_registered_business_with_vat_in_its_prices_is_told_the_net():
+    facts = context(business_model="£48 per class including VAT.",
+                    constraints="We are VAT registered.")
+    told = " ".join(vat.checks(facts))
+    assert "a sixth" in told and "£40.00" in told
+
+
+def test_vat_is_a_uk_rule_and_dollar_prices_are_left_alone():
+    facts = context(business_model="$60 a visit, all in.", success_target="$500,000 a year.")
+    assert vat.checks(facts) == []
+
+
+def test_all_in_one_is_not_a_price_basis():
+    assert vat.basis(context(business_model="An all-in-one app for £5 a month.")) is None
+
+
+# --- review 2026-11-18
+def test_a_negated_registration_is_not_registered():
+    for said in ("We aren't VAT registered yet.", "I haven't registered for VAT.",
+                 "Not VAT registered."):
+        assert vat.registered(context(constraints=said)) is False, said
+
+
+def test_other_ways_of_saying_before_vat():
+    for said in ("£50 not including VAT.", "Prices exclude VAT.", "£50, VAT-exclusive."):
+        assert vat.basis(context(business_model=said)) == "excluded", said
+
+
+def test_all_in_as_an_idiom_is_not_a_price_basis():
+    assert vat.basis(context(business_model="£20 a box. We go all in on quality.")) is None
+
+
+def test_a_price_followed_by_all_in_is_included():
+    assert vat.basis(context(business_model="£60 a visit, all in.")) == "included"
+
+
+# --- 2026-11-18 re-run: the writer kept the price with VAT in its yearly rows
+def test_a_yearly_price_with_vat_added_is_found():
+    facts = context(business_model="£4 per item per month plus VAT. A typical client takes about 35.")
+    assert vat.inflated(168, facts)            # (4 x 35) x 1.2
+    assert not vat.inflated(140, facts)
+    assert not vat.inflated(168, context(business_model="£4 per item, all in. About 35 each."))
+
+
+def test_a_gross_amount_the_founder_also_states_is_still_found():
+    facts = context(business_model="£4 per item per month plus VAT. A typical client takes about 35.",
+                    unit_economics="Average client pays £168 a month.")
+    assert vat.inflated(168, facts) and not vat.inflated(140, facts)
+
+
+# --- 2026-11-18 second re-run: £168 stated by the founder, then used as £2,016 a year
+_GROSS = context(business_model="£4 per item per month plus VAT. A typical client takes about 35.",
+                 unit_economics="Average client pays £168 a month.")
+
+
+def test_an_amount_the_founder_gives_with_vat_in_it_is_named_with_its_net():
+    told = " ".join(vat.checks(_GROSS))
+    assert "£168" in told and "£140" in told
+
+
+def test_a_yearly_figure_with_vat_in_it_is_found_too():
+    assert vat.inflated(2016, _GROSS) and not vat.inflated(1680, _GROSS)
+
+
+# --- 2026-11-19 journey check: a refill shop's £178,850 a year said nothing of VAT
+def test_a_uk_venture_above_the_threshold_with_no_price_basis_is_told():
+    facts = context(business_model="Pay per item. The average basket is about £14.",
+                    unit_economics="Stock costs about half, so a £14 basket costs about £7.",
+                    success_target="About 35 sales a day, so maybe £130k in the first year.")
+    told = " ".join(vat.checks(facts))
+    assert "£90,000" in told and "If the prices are what customers pay" in told
+
+
+def test_below_the_threshold_with_no_basis_nothing_is_said():
+    facts = context(business_model="Pay per item, about £14.", success_target="£40k in year one.")
+    assert vat.checks(facts) == []
