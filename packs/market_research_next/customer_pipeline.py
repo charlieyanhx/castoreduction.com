@@ -24,6 +24,7 @@ from treadle.execution_limits import ExecutionLimits
 from treadle.registry import REPORT_TYPES
 from treadle.run import Report
 
+from . import audit, delivery_check
 from . import FULL_ORDER, REPORT_ORDER, build_report_type
 from .models import ExplicitPrepModel
 from .render import render_html
@@ -227,6 +228,7 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
                           prep_model: Callable | None = None,
                           business_model: Callable | None = None,
                           compose_model: Callable | None = None,
+                          audit_model: Callable | None = None,
                           research: Callable | None = None,
                           review: Callable | None = None,
                           limits: ExecutionLimits = _DEFAULT_LIMITS,
@@ -268,6 +270,11 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
             # first steps or 90-day plan from 2026-11-20 to 2026-11-25.
             from .compose import _model as composing_model
             compose_model = composing_model()
+        if audit_model is None:
+            # The last check runs for every customer report, on the composing model: left
+            # to be injected, it would be skipped as the composing pass once was.
+            from .compose import _model as checking_model
+            audit_model = checking_model()
     key = "market_research_customer_" + uuid4().hex
     pack = build_report_type(
         key=key, prep_model=prep_model, business_model=business_model,
@@ -296,6 +303,11 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
                     time.sleep(0.05)
                 _read_progress(path, offset, verdicts, steps)
                 report = future.result()
+        # The last check: sentences the report cannot stand behind are removed (audit.py).
+        report = audit.cleaned(report, audit_model)
+        # Then the delivery check: what the calculator could not read, and figures the
+        # report states two ways, said in the report itself (delivery_check.py).
+        report = delivery_check.checked(report)
         result = serialize_customer_report(report)
         # The last step: the printed report, checked against its house rules. The PDF is
         # made from the same report when it is first opened; whether it can be is settled here.

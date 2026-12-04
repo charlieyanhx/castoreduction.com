@@ -111,4 +111,11 @@ Rigor rules, each from a live report that broke it:
   (say "the founder's answers"), no markdown, and no em dashes.
 - Never mention reviews, review issues, flags, checks or reconciliation in the section.
   When issues_to_address lists a problem, correct the content without saying so.
+- Give no overall verdict on the venture (go, no-go, proceed, conditional go): the report's
+  verdict is decided once, after every section. Say what this section's findings mean for
+  that decision instead.
+- Never describe where a figure was computed or how it changed: no "code", "computed",
+  "derived", "metrics", "previously", "corrected" or "earlier figure". When two figures
+  for the same thing disagree, use the one in founder_economics and say nothing of the
+  other.
 """

@@ -17,6 +17,7 @@ from treadle.print import (Card, Chart, Chip, Columns, Cover, Doc, Exhibit, Head
 
 from .. import document, render
 from ..analysis.competitor_count import distance
+from .. import delivery_check
 from ..customer_pipeline import review_unfinished
 from ..compose import VERDICTS
 from . import art, charts, disclosures
@@ -188,7 +189,7 @@ class _Build:
                                           "break-even", drawn=given, source=given),
                                source="Castor report, worked out from the founder's figures.",
                                note=("The dashed line is the founder's own expected sales at first." if plan else
-                                     "The founder gave no expected sales, so only break-even is marked.")))
+                                     "No expected sales at first were stated, so only break-even is marked.")))
         items = [(str(i.get("name")), float(i["amount"])) for i in _break_even_row(self.result).get("fixed_items") or []
                  if isinstance(i, dict) and i.get("name") and isinstance(i.get("amount"), (int, float)) and i["amount"] > 0]
         bars = charts.cost_bars(items, self.sym)
@@ -321,7 +322,7 @@ class _Build:
             tiles.append((charts.fmt_money(margin, self.sym), f"margin on one sale, per {f.unit('unit_margin') or 'sale'}"))
         cc = (self.result.get("competitor_count") or {}).get("data") or {}
         if isinstance(cc.get("count"), int):
-            tiles.append((f"{cc['count']}", "rivals of this kind within "
+            tiles.append((f"{cc['count']}", "businesses Google lists for this within "
                           + distance(cc.get("radius_km") or 1.6, cc.get("distance_unit", "km"))))
         target = f.value("target_revenue")
         if target and len(tiles) < 3:
@@ -355,7 +356,9 @@ class _Build:
         # From the gaps, not the composition: document.gaps leaves engine notes out (a failed
         # archive lookup reached the first steps when read from the composition directly).
         steps = [(g["what"], g["how"]) for g in self.doc.get("gaps") or [] if g.get("how")][:2]
-        checks = [str(c) for c in self.comp.get("figures_to_check") or []]
+        # What the delivery check found that changes a headline figure comes first: a price
+        # the calculator could not read leaves every figure after it unworked (2026-12-02).
+        checks = delivery_check.told(self.report, "critical") + [str(c) for c in self.comp.get("figures_to_check") or []]
         left = Steps(title="Recommended first steps",
                      items=tuple((q if q.rstrip().endswith(("?", "!")) else q.rstrip(".") + ".", s)
                                  for q, s in steps)) if steps else None
@@ -472,7 +475,8 @@ class _Build:
                     footer_note=("Test brief. " if self.test_brief else "") + "See the disclosures at the end of this report.")
         return Doc(meta=meta, cover=cover, lead=self.lead(), parts=parts, legend=legend,
                    disclosures=disclosures.sections(self.result, has_map=bool(self.map), test_brief=self.test_brief,
-                                                    unchecked=review_unfinished(self.report)))
+                                                    unchecked=review_unfinished(self.report),
+                                                    unread=tuple(delivery_check.told(self.report))))
 
 
 def to_print(report, *, date: str, test_brief: bool = False) -> Doc:

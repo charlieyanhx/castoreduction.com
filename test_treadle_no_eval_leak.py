@@ -18,7 +18,9 @@ EVAL_WORDS = ("coffee", "latte", "espresso", "dog walk", "physio", "productivity
               "golf", "litter", "nutrition label", "garage", "rehearsal", "tool lend",
               "bay-hour", "bean", "milk", "drink", "seat-month",
               "bike", "bicycle", "puncture", "office plant", "plant care", "planter",
-              "candle", "soy wax", "junk", "box truck", "landfill")
+              "candle", "soy wax", "junk", "box truck", "landfill",
+              # Fresh briefs run against plain Claude (2026-12-01).
+              "dumpling", "home inspect", "inspection report")
 
 PROMPTS = {"prep": prep._system_prompt(), "pricing": pricing._SYSTEM, "composing": compose._SYSTEM,
            "research": research._SYSTEM, "per-sale costs": founder_costs.PER_UNIT_COST.pattern,

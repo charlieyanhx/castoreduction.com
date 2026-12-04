@@ -65,6 +65,16 @@ Return ONLY this JSON object:
 """
 
 
+def _read_price(context: Mapping[str, Any]) -> str | None:
+    """The founder's price as the report's figures read it ("$110 per groom"), for when the
+    planner recorded none: the section said no stated price was available beside a price
+    the rest of the report used throughout (2026-12-01)."""
+    from . import economics
+
+    priced = economics.price(dict(context))
+    return f"{priced[2]}{priced[0]:g} per {priced[1]}" if priced else None
+
+
 def price_quotes(context: Mapping[str, Any]) -> dict:
     """The figures the price P must quote: the category median and the founder's own price."""
     pricing = (base.upstream(context, "pricing") or {}).get("data") or {}
@@ -81,8 +91,9 @@ def price_quotes(context: Mapping[str, Any]) -> dict:
                 is not None and isinstance(per_unit.get("unit"), str) else None)
     return {"category_median_monthly": base.finite_number(pricing.get("category_median_monthly")),
             "category_median_per_unit": per_unit,
-            "founder_price": base.stated(context, "pricing")
-            if founder.get("basis") == "customer_stated" else None,
+            "founder_price": (base.stated(context, "pricing")
+                              if founder.get("basis") == "customer_stated" else None)
+            or _read_price(context),
             "competitor_prices": prices,
             "currency": pricing.get("currency") or next(
                 (t["currency"] for t in tiers if isinstance(t.get("currency"), str)), None),

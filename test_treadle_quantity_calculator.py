@@ -1,0 +1,102 @@
+"""The calculator uses the founder's typed quantities first: each shape that left a report
+without a figure on 2026-12-02, typed, gives the figure."""
+from __future__ import annotations
+
+from packs.market_research_next.analysis import economics, founder_costs, revenue_plan, sizing, vat
+
+
+def context(said, quantities, **facts):
+    return {"prep": {"venture": {"customer_inputs": {"description": said, "intake": {
+        "facts": facts, "quantities": quantities}}}}}
+
+
+def figures(ctx):
+    return {f["key"]: f for f in economics.figures(ctx)["figures"]}
+
+
+CLUB = ("£45 a day per child, that's what parents pay. snacks and craft stuff about £3 a child a day. "
+        "hall hire £1,400 a month, insurance £600 a year, two helpers £1,800 a month, rates I don't know yet. "
+        "licensed for 24 children, monday to friday, so about 480 child days a month. want £12k a month coming in")
+CLUB_TYPED = [
+    {"kind": "price", "amount": 45, "currency": "GBP", "per": "child day", "vat": "included", "said": "£45 a day per child"},
+    {"kind": "unit_cost", "amount": 3, "currency": "GBP", "per": "child day", "said": "snacks and craft stuff about £3 a child a day"},
+    {"kind": "fixed_cost", "amount": 1400, "currency": "GBP", "period": "month", "label": "hall hire", "said": "hall hire £1,400 a month"},
+    {"kind": "fixed_cost", "amount": 600, "currency": "GBP", "period": "year", "label": "insurance", "said": "insurance £600 a year"},
+    {"kind": "fixed_cost", "amount": 1800, "currency": "GBP", "period": "month", "label": "two helpers", "said": "two helpers £1,800 a month"},
+    {"kind": "fixed_cost", "label": "rates", "said": "rates I don't know yet"},
+    {"kind": "capacity", "amount": 480, "of": "child day", "period": "month", "said": "so about 480 child days a month"},
+    {"kind": "goal_sales", "amount": 12000, "currency": "GBP", "period": "month", "said": "want £12k a month coming in"},
+]
+
+
+def test_a_price_per_day_per_person_is_read_and_everything_after_it_is_worked_out():
+    # The words alone gave no price, margin or break-even for this shape.
+    found = figures(context(CLUB, CLUB_TYPED))
+    assert found["price"]["value"] == 45 and found["unit_margin"]["value"] == 42
+    assert found["fixed_costs_month"]["value"] == 3250                 # 1,400 + 50 + 1,800
+    assert found["break_even_month"]["value"] == 78                    # 3,250 / 42 = 77.4
+    assert found["capacity_year"]["value"] == 480 * 12
+    assert found["target_revenue"]["value"] == 144000
+    assert "break_even_month_after_vat" in found                       # VAT basis read from the price
+
+
+def test_a_cost_the_founder_cannot_price_is_named_and_left_out():
+    told = founder_costs.checks(context(CLUB, CLUB_TYPED))
+    assert any("rates" in t and "Not priced yet" in t for t in told)
+
+
+def test_vat_basis_and_the_threshold_come_from_the_typed_price_and_goal():
+    ctx = context(CLUB, CLUB_TYPED)
+    assert vat.basis(ctx) == "included"
+    assert any("£144,000" in t and "£90,000" in t for t in vat.checks(ctx))
+
+
+def test_capacity_in_batches_is_converted_to_the_unit_sold():
+    said = "$12 a jar. one batch is 48 jars. i can do 3 batches a week"
+    ctx = context(said, [
+        {"kind": "price", "amount": 12, "currency": "USD", "per": "jar", "said": "$12 a jar"},
+        {"kind": "capacity", "amount": 3, "of": "batch", "period": "week", "said": "i can do 3 batches a week"},
+        {"ratio": True, "amount": 48, "unit": "jar", "per": "batch", "said": "one batch is 48 jars"}])
+    assert revenue_plan.stated_capacity(ctx, "jar")["yearly"] == 3 * 52 * 48
+
+
+def test_a_goal_in_teams_is_priced_through_the_desks_each_team_has():
+    # One team was priced as one desk: revenue a quarter of what the founder's own figures say.
+    said = "$20 per desk per month. usually 4 desks a team. 50 paying teams by the end of 2028"
+    ctx = context(said, [
+        {"kind": "price", "amount": 20, "currency": "USD", "per": "desk", "period": "month", "said": "$20 per desk per month"},
+        {"kind": "goal_count", "amount": 50, "of": "team", "by": "end of 2028", "said": "50 paying teams by the end of 2028"},
+        {"ratio": True, "amount": 4, "unit": "desk", "per": "team", "said": "usually 4 desks a team"}],
+        business_model="$20 per desk per month.", success_target="50 paying teams by the end of 2028")
+    assert sizing.founder_price(ctx)[0] == 240 and sizing.priced_per(ctx) == "desk"
+    first = revenue_plan.plan(ctx)["years"][0]
+    assert (first["unit"], first["price"], first["units"]) == ("team", 960.0, 25)   # ramp to 50, 4 desks each
+    assert "4 desks a team" in first["basis"]
+
+
+def test_later_years_stop_at_the_founders_own_limit_on_customers():
+    said = "$20 per desk per month. 300 paying desks by the end of 2028. we can support maybe 200 desks before we hire"
+    ctx = context(said, [
+        {"kind": "price", "amount": 20, "currency": "USD", "per": "desk", "period": "month", "said": "$20 per desk per month"},
+        {"kind": "goal_count", "amount": 300, "of": "desk", "by": "end of 2028", "said": "300 paying desks by the end of 2028"},
+        {"kind": "ceiling", "amount": 200, "of": "desk", "said": "we can support maybe 200 desks before we hire"}])
+    years = revenue_plan.plan(ctx)["years"]
+    assert max(y["units"] for y in years) <= 200
+    assert any("stated limit of 200 desks" in y["basis"] for y in years)
+
+
+def test_a_typed_take_home_goal_is_pay_not_sales():
+    said = "$90 a visit. supplies $10 a visit. van $700 a month. take home $4,000 a month"
+    ctx = context(said, [
+        {"kind": "price", "amount": 90, "currency": "USD", "per": "visit", "said": "$90 a visit"},
+        {"kind": "unit_cost", "amount": 10, "currency": "USD", "per": "visit", "said": "supplies $10 a visit"},
+        {"kind": "fixed_cost", "amount": 700, "currency": "USD", "period": "month", "label": "van", "said": "van $700 a month"},
+        {"kind": "goal_pay", "amount": 4000, "currency": "USD", "period": "month", "said": "take home $4,000 a month"}])
+    found = figures(ctx)
+    assert found["sales_for_take_home"]["value"] == (4000 + 700) / 80 and "target_revenue" not in found
+
+
+def test_a_refused_quantity_leaves_the_words_to_be_read_as_before():
+    said = "$90 a visit"
+    typed = [{"kind": "price", "amount": 95, "currency": "USD", "per": "visit", "said": "$90 a visit"}]   # wrong amount
+    assert economics.price(context(said, typed, business_model="$90 a visit")) == (90.0, "visit", "$")

@@ -113,3 +113,25 @@ def test_a_uk_venture_above_the_threshold_with_no_price_basis_is_told():
 def test_below_the_threshold_with_no_basis_nothing_is_said():
     facts = context(business_model="Pay per item, about £14.", success_target="£40k in year one.")
     assert vat.checks(facts) == []
+
+
+# --- shapes found against fresh briefs (2026-12-01)
+def test_a_stale_threshold_the_founder_gives_is_corrected():
+    facts = context(business_model="£40 a session, VAT included.",
+                    constraints="Not VAT registered yet, the VAT limit is £85k I think.")
+    told = vat.checks(facts)
+    assert any("£85,000" in t and "£90,000" in t for t in told)
+    assert not any("£85,000" in t for t in vat.checks(context(
+        constraints="Not VAT registered; the threshold is £90,000.")))
+
+
+def test_a_monthly_sales_target_is_set_against_the_yearly_threshold():
+    # "£9k a month" was dropped as a target, so the threshold went unmentioned.
+    facts = context(business_model="£40 a session, VAT included.",
+                    success_target="£9k a month coming in by year two.")
+    assert any("£108,000" in t and "£90,000" in t for t in vat.checks(facts))
+
+
+def test_a_price_said_to_be_what_the_customer_pays_includes_vat():
+    assert vat.basis(context(business_model="£18 a wash, that's the price on the sign and what the customer pays.")) == "included"
+    assert vat.basis(context(business_model="£18 a wash.")) is None

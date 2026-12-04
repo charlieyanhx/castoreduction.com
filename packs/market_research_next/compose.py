@@ -247,8 +247,27 @@ def _checked(name: str, text: str, allowed: number_guard.Allowed,
     return text.strip()
 
 
-def _verdict(raw: dict, allowed: number_guard.Allowed, rivals: "rival_prices.Check | None") -> dict:
-    """The verdict on its fixed scale with its reasons; raises ValueError with what to fix."""
+def _kept(text: str, allowed: number_guard.Allowed, rivals: "rival_prices.Check | None") -> str:
+    """The sentences of a text that pass the checks `_checked` makes, the rest dropped."""
+    from .analysis.base import second_person
+
+    return " ".join(
+        sentence.strip() for sentence in number_guard.sentences(text)
+        if not number_guard.untraced(sentence, allowed)
+        and not (rivals.wrong(sentence) if rivals else [])
+        and not second_person({"narrative": sentence})).strip()
+
+
+def _field(name: str, text: str, allowed: number_guard.Allowed,
+           rivals: "rival_prices.Check | None", lenient: bool) -> str:
+    return _kept(text, allowed, rivals) if lenient else _checked(name, text, allowed, rivals)
+
+
+def _verdict(raw: dict, allowed: number_guard.Allowed, rivals: "rival_prices.Check | None",
+             lenient: bool = False) -> dict:
+    """The verdict on its fixed scale with its reasons; raises ValueError with what to fix.
+    Lenient, a sentence that fails a check is dropped instead, and only a part left with
+    nothing fails."""
     verdict = str(raw.get("verdict") or "").strip()
     if verdict not in VERDICTS:
         raise ValueError("verdict must be exactly one of: " + ", ".join(VERDICTS))
@@ -257,18 +276,55 @@ def _verdict(raw: dict, allowed: number_guard.Allowed, rivals: "rival_prices.Che
         value = raw.get(name)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{name} is required")
-        texts[name] = _checked(name.replace("_", " "), value, allowed, rivals)
-    if len(texts["headline"].split()) > _HEADLINE_WORDS:
+        texts[name] = _field(name.replace("_", " "), value, allowed, rivals, lenient)
+        if not texts[name]:
+            raise ValueError(f"nothing of the {name.replace('_', ' ')} passed its checks")
+    if len(texts["headline"].split()) > _HEADLINE_WORDS and not lenient:
         raise ValueError(f"the headline is too long: at most {_HEADLINE_WORDS} words")
+    # A figure to check is an extra: one that fails a check is left out, never a reason to
+    # lose the verdict. An item saying "the sections quote a rival's fees the pricing
+    # section could not confirm" is exactly what the list is for, and the rival check
+    # rejected the whole answer for it, twice, on two of three live reports (2026-12-01).
     checks = [str(c).strip() for c in raw.get("figures_to_check") or [] if str(c).strip()]
-    checks = [_checked("figure to check", c, allowed, rivals) for c in checks[:_FIGURES_TO_CHECK]]
+    checks = [kept for kept in (_kept(c, allowed, rivals) for c in checks[:_FIGURES_TO_CHECK])
+              if kept]
     return {"verdict": verdict, **texts, "figures_to_check": checks}
 
 
+def _short_salvaged(raw: dict, verdict: dict, allowed: number_guard.Allowed,
+                    rivals: "rival_prices.Check | None") -> str:
+    """The short answer's passing sentences within its limits, or the rationale when none
+    of it passes: the reader is never left without one."""
+    kept = number_guard.sentences(_kept(str(raw.get("short_answer") or ""), allowed, rivals))
+    out: list[str] = []
+    for sentence in kept[:_SHORT_SENTENCES]:
+        if len(" ".join(out + [sentence])) > _SHORT_CHARS:
+            break
+        out.append(sentence.strip())
+    return " ".join(out) or verdict["rationale"]
+
+
 def parse(raw: dict, ask: dict, allowed: number_guard.Allowed,
-          rivals: "rival_prices.Check | None" = None) -> dict:
-    """The composition from a model answer; raises ValueError with what to fix."""
-    verdict = _verdict(raw, allowed, rivals)
+          rivals: "rival_prices.Check | None" = None, lenient: bool = False) -> dict:
+    """The composition from a model answer; raises ValueError with what to fix.
+
+    Strict, any fault sends the whole answer back, which is right while it can be asked
+    again. Lenient is for the last answer there will be: a fault costs the sentence or the
+    part it is in, and only a verdict with no valid label or no reasons left fails."""
+    verdict = _verdict(raw, allowed, rivals, lenient)
+    if lenient:
+        base, found = ask["market_size"]["base"], None
+        try:
+            guess = raw.get("market_estimate") or {}
+            if base and guess:
+                found = estimate(base, _range(guess.get("buyers_share"), "buyers_share", 1.0),
+                                 _range(guess.get("purchases_per_year"), "purchases_per_year",
+                                        _MAX_PURCHASES), base["currency"])
+        except (ValueError, KeyError, TypeError, AttributeError):
+            found = None        # an indefensible range is never shown
+        return {**verdict, "short_answer": _short_salvaged(raw, verdict, allowed, rivals),
+                "estimate": found, "how_to_find_out": _steps(raw, ask, allowed),
+                "first_90_days": _plan(raw.get("first_90_days"), allowed)}
     short = raw.get("short_answer")
     if not isinstance(short, str) or not short.strip():
         raise ValueError("short_answer must be three to five sentences")
@@ -292,6 +348,12 @@ def parse(raw: dict, ask: dict, allowed: number_guard.Allowed,
         share = _range(guess.get("buyers_share"), "buyers_share", 1.0)
         purchases = _range(guess.get("purchases_per_year"), "purchases_per_year", _MAX_PURCHASES)
         found = estimate(base, share, purchases, base["currency"])
+    return {**verdict, "short_answer": short.strip(), "estimate": found,
+            "how_to_find_out": _steps(raw, ask, allowed),
+            "first_90_days": _plan(raw.get("first_90_days"), allowed)}
+
+
+def _steps(raw: dict, ask: dict, allowed: number_guard.Allowed) -> dict[str, str]:
     questions = {q.casefold(): q for q in ask["open_questions"]}
     steps: dict[str, str] = {}
     for item in raw.get("how_to_find_out") or []:
@@ -303,8 +365,7 @@ def parse(raw: dict, ask: dict, allowed: number_guard.Allowed,
             step, _ = _guarded(step, allowed)
             if step:
                 steps[question] = step
-    return {**verdict, "short_answer": short.strip(), "estimate": found, "how_to_find_out": steps,
-            "first_90_days": _plan(raw.get("first_90_days"), allowed)}
+    return steps
 
 
 #: The plan's periods, in order, as the reader sees them.
@@ -329,8 +390,16 @@ def _plan(raw: Any, allowed: number_guard.Allowed) -> dict | None:
 def _model() -> Callable[..., dict]:
     from .models import ExplicitPrepModel
 
+    # The model's thinking counts against max_tokens and cannot be turned off: answers took
+    # 3,700 to 4,100 of 6,000, and one that ran over left a live report with no verdict
+    # (2026-12-01). Only the tokens used are paid for.
     return ExplicitPrepModel(os.environ.get("TREADLE_COMPOSE_MODEL", "").strip() or None,
-                             max_tokens=6000)
+                             max_tokens=MAX_TOKENS)
+
+
+MAX_TOKENS = 16000
+#: Whole answers asked for before the last one is salvaged.
+ATTEMPTS = 3
 
 
 def _envelope(data: dict) -> dict:
@@ -353,11 +422,11 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: s
                                    number_guard.values_in(ask["founder_answers"]))
     rivals = rival_prices.Check(context, number_guard.values_in(ask["founder_answers"])
                                 | number_guard.given_by(ask["worked_out_figures"]) | shares)
-    writer, problem = model or _model(), None
+    writer, problem, failed, last = model or _model(), None, None, None
     system, asked = _SYSTEM, ask
     if notes.strip():
         system, asked = _SYSTEM + _NOTES_RULE, {**ask, "founder_notes": notes.strip()}
-    for _ in range(2):
+    for _ in range(ATTEMPTS):
         body = asked if problem is None else {**asked, "previous_answer_rejected": problem}
         try:
             raw = writer(system=system, user=json.dumps(body, ensure_ascii=False, default=str))
@@ -367,21 +436,38 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: s
             # with no short answer. The start of the text says what went wrong.
             _log.warning("composing answer rejected: %s %r", type(exc).__name__,
                          str(getattr(exc, "doc", "") or "")[:200])
+            failed = f"{type(exc).__name__}: {str(exc)[:160]}"
             problem = ("the answer was not one complete JSON object; return only the object, "
                        "with no text or fence around it")
             continue
-        except Exception as exc:  # the pass is optional: the report stands without it
-            _log.warning("composing pass unavailable: %s", type(exc).__name__)
-            return _envelope({"available": False, "reason": type(exc).__name__})
+        except Exception as exc:
+            # A dropped connection is not an answer: one cost a live report its verdict
+            # (2026-12-01). It is tried again like any other failed attempt.
+            _log.warning("composing call failed: %s", type(exc).__name__)
+            failed = type(exc).__name__
+            continue
+        last = raw if isinstance(raw, dict) else None
         try:
             data = parse(raw if isinstance(raw, dict) else {}, ask, allowed, rivals)
         except (ValueError, KeyError, TypeError) as exc:
-            problem = str(exc)
+            problem = failed = str(exc)
             continue
         return _envelope({"available": True, **data,
                           "written_by": getattr(writer, "model_name", None)})
+    if last is not None:
+        # No answer passed whole. What passes of the last one stands: a verdict with one
+        # sentence fewer serves the reader, and a report with no verdict does not.
+        try:
+            data = parse(last, ask, allowed, rivals, lenient=True)
+            _log.warning("composing answer salvaged after: %s", failed)
+            return _envelope({"available": True, **data, "salvaged": failed,
+                              "written_by": getattr(writer, "model_name", None)})
+        except (ValueError, KeyError, TypeError) as exc:
+            failed = f"{failed}; nothing to salvage: {exc}"
     _log.warning("composing pass gave no usable answer: %s", problem)
-    return _envelope({"available": False, "reason": "no usable answer"})
+    # Why, kept for whoever reads the stored run: the sections run in child processes whose
+    # log goes nowhere, so a missing verdict could not be traced (2026-12-01).
+    return _envelope({"available": False, "reason": "no usable answer", "detail": failed})
 
 
 def validate(value: Any) -> None:

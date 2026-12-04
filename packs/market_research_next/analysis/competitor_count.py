@@ -20,7 +20,7 @@ import os
 import re
 from typing import Any
 
-from . import base
+from . import base, service_area
 
 KEY = "competitor_count"
 LABEL = "Local competitor count"
@@ -36,7 +36,6 @@ MAX_PAGES = 3
 RADIUS_M = 1600
 #: A service area the founder states replaces the default, within these bounds (metres).
 STATED_RADIUS_BOUNDS = (800, 40_000)
-_STATED_RADIUS = re.compile(r"(\d+(?:\.\d+)?)\s*[- ]?\s*(miles?|mi|kilomet(?:re|er)s?|km)\b", re.I)
 #: At most this many rivals the founder named are looked up by name.
 NAMED_LOOKUPS = 4
 _NAME_SPLIT = re.compile(r",|;|/|\band\b|\bor\b|\n", re.I)
@@ -148,20 +147,22 @@ def stated_radius_m(context: dict) -> int | None:
 
     The search counted rivals within 1.6 km whatever the venture covered: a van serving
     north Leeds within 4 miles was measured as a cafe (2026-11-20 beta review)."""
-    text = " ".join(filter(None, (_text(context, "geography"), base.intake_facts(context).get("geography"))))
-    m = _STATED_RADIUS.search(text or "")
-    if not m:
+    said = service_area.radius_said(_geography(context))
+    if not said:
         return None
-    value = float(m.group(1)) * (1609.34 if m.group(2).lower().startswith("mi") else 1000)
     low, high = STATED_RADIUS_BOUNDS
-    return int(min(high, max(low, value)))
+    return int(min(high, max(low, said[0])))
 
 
 def stated_unit(context: dict) -> str:
     """"mi" when the founder gave the service area in miles, else "km"."""
-    text = " ".join(filter(None, (_text(context, "geography"), base.intake_facts(context).get("geography"))))
-    m = _STATED_RADIUS.search(text or "")
-    return "mi" if m and m.group(2).lower().startswith("mi") else "km"
+    said = service_area.radius_said(_geography(context))
+    return said[1] if said else "km"
+
+
+def _geography(context: dict) -> str:
+    """The founder's own area answer first, then the planner's reading of it."""
+    return " ".join(filter(None, (base.intake_facts(context).get("geography"), _text(context, "geography"))))
 
 
 def distance(km: float, unit: str = "km") -> str:
@@ -357,12 +358,20 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     looked_up = _named(places, named_rivals(context), location, key, session)
     radius = stated_radius_m(context) or RADIUS_M
     places, farther, centre = local(places + looked_up, radius)
+    # A rival the founder named is looked up wherever it is, so one beyond the area is told
+    # apart: counted "within 15 miles", a shop 23 miles off made the count wrong (2026-12-01).
+    outside = [p for p in places if p.get("named") and centre and p.get("lat") is not None
+               and p.get("lng") is not None and _distance_m(p, centre) > radius]
+    places = [p for p in places if not any(p is o for o in outside)]
     competitors, other = same_trade(category, businesses(places, location))
     stats = summarize(competitors)
     data = {"available": True, "query": query, "location": location,
             "competitors": competitors, "other_places": other, "count_is_floor": more,
             "farther_away": farther, "radius_km": radius / 1000, "distance_unit": stated_unit(context),
-            "radius_stated": radius != RADIUS_M, "named_found": [p["name"] for p in looked_up], **stats,
+            "radius_stated": radius != RADIUS_M,
+            "named_found": [p["name"] for p in looked_up if not any(p is o for o in outside)],
+            "named_outside": [{"name": p["name"], "km": round(_distance_m(p, centre) / 1000, 1)}
+                              for p in outside], **stats,
             "centre": {"lat": round(centre[0], 6), "lng": round(centre[1], 6)} if centre else None,
             "site": site(location, key, session)}
     return base.envelope(LABEL, _narrative(data), data=data, status="completed",
@@ -387,14 +396,43 @@ def _named(places: list[dict], names: list[str], location: str, key: str, sessio
                 "POST", URL, session=session,
                 headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELD_MASK,
                          "Content-Type": "application/json"},
-                json_body={"textQuery": f"{name} {location}", "pageSize": 1, "languageCode": "en"})
+                json_body={"textQuery": f"{name} {location}", "pageSize": 3, "languageCode": "en"})
             hits, _ = parse_places(payload)
         except base.AnalysisError:
             continue
-        if hits:
-            found.append({**hits[0], "named": True})
-            have.append(hits[0]["name"].casefold())
+        hit = next((h for h in hits if is_named(name, h["name"]) and _a_business(h)), None)
+        if hit:
+            found.append({**hit, "named": True})
+            have.append(hit["name"].casefold())
     return found
+
+
+#: Google's types for a place that is somewhere, not someone: a founder who says "the
+#: barbers on Bondgate" has named a street, and the street was counted as a rival (2026-12-01).
+_SOMEWHERE = frozenset({"route", "street_address", "sublocality", "postal_code", "political",
+                        "intersection", "premise", "plus_code", "geocode", "town_square",
+                        "administrative_area_level_1", "administrative_area_level_2",
+                        "administrative_area_level_3", "country"})
+
+
+def _a_business(place: dict) -> bool:
+    return bool(place.get("category")) and place["category"] not in _NOT_A_BUSINESS | _SOMEWHERE
+
+
+_NAME_FILLER = frozenset({"the", "and", "of", "ltd", "llc", "inc", "co", "company", "limited"})
+
+
+def _name_words(name: str) -> set[str]:
+    return {_stem(w) for w in re.findall(r"[a-z0-9]+", name.casefold().replace("'s", ""))
+            if len(w) > 1 and w not in _NAME_FILLER}
+
+
+def is_named(said: str, listed: str) -> bool:
+    """Whether a listing is the business the founder named: it carries every word of the
+    name they gave. Google answers a name search with its nearest guess, so the first hit
+    was taken for the rival; a gift shop was counted for a named dog business (2026-12-01)."""
+    words = _name_words(said)
+    return bool(words) and words <= _name_words(listed)
 
 
 #: A location that names several areas: no single point stands for the site.
@@ -453,6 +491,8 @@ def _narrative(data: dict) -> str:
         names = data["named_found"]
         text += (" Looked up by name because the founder named "
                  + ("it" if len(names) == 1 else "them") + ": " + ", ".join(names) + ".")
+    if data.get("named_outside"):
+        text += " " + _outside_text(data)
     if data["other_places"]:
         n = len(data["other_places"])
         text += (f" The search also returned {n} other place{'s' if n > 1 else ''} "
@@ -462,6 +502,13 @@ def _narrative(data: dict) -> str:
     if data["median_price_level"] is not None:
         text += f' The median price level is {data["median_price_level"]:g} on Google\'s 0 to 4 scale.'
     return text
+
+
+def _outside_text(data: dict) -> str:
+    unit = data.get("distance_unit", "km")
+    return " ".join(f"{p['name']}, which the founder named, is {distance(p['km'], unit)} from the "
+                    "search area's centre, outside it, and is not counted."
+                    for p in data.get("named_outside") or [])
 
 
 def _findings(data: dict) -> list[str]:

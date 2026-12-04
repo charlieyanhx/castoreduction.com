@@ -8,6 +8,8 @@ sale), on economics.figures' own values.
 """
 from __future__ import annotations
 
+import math
+
 from typing import Any
 
 #: The changes shown, as (what changes, by how much, the reader's words).
@@ -25,6 +27,10 @@ def _value(figures: list[dict], key: str) -> float | None:
     return float(found) if isinstance(found, (int, float)) and not isinstance(found, bool) else None
 
 
+def _whole(sales: float) -> int:
+    return math.ceil(sales - 1e-9)
+
+
 def rows(figures: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Break-even as stated and under each change; empty without a price, a cost of one
     sale, fixed costs and a positive margin to start from."""
@@ -32,13 +38,15 @@ def rows(figures: list[dict[str, Any]]) -> list[dict[str, Any]]:
     fixed = _value(figures, "fixed_costs_month")
     if not price or cost is None or not fixed or price <= cost:
         return []
-    base = fixed / (price - cost)
+    # Whole sales, as the report's break-even is: unrounded, the table said 62 beside a
+    # headline 63 and rounded each row its own way (2026-12-01).
+    base = _whole(fixed / (price - cost))
     out = [{"label": "As stated", "break_even": base, "change": None}]
     for what, by, label in SCENARIOS:
         p = price * (1 + by) if what == "price" else price
         c = cost * (1 + by) if what == "unit_cost" else cost
         f = fixed * (1 + by) if what == "fixed" else fixed
-        even = f / (p - c) if p > c else None
+        even = _whole(f / (p - c)) if p > c else None
         out.append({"label": label, "break_even": even,
                     "change": None if even is None else even / base - 1})
     return out

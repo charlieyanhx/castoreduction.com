@@ -74,10 +74,17 @@ annual is only for a figure that is the whole year's price, such as "$60 per yea
 
 # --------------------------------------------------------------------------- inputs
 def _founder_price_text(context: Mapping[str, Any]) -> str | None:
-    """Quoted as typed: the founder's words are reported, not parsed into a number."""
+    """Quoted as typed: the founder's words are reported, not parsed into a number. Only
+    their own answers: the planner's summary of the pricing was quoted as the founder's
+    words, remarks and all (2026-12-01)."""
     facts = base.intake_facts(context)
+    inputs = ((context.get("prep") or {}).get("venture") or {}).get("customer_inputs") or {}
+    said = " ".join(str(v) for v in [inputs.get("description"), *facts.values()] if v).casefold()
+    # The planner's "pricing" is quoted only when it is the founder's wording, word for word.
+    pricing = base.stated(context, "pricing")
+    pricing = pricing if isinstance(pricing, str) and pricing.strip().casefold() in said else None
     parts, seen = [], set()
-    for label, text in (("Pricing", base.stated(context, "pricing")),
+    for label, text in (("Pricing", facts.get("pricing") or pricing),
                         ("Unit economics", facts.get("unit_economics")),
                         ("Business model", facts.get("business_model"))):
         if text and text.strip().casefold() not in seen:

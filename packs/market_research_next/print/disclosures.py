@@ -34,8 +34,12 @@ UNCHECKED = ("The final cross-check", (
     "in more than one section were not compared by that step."))
 
 
+#: The heading for what the delivery check found (delivery_check.py).
+UNREAD = "What this report could not read or check"
+
+
 def sections(result: dict, *, has_map: bool, test_brief: bool,
-             unchecked: bool = False) -> tuple[tuple[str, str], ...]:
+             unchecked: bool = False, unread: tuple[str, ...] = ()) -> tuple[tuple[str, str], ...]:
     used = sources_used(result, has_map)
     named = ", ".join(used[:-1]) + (" and " + used[-1] if len(used) > 1 else used[0] if used else "")
     items = [
@@ -55,6 +59,8 @@ def sections(result: dict, *, has_map: bool, test_brief: bool,
         items.append(TEST_BRIEF)
     if unchecked:
         items.append(UNCHECKED)
+    if unread:
+        items.append((UNREAD, " ".join(unread)))
     items += [
         ("Sources, method and errors", (
             (f"Data were obtained from {named}. " if named else "")

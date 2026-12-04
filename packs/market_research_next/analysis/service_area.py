@@ -32,12 +32,19 @@ MAX_PLACES = 6
 _MILE_M = 1609.344
 _UNIT = r"(miles?|mi\b|km\b|kilomet(?:re|er)s?)"
 #: A radius the founder states as the area served: "a 4 mile radius", "within 5 km", "up to
-#: 10 miles". How far a customer travels ("drive about 2 miles") is not one.
+#: 10 miles", "keep it to about 15 miles", "15 miles from my house". How far a customer
+#: travels ("drive about 2 miles") is not one. The last two forms were missed until
+#: 2026-12-01, so a report sized its market on 3 km circles while its rivals were counted
+#: over the founder's 15 miles.
 _RADIUS = re.compile(
     rf"(\d+(?:\.\d+)?)\s*-?\s*{_UNIT}\s*radius|"
     rf"radius of\s*(?:about\s*|around\s*)?(\d+(?:\.\d+)?)\s*{_UNIT}|"
     rf"\b(?:within|up to|cover(?:s|ing)?)\s*(?:about\s*|around\s*|roughly\s*)?"
-    rf"(\d+(?:\.\d+)?)\s*{_UNIT}", re.I)
+    rf"(\d+(?:\.\d+)?)\s*{_UNIT}|"
+    rf"\b(?:keep|kept|keeping|stay|staying|stick|limit)\w*\s+(?:it\s+|myself\s+|things\s+)?"
+    rf"(?:to|within|under)\s*(?:about\s*|around\s*|roughly\s*)?(\d+(?:\.\d+)?)\s*{_UNIT}|"
+    rf"(\d+(?:\.\d+)?)\s*-?\s*{_UNIT}\s+(?:from|of|around)\s+(?:my|our|the|home|base|here|where)\b",
+    re.I)
 #: Words that make an item the region the places sit in, not a place itself.
 _REGION = re.compile(r"\b(?:valley|region|county|greater|metro|area|suburbs?|"
                      r"(?:north|south|east|west)(?:ern)?)\b", re.I)
@@ -55,15 +62,22 @@ _ADDRESS_PART = re.compile(
 _ITEMS = re.compile(r"\s*(?:,|;|/|\band\b|&)\s*", re.I)
 
 
-def stated_radius_m(text: str | None) -> int | None:
-    """A radius the founder states, in metres: "About a 4 mile radius" -> 6437."""
+def radius_said(text: str | None) -> tuple[float, str] | None:
+    """The radius the founder states as the area served, in metres, and "mi" or "km" as
+    they said it; None when none is stated. Every section reads the area this one way."""
     match = _RADIUS.search(text or "")
     if not match:
         return None
     groups = [g for g in match.groups() if g]
     number, unit = float(groups[0]), groups[1].lower()
-    metres = number * (_MILE_M if unit.startswith("mi") else 1000)
-    return int(metres) if 500 <= metres <= 50_000 else None
+    miles = unit.startswith("mi")
+    return number * (_MILE_M if miles else 1000), "mi" if miles else "km"
+
+
+def stated_radius_m(text: str | None) -> int | None:
+    """A radius the founder states, in metres: "About a 4 mile radius" -> 6437."""
+    said = radius_said(text)
+    return int(said[0]) if said and 500 <= said[0] <= 50_000 else None
 
 
 def named_places(location: str) -> tuple[list[str], str | None]:

@@ -51,8 +51,10 @@ def _context(competitors=None, *, pricing_text="$29 per month", levels=None):
                          "source_fields": ["pricing"]},
              "product": {"value": "Scheduling app", "basis": "customer_stated",
                          "source_fields": ["product"]}}
-    context = {"prep": {"venture": {"attributes": attrs, "customer_inputs": {"intake": {
-        "facts": {"unit_economics": "about $8 cost per customer"}}}}}}
+    # The founder's own words hold the price: the planner's "pricing" is quoted only then.
+    context = {"prep": {"venture": {"attributes": attrs, "customer_inputs": {
+        "description": "A scheduling app for clinics at $29 per month.",
+        "intake": {"facts": {"unit_economics": "about $8 cost per customer"}}}}}}
     if competitors is not None:
         context["competitive_landscape"] = {"title": "Landscape", "narrative": "n",
                                             "metrics": {"competitors": competitors}}
@@ -753,3 +755,10 @@ def test_an_add_on_is_not_a_rivals_lowest_plan():
     told = " ".join(pricing._against_founder(_founder(business_model="$39 per practitioner per month."),
                                              [rival], median=None, currency="USD"))
     assert "$20 a month cheaper than Acme" in told and "add-on" not in told
+
+
+def test_the_planners_summary_of_the_price_is_not_quoted_as_the_founders_words():
+    # 2026-12-01: 'The founder states: "Pricing: ..."' carried the planner's own remarks.
+    from packs.market_research_next.analysis import pricing
+    context = _context(pricing_text="$29 monthly per clinic, which looks low for the category")
+    assert pricing._founder_price_text(context) == "Unit economics: about $8 cost per customer."

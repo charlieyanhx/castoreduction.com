@@ -55,9 +55,11 @@ _ADJACENT_PERIOD = re.compile(
 _PERIOD_WORD = {"month": 12, "mo": 12, "monthly": 12, "year": 1, "yr": 1, "annum": 1,
                 "annually": 1, "yearly": 1, "week": 52, "wk": 52, "weekly": 52}
 #: The unit between a founder's amount and its period: "$39 per practitioner per month".
+#: Up to three words: "per inspector seat per month" went unread until 2026-12-01, and the
+#: report sized its market on a rival's price instead.
 _UNIT_THEN_PERIOD = re.compile(
     r"\s*(?:usd\s*)?(?:/|per\s+|a\s+|an\s+|each\s+)(?!(?:month|mo|year|yr|annum|week|wk)\b)"
-    r"[a-z]+(?=\s*/|\s+(?:per|a|an|each)\s)", re.I)
+    r"[a-z]+(?:[\s-](?!(?:per|a|an|each)\b)[a-z]+){0,2}(?=\s*/|\s+(?:per|a|an|each)\s)", re.I)
 _PER_WORD = re.compile(r"\b(?:per|a|an|each)\s+([a-z]+)", re.I)
 #: The model sometimes returns digits as text. "50,883" is that number; "about 5k" is not.
 _PLAIN_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
@@ -253,8 +255,19 @@ def read_figure(raw: Any, currency: str = "USD") -> tuple[dict | None, str | Non
 def _shown(figure: dict) -> str:
     """A figure as a reader sees it; a rate or any share as a percent, or it prints as 0
     ("25-39 age share: 0" for 36.7%, 2026-11-17)."""
-    rate = figure["kind"] in ("growth_rate", "serviceable_share") or figure.get("unit") == "fraction"
-    return f'{figure["value"]:.1%}' if rate else f'{figure["value"]:,.0f}'
+    unit = str(figure.get("unit") or "").strip()
+    # "fraction of households" is a fraction too, and "GBP per household" is money: they
+    # printed as "0" and a bare "114" (2026-12-01).
+    rate = (figure["kind"] in ("growth_rate", "serviceable_share")
+            or re.match(r"(?:fraction|share|proportion)\b", unit, re.I))
+    if rate:
+        return f'{figure["value"]:.1%}'
+    if re.match(r"(?:percent|%)", unit, re.I):
+        return f'{figure["value"]:g}%'
+    code = unit[:3].upper()
+    if code in CURRENCIES:
+        return f'{CURRENCIES[code]}{figure["value"]:,.0f}'
+    return f'{figure["value"]:,.0f}'
 
 
 def _relabelled(name: str, unit: str) -> str:
@@ -315,6 +328,14 @@ def founder_price(context: dict, currency: str = "USD") -> tuple[float | None, d
     and unit_economics is never read: it mixes the price with what each sale costs. An
     answer that names another currency anywhere is not read as this one.
     """
+    from ..quantity import founder_numbers
+
+    typed = founder_numbers(context).price()
+    if typed is not None and typed.period and (typed.currency or "USD") == currency:
+        annual = typed.yearly()
+        cite = {"url": "", "title": "Founder's answer (pricing)", "retrieved_at": None, "source_type": "founder"}
+        return annual, cite, (f"Founder price {money(typed.amount, currency)} annualized to "
+                              f"{money(annual, currency)}.")
     for label, value in _price_sources(context):
         annual, amount = _price_from(value, currency)
         if annual is not None:
@@ -338,10 +359,22 @@ def _price_sources(context: dict) -> list[tuple[str, Any]]:
 
 def priced_per(context: dict, currency: str = "USD") -> str | None:
     """What the founder's price buys one of ("practitioner"), when the wording says."""
+    from ..quantity import founder_numbers
+
+    typed = founder_numbers(context).price()
+    if typed is not None and typed.period and typed.per:
+        return typed.per
     for _, value in _price_sources(context):
         if _price_from(value, currency)[0] is not None:
-            text = value.get("unit") if isinstance(value, dict) else value
-            words = [w.lower() for w in _PER_WORD.findall(str(text or ""))]
+            text = str((value.get("unit") if isinstance(value, dict) else value) or "")
+            # The last word of the unit says what is bought: "per inspector seat" is a seat.
+            # Read as "inspector", the price was taken for one item's and dropped from the
+            # market size (2026-12-01).
+            amount = next(_AMOUNTS[currency].finditer(text), None)
+            unit = _UNIT_THEN_PERIOD.match(text, amount.end()) if amount else None
+            if unit:
+                return re.findall(r"[a-z]+", unit.group(0).lower())[-1]
+            words = [w.lower() for w in _PER_WORD.findall(text)]
             return next((w for w in words if w not in _PERIOD_WORD), None)
     return None
 
@@ -356,15 +389,38 @@ def _price_from(value: Any, currency: str = "USD") -> tuple[float | None, float 
             _currency_of(m.group(0)) != currency for m in _MARKER.finditer(value)):
         return None, None
     matches = list(_AMOUNTS[currency].finditer(value))
-    if len({m.group(1) for m in matches}) != 1:
+    if not matches:
         return None, None
-    unit = _UNIT_THEN_PERIOD.match(value, matches[0].end())
-    period = _ADJACENT_PERIOD.match(value, unit.end() if unit else matches[0].end())
+    said = [_annualised(value, m) for m in matches]
+    first = said[0]
+    if first is None:
+        return None, None
+    # Several amounts are one price only when each is that price billed another way:
+    # "$29 a month, or $290 a year up front". Tiers ("$39 ... $99 a month") are not.
+    # An amount with no period of its own is read as a year's ("$390 a seat if they pay for
+    # the year"): it is the same price only if it is close to twelve months of the first.
+    years = [a[0] if a is not None else float(m.group(1).replace(",", ""))
+             for a, m in zip(said[1:], matches[1:])]
+    if len({m.group(1) for m in matches}) > 1 and any(
+            abs(year - first[0]) > _SAME_PRICE * first[0] for year in years):
+        return None, None
+    return first
+
+
+#: Two amounts whose years are this close are one price billed two ways (an up-front year
+#: is usually a month or two off twelve months).
+_SAME_PRICE = 0.25
+
+
+def _annualised(value: str, match: re.Match) -> tuple[float, float] | None:
+    """(a year of it, the amount) for an amount followed by its period, else None."""
+    unit = _UNIT_THEN_PERIOD.match(value, match.end())
+    period = _ADJACENT_PERIOD.match(value, unit.end() if unit else match.end())
     if period is None:
-        return None, None
+        return None
     mult = _PERIOD_WORD[(period.group(1) or period.group(2)).lower()]
-    amount = float(matches[0].group(1).replace(",", ""))
-    return (amount * mult, amount) if amount > 0 else (None, None)
+    amount = float(match.group(1).replace(",", ""))
+    return (amount * mult, amount) if amount > 0 else None
 
 
 def competitor_input(context: dict) -> tuple[int | None, str, str | None]:
@@ -481,6 +537,7 @@ def ceiling(figures: list[dict], customers: list[dict]) -> dict | None:
     return {"value": round(count * spend, 2), "customers": count, "unit": customers[0]["unit"],
             "spend": spend, "category": spends[0]["name"],
             "geography": customers[0]["geography"],
+            "spend_geography": spends[0].get("geography"),
             "citations": [f["citation"] for f in customers + spends]}
 
 
@@ -715,10 +772,14 @@ def money(value: float | None, currency: str = "USD") -> str:
 
 
 def ceiling_text(limit: dict, currency: str = "USD") -> str:
-    place = f", {limit['geography']}" if limit["geography"] else ""
+    # Each figure with its own place: a national average spend was labelled with the local
+    # area the households were counted in (2026-12-01).
+    place = f" ({limit['geography']})" if limit["geography"] else ""
+    whose = limit.get("spend_geography")
+    average = f", the {whose} average" if whose and whose != limit["geography"] else ""
     return (f"The upper limit is {money(limit['value'], currency)}: {limit['customers']:,.0f} "
-            f"{limit['unit']} x {money(limit['spend'], currency)} a year "
-            f"({limit['category']}{place}). This market is only part of that.")
+            f"{limit['unit']}{place} x {money(limit['spend'], currency)} a year "
+            f"({limit['category']}{average}). This market is only part of that.")
 
 
 def narrative(data: dict) -> str:
@@ -743,7 +804,7 @@ def narrative(data: dict) -> str:
     text = (f"Anchored on the {anchor.replace('_', '-')} method, in {currency}: "
             f"TAM {money(m['tam']['value'], currency)} ({m['tam']['formula']}), "
             f"SAM {money(m['sam']['value'], currency)} (TAM x {share:.0%}), "
-            + (f"SOM {money(m['som']['value'], currency)} (SAM x {data['som_share']['value']:.1%})."
+            + (f"SOM {money(m['som']['value'], currency)} (about {data['som_share']['value']:.1%} of SAM)."
                if data["som_share"]["value"] is not None
                else "The obtainable share needs a count of rivals, which is listed under what "
                     "we don't know yet."))

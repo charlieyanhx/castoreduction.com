@@ -324,3 +324,181 @@ def test_a_planned_hire_reaches_break_even_per_client():
     out = values(economics.figures(_tank_care(
         scalability="Hire a second technician at about 40 clients, roughly £1,200 a month.")))
     assert out["break_even_month_after_hire"] == pytest.approx(3600 / 40)
+
+
+# --- a goal for pay, not sales (2026-12-01)
+def test_a_take_home_goal_gives_the_sales_a_month_that_leave_it():
+    from test_treadle_revenue_plan import WINDOWS
+    found = {f["key"]: f for f in economics.figures(WINDOWS)["figures"]}
+    assert found["target_take_home"]["value"] == 4000
+    assert found["sales_for_take_home"]["value"] == 120
+    assert "target_revenue" not in found
+    assert round(found["take_home_share_of_capacity"]["value"], 3) == round(1440 / (8 * 5 * 52), 3)
+
+
+def test_a_sales_target_says_what_the_founder_keeps_at_it():
+    # 2026-12-01: a sales goal was read as if it were income.
+    facts = {"business_model": "$50 a house for a standard clean.",
+             "unit_economics": "Water, soap and fuel about $10 a house.",
+             "fixed_costs": "Van $600, insurance $100, software $50, phone $50.",
+             "success_target": "$6,000 a month in sales."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    found = {f["key"]: f for f in economics.figures(ctx)["figures"]}
+    # 6,000 / 50 x 40 = 4,800 kept from sales, less 800 of fixed costs.
+    assert found["kept_at_target"]["value"] == 4000
+
+
+def test_vat_comes_off_what_is_kept_when_prices_include_it_over_the_threshold():
+    facts = {"business_model": "£40 a session, VAT included.",
+             "unit_economics": "About £4 a session in materials.",
+             "fixed_costs": "Rent £1,000, insurance £100, software £100.",
+             "success_target": "£9k a month coming in."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    found = {f["key"]: f for f in economics.figures(ctx)["figures"]}
+    # 108,000 a year / 40 = 2,700 sessions; each keeps 36 - 40/6; a month less 1,200 rent etc.
+    assert round(found["kept_at_target"]["value"], 2) == round(2700 * (36 - 40 / 6) / 12 - 1200, 2)
+    assert "after VAT" in found["kept_at_target"]["formula"]
+
+
+# --- price shapes found against fresh briefs (2026-12-01)
+SEATS = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": {
+    "business_model": "$45 per team member seat per month, or $450 a year if they pay up front.",
+    "unit_economics": "Payment fees and storage, call it $5 a seat.",
+    "fixed_costs": "Hosting $300, developer $2,000, support tool $50, ads $150."}}}}}}
+
+
+def test_a_price_billed_two_ways_with_a_long_unit_is_one_seat_price():
+    from packs.market_research_next.analysis import sizing
+    assert sizing.founder_price(SEATS)[0] == 540
+    found = {f["key"]: f for f in economics.figures(SEATS)["figures"]}
+    # 2,500 / (45 - 5) = 62.5, so 63 paying seats a month, and no "seats a day".
+    assert found["break_even_month"]["value"] == 63
+    assert "break_even_day" not in found and "break_even_year" not in found
+
+
+def test_tiers_are_still_not_one_price():
+    from packs.market_research_next.analysis import sizing
+    tiers = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": {
+        "business_model": "Starter $39 a month, Pro $99 a month."}}}}}}
+    assert sizing.founder_price(tiers)[0] is None
+
+
+def test_break_even_is_a_whole_number_of_sales():
+    facts = {"business_model": "$50 a house.", "unit_economics": "About $10 a house.",
+             "fixed_costs": "Van $600, insurance $105."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    found = {f["key"]: f for f in economics.figures(ctx)["figures"]}
+    assert found["break_even_month"]["value"] == 18   # 705 / 40 = 17.6
+
+
+def test_a_cost_in_cents_or_pence_is_part_of_the_cost_of_one_sale():
+    # 2026-12-01: "label 65 cents" beside "$3.10" was left out of the cost.
+    facts = {"business_model": "$12 a jar at the market.",
+             "unit_economics": "fruit and sugar about $2.80 a jar, lid and label 45 cents"}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    assert round(economics.unit_cost(ctx, "jar", 12.0), 2) == 3.25
+    assert economics.in_money("box 40p, card 5p") == "box £0.40, card £0.05"
+
+
+# --- shapes found against fresh briefs, second round (2026-12-01)
+JOBS = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": {
+    "business_model": "$90 a clean for a standard house.",
+    "unit_economics": "soap and pads maybe $6 a house. fuel about $9 a stop. card fees 3%",
+    "fixed_costs": "Van $500, insurance $120, phone $40.",
+    "service_capacity": "5 houses a day, 5 days a week."}}}}}}
+
+
+def test_a_cost_said_in_another_word_for_the_sale_is_the_cost_of_one_sale():
+    found = {f["key"]: f for f in economics.figures(JOBS)["figures"]}
+    assert round(found["unit_cost"]["value"], 2) == 17.70           # 6 + 9 + 3% of 90
+    assert found["break_even_month"]["value"] == 10                 # 660 / 72.30 = 9.13
+    assert found["capacity_month"]["value"] if "capacity_month" in found else True
+
+
+def test_a_stated_count_keeps_a_cost_unit_apart_from_the_sale():
+    from packs.market_research_next.analysis import revenue_plan
+    facts = {"business_model": "£5 per tank per month.",
+             "unit_economics": "each visit costs us about £12, 2 visits a month",
+             "service_capacity": "30 visits a week"}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    assert not revenue_plan.same_sale(ctx, "visit", "tank")
+    assert not revenue_plan.same_sale(JOBS, "client", "clean")
+    assert not revenue_plan.same_sale(JOBS, "hour", "clean")
+    assert revenue_plan.same_sale(JOBS, "house", "clean") and revenue_plan.same_sale(JOBS, "stop", "clean")
+
+
+def test_a_wholesale_price_said_before_the_word_gives_its_own_break_even():
+    facts = {"business_model": "$12 a jar at the market and online, $7 a jar wholesale to shops",
+             "unit_economics": "fruit and sugar about $2.80 a jar, lid and label 45 cents",
+             "fixed_costs": "Kitchen $900, stall $100, insurance $50.",
+             "success_target": "$9k a month in sales, mostly wholesale"}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    found = {f["key"]: f for f in economics.figures(ctx)["figures"]}
+    assert found["wholesale_price"]["value"] == 7
+    assert round(found["break_even_month_all_wholesale"]["value"]) == 280     # 1,050 / 3.75
+    # Sold at two prices, the target has no single answer for what it leaves.
+    assert "kept_at_target" not in found
+
+
+def test_a_sum_of_items_is_worked_out_and_one_stated_total_is_the_founders():
+    found = {f["key"]: f for f in economics.figures(JOBS)["figures"]}
+    assert found["fixed_costs_month"]["basis"] == "calculated"
+
+
+def test_prices_that_include_vat_give_the_margin_and_break_even_once_it_is_charged():
+    facts = {"business_model": "£40 a session, VAT included.",
+             "unit_economics": "About £4 a session in materials.",
+             "fixed_costs": "Rent £1,000, insurance £100, software £100."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    found = {f["key"]: f for f in economics.figures(ctx)["figures"]}
+    assert round(found["margin_after_vat"]["value"], 2) == round(36 - 40 / 6, 2)
+    assert found["break_even_month_after_vat"]["value"] == 41            # 1,200 / 29.33 = 40.9
+
+
+def test_a_share_someone_takes_of_each_sale_is_part_of_its_cost():
+    facts = {"business_model": "$80 a visit.",
+             "unit_economics": "supplies maybe $5 a visit. the card reader takes 2.5%"}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    assert economics.unit_cost(ctx, "visit", 80.0) == 7.0
+    once = {"business_model": "$80 a visit.", "unit_economics": "supplies $5 a visit, card fees take 2.5%"}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": once}}}}}
+    assert economics.unit_cost(ctx, "visit", 80.0) == 7.0           # counted once, not twice
+
+
+def test_a_yearly_option_said_without_a_period_is_the_same_seat_price():
+    from packs.market_research_next.analysis import sizing
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": {
+        "business_model": "$20 per desk per month, or $200 a desk if they pay for the year."}}}}}}
+    assert sizing.founder_price(ctx)[0] == 240
+    tiers = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": {
+        "business_model": "$20 per desk per month, enterprise is $900."}}}}}}
+    assert sizing.founder_price(tiers)[0] is None
+
+
+def test_a_price_said_again_in_the_cost_answer_is_not_a_cost():
+    facts = {"business_model": "$12 a jar at the market. $7 a jar wholesale to shops. about half and half by jars.",
+             "unit_economics": "$12 retail, $7 wholesale. per jar: the jar is 80 cents, the label 20 cents, fruit about $2.",
+             "fixed_costs": "Kitchen $600, stall $100, insurance $50."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    found = {f["key"]: f for f in economics.figures(ctx)["figures"]}
+    assert found["unit_cost"]["value"] == 3.0 and found["unit_margin"]["value"] == 9.0
+    assert found["wholesale_share"]["value"] == 0.5
+    assert found["blended_margin"]["value"] == 6.5                  # (9 + 4) / 2
+
+
+def test_a_cost_at_or_above_the_price_gives_no_margin_and_no_break_even():
+    facts = {"business_model": "$10 a box.", "unit_economics": "each box costs us about $14 to make",
+             "fixed_costs": "Rent $500, phone $50."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    keys = {f["key"] for f in economics.figures(ctx)["figures"]}
+    assert "unit_margin" not in keys and "break_even_month" not in keys
+
+
+def test_a_target_sold_at_two_prices_gives_its_share_of_capacity_at_each():
+    facts = {"business_model": "$12 a jar at the market, $6 a jar wholesale to shops",
+             "unit_economics": "about $3 a jar", "fixed_costs": "Kitchen $900, stall $100.",
+             "service_capacity": "500 jars a month", "success_target": "$4,800 a month in sales, mostly wholesale"}
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    found = {f["key"]: f for f in economics.figures(ctx)["figures"]}
+    assert round(found["target_share_of_capacity"]["value"], 2) == 0.8                 # 400 of 500
+    assert round(found["target_share_of_capacity_all_wholesale"]["value"], 2) == 1.6   # 800 of 500

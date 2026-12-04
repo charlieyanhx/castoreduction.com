@@ -100,8 +100,10 @@ def test_notes_reach_the_composing_pass_but_their_numbers_do_not():
     system, body = seen[0]
     assert "founder_notes" in body and "7777" in body["founder_notes"]
     assert "founder_notes are the founder's remarks" in system
-    # The number came only from the note, so the answer is asked for again, then refused.
-    assert len(seen) == 2 and not out["data"]["available"]
+    # The number came only from the note, so the answer is asked for again; in the end the
+    # sentence carrying it is dropped, and the number never reaches the report.
+    from packs.market_research_next import compose as composing
+    assert len(seen) == composing.ATTEMPTS and "7777" not in json.dumps(out["data"])
 
 
 def test_no_notes_leaves_the_composing_prompt_as_it_was():

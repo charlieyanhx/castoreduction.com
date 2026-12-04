@@ -35,9 +35,19 @@ _SENTENCE = re.compile(r"(?<=[.!?;])\s+|,\s+(?=(?:he|she|they|and|but)\b)")
 _SOMEONE_ELSE = re.compile(r"\b(?:he|she|they|his|her|their)\b|\breckons?\b|\baccording\s+to\b|"
                            r"\bmy\s+(?:old\s+|former\s+)?(?:boss|cousin|friend|brother|sister|dad|mum|"
                            r"mom|father|mother|uncle|aunt|neighbou?r|mate|colleague|manager)\b", re.I)
-#: Money said by the week, day or month ("$8k a month") is a rate, not a year's revenue:
-#: until 2026-11-18 it was read as the whole first-year target.
-_MONEY_RATE = re.compile(r"\s*(?:a|an|per|each|/)\s*(?:day|week|month)\b", re.I)
+#: The period money is said for: "$8k a month" is a rate, and a year of it is twelve.
+#: Until 2026-11-18 a monthly amount was read as the whole year; from then until
+#: 2026-12-01 it was dropped, so "£10k a month coming in" missed the VAT threshold.
+_MONEY_PERIOD = re.compile(r"\s*(?:(?:a|an|per|each|every|/)\s*(day|week|month|year|annum)\b|"
+                           r"(daily|weekly|monthly|yearly|annually))", re.I)
+_PER_YEAR = {"day": 365, "daily": 365, "week": 52, "weekly": 52, "month": 12, "monthly": 12,
+             "year": 1, "yearly": 1, "annum": 1, "annually": 1}
+#: A goal for what the founder keeps, not what comes in: "take home $6,000 a month",
+#: "clear $50k", "$40k profit". Read as sales, one report's year 1 was a month's pay
+#: (2026-12-01).
+_TAKE_HOME = re.compile(r"\btake[\s-]?home\b|\bclear(?:s|ing)?\b|\bnet\b|\bprofit\b|"
+                        r"\bpay\s+(?:myself|ourselves|me)\b|\b(?:my|a|own)\s+salary\b|"
+                        r"\bin\s+my\s+pocket\b|\bliving\b", re.I)
 _NOT_A_COUNT = frozenset({"a", "and", "at", "by", "days", "in", "month", "months", "of", "on", "or",
                           "percent", "per", "the", "to", "week", "weeks", "year", "years"})
 _CHARGE = re.compile(rf"\bcharges?\s+(?:about\s+|around\s+)?([$£€])(\d+(?:\.\d+)?)\s+"
@@ -53,7 +63,8 @@ _PRICE_SAID = (("business_model", (_CHARGE, _ITEM_COSTS, _PER_UNIT)),
 _TIER = re.compile(r"\b([A-Z][a-z]+)\s+([$£€])(\d+(?:\.\d+)?)\s+(?:a|per)\s+month\b")
 _MIX = re.compile(r"(\d{1,3})\s?%\s+([A-Z][a-z]+)")
 _BY_YEAR_END = re.compile(r"\bby (?:the )?(?:end of )?(?:month 12|month twelve|year[- ]end|"
-                          r"(?:the )?end of (?:the )?(?:first )?year)\b", re.I)
+                          r"(?:the )?end of (?:the )?(?:first )?year|(?:the )?end of (?:20\d\d|next year))\b",
+                          re.I)
 
 
 def answer_to(context: dict, name: str) -> str:
@@ -101,7 +112,48 @@ _STARTING = re.compile(r"\b(?:at first|initially|maybe|perhaps|expect(?:ed|s)?|h
 
 
 #: What bounds a rate within its sentence: "5 a day, 5 days a week, 48 working weeks a year".
-_DAYS_A_WEEK = re.compile(r"\b([1-7])\s+days?\s+(?:a|per|each)\s+week\b", re.I)
+_DAYS_A_WEEK = re.compile(r"\b([1-7]|one|two|three|four|five|six|seven)\s+days?\s+(?:a|per|each)\s+week\b",
+                          re.I)
+_DAY_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7}
+_WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+_DAY_RANGE = re.compile(r"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\s*(?:to|through|thru|until|-|–)\s*"
+                        r"(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b", re.I)
+
+
+def _days_a_week(sentence: str) -> int | None:
+    """The days worked a week, said as a count ("5 days a week", "five days a week") or as
+    the days themselves ("open tuesday to saturday"). Only digits were read until
+    2026-12-01, so a shop open five days was given 365 days of capacity."""
+    said = _DAYS_A_WEEK.search(sentence)
+    if said:
+        word = said.group(1).lower()
+        return _DAY_WORDS.get(word) or int(word)
+    span = _DAY_RANGE.search(sentence)
+    if span:
+        first, last = (_WEEKDAYS.index(span.group(i).lower()) for i in (1, 2))
+        return (last - first) % 7 + 1
+    return None
+
+
+#: A rate said for each person working: "14 a day each, me and Sam".
+_RATE_EACH = re.compile(r"\b(?:a|per)\s+(?:day|week|month)\s+each\b", re.I)
+_ME_AND = re.compile(r"\bme((?:,\s*[A-Za-z]+)*)\s+and\s+(?:my\s+)?[A-Za-z]+", re.I)
+_OF_US = re.compile(r"\b(?:the\s+)?(two|three|four|five|six|both|\d)\s+of\s+us\b", re.I)
+#: The founder's own total after a rate: "6 a day, 5 days a week. so like 120 a month".
+_OWN_TOTAL = re.compile(r"\bso\s+(?:like\s+|about\s+|roughly\s+|around\s+|maybe\s+)?(\d[\d,]*)\s+"
+                        r"(?:a|per)\s+(week|month)\b", re.I)
+
+
+def _people(text: str) -> int | None:
+    """How many people a rate "each" is for: "me and Sam" is two; None when not said."""
+    named = _ME_AND.search(text)
+    if named:
+        return 2 + named.group(1).count(",")
+    said = _OF_US.search(text)
+    if said:
+        word = said.group(1).lower()
+        return _HOW_MANY.get(word) or int(word)
+    return None
 _WEEKS_A_YEAR = re.compile(r"\b([1-5]?\d)\s+(?:working\s+)?weeks?\s+(?:a|per|each)\s+year\b", re.I)
 #: A rate stated for each of something the venture has several of: "Each van can do 5".
 _EACH_RESOURCE = re.compile(r"\beach\s+([a-z]+)\s+(?:can|could|will|would|does|do)\b", re.I)
@@ -112,10 +164,10 @@ def _bounded(rate: dict, sentence: str) -> dict:
     """A daily or weekly rate over the days and weeks the sentence says it runs, instead
     of every day of the year (2026-11-19: "5 jobs a day, 5 days a week, 48 weeks a year"
     was read as 5 x 365)."""
-    days, weeks = _DAYS_A_WEEK.search(sentence), _WEEKS_A_YEAR.search(sentence)
+    days, weeks = _days_a_week(sentence), _WEEKS_A_YEAR.search(sentence)
     per_year = int(weeks.group(1)) if weeks else 52
     if rate["period"] == "day" and (days or weeks):
-        worked = (int(days.group(1)) if days else 7) * per_year
+        worked = (days or 7) * per_year
         # The days worked a year, so a daily break-even is per working day (2026-11-20).
         return {**rate, "yearly": rate["amount"] * worked, "days_a_year": worked}
     elif rate["period"] == "week" and weeks:
@@ -136,6 +188,36 @@ def _how_many(context: dict, resource: str) -> int | None:
     return _HOW_MANY.get(word) or int(word)
 
 
+#: Units of measure: a cost per ton or per hour is never the sale under another word.
+_MEASURE = frozenset({"ton", "tonne", "kg", "kilo", "lb", "pound", "ounce", "oz", "gram", "litre",
+                      "liter", "gallon", "mile", "km", "hour", "minute", "foot", "metre", "meter",
+                      "yard", "acre"})
+_COST_PER = re.compile(r"[$£€]\s?\d[\d,.]*\s+(?:per|a|an|each)\s+([a-z]+)", re.I)
+#: Who buys, as against what is sold: a cost per client is not a cost per sale.
+_BUYER = re.compile(r"^(?:client|customer|account|member|subscriber|household|famil|person|"
+                    r"people|business|compan|office|site|user)", re.I)
+
+
+def same_sale(context: dict, word: str, unit: str) -> bool:
+    """Whether a noun is the sale under another word: "$7 a dog" and "6 dogs a day" beside
+    "$110 a groom". It is when the founder counts their capacity in it, or prices a cost by
+    it and never says how many of it a sale or a customer has. A stated count ("about 35
+    plants", "2 visits a month"), a buyer ("per client") or a unit of measure is a different
+    unit. Until 2026-12-01 any other word was, so the margin on a job priced one way and
+    costed another fell to the writer."""
+    word, unit = _singular(word), _singular(unit or "")
+    if not unit or word == unit or word in _MEASURE or word in _PERIODS or _BUYER.match(word):
+        return False
+    facts = base.intake_facts(context)
+    elsewhere = " ".join(str(v) for k, v in facts.items() if k != "service_capacity")
+    # "35 plants", "2 monthly visits": a count. "$6 a house" is a price by it, not a count.
+    if re.search(rf"\b\d[\d,]*\s+(?:(?!(?:a|an|per|each)\b)[a-z]+\s+)?{re.escape(word)}s?\b",
+                 elsewhere, re.I):
+        return False
+    costed = {_singular(m.group(1).lower()) for m in _COST_PER.finditer(str(facts.get("unit_economics") or ""))}
+    return word in costed
+
+
 def _capacity_rates(context: dict, unit: str, *, starting: bool) -> list[dict]:
     """The capacity answer's rates in the unit sold, from its limits or its hedged
     starting estimates. A rate for each of several resources counts them all; when how
@@ -147,19 +229,34 @@ def _capacity_rates(context: dict, unit: str, *, starting: bool) -> list[dict]:
             continue
         each = _EACH_RESOURCE.search(sentence)
         times = _how_many(context, each.group(1)) if each else 1
+        if not each and _RATE_EACH.search(sentence):
+            times = _people(sentence)
         if times is None:
             continue
         for rate in _rates(sentence):
-            if _comparable(rate["noun"], unit):
+            if _comparable(rate["noun"], unit) or same_sale(context, rate["noun"], unit):
                 rate = _bounded(rate, sentence)
                 found.append({**rate, "yearly": rate["yearly"] * times})
+    own = _OWN_TOTAL.search(answer_to(context, "service_capacity") or "")
+    if own and found and not starting:
+        # The founder's own total stands over one worked out from their rate: "6 a day, 5
+        # days a week. so like 120 a month" printed as 130 beside their 120 (2026-12-01).
+        yearly = float(own.group(1).replace(",", "")) * _PERIODS[own.group(2).lower()]
+        top = max(found, key=lambda r: r["yearly"])
+        found = [{**r, "yearly": yearly} if r is top else r for r in found]
     return found
 
 
 def stated_capacity(context: dict, unit: str) -> dict | None:
     """The most the founder says can be served, in the unit sold. The largest is used:
     "open 70 hours a week, so 210 bay-hours" means 210. A starting estimate ("maybe 40
-    a week at first") is not a limit and is left out (2026-11-17)."""
+    a week at first") is not a limit and is left out (2026-11-17). A typed capacity is used
+    first, converted to the unit sold through the founder's own ratios (quantity.py)."""
+    from ..quantity import founder_numbers
+
+    numbers = founder_numbers(context)
+    if numbers.of_kind("capacity"):
+        return numbers.capacity(unit)
     found = _capacity_rates(context, unit, starting=False)
     return max(found, key=lambda r: r["yearly"], default=None)
 
@@ -234,12 +331,16 @@ def _row(year: int, units: float, unit: str, price: float, basis: str) -> dict[s
 
 
 def _multiples(first: float, unit: str, price: float, basis: str, most: float | None,
-               limit: str = "the customers counted") -> list[dict]:
-    """Year 1, then a fixed assumption, never past the customers counted or capacity."""
+               limit: str = "the customers counted", of: str = "year 1") -> list[dict]:
+    """Year 1, then a fixed assumption, never past the customers counted or capacity.
+    Later years multiply year 1 as shown, so "twice year 1" is twice the row above it:
+    multiplying the unrounded volume gave 109 for twice 55 (2026-12-01)."""
+    first = round(first)
+
     def later(year: int, times: str) -> dict:
         units, held = first * year, bool(most and first * year > most)
         return _row(year, most if held else units, unit, price,
-                    f"Assumed for illustration: {times} year 1."
+                    f"Assumed for illustration: {times} {of}."
                     + (f" Held at {limit}." if held else ""))
 
     return [_row(1, first, unit, price, basis), later(2, "twice"), later(3, "three times")]
@@ -283,9 +384,27 @@ def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | No
     if annual is None:
         return None
     unit, per = _singular(goal["noun"]), sizing.priced_per(context)
-    floor = f", at one {per} each, which is a floor" if per and per != unit and not mix else ""
+    from ..quantity import founder_numbers
+
+    # "5 seats a clinic": a goal in clinics is priced at five seats each, not one (a review
+    # of eight reports found one clinic priced as one seat, 2026-12-02).
+    each = founder_numbers(context).units.factor(unit, per) if per and per != unit else None
+    if each and each != 1:
+        annual, mix = annual * each, f", at {each:g} {per}s a {unit}"
+    floor = (f", at one {per} each, which is a floor" if per and per != unit and not mix and not each
+             else "")
     basis = f"{goal['amount']:,.0f} {goal['noun']} paying for all twelve months{floor}{mix}."
-    years = _multiples(goal["amount"], unit, annual, basis, market["value"] if market else None)
+    # A count reached by year end is what later years multiply, not year 1's ramped average:
+    # "twice year 1" sat beside a year 2 four times year 1 (2026-12-01).
+    of = (f"the {goal['amount']:,.0f} {goal['noun']} reached by the end of year 1"
+          if goal.get("by_year_end") else "year 1")
+    most, limit = (market["value"] if market else None), "the customers counted"
+    ceiling = founder_numbers(context).ceiling()
+    if ceiling is not None and ceiling.amount and ceiling.of == unit and (most is None or ceiling.amount < most):
+        # "maybe 200 inspectors before we need to hire": later years stop at the founder's
+        # own limit instead of passing it unremarked (2026-12-02).
+        most, limit = ceiling.amount, f"the founder's stated limit of {ceiling.amount:,.0f} {unit}s"
+    years = _multiples(goal["amount"], unit, annual, basis, most, limit, of=of)
     if goal.get("by_year_end"):
         # The count is where year 1 ends, so a year at that count is a run rate, not year 1.
         average = goal["amount"] / 2
@@ -295,8 +414,10 @@ def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | No
     return {"years": years, "reason": None}
 
 
-def _from_money(target: float, cur: str, context: dict, market: dict | None) -> dict | None:
-    """A target such as $120,000, as the sales that reach it at the founder's price."""
+def _from_money(target: float, cur: str, context: dict, market: dict | None,
+                goal: dict | None = None) -> dict | None:
+    """A target such as $120,000, or £10k a month, as the sales that reach it at the
+    founder's price."""
     annual, item = sizing.founder_price(context)[0], item_price(context)
     if annual:
         price, unit = annual, "customer"
@@ -312,35 +433,125 @@ def _from_money(target: float, cur: str, context: dict, market: dict | None) -> 
             f"The target of {cur}{target:,.0f} needs {units:,.0f} {unit}s a year at "
             f"{cur}{price:g}, more than the {top:,.0f} the stated capacity allows "
             f"({cur}{top * price:,.0f} a year at most), so no revenue was worked out from it.")}
-    basis = f"The founder's target of {cur}{target:,.0f} at {cur}{price:g} each."
+    said = (f"{goal['said']}, {cur}{target:,.0f} a year" if goal and goal["period"] != "year"
+            else f"{cur}{target:,.0f}")
+    basis = f"The founder's target of {said} at {cur}{price:g} each."
     most = capacity["yearly"] if capacity else market["value"] if market and annual else None
     limit = "stated capacity" if capacity else "the customers counted"
     return {"years": _multiples(units, unit, price, basis, most, limit), "reason": None}
 
 
+def _from_take_home(goal: dict, context: dict) -> dict:
+    """A goal for what the founder keeps, as the sales that leave it after every cost."""
+    from . import economics
+
+    # No yearly rows: the sales a goal needs are not a forecast, and shown as "Year 1" they
+    # read as one (2026-12-01). The figures carry what the goal takes.
+    needed = None
+    if needed is None:
+        return {"years": [], "reason": (
+            f"The founder's goal is to keep {goal['said']}, which is pay and not sales, so it "
+            "is not shown as a year of revenue.")}
+    capacity = stated_capacity(context, needed["unit"])
+    if capacity and needed["units"] > capacity["yearly"]:
+        return {"years": [], "reason": (
+            f"Keeping {goal['said']} needs {needed['units']:,.0f} {needed['unit']}s a year, more "
+            f"than the {capacity['yearly']:,.0f} the stated capacity allows, so no revenue was "
+            "worked out from it.")}
+    cur = needed["sign"]
+    basis = (f"The sales that leave the founder's goal of keeping {goal['said']}, after "
+             f"{cur}{needed['fixed']:,.0f} a month of fixed costs and {cur}{needed['margin']:,.2f} "
+             f"kept from each {needed['unit']}.")
+    most = capacity["yearly"] if capacity else None
+    return {"years": _multiples(needed["units"], needed["unit"], needed["price"], basis, most,
+                                "stated capacity"), "reason": None}
+
+
+def goal_of(context: dict) -> dict | None:
+    """The founder's money goal as read_target gives it: from a typed goal when the survey
+    record has one, else read from the words."""
+    from ..quantity import founder_numbers
+
+    q = founder_numbers(context).goal()
+    if q is not None and q.kind in ("goal_sales", "goal_pay") and q.amount is not None:
+        period = q.period or "year"
+        said = f"{q.sign}{q.amount:,.0f}" + (f" a {period}" if q.period else "")
+        return {"amount": q.amount, "sign": q.sign or "$", "period": period,
+                "yearly": q.amount * _PER_YEAR[period],
+                "basis": "take_home" if q.kind == "goal_pay" else "revenue", "said": said}
+    return read_target(answer_to(context, "success_target"))
+
+
+def money_target_of(context: dict) -> float | None:
+    """A year of the founder's sales goal in money, typed first; None otherwise."""
+    from ..quantity import founder_numbers
+
+    q = founder_numbers(context).goal()
+    if q is not None:
+        return q.amount * _PER_YEAR[q.period or "year"] if q.kind == "goal_sales" and q.amount else None
+    return money_target(answer_to(context, "success_target"))
+
+
+def _typed_customers(context: dict) -> dict | None:
+    """A goal stated as a count of customers, typed: "60 paying clinics by the end of 2027"."""
+    from ..quantity import founder_numbers
+
+    q = founder_numbers(context).goal()
+    if q is None or q.kind != "goal_count" or q.amount is None:
+        return None
+    return {"amount": q.amount, "noun": q.of, "by_year_end": bool(q.by)}
+
+
 def plan(context: dict) -> dict | None:
     """{"years", "reason"} from the founder's answers; None when they could not be read."""
     target = answer_to(context, "success_target")
-    if not target:
+    typed = _typed_customers(context)
+    if not target and typed is None:
         return {"years": [], "reason": NO_TARGET}
-    money = _MONEY.search(target)
-    said = f"{money.group(0)[0]}{_amount(money):,.0f}" if money else ""
+    if typed is not None:
+        return _from_customers(typed, context, _market(context))
+    goal = goal_of(context)
+    said = goal["said"] if goal else ""
     rate = _rate(target)
     if rate:
         return _from_rate(rate, context, said)
+    if goal and goal["basis"] == "take_home":
+        return _from_take_home(goal, context)
     market = _market(context)
     customers = _customers(target)
     if customers:
         customers["by_year_end"] = bool(_BY_YEAR_END.search(target))
         return _from_customers(customers, context, market)
-    return _from_money(_amount(money), money.group(0)[0], context, market) if money else None
+    return _from_money(goal["yearly"], goal["sign"], context, market, goal) if goal else None
+
+
+def read_target(text: str) -> dict | None:
+    """The founder's own money goal, read one way for every section: the amount, its sign,
+    the period it is said for, a year of it, and whether it is sales ("revenue") or what
+    the founder keeps ("take_home"). A figure someone else stated is not the founder's.
+    None when the goal names no amount."""
+    for part in _SENTENCE.split(text or ""):
+        if _SOMEONE_ELSE.search(part):
+            continue
+        money = _MONEY.search(part)
+        if not money:
+            continue
+        said_for = _MONEY_PERIOD.match(part, money.end())
+        period = (said_for.group(1) or said_for.group(2)).lower() if said_for else "year"
+        amount, sign = _amount(money), money.group(0)[0]
+        per = {"daily": "day", "weekly": "week", "monthly": "month", "yearly": "year",
+               "annually": "year", "annum": "year"}.get(period, period)
+        said = f"{sign}{amount:,.0f}" + (f" a {per}" if said_for else "")
+        return {"amount": amount, "sign": sign, "period": per, "yearly": amount * _PER_YEAR[period],
+                "basis": "take_home" if _TAKE_HOME.search(part) else "revenue", "said": said}
+    return None
 
 
 def money_target(text: str) -> float | None:
-    """A revenue target given as money ("$150,000 in year one"); None when the target
-    is a rate of sales or names no amount."""
-    text = " ".join(part for part in _SENTENCE.split(text or "") if not _SOMEONE_ELSE.search(part))
-    money = _MONEY.search(text)
-    if not money or _rate(text) or _MONEY_RATE.match(text, money.end()):
+    """A year of the founder's sales target given as money ("$150,000 in year one",
+    "£10k a month"); None when the target is a rate of sales, pay the founder keeps, or
+    names no amount."""
+    goal = read_target(text)
+    if goal is None or goal["basis"] != "revenue" or _rate(text):
         return None
-    return _amount(money)
+    return goal["yearly"]

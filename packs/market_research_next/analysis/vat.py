@@ -31,24 +31,36 @@ _INCLUDED = re.compile(r"\b(?:inc\.?|incl\.?|including|inclusive\s+of)\s*VAT\b|"
 #: "All in" said of a price ("the prices customers pay, all in"), not the idiom.
 _ALL_IN = re.compile(r"(?:\b(?:prices?|pay|paid|costs?|charges?)\b|£\d)[^.]{0,40}?\ball[\s-]in\b"
                      r"(?![\s-]one)(?!\s+on\b)", re.I)
+#: A price said to be what the customer hands over: "that's what the customer pays".
+_PAID = re.compile(r"\bwhat\s+(?:the\s+|a\s+|my\s+|our\s+)?(?:customers?|clients?|people|they)\s+pays?\b",
+                   re.I)
 _NOT_REGISTERED = re.compile(r"(?:\bnot|n't|\bnever)\s+(?:\w+\s+){0,2}?(?:VAT[\s-]registered|"
                              r"registered\s+for\s+VAT)", re.I)
 _REGISTERED = re.compile(r"\bVAT[\s-]registered\b|\bregistered\s+for\s+VAT\b", re.I)
 
 
 def _said(context: dict) -> str:
+    """Everything the founder typed: the survey answers and their own description."""
     facts = base.intake_facts(context)
-    return " ".join(str(v) for v in facts.values())
+    inputs = ((context.get("prep") or {}).get("venture") or {}).get("customer_inputs") or {}
+    return " ".join([str(inputs.get("description") or "") if isinstance(inputs, dict) else "",
+                     *(str(v) for v in facts.values())])
 
 
 def basis(context: dict) -> str | None:
     """"excluded" when prices are quoted before VAT, "included" when they include it or are
-    said to be all in; None when the answers do not say."""
+    said to be all in; None when the answers do not say. A typed price's own VAT basis
+    is used first."""
+    from ..quantity import founder_numbers
+
+    typed = founder_numbers(context).price()
+    if typed is not None and typed.vat:
+        return typed.vat
     prices = " ".join(revenue_plan.answer_to(context, k) or ""
                       for k in ("business_model", "unit_economics"))
     if _EXCLUDED.search(prices):
         return "excluded"
-    if _INCLUDED.search(prices) or _ALL_IN.search(prices):
+    if _INCLUDED.search(prices) or _ALL_IN.search(prices) or _PAID.search(prices):
         return "included"
     return None
 
@@ -60,8 +72,35 @@ def registered(context: dict) -> bool | None:
     return True if _REGISTERED.search(said) else None
 
 
+#: A registration threshold the founder states: a pound amount in a sentence about VAT
+#: registration, such as "the VAT limit is £85k".
+_THRESHOLD_SAID = re.compile(r"[^.!?;]*\bVAT\b[^.!?;]*", re.I)
+_THRESHOLD_WORDS = re.compile(r"\b(?:threshold|limit|register\w*|registration)\b", re.I)
+_POUNDS = re.compile(r"£\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b)?", re.I)
+
+
+def stale_threshold(context: dict) -> list[str]:
+    """A registration threshold the founder gives that is not the current one: a report
+    repeated an old £85,000 as the rule (2026-12-01)."""
+    said = []
+    for sentence in _THRESHOLD_SAID.findall(_said(context)):
+        if not _THRESHOLD_WORDS.search(sentence):
+            continue
+        for m in _POUNDS.finditer(sentence):
+            amount = float(m.group(1).replace(",", "")) * (1000 if m.group(2) else 1)
+            if 50_000 <= amount <= 150_000 and amount != THRESHOLD_GBP:
+                said.append(amount)
+    return [f"The founder gives the VAT registration threshold as £{amount:,.0f}; it is "
+            f"£{THRESHOLD_GBP:,} of taxable turnover a year (from 1 April 2024), and that is the "
+            "figure to use." for amount in dict.fromkeys(said)]
+
+
 def checks(context: dict) -> list[str]:
     """What the reader is told about VAT; empty when the answers raise nothing."""
+    return stale_threshold(context) + _basis_checks(context)
+
+
+def _basis_checks(context: dict) -> list[str]:
     kind = basis(context)
     if kind == "excluded":
         told = ["The prices are quoted before VAT, so the VAT added to each bill is collected "
@@ -82,7 +121,7 @@ def checks(context: dict) -> list[str]:
             if priced and priced[2] == "£" else "")
     if registered(context):
         return ["The prices include VAT, so a sixth of each is VAT and not income." + each]
-    target = revenue_plan.money_target(revenue_plan.answer_to(context, "success_target"))
+    target = revenue_plan.money_target_of(context)
     if not target or target < THRESHOLD_GBP:
         return []
     vat = target * VAT_SHARE_OF_GROSS
@@ -137,7 +176,7 @@ def _gross_said(context: dict) -> list[float]:
 def _yearly(context: dict) -> float | None:
     """The year's revenue to set against the threshold: the founder's money target, else
     code's first-year revenue (a target given as "35 sales a day" is not money)."""
-    target = revenue_plan.money_target(revenue_plan.answer_to(context, "success_target"))
+    target = revenue_plan.money_target_of(context)
     planned = revenue_plan.plan(context) or {}
     first = next((row.get("revenue") for row in planned.get("years") or []), None)
     return max((v for v in (target, first) if v), default=None)

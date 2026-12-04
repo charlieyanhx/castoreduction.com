@@ -22,7 +22,17 @@ def test_a_stated_radius_replaces_the_default():
 
 def test_a_stated_radius_stays_within_bounds():
     assert cc.stated_radius_m(ctx("a 200 mile radius")) == cc.STATED_RADIUS_BOUNDS[1]
-    assert cc.stated_radius_m(ctx("0.1 km")) == cc.STATED_RADIUS_BOUNDS[0]
+    assert cc.stated_radius_m(ctx("within 0.1 km")) == cc.STATED_RADIUS_BOUNDS[0]
+
+
+def test_the_rival_count_and_the_market_size_read_the_same_radius():
+    # 2026-12-01: rivals were counted over the founder's 15 miles while the market was
+    # sized on 3 km circles, because the two sections read the area two ways.
+    from packs.market_research_next.analysis import service_area
+    for said in ("Two towns. I'd keep it to about 12 miles from my house so I'm not driving all day",
+                 "Within 8 km of the depot", "Ridgeway and Marsh, a 6 mile radius"):
+        assert cc.stated_radius_m(ctx(said)) == service_area.stated_radius_m(said)
+    assert cc.stated_radius_m(ctx("People will drive about 2 miles to us")) is None
 
 
 def test_named_rivals_are_split_into_names():
@@ -46,3 +56,17 @@ def test_a_distance_is_told_in_the_founders_own_unit():
     assert cc.distance(24.14, "mi") == "15 miles"
     assert cc.distance(1.6093, "mi") == "1 mile"
     assert cc.distance(24.14) == "24.1 km"
+
+
+def test_a_name_lookup_keeps_only_the_business_the_founder_named():
+    # 2026-12-01: the first hit for a named rival was taken whatever it was called.
+    assert cc.is_named("Ridge Runners", "Ridge Runners Ltd")
+    assert cc.is_named("Bean & Bramble", "The Bean and Bramble Cafe")
+    assert not cc.is_named("Tails Club", "Kate's Tails Walking")
+    assert not cc.is_named("Tails Club", "The Red Box Gifts")
+
+
+def test_a_street_or_a_town_found_by_name_is_not_a_rival():
+    assert cc._a_business({"name": "Mill Lane Barbers", "category": "barber_shop"})
+    assert not cc._a_business({"name": "Mill Lane", "category": "route"})
+    assert not cc._a_business({"name": "Mill Lane", "category": None})

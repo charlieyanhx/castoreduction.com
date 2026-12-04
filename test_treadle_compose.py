@@ -95,9 +95,11 @@ def test_an_invented_number_in_the_short_answer_is_sent_back_once():
      "purchases_per_year": {"low": 1, "high": 2, "reason": "x"}},
 ])
 def test_an_indefensible_range_is_never_shown(guess):
-    writer = Writer(_answer(market_estimate=guess), _answer(market_estimate=guess))
+    writer = Writer(*[_answer(market_estimate=guess)] * compose.ATTEMPTS)
     data = compose.produce(_context(), model=writer)["data"]
-    assert data == {"available": False, "reason": "no usable answer"}
+    # The range is never shown, and it no longer costs the reader the verdict (2026-12-01).
+    assert data["available"] and data["estimate"] is None and data["salvaged"]
+    assert data["verdict"] == "Test before committing"
 
 
 def test_no_estimate_without_a_sourced_count_and_the_founders_price():
@@ -106,8 +108,9 @@ def test_no_estimate_without_a_sourced_count_and_the_founders_price():
 
 
 def test_the_pass_never_fails_the_report():
-    data = compose.produce(_context(), model=Writer(RuntimeError("provider down")))["data"]
-    assert data == {"available": False, "reason": "RuntimeError"}
+    down = [RuntimeError("provider down")] * compose.ATTEMPTS
+    data = compose.produce(_context(), model=Writer(*down))["data"]
+    assert data == {"available": False, "reason": "no usable answer", "detail": "RuntimeError"}
     compose.validate({"data": data})
 
 
@@ -226,3 +229,52 @@ def _allowed():
     from packs.market_research_next.analysis import number_guard
     ask = compose.payload(_context())
     return number_guard.Allowed(number_guard.given_by(ask), number_guard.values_in(ask["founder_answers"]))
+
+
+
+# --- the verdict went missing from a live report (2026-12-01)
+def test_the_composing_pass_has_room_to_think_and_answer():
+    # Thinking counts against max_tokens and cannot be turned off; answers used 3,700 to
+    # 4,100 of the old 6,000.
+    assert compose._model().max_tokens == compose.MAX_TOKENS == 16000
+
+
+def test_a_missing_verdict_keeps_why_for_whoever_reads_the_run():
+    stopped = ValueError("PREP model did not finish: max_tokens")
+    data = compose.produce(_context(), model=Writer(*[stopped] * compose.ATTEMPTS))["data"]
+    assert not data["available"] and "max_tokens" in data["detail"]
+
+
+def test_an_unfinished_answer_is_asked_for_again_and_the_second_one_stands():
+    writer = Writer(ValueError("PREP model did not finish: max_tokens"), _answer())
+    data = compose.produce(_context(), model=writer)["data"]
+    assert data["available"] and data["verdict"] == "Test before committing"
+
+
+# --- two of three live reports had no verdict (2026-12-01): one fault cost the whole answer
+def test_a_dropped_connection_is_tried_again():
+    data = compose.produce(_context(), model=Writer(ConnectionError("reset"), _answer()))["data"]
+    assert data["available"] and "salvaged" not in data
+
+
+def test_a_figure_to_check_that_fails_a_check_is_left_out_not_the_verdict():
+    answer = _answer(figures_to_check=["Rivals sell at $28 and $40.", "One rival charges $999 a month."])
+    writer = Writer(answer)
+    data = compose.produce(_context(), model=writer)["data"]
+    assert data["available"] and len(writer.calls) == 1
+    assert data["figures_to_check"] == ["Rivals sell at $28 and $40."]
+
+
+def test_the_last_answer_keeps_its_verdict_when_only_its_short_answer_fails():
+    long = " ".join(["Rivals sell between $28 and $40."] * 9)
+    bad = _answer(short_answer=long + " About 4,700 shops could stock it.")
+    data = compose.produce(_context(), model=Writer(*[bad] * compose.ATTEMPTS))["data"]
+    assert data["available"] and data["salvaged"]
+    assert "4,700" not in data["short_answer"]
+    assert len(data["short_answer"]) <= 1000 and data["verdict"] == "Test before committing"
+
+
+def test_an_answer_with_no_valid_verdict_is_still_no_answer():
+    bad = _answer(verdict="Maybe")
+    data = compose.produce(_context(), model=Writer(*[bad] * compose.ATTEMPTS))["data"]
+    assert not data["available"] and "verdict" in data["detail"]

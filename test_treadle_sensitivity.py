@@ -15,7 +15,7 @@ def test_each_row_is_the_break_even_formula_with_one_change():
     rows = {r["label"]: r for r in sensitivity.rows(FIGURES)}
     assert rows["As stated"]["break_even"] == 1000
     assert round(rows["Price 20% lower"]["break_even"]) == 1500        # 6000 / (8 - 4)
-    assert round(rows["Price 10% higher"]["break_even"]) == 857        # 6000 / (11 - 4)
+    assert rows["Price 10% higher"]["break_even"] == 858               # 6000 / (11 - 4) = 857.1, a whole sale more
     assert round(rows["Cost of one sale 20% higher"]["break_even"]) == 1154
     assert round(rows["Fixed costs 20% higher"]["break_even"]) == 1200
     assert round(rows["Price 20% lower"]["change"], 2) == 0.5

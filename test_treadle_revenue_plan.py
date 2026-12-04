@@ -163,11 +163,48 @@ def test_pounds_are_read_like_dollars():
     assert "£" in plan["years"][0]["basis"]
 
 
-def test_a_monthly_amount_is_not_a_yearly_revenue_target():
-    # "clears $8k a month" is a month's take, and often profit, not a year's revenue.
-    assert revenue_plan.money_target("make what my friend makes, about $8k a month") is None
-    assert revenue_plan.money_target("£2,500 per week by the summer") is None
+def test_money_said_by_the_week_or_month_is_a_year_of_that_rate():
+    # Read as the whole year until 2026-11-18, then dropped until 2026-12-01.
+    assert revenue_plan.money_target("£2,500 per week by the summer") == 130000
+    assert revenue_plan.money_target("£8k a month coming in, so £96k a year") == 96000
     assert revenue_plan.money_target("$450,000 in year one") == 450000
+    # Someone else's take is not the founder's target.
+    assert revenue_plan.money_target("make what my friend makes, about $8k a month") is None
+
+
+# --- a goal for pay, not sales (2026-12-01: a month's take-home became year 1's revenue)
+WINDOWS = context(success_target="Take home $4,000 a month by next spring.",
+                  business_model="$50 a house for a standard clean.",
+                  unit_economics="Water, soap and fuel about $10 a house.",
+                  fixed_costs="Van $600, insurance $100, software $50, phone $50.",
+                  service_capacity="8 houses a day, 5 days a week.")
+
+
+def test_a_take_home_goal_is_pay_not_sales():
+    goal = revenue_plan.read_target("Take home $4,000 a month by next spring.")
+    assert (goal["basis"], goal["period"], goal["yearly"]) == ("take_home", "month", 48000)
+    assert revenue_plan.money_target("Take home $4,000 a month by next spring.") is None
+    assert revenue_plan.read_target("$60k profit in year two")["basis"] == "take_home"
+    assert revenue_plan.read_target("$60k in sales in year two")["basis"] == "revenue"
+
+
+def test_a_take_home_goal_is_not_shown_as_a_forecast_of_sales():
+    # The sales it needs are a figure (test_treadle_economics), never a "Year 1" row.
+    plan = revenue_plan.plan(WINDOWS)
+    assert plan["years"] == [] and "pay and not sales" in plan["reason"]
+
+
+def test_a_take_home_goal_with_no_costs_gives_no_rows_and_says_why():
+    plan = revenue_plan.plan(context(success_target="Take home $4,000 a month.",
+                                     business_model="$50 a house."))
+    assert plan["years"] == [] and "pay and not sales" in plan["reason"]
+
+
+def test_later_years_multiply_the_year_one_row_as_shown():
+    plan = revenue_plan.plan(context(success_target="$6,000 in revenue.",
+                                     business_model="$110 a visit."))
+    units = [r["units"] for r in plan["years"]]
+    assert units == [units[0], units[0] * 2, units[0] * 3]
 
 
 def test_someone_elses_figure_is_not_the_founders_target():
@@ -204,3 +241,39 @@ def test_an_amount_in_a_cost_sentence_is_not_the_price():
     assert revenue_plan.item_price(said) == (45.0, "dog", "£")
     only_cost = context(business_model="Products cost about £4 a dog.")
     assert revenue_plan.item_price(only_cost) is None
+
+
+
+def test_a_count_by_the_end_of_a_named_year_ramps_through_year_one():
+    plan = revenue_plan.plan(context(success_target="250 paying teams by end of 2028.",
+                                     business_model="$30 per team per month."))
+    assert plan["years"][0]["units"] == 125 and "ramp" in plan["years"][0]["basis"]
+
+
+def test_later_years_after_a_ramp_say_what_they_multiply():
+    plan = revenue_plan.plan(context(success_target="250 paying teams by end of 2028.",
+                                     business_model="$30 per team per month."))
+    second = plan["years"][1]
+    assert second["units"] == 500 and "250 teams reached by the end of year 1" in second["basis"]
+
+
+# --- capacity shapes found on fresh briefs (2026-12-01)
+def _cap(said, unit="cut", **more):
+    return revenue_plan.stated_capacity(context(service_capacity=said, **more), unit)
+
+
+def test_days_a_week_are_read_as_words_and_as_a_range_of_weekdays():
+    assert _cap("8 cuts a day, five days a week")["yearly"] == 8 * 5 * 52
+    assert _cap("8 cuts a day, open wednesday to sunday")["yearly"] == 8 * 5 * 52
+    assert _cap("8 cuts a day, Mon-Sat")["yearly"] == 8 * 6 * 52
+
+
+def test_a_rate_each_counts_the_people_named_and_is_left_out_when_they_are_not():
+    assert _cap("about 10 cuts a day each when busy, me and Robin, open tuesday to saturday")["yearly"] == 10 * 2 * 5 * 52
+    assert _cap("10 cuts a day each, the three of us, 5 days a week")["yearly"] == 10 * 3 * 5 * 52
+    assert _cap("10 cuts a day each") is None
+
+
+def test_the_founders_own_total_stands_over_the_one_worked_out():
+    assert _cap("7 cuts a day, 5 days a week. so like 140 a month")["yearly"] == 140 * 12
+    assert _cap("4 cuts a day, 5 days a week, so 20 a week if full")["yearly"] == 20 * 52

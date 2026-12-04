@@ -33,7 +33,8 @@ def venture(place, *, description="A mobile repair van", target=None, model=None
     ("About a 4 mile radius.", 6437), ("a 3-mile radius", 4828), ("within 5 km of town", 5000),
     ("radius of about 10 miles", 16093), ("up to 8 miles", 12874),
     # How far a customer travels is not the area served.
-    ("People will walk 10 minutes or drive about 2 miles.", None), ("no radius", None)])
+    ("People will walk 10 minutes or drive about 2 miles.", None), ("no radius", None),
+    ("I'd keep it to about 12 miles from my house", 19312), ("8 km from our depot", 8000)])
 def test_a_radius_counts_only_when_stated_as_the_area_served(text, metres):
     assert service_area.stated_radius_m(text) == metres
 

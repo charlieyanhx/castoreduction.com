@@ -26,10 +26,23 @@ _WORD = re.compile(r"[a-z]+")
 _CURRENCY = re.compile(r"[$£€]")
 _LINE = re.compile(r"([^,:;.$£€]*)([$£€])\s?(\d[\d,]*(?:\.\d+)?)(k\b)?", re.I)
 _LEAD = re.compile(r"^\s*(?:(?:a|per|each)\s+(?:month|year|week)\b\s*)?(?:and\s+)?", re.I)
-_TRAIL = re.compile(r"(?:\s+(?:is|are|of|about|around|roughly|approximately|at|like|costs?))*\s*$",
+_TRAIL = re.compile(r"(?:\s+(?:is|are|was|were|of|about|around|roughly|approximately|at|like|costs?))*\s*$",
                     re.I)
-_NOT_MONTHLY = re.compile(r"\s*(?:(?:a|per|each|/)\s*(?:year|yr|annum|week|day)\b|annually|yearly|"
-                         r"weekly|daily|one[\s-]?(?:time|off)|once|up\s?front)", re.I)
+#: A cost paid once is not a monthly cost at all.
+_ONE_OFF = re.compile(r"\s*(?:one[\s-]?(?:time|off)|once|up\s?front)", re.I)
+#: A cost said for another period is a month's share of it: "insurance $1,200 a year" is
+#: $100, "$60 a Saturday" is a weekly $60. Until 2026-12-01 such lines were dropped, and
+#: "for the year" was not seen at all, so a $500 yearly licence was counted every month.
+_PERIOD = re.compile(r"\s*(?:(?:a|an|per|each|every|/|for\s+(?:the|a|each))\s*(year|yr|annum|week|day|"
+                     r"monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|"
+                     r"(annually|yearly|weekly|daily))", re.I)
+_MONTH_SHARE = {"year": 1 / 12, "yr": 1 / 12, "annum": 1 / 12, "annually": 1 / 12, "yearly": 1 / 12,
+                "day": 365 / 12, "daily": 365 / 12}
+#: Words that restate the amount before them in the founder's own monthly terms:
+#: "$60 a Saturday so $240" is one cost of $240, not two.
+_RESTATED = re.compile(r"^(?:so|which\s+is|that'?s|making|or|i\.?e\.?)$", re.I)
+#: The name of a cost said after its amount: "$150 set aside for van maintenance".
+_NAME_AFTER = re.compile(r"\s*(?:(?:a|per|each)\s+month\b\s*)?([^,;.$£€()]+)")
 _AMOUNT = re.compile(r"([$£€])\s?(\d[\d,]*(?:\.\d+)?)(k\b)?", re.I)
 _TOTAL = re.compile(r"^(?:total|overall|all in)\b", re.I)
 _BRACKETS = re.compile(r"\([^)]*\)")
@@ -56,17 +69,46 @@ def _value(match: re.Match, group: int = 2) -> float:
     return amount * 1000 if match.group(group + 1) else amount
 
 
+def _month_share(text: str, end: int) -> float | None:
+    """How much of the amount ending at `end` falls in a month: 1 when said monthly or with
+    no period, a twelfth when yearly, 52/12 when weekly; None when it is paid once."""
+    if _ONE_OFF.match(text, end):
+        return None
+    period = _PERIOD.match(text, end)
+    if not period:
+        return 1.0
+    word = (period.group(1) or period.group(2)).lower()
+    return _MONTH_SHARE.get(word, 52 / 12)
+
+
 def _lines(text: str) -> list[dict[str, Any]]:
-    """Each named monthly amount; an amount in brackets details its line and is skipped.
-    "Two vehicle leases at £300 each" is £600 (2026-11-19: it was read as £300)."""
+    """Each named cost as a month's amount; an amount in brackets details its line and is
+    skipped. "Two vehicle leases at £300 each" is £600 (2026-11-19: it was read as £300).
+    A cost named after its amount ("$150 set aside for maintenance") is a line too: it was
+    dropped, and the report showed two fixed-cost totals (2026-12-01)."""
     text = _BRACKETS.sub(" ", text)
-    found = []
+    found: list[dict[str, Any]] = []
+    last_name = None
     for match in _LINE.finditer(text):
         name = _TRAIL.sub("", _LEAD.sub("", match.group(1)))
-        if name and not _TOTAL.match(name) and not _NOT_MONTHLY.match(text, match.end()):
+        # What follows the period of the amount before: "a Saturday so" leaves "so".
+        joined = _PERIOD.match(" " + name)
+        joiner = name[joined.end() - 1:].strip() if joined else name
+        if _RESTATED.match(joiner) and last_name:
+            # The founder's own month of the cost before: it replaces that line.
+            found = [line for line in found if line["name"] != last_name]
+            found.append({"name": last_name, "amount": _value(match, 3)})
+            continue
+        if not name:
+            after = _NAME_AFTER.match(text, match.end())
+            name = _TRAIL.sub("", after.group(1).strip()) if after else ""
+            name = "" if _PERIOD.fullmatch(" " + name) else name
+        share = _month_share(text, match.end())
+        if name and not _TOTAL.match(name) and share is not None:
             count = _COUNT.match(name) if _EACH.match(text, match.end()) else None
             times = _COUNT_WORDS.get(count.group(1).lower(), None) or int(count.group(1)) if count else 1
-            found.append({"name": name, "amount": _value(match, 3) * times})
+            found.append({"name": name, "amount": round(_value(match, 3) * times * share, 2)})
+        last_name = name or None
     return found
 
 
@@ -78,7 +120,13 @@ def _estimate(facts: dict) -> tuple[float | None, list[dict[str, Any]], str]:
 
 
 def fixed_lines(context: dict) -> list[dict[str, Any]]:
-    """Each stated monthly fixed cost once; empty when the founder gave no breakdown."""
+    """Each stated monthly fixed cost once; empty when the founder gave no breakdown. Typed
+    costs are used first, each a month's amount whatever period it was said for."""
+    from ..quantity import founder_numbers
+
+    typed, _ = founder_numbers(context).fixed_costs()
+    if typed:
+        return typed
     facts = base.intake_facts(context)
     total, estimate, covers = _estimate(facts)
     listed = _lines(facts.get("fixed_costs", ""))
@@ -153,11 +201,26 @@ def checks(context: dict) -> list[str]:
         told.append(f"The monthly cost estimate of {cur}{total:,.0f} does not match the "
                     f"{cur}{added:,.0f} the listed costs add up to, so the listed costs are used.")
     fixed = sum(line["amount"] for line in fixed_lines(context))
-    from .revenue_plan import money_target
+    from .revenue_plan import money_target, read_target
 
     target_text = facts.get("success_target", "")
+    from ..quantity import founder_numbers
+
+    _, unpriced = founder_numbers(context).fixed_costs()
+    if unpriced:
+        told.append("Not priced yet, so left out of the fixed costs and of break-even: "
+                    + ", ".join(unpriced) + ".")
+    from .revenue_plan import goal_of, money_target_of
+
+    goal = goal_of(context)
+    if goal and goal["basis"] == "take_home":
+        # Said as a fact, not an instruction: founder checks are printed for the reader, and
+        # "never show it as revenue" reached two reports' pages (2026-12-02).
+        told.append(f"The founder's goal of {goal['said']} is pay kept after every cost, not "
+                    "sales, so it is not a revenue figure. The sales it needs are the fixed "
+                    "costs plus that pay, divided by what is kept from one sale.")
     # Read as the economics read it: "£1.2m" is 1.2 million, not £1 (2026-11-18).
-    target = money_target(target_text)
+    target = money_target_of(context)
     sign = symbol(target_text, cur)
     if fixed and target and not _RATE_TARGET.search(target_text) and target < 12 * fixed:
         told.append(f"The first-year revenue target of {sign}{target:,.0f} does "

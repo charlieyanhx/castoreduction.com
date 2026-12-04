@@ -41,10 +41,13 @@ def test_lines_joined_by_and_are_read_apart():
         ("rent", 5000), ("salaries", 10000)]
 
 
-def test_a_yearly_amount_is_not_a_monthly_line():
+def test_a_yearly_amount_is_a_twelfth_of_it_each_month():
+    # Dropped until 2026-12-01; counted in full when said "for the year".
     facts = context(monthly_cost_estimate=("About $5,000 a month: rent $3,000, staff $2,000, "
                                            "insurance $1,200 a year."))
-    assert sum(line["amount"] for line in founder_costs.fixed_lines(facts)) == 5000
+    assert sum(line["amount"] for line in founder_costs.fixed_lines(facts)) == 5100
+    said = context(fixed_costs="Rent $900, permit $600 for the year, phone $50.")
+    assert sum(line["amount"] for line in founder_costs.fixed_lines(said)) == 1000
 
 
 def test_no_answer_gives_no_lines():
@@ -63,11 +66,31 @@ def test_an_amount_in_thousands_is_read_in_thousands():
     assert sum(line["amount"] for line in founder_costs.fixed_lines(facts)) == 2300
 
 
-def test_only_monthly_amounts_are_lines():
+def test_a_one_off_cost_is_no_line_and_a_weekly_one_is_its_month():
     facts = context(monthly_cost_estimate=("About $5,000 a month: rent $3,000, staff $2,000, "
-                                           "fit-out $30,000 one time, cleaning $200 a week, "
+                                           "fit-out $30,000 one time, cleaning $120 a week, "
                                            "total $5,000."))
-    assert sum(line["amount"] for line in founder_costs.fixed_lines(facts)) == 5000
+    assert sum(line["amount"] for line in founder_costs.fixed_lines(facts)) == 5520
+
+
+# --- shapes found against fresh briefs (2026-12-01)
+def test_a_cost_named_after_its_amount_is_a_line():
+    facts = context(fixed_costs="Lease $800, phone $40, $90 put aside for repairs, ads $60.")
+    lines = founder_costs.fixed_lines(facts)
+    assert sum(line["amount"] for line in lines) == 990
+    assert any("repairs" in line["name"] for line in lines)
+
+
+def test_a_cost_said_per_weekday_is_a_weekly_cost():
+    facts = context(fixed_costs="Workshop $700, pitch fee $25 a Sunday, software $30.")
+    assert round(sum(line["amount"] for line in founder_costs.fixed_lines(facts)), 2) == round(730 + 25 * 52 / 12, 2)
+
+
+def test_the_founders_own_monthly_figure_replaces_the_rate_before_it():
+    facts = context(fixed_costs="Rent $700, pitch fee $25 a Sunday so $100, software $30.")
+    lines = founder_costs.fixed_lines(facts)
+    assert sum(line["amount"] for line in lines) == 830
+    assert [line["name"] for line in lines].count("pitch fee") == 1
 
 
 # --- fix round after Gate 2 (2026-11-10)
