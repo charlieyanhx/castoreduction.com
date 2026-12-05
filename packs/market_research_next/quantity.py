@@ -323,7 +323,13 @@ class FounderNumbers:
         """Each priced fixed cost as a month's amount, and the names of costs the founder
         could not price yet."""
         lines, unknown = [], []
-        for q in self.of_kind("fixed_cost"):
+        costs = self.of_kind("fixed_cost")
+        # The founder's overall estimate ("about £1,300 a month all told") beside their
+        # itemised list is the same money twice: the items stand, as founder_costs.py
+        # decides for the words (a live reading summed both, 2026-12-05).
+        if any(q.field == "fixed_costs" for q in costs):
+            costs = [q for q in costs if q.field != "monthly_cost_estimate"]
+        for q in costs:
             name = q.label or q.said
             if q.amount is None:
                 unknown.append(name)
@@ -339,9 +345,14 @@ class FounderNumbers:
         found = [q for q in self.of_kind("capacity") if q.amount is not None and q.period]
         if not found:
             return None
-        q = found[0]
-        k = self.units.factor(q.of, unit) if unit else 1.0
-        if k is None:
+        # The line already in the unit sold first, then any a stated ratio reaches: a
+        # count of beds read as capacity hid the founder's own "400 guest nights a month"
+        # behind it (2026-12-05).
+        want = _unit(unit) if unit else None
+        ranked = sorted(found, key=lambda q: (q.of != want, found.index(q)))
+        q, k = next(((q, self.units.factor(q.of, unit) if unit else 1.0) for q in ranked
+                     if (self.units.factor(q.of, unit) if unit else 1.0) is not None), (None, None))
+        if q is None:
             return None
         yearly = (q.yearly() or 0.0) * k
         return {"amount": q.amount * k, "noun": _unit(unit) or q.of, "period": q.period,

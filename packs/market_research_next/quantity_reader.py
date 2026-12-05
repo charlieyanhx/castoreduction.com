@@ -1,0 +1,255 @@
+"""Reading the founder's numbers once, in the survey, into typed quantities.
+
+The calculator reads each answer by its wording, and a phrasing it does not know leaves
+that business without the figure (quantity.py says why). Here the survey asks a model to
+read every answer into quantity.SCHEMA, and code decides what is kept:
+
+  * a value is accepted only when it quotes the founder's own words and its number is in
+    the quote (quantity.accepted), so the model may read but never paraphrase or compute;
+  * the words are read a second time by the calculator's own patterns, and where the two
+    readings of one figure differ, or neither reads an answer that holds a number, the
+    founder is asked on the review page instead of either reading being chosen;
+  * what was read is shown back, line by line, for the founder to confirm or correct, and
+    a correction is kept as their own words, so the quote check still holds for it.
+
+The model is Gemini and only Gemini: the chain the rest of the product uses falls through
+to the paid backend when the operator allows it, and a survey step must never spend the
+report's credit. No Gemini key, a throttle or a bad answer leaves the record without
+quantities, and every reader falls back to the words as before.
+"""
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import json
+import logging
+import re
+from typing import Any, Callable, Mapping
+
+from . import quantity
+from .quantity import FounderNumbers, Quantity, Ratio, accepted, founder_numbers, readback
+
+_log = logging.getLogger(__name__)
+
+MAX_TOKENS = 6000
+GEMINI_MODEL = "gemini-3.5-flash"
+#: The survey field a founder's correction is kept under, as their own words.
+CORRECTIONS_FIELD = "number_corrections"
+#: Two readings of one figure agree within this share.
+_CLOSE = 0.005
+
+SYSTEM = """You read a founder's survey answers and list every number they give, as typed records. You are a careful transcriber, not an analyst: you never work anything out, round, convert or guess.
+
+Return one JSON object {"quantities": [...]} where each item is a figure or a conversion the founder stated. Fields (leave out any that do not apply):
+
+- kind: one of price, unit_cost, fixed_cost, capacity, ceiling, goal_sales, goal_pay, goal_count, count. For a conversion between two units, give ratio: true instead of kind.
+- amount: the number exactly as the founder gave it. "£9.5k" is 9500, "65 cents" is 0.65, "five" is 5. Leave it out when the founder names a cost but gives no figure ("rates, I don't know yet"): the cost is still listed, with its label, and nothing is invented.
+- currency: USD, GBP or EUR, from the symbol or words. Required for any amount of money.
+- per: what one amount is for, as one or two words: "visit", "guest night", "seat". For a price per use, this is the thing used, never a time word. For a share of the price (see share), leave it out.
+- period: day, week, month or year, only when the figure is billed or counted by the calendar: "$39 per seat per month" has period month; "£30 a night per guest" does not (a night is the thing bought, so per is "guest night").
+- of: for capacity, ceiling, goal_count and count: what is counted, as one or two words ("tray", "guest night", "client").
+- unit and per, for a conversion (ratio: true): "4 desks a team" is amount 4, unit "desk", per "team"; "one tray is 24 pies" is amount 24, unit "pie", per "tray". When the founder uses two words for the same sale (priced "per visit", capacity in "houses a day"), give amount 1, unit "house", per "visit".
+- share: a cost taken as a fraction of each sale, as a decimal: "the card reader takes 3%" is a unit_cost with share 0.03 and no amount.
+- days_a_week and weeks_a_year: for a capacity given per day or per week, when the founder says which days ("5 days a week", "open Tuesday to Saturday" is 5, "50 weeks a year").
+- channel: a second price for the same thing ("$7 a pie wholesale to shops" has channel "wholesale"; a yearly option "$390 a seat if they pay for the year" is a second price with channel "annual" and period year).
+- vat: for a GBP price only: "included" when the founder says the price is what the customer pays, all in, or includes VAT; "excluded" when it is plus VAT.
+- by: for goal_count, when the goal is reached by a date ("by the end of 2027").
+- label: a short name for a fixed_cost ("rent", "insurance", "two helpers").
+- said: the founder's exact words for this figure, copied character for character from their answer, long enough to hold the number and what it is for. Never reworded, never completed, never joined from two places.
+- field: which answer it came from (the key in the input).
+
+Kinds:
+- price: what a customer pays for one thing. unit_cost: what one sale costs the founder. fixed_cost: a recurring cost not tied to a sale, with its period as given (a yearly cost stays yearly; a cost per week stays weekly). capacity: the most that can be served as a rate with a period. ceiling: the most customers that can be handled, with no period ("maybe 200 accounts before we hire"). goal_sales: money coming in. goal_pay: money the founder keeps ("take home", "clear", "pay myself", "profit"). goal_count: a number of paying customers. count: any other number of things the founder states that a later figure depends on (people, rooms, days).
+- A founder's own worked total is a figure ("6 a day, 5 days a week, so about 120 a month": list the rate with days_a_week 5, and also the 120 a month, each quoting its own words).
+- A number of rooms, beds, chairs, vans or staff is a count of things, not a capacity: give it kind count. Capacity is how many of the thing sold can be served in a period ("about 400 guest nights a month"). "8 beds, open Friday to Sunday" is a count of 8 beds (with days_a_week 3), and the capacity is whatever total the founder gives.
+- The founder's overall estimate of their monthly costs ("about £1,300 a month all told") is not a cost line: when they also list the items, list the items only; when it is the only cost figure they give, list it as one fixed_cost labelled "all costs".
+- A number in a rule or a condition ("a certificate is needed for more than six beds", "the licence allows 20 at once") is a count, never a capacity or a ceiling. A ceiling is only what the founder says they themselves can handle.
+- A figure someone else states ("my cousin clears about $8k") is not the founder's goal: leave it out.
+- The input may hold number_corrections: the founder's later corrections. A correction replaces the earlier reading of the same figure; quote the correction as said.
+
+List every figure, one item each, even when you are unsure of the kind; code checks each quote against the answers and drops what it cannot verify. Output only the JSON object."""
+
+
+@dataclasses.dataclass(frozen=True)
+class Reading:
+    """What one pass read, what it refused and why, and the raw answer for the record."""
+    quantities: tuple[dict, ...] = ()
+    refused: tuple[str, ...] = ()
+    read_from: str = ""           # a digest of the words the reading was made from
+    available: bool = True        # False when no model could be reached
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"quantities": list(self.quantities), "refused": list(self.refused),
+                "read_from": self.read_from, "available": self.available}
+
+
+# --------------------------------------------------------------------------- the words
+def founder_text(answers: Mapping[str, str], description: str, corrections: list[str] = ()) -> str:
+    """Everything the quote check may match against: the founder's own words only."""
+    parts = [description or "", *(str(v) for v in answers.values() if v), *corrections]
+    return " ".join(p for p in parts if p)
+
+
+def digest(answers: Mapping[str, str], description: str, corrections: list[str] = ()) -> str:
+    body = json.dumps({"d": description or "", "a": dict(answers), "c": list(corrections)},
+                      sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:24]
+
+
+# --------------------------------------------------------------------------- the model
+def gemini_model(system: str, user: str) -> dict | None:
+    """One JSON answer from Gemini, or None: never another backend, never a paid one."""
+    from treadle.llm import _call_gemini, _parse_payload_ex, backend_configured
+
+    if not backend_configured("gemini"):
+        return None
+    try:
+        text, _, _ = _call_gemini(system, user, MAX_TOKENS, GEMINI_MODEL, json_mode=True)
+    except Exception as exc:  # a throttle or an outage: the words are read as before
+        _log.warning("quantity reader: Gemini unavailable: %s", type(exc).__name__)
+        return None
+    obj, error, _ = _parse_payload_ex(text or "")
+    if not isinstance(obj, dict):
+        _log.warning("quantity reader: no JSON object (%s)", (error or "")[:120])
+        return None
+    return obj
+
+
+def read(answers: Mapping[str, str], description: str, corrections: list[str] = (),
+         model: Callable[[str, str], dict | None] | None = None) -> Reading:
+    """Read the founder's answers into accepted quantities. `model` takes (system, user)
+    and returns the parsed JSON object or None; Gemini when not given."""
+    answers = {k: str(v) for k, v in (answers or {}).items() if isinstance(v, (str, int, float)) and str(v).strip()}
+    corrections = [c for c in corrections if isinstance(c, str) and c.strip()]
+    payload: dict[str, Any] = {"description": description or "", "answers": answers}
+    if corrections:
+        payload[CORRECTIONS_FIELD] = corrections
+    user = ("Schema for each item: " + json.dumps(quantity.SCHEMA["properties"]["quantities"]["items"],
+                                                 sort_keys=True)
+            + "\n\nThe founder's answers, as data:\n" + json.dumps(payload, ensure_ascii=False, indent=1))
+    raw = (model or gemini_model)(SYSTEM, user)
+    stamp = digest(answers, description, corrections)
+    if raw is None:
+        return Reading(read_from=stamp, available=False)
+    items = raw.get("quantities") if isinstance(raw, dict) else None
+    if not isinstance(items, list):
+        return Reading(refused=("the answer held no quantities list",), read_from=stamp)
+    kept, ratios, refused = accepted(items, founder_text(answers, description, corrections))
+    records = [q.as_dict() for q in kept] + [{"ratio": True, **r.as_dict()} for r in ratios]
+    return Reading(tuple(records), tuple(refused), stamp)
+
+
+# --------------------------------------------------------------------------- two readers
+def _context(answers: Mapping[str, str], description: str, quantities: list[dict] | None) -> dict:
+    intake: dict[str, Any] = {"facts": dict(answers)}
+    if quantities:
+        intake["quantities"] = list(quantities)
+    return {"prep": {"venture": {"customer_inputs": {"description": description or "", "intake": intake}}}}
+
+
+def _figures(ctx: dict) -> dict[str, Any]:
+    """The five figures the calculator rests on, from one context, each or None."""
+    from .analysis import economics, founder_costs, revenue_plan
+
+    out: dict[str, Any] = {}
+    priced = economics.price(ctx)
+    out["price"] = (round(priced[0], 2), priced[1], priced[2]) if priced else None
+    cost = economics.unit_cost(ctx, priced[1] if priced else None, priced[0] if priced else None) if priced else None
+    out["unit_cost"] = round(cost, 2) if isinstance(cost, (int, float)) else None
+    lines = founder_costs.fixed_lines(ctx)
+    out["fixed_costs"] = round(sum(l["amount"] for l in lines), 2) if lines else None
+    cap = revenue_plan.stated_capacity(ctx, priced[1]) if priced else None
+    out["capacity"] = round(cap["yearly"]) if cap and cap.get("yearly") else None
+    goal = revenue_plan.goal_of(ctx)
+    out["goal"] = (round(goal["yearly"]), goal["basis"]) if goal else None
+    return out
+
+
+def _refines(a: str, b: str) -> bool:
+    """One unit is the other said more fully: "night" and "guest night" are one unit; the
+    words reader stops at the first noun, the typed reading keeps both."""
+    x, y = set(re.findall(r"[a-z]+", a.lower())), set(re.findall(r"[a-z]+", b.lower()))
+    return bool(x and y) and (x <= y or y <= x)
+
+
+def _same(a: Any, b: Any) -> bool:
+    if isinstance(a, tuple) and isinstance(b, tuple):
+        if len(a) == len(b) == 3 and isinstance(a[1], str) and isinstance(b[1], str):
+            return _same(a[0], b[0]) and a[2] == b[2] and (a[1] == b[1] or _refines(a[1], b[1]))
+        return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return abs(a - b) <= _CLOSE * max(abs(a), abs(b), 1.0)
+    return a == b
+
+
+_WHAT = {"price": "price", "unit_cost": "cost of each sale", "fixed_costs": "fixed costs a month",
+         "capacity": "capacity", "goal": "goal"}
+#: The kinds of quantity each figure rests on, for the "already corrected" rule.
+_KINDS = {"price": ("price",), "unit_cost": ("unit_cost",), "fixed_costs": ("fixed_cost",),
+          "capacity": ("capacity",), "goal": ("goal_sales", "goal_pay", "goal_count")}
+#: The answers each figure is read from, for the "could not read" question.
+_ANSWERS_FOR = {"price": ("business_model",), "unit_cost": ("unit_economics",),
+                "fixed_costs": ("fixed_costs", "monthly_cost_estimate"),
+                "capacity": ("service_capacity",), "goal": ("success_target",)}
+_HAS_NUMBER = re.compile(r"\d")
+
+
+def _shown(key: str, value: Any, sign: str) -> str:
+    if value is None:
+        return "nothing"
+    if key == "price":
+        return f"{value[2]}{value[0]:,.2f} per {value[1]}".replace(".00 ", " ")
+    if key == "goal":
+        return f"{sign}{value[0]:,.0f} a year " + ("kept as pay" if value[1] == "take_home" else "in sales")
+    if key == "capacity":
+        return f"{value:,.0f} a year"
+    return f"{sign}{value:,.2f}".replace(".00", "")
+
+
+def questions(answers: Mapping[str, str], description: str, numbers: FounderNumbers) -> list[dict[str, str]]:
+    """What the founder is asked on the review page: a figure the two readers disagree on,
+    or an answer with a number in it that neither reader could read. Each is
+    {"key", "what", "ask"}. Nothing is asked about a figure both readers agree on."""
+    typed = [q.as_dict() for q in numbers.quantities] + [{"ratio": True, **r.as_dict()} for r in numbers.ratios]
+    words, both = _figures(_context(answers, description, None)), _figures(_context(answers, description, typed))
+    sign = next((q.sign for q in numbers.quantities if q.sign), "")
+    # A figure the founder has already corrected is settled: the words reader still reads
+    # the old answer, and asking again would loop.
+    corrected = str(answers.get(CORRECTIONS_FIELD) or "").lower()
+    settled = {key for key, kinds in _KINDS.items()
+               if corrected and any(q.kind in kinds and q.said and q.said.lower() in corrected
+                                    for q in numbers.quantities)}
+    out: list[dict[str, str]] = []
+    for key, what in _WHAT.items():
+        a, b = words.get(key), both.get(key)
+        if key in settled:
+            continue
+        if a is not None and b is not None and not _same(a, b):
+            out.append({"key": key, "what": what,
+                        "ask": (f"We read your {what} two ways: {_shown(key, b, sign)} from the figures above, "
+                                f"or {_shown(key, a, sign)} from the wording. Which is right? Type the figure in "
+                                "your own words.")})
+        elif a is None and b is None:
+            said = next((answers[f] for f in _ANSWERS_FOR[key] if answers.get(f) and _HAS_NUMBER.search(str(answers[f]))), None)
+            if said:
+                out.append({"key": key, "what": what,
+                            "ask": (f"We could not read a figure for your {what} from \"{str(said)[:90]}\". "
+                                    f"Type it in your own words, with what it is per and how often.")})
+    return out
+
+
+# --------------------------------------------------------------------------- the payload
+def payload(answers: Mapping[str, str], description: str, reading: Reading | Mapping[str, Any] | None,
+            corrections: list[str] = ()) -> dict[str, Any]:
+    """What the review page shows: the read-back lines, the questions, and the state."""
+    raw = reading.as_dict() if isinstance(reading, Reading) else dict(reading or {})
+    facts = dict(answers)
+    if corrections:
+        facts[CORRECTIONS_FIELD] = " ".join(corrections)
+    numbers = founder_numbers(_context(facts, description, raw.get("quantities") or []))
+    return {"available": bool(raw.get("available", True)),
+            "lines": readback(numbers),
+            "questions": questions(facts, description, numbers) if raw.get("available", True) else [],
+            "refused": len(raw.get("refused") or []),
+            "read": len(numbers.quantities) + len(numbers.ratios),
+            "corrections": list(corrections)}

@@ -1148,9 +1148,16 @@ def intake_record(session: dict) -> dict:
     unknowns = sorted(f for f, v in ex.items() if is_unknown(v))
     warnings_shown = [{"field": i["field"], "warning": i["warning"]}
                       for i in confirmation_items(ex) if i.get("warning")]
+    # The founder's numbers as typed quantities (read_quantities), and their corrections
+    # as their own words: the run's quote check matches against `facts`, so a correction
+    # lives there too (packs/market_research_next/quantity_reader.py).
+    corrections = [c for c in (session.get("number_corrections") or []) if isinstance(c, str) and c.strip()]
+    if corrections:
+        facts["number_corrections"] = " ".join(corrections)
     return {"facts": facts, "slots": typed, "unknowns": unknowns,
             "unanswered": sorted(set(session.get("unanswered_fields") or []) & set(unknowns)),
             "warnings_shown": warnings_shown,
+            "quantities": list(session.get("quantities") or []),
             "confirmed": bool((session or {}).get("confirmed")),
             # The founder's choice of report shape. Always present, so the run and the
             # synthesis layer read one key and never guess: absent on the form means full.
@@ -1362,3 +1369,70 @@ def apply_form_answers(session: dict, answers: dict) -> dict:
     session["form_submitted"] = True
     save_session(session)
     return session
+
+
+# =======================================================================================
+# THE FOUNDER'S NUMBERS, READ ONCE (2026-12-05)
+# =======================================================================================
+# The report's calculator used to read each answer by its wording, in every section that
+# needed it, and a phrasing it did not know left the business without that figure. The
+# survey now reads the answers once into typed quantities, shows them back on the review
+# page, and asks when two readings disagree. The reading and the questions are the pack's
+# (packs/market_research_next/quantity_reader.py); this module only keeps them on the
+# session and in the record the run receives.
+
+_MAX_CORRECTIONS = 20
+_MAX_CORRECTION_CHARS = 400
+
+
+def _founder_answers(session: dict) -> dict[str, str]:
+    """The answers the founder authored, as text, by field: what the reader may quote."""
+    import slots as _slots
+    from intake_tree import is_unknown
+    ex = (session or {}).get("extracted") or {}
+    if session.get("survey_version") == SURVEY_VERSION:
+        owned = set(session.get("founder_fields") or [])
+        ex = {f: v for f, v in ex.items() if f in owned and not is_unknown(v)}
+    return {f: v for f, v in _slots.as_facts(ex).items() if f != "original_description" and v}
+
+
+def numbers_payload(session: dict) -> dict | None:
+    """The review page's view of the last reading; None when nothing was read yet."""
+    from packs.market_research_next import quantity_reader
+    reading = (session or {}).get("quantities_reading")
+    if not isinstance(reading, dict):
+        return None
+    return quantity_reader.payload(_founder_answers(session), _original_description(session), reading,
+                                   list(session.get("number_corrections") or []))
+
+
+def read_quantities(session: dict, model=None, force: bool = False) -> dict | None:
+    """Read the founder's answers into typed quantities and keep them on the session.
+
+    Free when nothing changed: the reading is stamped with a digest of the words it was
+    made from, and the same words are not sent again. A reader that cannot be reached
+    leaves the record without quantities and the calculator reading the words as before.
+    """
+    from packs.market_research_next import quantity_reader
+    answers = _founder_answers(session)
+    description = _original_description(session)
+    corrections = list(session.get("number_corrections") or [])
+    stamp = quantity_reader.digest(answers, description, corrections)
+    last = session.get("quantities_reading")
+    if not force and isinstance(last, dict) and last.get("read_from") == stamp and last.get("available", True):
+        return numbers_payload(session)
+    reading = quantity_reader.read(answers, description, corrections, model=model)
+    session["quantities_reading"] = reading.as_dict()
+    session["quantities"] = list(reading.quantities)
+    save_session(session)
+    return quantity_reader.payload(answers, description, reading, corrections)
+
+
+def add_number_corrections(session: dict, texts: list, model=None) -> dict | None:
+    """Keep the founder's corrections, in their words, and read the numbers again."""
+    kept = list(session.get("number_corrections") or [])
+    for text in texts or []:
+        if isinstance(text, str) and text.strip():
+            kept.append(text.strip()[:_MAX_CORRECTION_CHARS])
+    session["number_corrections"] = kept[-_MAX_CORRECTIONS:]
+    return read_quantities(session, model=model, force=True)

@@ -31,17 +31,45 @@ phrasing and fresh briefs bring new ones.
    every one checked real.
 2. **The type** (`packs/market_research_next/quantity.py`): done. `Quantity`, `Ratio`, `Units`,
    `accepted()` (the quote check), `founder_numbers(context)`, `SCHEMA`, `readback()`.
-3. **Read once, at the survey**: NOT DONE. See below.
-4. **Show it back on the review page**: text done (`quantity.readback`); the screen is not built.
-5. **Calculator uses typed values first**: done for price, cost of one sale, fixed costs
-   (with unpriced items named), capacity (through ratios), goals (sales, pay, customer count),
-   VAT basis, subscription price and unit, a second channel's price, and a stated ceiling on
-   customers. Every reader falls back to the words when the record has no quantities, so
-   nothing changes until step 3 fills them.
+3. **Read once, at the survey** (`packs/market_research_next/quantity_reader.py`, wired in
+   `intake.read_quantities`): done 2026-12-05. When both survey groups are in, Gemini
+   (and only Gemini: never the paid chain) transcribes every figure into `quantity.SCHEMA`;
+   `quantity.accepted` keeps only items that quote the founder's words with the number in
+   the quote; the words are read a second time by the calculator's own patterns; where the
+   two readings of a figure differ, or neither reads an answer that holds a number, the
+   founder is asked. The reading is stamped with a digest of the words, so a reload or an
+   unchanged resubmit costs nothing. It lands in `intake["quantities"]` through
+   `intake_record`, which the browser already posts with `/plan`.
+4. **Show it back on the review page**: done. "How we read your numbers" lists each figure as
+   the calculator will use it, with the founder's words under it, the questions in a
+   "Please check" box, and a field for corrections. A correction is kept as the founder's
+   own words (`number_corrections`, also in `facts` so the run's quote check accepts a
+   quantity quoting it); the numbers are read again, and a corrected figure is not asked
+   about again. `POST /intake/{id}/numbers`.
 6. **Measure for free**: the delivery check is the measure; a frozen set of founder answers
    with their expected quantities is still to write.
 
-## Step 3: what it must do
+## Step 3 as built (the design questions, answered)
+
+- **Model and moment.** Gemini, called directly (`quantity_reader.gemini_model`), when the
+  specific group is saved and again on the review page load if the words changed. Not the
+  shared `call_json` chain: on a throttle that chain falls through to the paid backend when
+  the operator allows it, and a survey step must never spend the report's credit.
+- **Disagreement.** `quantity_reader.questions` compares five figures (price, cost of one
+  sale, fixed costs a month, capacity a year, goal a year) read from the words alone and
+  from the words plus the typed quantities. A difference beyond 0.5% is a question that
+  shows both readings; a unit said more fully ("night" against "guest night") is the same
+  unit. An answer with a digit that neither reading turned into a figure is a question too.
+- **Ambiguity the founder settles.** Through the same questions, in their words: the
+  answer is appended as a correction, never as an edited value.
+- **Edits.** A correction is the founder's new words; a quantity quoting it passes the quote
+  check; a figure with a quantity quoting a correction is settled and not asked again.
+- **No eval words.** `quantity_reader.SYSTEM` is in `test_treadle_no_eval_leak.PROMPTS`.
+- **Failure.** No key, a throttle, a malformed answer: the record carries no quantities, the
+  calculator reads the words as before, and the delivery check says what it could not read.
+  A failed reading is not remembered as a reading: the next visit tries again.
+
+## Step 3: what it must do (the brief as written before the build)
 
 The survey already calls a model to read the founder's description (intake.py). Extend that
 call, or add one after the last survey page, so the survey record gains
@@ -90,3 +118,18 @@ Open design questions for step 3 (deliberately left to the stronger model):
   `analysis/founder_costs.py`, `analysis/vat.py`, `analysis/sizing.py`
 - Wiring: `customer_pipeline.py` (runs the check), `print/adapter.py` and
   `print/disclosures.py` (show it)
+
+## What the first live reading taught (2026-12-05)
+
+One walk through the survey with an unseen business (a three-room guesthouse) on the real
+Gemini reader found three faults a fake model could not: the founder's overall cost estimate
+("about £1,300 a month all told") was listed beside the items it sums, so fixed costs came
+out at £2,550; "8 beds, open Friday to Sunday" was read as a capacity rate, and that line hid
+the founder's own "400 guest nights a month" (the only one convertible to the unit sold);
+and "more than six beds" from a licensing rule was read as a ceiling. Each got a prompt rule,
+and the first two a code rule as well (`FounderNumbers.fixed_costs` drops the estimate when
+items are present; `capacity()` tries the line already in the unit sold first). The second
+walk read six figures with no questions and nothing refused; a posted correction ("£35 a
+night per guest from next season") replaced the price, kept everything else, and was not
+asked about again. A per-night-per-guest price, which produced no figure at all on
+2026-12-02, now gives a price, a margin and a break-even.

@@ -210,11 +210,19 @@ def get_intake_form(session_id: str):
     Same deterministic plan the chat walks one turn at a time — each spec carries its
     own input_kind / options / write_in / unit_hint / optional, so the client renders a
     survey rather than a conversation."""
-    from intake import form_questions, report_style_of, _original_description
+    from intake import form_questions, report_style_of, _original_description, read_quantities
     from survey_questions import OPENING_QUESTION, INTRODUCTION, GROUPS, SURVEY_VERSION
     s = _owned_session(session_id)
     qs = form_questions(s)
-    return {"session_id": session_id, "questions": qs,
+    # The founder's numbers as the report will use them, once both groups are answered.
+    # Free when the answers have not changed since they were last read.
+    numbers = None
+    if "specific" in (s.get("submitted_groups") or []):
+        try:
+            numbers = read_quantities(s)
+        except Exception:                                    # noqa: BLE001
+            numbers = None                                   # the page stands without it
+    return {"session_id": session_id, "questions": qs, "numbers": numbers,
             "survey_version": SURVEY_VERSION,
             "opening_question": OPENING_QUESTION, "introduction": INTRODUCTION,
             "groups": list(GROUPS), "original_description": _original_description(s),
@@ -233,7 +241,7 @@ def post_intake_form(session_id: str, body: dict | None = None):
     COST into their stated PRICE (audit 1, R2); typed answers now reach the pipeline
     as typed. Returns the confirmation card so the operator still reviews before the
     run starts."""
-    from intake import apply_form_answers, confirmation_payload
+    from intake import apply_form_answers, confirmation_payload, read_quantities
     from survey_questions import SURVEY_VERSION
     s = _owned_session(session_id)
     version = (body or {}).get("survey_version")
@@ -250,11 +258,34 @@ def post_intake_form(session_id: str, body: dict | None = None):
         # report style, a closed choice on the survey, so this is only ever reached by
         # a hand-built request; it still deserves the reason rather than a stack trace.
         raise HTTPException(status_code=400, detail=str(e))
+    numbers = None
+    if "specific" in (s.get("submitted_groups") or []):
+        try:
+            numbers = read_quantities(s)
+        except Exception:                                    # noqa: BLE001
+            numbers = None
     try:
-        return confirmation_payload(s)
+        return {**confirmation_payload(s), "numbers": numbers}
     except Exception:                                        # noqa: BLE001
         return {"ok": True, "extracted": s.get("extracted"),
-                "final_description": s.get("final_description")}
+                "final_description": s.get("final_description"), "numbers": numbers}
+
+
+@router.post("/intake/{session_id}/numbers")
+def post_intake_numbers(session_id: str, body: dict | None = None):
+    """The founder corrects how a number was read, in their own words.
+
+    Corrections are kept as the founder's words beside their answers, never as edits to
+    a parsed value: the run's quote check only accepts a figure that quotes the founder,
+    so a correction has to be something they typed. The numbers are then read again."""
+    from intake import add_number_corrections
+    s = _owned_session(session_id)
+    texts = (body or {}).get("corrections")
+    if isinstance(texts, str):
+        texts = [texts]
+    if not isinstance(texts, list):
+        raise HTTPException(status_code=400, detail="corrections must be a list of short sentences")
+    return {"ok": True, "numbers": add_number_corrections(s, texts)}
 
 
 @router.get("/intake/{session_id}/preview")

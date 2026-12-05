@@ -10,7 +10,7 @@ import re
 
 import pytest
 
-from packs.market_research_next import compose, prep, research
+from packs.market_research_next import compose, prep, quantity_reader, research
 from packs.market_research_next.analysis import founder_costs, pricing
 
 #: Words that name a venture in either eval set (packs/market_research_next/eval).
@@ -23,6 +23,7 @@ EVAL_WORDS = ("coffee", "latte", "espresso", "dog walk", "physio", "productivity
               "dumpling", "home inspect", "inspection report")
 
 PROMPTS = {"prep": prep._system_prompt(), "pricing": pricing._SYSTEM, "composing": compose._SYSTEM,
+           "quantity reader": quantity_reader.SYSTEM,
            "research": research._SYSTEM, "per-sale costs": founder_costs.PER_UNIT_COST.pattern,
            # The survey's example chips were three control briefs until 2026-11-19: a
            # tester who tapped one ran the case the product is tuned hardest against.

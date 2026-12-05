@@ -505,6 +505,11 @@
       });
       summary.appendChild(list);
     });
+    var numbers = questionnaire && questionnaire.numbers;
+    if (numbers && numbers.available !== false &&
+        ((numbers.lines && numbers.lines.length) || (numbers.questions && numbers.questions.length))) {
+      summary.appendChild(renderNumbers(numbers));
+    }
     var read = attached.filter(function (f) { return f.status === "read"; });
     if (read.length) {
       summary.appendChild(el("h2", null, "Files you attached"));
@@ -537,6 +542,62 @@
     paint("Review your business",
       "Use Back to change an answer. Anything you skipped remains an unknown; " +
       "research estimates will be labelled as assumptions.");
+  }
+
+  /* ------------------------------------------------ how we read your numbers -- */
+  /* The figures the report's calculations will use, read once from the answers and
+     shown back here. A correction is typed in the founder's own words and sent as text:
+     the run only accepts a figure that quotes the founder, so a correction has to be one. */
+  function renderNumbers(numbers) {
+    var box = el("div", "numbers");
+    box.appendChild(el("h2", null, "How we read your numbers"));
+    box.appendChild(el("p", "hint",
+      "These are the figures the report's calculations will use. Check them: a wrong one " +
+      "here is wrong in every chart. To correct one, type the right figure in your own words below."));
+    if (numbers.lines && numbers.lines.length) {
+      var list = el("dl");
+      numbers.lines.forEach(function (line) {
+        list.appendChild(el("dt", null, line.what));
+        var dd = el("dd", "answer-copy", line.read);
+        if (line.said) dd.appendChild(el("small", "said", "From your words: " + line.said));
+        list.appendChild(dd);
+      });
+      box.appendChild(list);
+    }
+    var inputs = [];
+    if (numbers.questions && numbers.questions.length) {
+      var check = el("div", "numbers-check");
+      check.appendChild(el("h3", null, "Please check"));
+      numbers.questions.forEach(function (q) {
+        check.appendChild(el("p", null, q.ask));
+        var ta = el("textarea"); ta.rows = 1; ta.placeholder = "Your " + q.what + ", in your own words";
+        check.appendChild(ta); inputs.push(ta);
+      });
+      box.appendChild(check);
+    }
+    var other = el("textarea"); other.rows = 1;
+    other.placeholder = "Anything else read wrongly? Type the right figure, e.g. \"$45 per visit\"";
+    box.appendChild(other); inputs.push(other);
+    var save = el("button", "ghost", "Save corrections");
+    save.type = "button";
+    save.onclick = async function () {
+      var texts = inputs.map(function (t) { return t.value.trim(); }).filter(Boolean);
+      if (!texts.length) return;
+      save.disabled = true; save.textContent = "Reading…";
+      try {
+        var res = await api("POST", "/intake/" + session + "/numbers", { corrections: texts });
+        questionnaire.numbers = res.numbers;
+        renderReveal();
+      } catch (e) {
+        err.textContent = "Could not save that: " + e.message;
+        save.disabled = false; save.textContent = "Save corrections";
+      }
+    };
+    box.appendChild(save);
+    if (numbers.corrections && numbers.corrections.length) {
+      box.appendChild(el("p", "hint", "Your corrections so far: " + numbers.corrections.join(" | ")));
+    }
+    return box;
   }
 
   /* ---- flow --------------------------------------------------------------------- */

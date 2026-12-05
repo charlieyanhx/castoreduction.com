@@ -164,3 +164,33 @@ def test_every_field_of_a_quantity_and_a_ratio_is_in_the_schema():
     allowed = set(SCHEMA["properties"]["quantities"]["items"]["properties"])
     assert {f.name for f in dataclasses.fields(Quantity)} <= allowed
     assert {f.name for f in dataclasses.fields(Ratio)} <= allowed
+
+
+# --- shapes a live reading produced (2026-12-05)
+def test_the_founders_overall_cost_estimate_is_not_added_to_their_itemised_costs():
+    numbers = founder_numbers(context([
+        {"kind": "fixed_cost", "amount": 1300, "currency": "GBP", "period": "month", "label": "all costs",
+         "field": "monthly_cost_estimate", "said": "about £1,300 a month all told"},
+        {"kind": "fixed_cost", "amount": 1200, "currency": "GBP", "period": "month", "label": "rent",
+         "field": "fixed_costs", "said": "rent £1,200 a month"},
+        {"kind": "fixed_cost", "amount": 600, "currency": "GBP", "period": "year", "label": "insurance",
+         "field": "fixed_costs", "said": "insurance £600 a year"}],
+        said="about £1,300 a month all told. rent £1,200 a month, insurance £600 a year"))
+    lines, _ = numbers.fixed_costs()
+    assert round(sum(l["amount"] for l in lines), 2) == 1250
+    alone = founder_numbers(context([
+        {"kind": "fixed_cost", "amount": 1300, "currency": "GBP", "period": "month", "label": "all costs",
+         "field": "monthly_cost_estimate", "said": "about £1,300 a month all told"}],
+        said="about £1,300 a month all told"))
+    assert alone.fixed_costs()[0][0]["amount"] == 1300
+
+
+def test_the_capacity_line_in_the_unit_sold_is_used_over_a_count_read_as_capacity():
+    said = "8 beds, open friday to sunday, so about 400 guest nights a month max"
+    numbers = founder_numbers(context([
+        {"kind": "capacity", "amount": 8, "of": "bed", "period": "day", "days_a_week": 3, "said": "8 beds, open friday to sunday"},
+        {"kind": "capacity", "amount": 400, "of": "guest night", "period": "month", "said": "about 400 guest nights a month"}],
+        said=said))
+    cap = numbers.capacity("guest night")
+    assert cap["yearly"] == 4800 and cap["noun"] == "guest-night"
+    assert numbers.capacity("room") is None
