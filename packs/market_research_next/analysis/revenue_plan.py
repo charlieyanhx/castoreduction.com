@@ -45,9 +45,37 @@ _PER_YEAR = {"day": 365, "daily": 365, "week": 52, "weekly": 52, "month": 12, "m
 #: A goal for what the founder keeps, not what comes in: "take home $6,000 a month",
 #: "clear $50k", "$40k profit". Read as sales, one report's year 1 was a month's pay
 #: (2026-12-01).
-_TAKE_HOME = re.compile(r"\btake[\s-]?home\b|\bclear(?:s|ing)?\b|\bnet\b|\bprofit\b|"
-                        r"\bpay\s+(?:myself|ourselves|me)\b|\b(?:my|a|own)\s+salary\b|"
-                        r"\bin\s+my\s+pocket\b|\bliving\b", re.I)
+#: The words count only where they govern the amount: before it ("clear $50k", "net $5k",
+#: "a salary of $40k") or straight after it ("$60k profit", "$5k a month net"). Read
+#: anywhere in the sentence, "a 15% profit margin", "enough to make a living", "net of
+#: refunds" and "a clear target" each turned a sales goal into pay (review, 2026-12-06).
+_PAY_BEFORE = re.compile(r"\b(?:take[\s-]?home|clear(?:s|ing)?|net(?:ting)?|pocket(?:ing)?|"
+                         r"pay(?:ing)?\s+(?:myself|ourselves|me)|(?:salary|wage|profit)\s+of)\s+"
+                         r"(?:(?:of|about|around|roughly|maybe|like|say|at\s+least|over|up\s+to)\s+)*$", re.I)
+#: Straight after the amount, never across a comma: "$10k a month, profit will follow" and
+#: "$20k a month, wages included" are sales (third review, 2026-12-06).
+_PAY_AFTER = re.compile(
+    r"\s*(?:(?:a|an|per|each|every)\s+(?:day|week|month|year)\s*)?(?:"
+    r"(?:(?:in|of|as)\s+)?(?:(?:my|our|a|the)\s+)?(?:take[\s-]?home\b|net\b(?!\s+of\b)|"
+    r"(?:net\s+|pure\s+|clear\s+)?profit\b(?!\s+margin)|(?:own\s+)?pockets?\b|salary\b|"
+    r"wages?\b(?!\s+(?:for|included|bill)))"
+    r"|,?\s*(?:enough\s+)?for\s+(?:myself|me|ourselves|us)\b"
+    r"|after\s+(?:all\s+)?(?:costs|expenses|tax|bills)\b"
+    r"|to\s+live\s+on\b|(?:would\s+be\s+)?(?:a\s+)?(?:good\s+|decent\s+|fair\s+)?living\b)", re.I)
+_PAY_SAID = re.compile(r"\btake[\s-]?home\b", re.I)
+#: The amount said as money coming in, which settles it whatever else the sentence says:
+#: "$5,000 a month in sales so I can pay myself" is sales.
+_SALES_AFTER = re.compile(r"\s*(?:(?:a|an|per|each|every)\s+(?:day|week|month|year)\s*)?,?\s*"
+                          r"(?:(?:in|of)\s+)?(?:sales|revenue|turnover|takings)\b|\s*(?:a|per)\s+\w+\s+coming\s+in\b",
+                          re.I)
+
+
+def _is_pay(part: str, money: re.Match) -> bool:
+    """Whether the amount is what the founder keeps rather than what comes in."""
+    if _SALES_AFTER.match(part, money.end()):
+        return False
+    return bool(_PAY_SAID.search(part) or _PAY_BEFORE.search(part[:money.start()])
+                or _PAY_AFTER.match(part, money.end()))
 _NOT_A_COUNT = frozenset({"a", "and", "at", "by", "days", "in", "month", "months", "of", "on", "or",
                           "percent", "per", "the", "to", "week", "weeks", "year", "years"})
 _CHARGE = re.compile(rf"\bcharges?\s+(?:about\s+|around\s+)?([$£€])(\d+(?:\.\d+)?)\s+"
@@ -116,8 +144,18 @@ _DAYS_A_WEEK = re.compile(r"\b([1-7]|one|two|three|four|five|six|seven)\s+days?\
                           re.I)
 _DAY_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7}
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-_DAY_RANGE = re.compile(r"\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\s*(?:to|through|thru|until|-|–)\s*"
-                        r"(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b", re.I)
+#: A weekday by its name or its usual short forms, never any word that starts like one:
+#: "month to month" was read as Monday to Monday, one day a week (review, 2026-12-06).
+_DAY = r"(mon|tue|wed|thu|fri|sat|sun)(?:s|days?|sdays?|nesdays?|rs?|rsdays?|urdays?)?"
+_DAY_RANGE = re.compile(rf"\b{_DAY}\s*(?:to|through|thru|until|-|–)\s*{_DAY}\b", re.I)
+#: The same said other ways: "a 5-day week", "weekdays only", "weekends", "Mon, Wed and Fri".
+#: Unread, the capacity ran over every day of the year (second review, 2026-12-06).
+_DAY_WEEK = re.compile(r"\b([1-7]|one|two|three|four|five|six|seven)[\s-]day\s+week\b", re.I)
+_WEEKDAYS_ONLY = re.compile(r"\bweekdays\b|\bmidweek\b", re.I)
+_WEEKENDS_ONLY = re.compile(r"\bweekends\b", re.I)
+_DAY_NAMED = re.compile(rf"\b{_DAY}\b", re.I)
+_DAY_LIST = re.compile(rf"\b{_DAY}(?:\s*(?:,|and|&|\+)\s*(?:and\s+)?{_DAY})+\b", re.I)
+_DAYS_NOT_COUNTED = re.compile(r"\b(?:no|not|never|closed|shut|except|excluding|apart\s+from|busiest|quietest)\b", re.I)
 
 
 def _days_a_week(sentence: str) -> int | None:
@@ -128,11 +166,29 @@ def _days_a_week(sentence: str) -> int | None:
     if said:
         word = said.group(1).lower()
         return _DAY_WORDS.get(word) or int(word)
+    week = _DAY_WEEK.search(sentence)
+    if week:
+        word = week.group(1).lower()
+        return _DAY_WORDS.get(word) or int(word)
+    # A range is the days worked whatever else is said: "Monday to Friday, no weekends".
     span = _DAY_RANGE.search(sentence)
     if span:
         first, last = (_WEEKDAYS.index(span.group(i).lower()) for i in (1, 2))
         return (last - first) % 7 + 1
-    return None
+    if _DAYS_NOT_COUNTED.search(sentence):
+        # "closed Mondays", "no weekends", "busiest on Saturdays": days are named, and not
+        # as the days worked. Counted, "6 a day, but no weekends" was a two-day week.
+        return None
+    weekdays, weekends = _WEEKDAYS_ONLY.search(sentence), _WEEKENDS_ONLY.search(sentence)
+    named = {m.group(1).lower() for m in _DAY_NAMED.finditer(sentence)}
+    if weekdays and weekends:
+        return 7
+    if weekdays or weekends:
+        return None if named else 5 if weekdays else 2      # "weekdays plus Saturday" is not five
+    # The days listed together: "Mon, Wed and Fri" is three. Days named apart ("I open on
+    # Monday 3rd and the pilot ends Friday") are dates, not the days worked.
+    listed = _DAY_LIST.search(sentence)
+    return len({d.lower() for d in _DAY_NAMED.findall(listed.group(0))}) if listed else None
 
 
 #: A rate said for each person working: "14 a day each, me and Sam".
@@ -442,29 +498,12 @@ def _from_money(target: float, cur: str, context: dict, market: dict | None,
 
 
 def _from_take_home(goal: dict, context: dict) -> dict:
-    """A goal for what the founder keeps, as the sales that leave it after every cost."""
-    from . import economics
-
-    # No yearly rows: the sales a goal needs are not a forecast, and shown as "Year 1" they
-    # read as one (2026-12-01). The figures carry what the goal takes.
-    needed = None
-    if needed is None:
-        return {"years": [], "reason": (
-            f"The founder's goal is to keep {goal['said']}, which is pay and not sales, so it "
-            "is not shown as a year of revenue.")}
-    capacity = stated_capacity(context, needed["unit"])
-    if capacity and needed["units"] > capacity["yearly"]:
-        return {"years": [], "reason": (
-            f"Keeping {goal['said']} needs {needed['units']:,.0f} {needed['unit']}s a year, more "
-            f"than the {capacity['yearly']:,.0f} the stated capacity allows, so no revenue was "
-            "worked out from it.")}
-    cur = needed["sign"]
-    basis = (f"The sales that leave the founder's goal of keeping {goal['said']}, after "
-             f"{cur}{needed['fixed']:,.0f} a month of fixed costs and {cur}{needed['margin']:,.2f} "
-             f"kept from each {needed['unit']}.")
-    most = capacity["yearly"] if capacity else None
-    return {"years": _multiples(needed["units"], needed["unit"], needed["price"], basis, most,
-                                "stated capacity"), "reason": None}
+    """A goal for what the founder keeps gives no yearly rows: the sales it needs are not
+    a forecast, and shown as "Year 1" they read as one (2026-12-01). The figures carry what
+    the goal takes (economics.sales_for_take_home)."""
+    return {"years": [], "reason": (
+        f"The founder's goal is to keep {goal['said']}, which is pay and not sales, so it "
+        "is not shown as a year of revenue.")}
 
 
 def goal_of(context: dict) -> dict | None:
@@ -543,7 +582,7 @@ def read_target(text: str) -> dict | None:
                "annually": "year", "annum": "year"}.get(period, period)
         said = f"{sign}{amount:,.0f}" + (f" a {per}" if said_for else "")
         return {"amount": amount, "sign": sign, "period": per, "yearly": amount * _PER_YEAR[period],
-                "basis": "take_home" if _TAKE_HOME.search(part) else "revenue", "said": said}
+                "basis": "take_home" if _is_pay(part, money) else "revenue", "said": said}
     return None
 
 

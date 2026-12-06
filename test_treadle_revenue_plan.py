@@ -277,3 +277,48 @@ def test_a_rate_each_counts_the_people_named_and_is_left_out_when_they_are_not()
 def test_the_founders_own_total_stands_over_the_one_worked_out():
     assert _cap("7 cuts a day, 5 days a week. so like 140 a month")["yearly"] == 140 * 12
     assert _cap("4 cuts a day, 5 days a week, so 20 a week if full")["yearly"] == 20 * 52
+
+
+# --- review 2026-12-06: the words for pay count only where they govern the amount
+def test_words_about_profit_or_a_living_do_not_turn_a_sales_goal_into_pay():
+    for said in ("$200k revenue in year one, with a 15% profit margin.",
+                 "$120k in sales, enough to make a living.",
+                 "$8k a month coming in, net of refunds.",
+                 "$10k a month in sales, a clear target."):
+        assert revenue_plan.read_target(said)["basis"] == "revenue", said
+        assert revenue_plan.money_target(said), said
+
+
+def test_pay_said_of_the_amount_is_still_pay():
+    for said in ("I want to clear $50k a year.", "net $5,000 a month", "$5k a month net",
+                 "pay myself $3,000 a month", "a salary of $40k", "$4k a month in my pocket",
+                 "$40k a year as my salary", "$60k profit in year two",
+                 "enough to live on, say $3k a month take-home"):
+        assert revenue_plan.read_target(said)["basis"] == "take_home", said
+
+
+def test_month_to_month_is_not_a_range_of_weekdays():
+    assert revenue_plan._days_a_week("we rent the unit month to month") is None
+    assert revenue_plan._days_a_week("a monthly to yearly plan, sunny to wet") is None
+    assert revenue_plan._days_a_week("open sat to sun") == 2
+    assert revenue_plan._days_a_week("Tues-Sat") == 5
+    assert revenue_plan._days_a_week("thurs through mondays") == 5
+
+
+def test_money_said_as_sales_is_sales_whatever_else_the_sentence_says():
+    assert revenue_plan.read_target("$5,000 a month in sales so I can pay myself")["basis"] == "revenue"
+    assert revenue_plan.read_target("an income of $4k a month for the business")["basis"] == "revenue"
+    assert revenue_plan.read_target("$4k a month for me")["basis"] == "take_home"
+
+
+def test_pay_words_after_a_comma_are_about_something_else():
+    for said in ("$10k a month, me and Sam run it", "$10k a month, profit will follow", "$20k a month, wages included",
+                 "$50k a year, wages for two staff", "$10k a month, a salary for my helper"):
+        assert revenue_plan.read_target(said)["basis"] == "revenue", said
+    for said in ("$3,000 a month would be a good living", "$2k a month to live on", "$2k a month, enough for me"):
+        assert revenue_plan.read_target(said)["basis"] == "take_home", said
+
+
+def test_a_range_of_days_is_the_days_worked_whatever_else_is_said():
+    assert revenue_plan._days_a_week("6 a day, Monday to Friday, no weekends") == 5
+    assert revenue_plan._days_a_week("Tuesday to Saturday, closed Sundays") == 5

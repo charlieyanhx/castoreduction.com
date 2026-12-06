@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from typing import Any, Callable
 
 from .analysis import number_guard, rival_prices
@@ -271,24 +272,62 @@ def _verdict(raw: dict, allowed: number_guard.Allowed, rivals: "rival_prices.Che
     verdict = str(raw.get("verdict") or "").strip()
     if verdict not in VERDICTS:
         raise ValueError("verdict must be exactly one of: " + ", ".join(VERDICTS))
-    texts = {}
+    texts, left_out = {}, 0
     for name in ("headline", "rationale", "deciding_question"):
         value = raw.get(name)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{name} is required")
         texts[name] = _field(name.replace("_", " "), value, allowed, rivals, lenient)
+        if not texts[name] and lenient and name != "rationale":
+            # The verdict and its reasons stand without a headline of their own and without
+            # a deciding question (the page shows none rather than one borrowed from
+            # elsewhere): one sentence with one untraced number is not a reason to have no
+            # verdict (third and fourth reviews, 2026-12-06).
+            texts[name] = verdict + "." if name == "headline" else ""
+            left_out += len(number_guard.sentences(value))
+            continue
         if not texts[name]:
             raise ValueError(f"nothing of the {name.replace('_', ' ')} passed its checks")
-    if len(texts["headline"].split()) > _HEADLINE_WORDS and not lenient:
-        raise ValueError(f"the headline is too long: at most {_HEADLINE_WORDS} words")
+        said, stands = len(number_guard.sentences(value)), len(number_guard.sentences(texts[name]))
+        left_out += max(0, said - stands)
+        if name == "rationale" and stands < said and REASONS_LEFT_OUT not in texts[name]:
+            # The sentences that fail are mostly the ones with the figures, so what is left
+            # of a case against can read as a case for: a "Rework the plan" kept only "the
+            # shop can proceed as planned" (review, 2026-12-06). The verdict is kept, which
+            # is what the salvage is for, and the reader is told at the reasons themselves
+            # that they are not all there.
+            texts[name] = texts[name].rstrip() + " " + REASONS_LEFT_OUT
+    if len(texts["headline"].split()) > _HEADLINE_WORDS:
+        if not lenient:
+            raise ValueError(f"the headline is too long: at most {_HEADLINE_WORDS} words")
+        # Its first sentence; still too long, its opening clauses that fit, whole.
+        first = (number_guard.sentences(texts["headline"]) or [texts["headline"]])[0].strip()
+        clauses, kept = re.split(r"(?<=[,;:])\s+", first), []
+        for clause in clauses:
+            if len(" ".join(kept + [clause]).split()) > _HEADLINE_WORDS:
+                break
+            kept.append(clause)
+        texts["headline"] = (first if len(first.split()) <= _HEADLINE_WORDS
+                             else (" ".join(kept).rstrip(",;:") + ".") if kept else verdict + ".")
     # A figure to check is an extra: one that fails a check is left out, never a reason to
     # lose the verdict. An item saying "the sections quote a rival's fees the pricing
     # section could not confirm" is exactly what the list is for, and the rival check
     # rejected the whole answer for it, twice, on two of three live reports (2026-12-01).
-    checks = [str(c).strip() for c in raw.get("figures_to_check") or [] if str(c).strip()]
-    checks = [kept for kept in (_kept(c, allowed, rivals) for c in checks[:_FIGURES_TO_CHECK])
-              if kept]
-    return {"verdict": verdict, **texts, "figures_to_check": checks}
+    listed = [str(c).strip() for c in raw.get("figures_to_check") or [] if str(c).strip()][:_FIGURES_TO_CHECK]
+    checks = [kept for kept in (_kept(c, allowed, rivals) for c in listed) if kept]
+    out = {"verdict": verdict, **texts, "figures_to_check": checks}
+    # Kept with the run: how much of the verdict's wording, and how many of its warnings,
+    # a check took out. Nothing was recorded, so a thinned verdict looked like a whole one.
+    if left_out:
+        out["sentences_left_out"] = left_out
+    if len(checks) < len(listed):
+        out["figures_left_out"] = len(listed) - len(checks)
+    return out
+
+
+#: Said in the rationale of a salvaged verdict that lost a sentence to a check.
+REASONS_LEFT_OUT = ("Some of the reasons first written for this verdict failed a check and are left "
+                    "out here; the sections give the detail.")
 
 
 def _short_salvaged(raw: dict, verdict: dict, allowed: number_guard.Allowed,
@@ -322,7 +361,12 @@ def parse(raw: dict, ask: dict, allowed: number_guard.Allowed,
                                         _MAX_PURCHASES), base["currency"])
         except (ValueError, KeyError, TypeError, AttributeError):
             found = None        # an indefensible range is never shown
-        return {**verdict, "short_answer": _short_salvaged(raw, verdict, allowed, rivals),
+        short = _short_salvaged(raw, verdict, allowed, rivals)
+        if found is None and raw.get("market_estimate"):
+            # The estimate was not kept, so a sentence pointing the reader to it goes too.
+            kept = [s.strip() for s in number_guard.sentences(short) if not re.search(r"\bestimate", s, re.I)]
+            short = " ".join(kept) or verdict["rationale"]
+        return {**verdict, "short_answer": short,
                 "estimate": found, "how_to_find_out": _steps(raw, ask, allowed),
                 "first_90_days": _plan(raw.get("first_90_days"), allowed)}
     short = raw.get("short_answer")

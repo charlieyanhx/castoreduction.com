@@ -69,6 +69,20 @@ def recompose(result: dict, notes: str, requests: str, *,
     sections[KEY] = fresh
     if isinstance(previous, dict):
         new[HISTORY] = [*(result.get(HISTORY) or []), previous]
+    try:
+        # The delivery check's record is of the report as it now reads: a rewritten verdict
+        # kept the old record, salvaged or not (review, 2026-12-06).
+        from packs.market_research_next import delivery_check
+        # The last check read the verdict that was replaced, not this one: what it took
+        # out of the old wording is not said of the new.
+        execution = dict(new["_treadle"].get("execution") or {})
+        if isinstance(execution.get("audit"), dict):
+            execution["audit"] = {**execution["audit"], "verdict_sentences_removed": 0}
+        new["_treadle"]["execution"] = execution
+        checked = delivery_check.checked(customer_report(new))
+        new["_treadle"]["execution"] = {**execution, delivery_check.KEY: checked.execution[delivery_check.KEY]}
+    except Exception:                                        # noqa: BLE001
+        pass                                                 # the rewrite stands without it
     if _prints(result) and not _prints(new):
         return Recomposed(None, True, "the new wording broke a house rule of the report", receipt)
     return Recomposed(new, False, "", receipt)

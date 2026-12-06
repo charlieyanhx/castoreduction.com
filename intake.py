@@ -1151,13 +1151,12 @@ def intake_record(session: dict) -> dict:
     # The founder's numbers as typed quantities (read_quantities), and their corrections
     # as their own words: the run's quote check matches against `facts`, so a correction
     # lives there too (packs/market_research_next/quantity_reader.py).
-    corrections = [c for c in (session.get("number_corrections") or []) if isinstance(c, str) and c.strip()]
-    if corrections:
-        facts["number_corrections"] = " ".join(corrections)
+    from packs.market_research_next.quantity import correction_fields
+    facts.update(correction_fields(session.get("number_corrections") or [], session.get("number_answers")))
     return {"facts": facts, "slots": typed, "unknowns": unknowns,
             "unanswered": sorted(set(session.get("unanswered_fields") or []) & set(unknowns)),
             "warnings_shown": warnings_shown,
-            "quantities": list(session.get("quantities") or []),
+            "quantities": _current_quantities(session),
             "confirmed": bool((session or {}).get("confirmed")),
             # The founder's choice of report shape. Always present, so the run and the
             # synthesis layer read one key and never guess: absent on the form means full.
@@ -1383,6 +1382,31 @@ def apply_form_answers(session: dict, answers: dict) -> dict:
 
 _MAX_CORRECTIONS = 20
 _MAX_CORRECTION_CHARS = 400
+#: How long a reader that could not be reached is left alone before it is asked again:
+#: without it every load of the review page called it once more.
+_RETRY_AFTER_S = 45.0
+
+
+def _reading_stamp(session: dict, corrections: bool = True) -> str:
+    """The digest of the words a reading of this session would be made from now."""
+    from packs.market_research_next import quantity_reader
+    return quantity_reader.digest(_founder_answers(session), _original_description(session),
+                                  list(session.get("number_corrections") or []) if corrections else [],
+                                  dict(session.get("number_answers") or {}) if corrections else None)
+
+
+def _current_quantities(session: dict) -> list:
+    """The typed quantities, only while they are a reading of the answers as they stand.
+    A changed answer that was not read again must not ship the old figures: £30 was used
+    after the founder changed the price to £45 (review, 2026-12-06)."""
+    reading = (session or {}).get("quantities_reading")
+    if not isinstance(reading, dict) or not reading.get("read_from"):
+        return []
+    try:
+        current = reading["read_from"] == _reading_stamp(session)
+    except Exception:                                        # noqa: BLE001
+        current = False
+    return list(session.get("quantities") or []) if current else []
 
 
 def _founder_answers(session: dict) -> dict[str, str]:
@@ -1403,7 +1427,8 @@ def numbers_payload(session: dict) -> dict | None:
     if not isinstance(reading, dict):
         return None
     return quantity_reader.payload(_founder_answers(session), _original_description(session), reading,
-                                   list(session.get("number_corrections") or []))
+                                   list(session.get("number_corrections") or []),
+                                   session.get("numbers_asked"), session.get("number_answers"))
 
 
 def read_quantities(session: dict, model=None, force: bool = False) -> dict | None:
@@ -1414,25 +1439,85 @@ def read_quantities(session: dict, model=None, force: bool = False) -> dict | No
     leaves the record without quantities and the calculator reading the words as before.
     """
     from packs.market_research_next import quantity_reader
+    if session.get("survey_version") != SURVEY_VERSION:
+        # An older session's fields are the planner's paraphrase of the founder, and a
+        # quote checked against a paraphrase proves nothing.
+        return None
     answers = _founder_answers(session)
     description = _original_description(session)
-    corrections = list(session.get("number_corrections") or [])
-    stamp = quantity_reader.digest(answers, description, corrections)
+    corrections, answered = _corrections_still_standing(session, answers)
+    stamp = quantity_reader.digest(answers, description, corrections, answered)
     last = session.get("quantities_reading")
-    if not force and isinstance(last, dict) and last.get("read_from") == stamp and last.get("available", True):
+    if not force and isinstance(last, dict) and last.get("read_from") == stamp and (
+            last.get("available", True) or time.time() - float(last.get("tried_at") or 0) < _RETRY_AFTER_S):
         return numbers_payload(session)
-    reading = quantity_reader.read(answers, description, corrections, model=model)
-    session["quantities_reading"] = reading.as_dict()
+    reading = quantity_reader.read(answers, description, corrections, model=model, answered=answered)
+    session["quantities_reading"] = {**reading.as_dict(), "tried_at": time.time()}
     session["quantities"] = list(reading.quantities)
+    session["numbers_answers_seen"] = dict(answers)
+    # What the two readers disagreed on before any correction: a later correction settles
+    # a sum only if the readers agreed on it then (quantity_reader._settled).
+    words = _reading_stamp(session, corrections=False)
+    if not corrections and not answered and reading.available:
+        asked = quantity_reader.payload(answers, description, reading)["questions"]
+        session["numbers_asked"], session["numbers_asked_for"] = [q["key"] for q in asked], words
+    elif session.get("numbers_asked_for") != words:
+        session["numbers_asked"] = session["numbers_asked_for"] = None
     save_session(session)
-    return quantity_reader.payload(answers, description, reading, corrections)
+    return quantity_reader.payload(answers, description, reading, corrections, session.get("numbers_asked"),
+                                   answered)
+
+
+def _corrections_still_standing(session: dict, answers: dict) -> tuple[list, dict]:
+    """The founder's corrections and answers that are still their latest word.
+
+    A correction is later than the answer it corrects only until that answer is changed:
+    after "actually £45", going back and typing £50 into the survey is the newer word, and
+    the run priced at £45 (fourth review, 2026-12-06). When an answer changes, what was
+    typed about the figure read from it is dropped; corrections to other figures stand."""
+    from packs.market_research_next import quantity, quantity_reader
+    corrections = list(session.get("number_corrections") or [])
+    answered = dict(session.get("number_answers") or {})
+    seen = session.get("numbers_answers_seen")
+    if not isinstance(seen, dict) or not (corrections or answered):
+        return corrections, answered
+    changed = {f for f in set(seen) | set(answers) if seen.get(f) != answers.get(f)}
+    figures = {key for key, fields in quantity_reader._ANSWERS_FOR.items() if changed & set(fields)}
+    if not figures:
+        return corrections, answered
+    stale = {q.get("context") for q in session.get("quantities") or []
+             if isinstance(q, dict) and q.get("field") == quantity.CORRECTIONS_FIELD
+             and quantity._ASKED_AS.get(str(q.get("kind"))) in figures}
+    corrections = [c for c in corrections if quantity._norm(c) not in stale]
+    answered = {k: v for k, v in answered.items() if k not in figures}
+    session["number_corrections"], session["number_answers"] = corrections, answered
+    return corrections, answered
 
 
 def add_number_corrections(session: dict, texts: list, model=None) -> dict | None:
-    """Keep the founder's corrections, in their words, and read the numbers again."""
+    """Keep the founder's corrections, in their words, and read the numbers again.
+
+    Each is a sentence, or {"key", "text"} when it was typed in answer to being asked for
+    a figure (quantity.ASKED): that answer is the figure whole, and a later answer to the
+    same question takes its place. A full list raises ValueError: dropping the oldest to
+    make room would quietly undo a figure the founder had already put right."""
+    from packs.market_research_next.quantity import ASKED
     kept = list(session.get("number_corrections") or [])
-    for text in texts or []:
-        if isinstance(text, str) and text.strip():
-            kept.append(text.strip()[:_MAX_CORRECTION_CHARS])
-    session["number_corrections"] = kept[-_MAX_CORRECTIONS:]
-    return read_quantities(session, model=model, force=True)
+    answers = dict(session.get("number_answers") or {})
+    changed = False
+    for item in (texts or [])[:_MAX_CORRECTIONS]:
+        key, text = (item.get("key"), item.get("text")) if isinstance(item, dict) else (None, item)
+        text = " ".join(text.split())[:_MAX_CORRECTION_CHARS] if isinstance(text, str) else ""
+        if not text:
+            continue
+        if key in ASKED:
+            changed = changed or answers.get(key) != text
+            answers[key] = text
+        elif not kept or kept[-1] != text:
+            # Typed again, an earlier correction is the founder's latest word once more.
+            kept = [k for k in kept if k != text] + [text]
+            changed = True
+    if len(kept) > _MAX_CORRECTIONS:
+        raise ValueError("That is the most corrections one survey can take. Use Back and change the answer itself.")
+    session["number_corrections"], session["number_answers"] = kept, answers
+    return read_quantities(session, model=model, force=changed)

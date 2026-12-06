@@ -502,3 +502,21 @@ def test_a_target_sold_at_two_prices_gives_its_share_of_capacity_at_each():
     found = {f["key"]: f for f in economics.figures(ctx)["figures"]}
     assert round(found["target_share_of_capacity"]["value"], 2) == 0.8                 # 400 of 500
     assert round(found["target_share_of_capacity_all_wholesale"]["value"], 2) == 1.6   # 800 of 500
+
+
+# --- review 2026-12-06
+def test_a_cost_that_equals_a_price_is_still_a_cost_unless_it_is_said_as_a_price():
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": {
+        "business_model": "$20 a class plus a $5 booking fee.",
+        "unit_economics": "$5 for materials per class, $2 for the room."}}}}}}
+    assert economics.unit_cost(ctx, "class", 20.0) == 7
+
+
+def test_part_cents_and_times_of_day_are_not_mangled_into_money():
+    assert economics.in_money("thread is 3.5 cents a metre") == "thread is $0.035 a metre"
+    assert economics.in_money("open till 9 p.m. most days") == "open till 9 p.m. most days"
+    assert economics.in_money("label 65 cents, bag 20p") == "label $0.65, bag £0.20"
+
+
+def test_pence_at_the_end_of_a_sentence_are_still_pence():
+    assert economics.in_money("flour £1, label 5p.") == "flour £1, label £0.05."

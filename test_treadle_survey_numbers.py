@@ -118,8 +118,12 @@ def test_an_unreachable_reader_leaves_the_words_to_be_read_as_before():
     intake.mark_confirmed(session)
     context = {"prep": {"venture": {"customer_inputs": {"intake": session["intake_record"]}}}}
     assert not founder_numbers(context)
-    # The reader is tried again next time rather than the failure being remembered as a reading.
+    # The reader is tried again later rather than the failure being remembered as a reading,
+    # but not on every load of the page.
     model = Model()
+    intake.read_quantities(session, model=model)
+    assert model.calls == 0
+    session["quantities_reading"]["tried_at"] -= 3600
     intake.read_quantities(session, model=model)
     assert model.calls == 1
 
@@ -149,3 +153,108 @@ def test_the_form_routes_read_the_numbers_once_both_groups_are_in_and_take_corre
     assert r.status_code == 200, r.text
     assert any(line["read"].startswith("£35") for line in r.json()["numbers"]["lines"])
     assert client.post(f"/intake/{sid}/numbers", json={"corrections": 5}).status_code == 400
+
+
+# --- review 2026-12-06
+def test_a_changed_answer_that_was_not_read_again_does_not_ship_the_old_figures():
+    session = _session()
+    intake.read_quantities(session, model=Model())
+    intake.apply_form_answers(session, {**ANSWERS, "business_model":
+                                        "£45 a night per guest in season, £30 a night per guest off season"})
+    intake.mark_confirmed(session)                     # the review page's reading never happened
+    record = session["intake_record"]
+    assert record["quantities"] == []
+    context = {"prep": {"venture": {"customer_inputs": {"description": DESCRIPTION, "intake": record}}}}
+    assert not founder_numbers(context)
+
+
+def test_corrections_are_never_dropped_to_make_room_and_a_repeat_is_not_read_again():
+    session, model = _session(), Model()
+    intake.add_number_corrections(session, ["£35 a night per guest"], model=model)
+    intake.add_number_corrections(session, ["£35 a night per guest"], model=model)
+    assert model.calls == 1 and session["number_corrections"] == ["£35 a night per guest"]
+    session["number_corrections"] = [f"line {i} is £{i}" for i in range(intake._MAX_CORRECTIONS)]
+    with pytest.raises(ValueError):
+        intake.add_number_corrections(session, ["one more is £5"], model=model)
+    assert len(session["number_corrections"]) == intake._MAX_CORRECTIONS
+
+
+def test_a_session_from_before_the_survey_is_not_read_for_quantities():
+    session = {"extracted": {"business_model": "They charge about thirty pounds a night."}}
+    model = Model()
+    assert intake.read_quantities(session, model=model) is None and model.calls == 0
+
+
+def test_what_the_readers_disagreed_on_before_a_correction_is_kept_with_the_session():
+    missed = {"quantities": [q for q in READ["quantities"] if q.get("label") != "insurance"]}
+    session, model = _session(), Model(missed)
+    first = intake.read_quantities(session, model=model)
+    assert [q["key"] for q in first["questions"]] == ["fixed_costs"] and session["numbers_asked"] == ["fixed_costs"]
+    model.answer = {"quantities": missed["quantities"] + [
+        {"kind": "fixed_cost", "amount": 1300, "currency": "GBP", "period": "month", "label": "rent",
+         "said": "rent is £1,300 a month"}]}
+    after = intake.add_number_corrections(session, ["rent is £1,300 a month"], model=model)
+    assert [q["key"] for q in after["questions"]] == ["fixed_costs"]      # one line does not settle the sum
+
+
+def test_an_answer_typed_into_a_questions_box_is_kept_as_that_figure_and_settles_it(monkeypatch):
+    from fastapi.testclient import TestClient
+    import api as api_mod
+
+    missed = {"quantities": [q for q in READ["quantities"] if q.get("label") != "insurance"]}
+    model = Model(missed)
+    monkeypatch.setattr(qr, "gemini_model", model)
+    client = TestClient(api_mod.app)
+    sid = intake.start_session(owner_id=client.get("/auth/me").json()["owner"])["session_id"]
+    first = client.post(f"/intake/{sid}/form", json={"answers": ANSWERS, "survey_version": "2026-10"}).json()["numbers"]
+    assert [q["key"] for q in first["questions"]] == ["fixed_costs"]
+    model.answer = {"quantities": missed["quantities"] + [
+        {"kind": "fixed_cost", "amount": 1250, "currency": "GBP", "period": "month", "said": "£1,250 a month"}]}
+    after = client.post(f"/intake/{sid}/numbers", json={"corrections": [
+        {"key": "fixed_costs", "text": "it comes to £1,250 a month"}]}).json()["numbers"]
+    assert after["questions"] == [] and after["corrections"] == ["it comes to £1,250 a month"]
+    assert any(l["what"] == "Fixed costs" and l["read"].startswith("£1,250") for l in after["lines"])
+    session = intake.get_session(sid)
+    intake.mark_confirmed(session)
+    record = session["intake_record"]
+    assert record["facts"]["number_answer_fixed_costs"] == "it comes to £1,250 a month"
+    context = {"prep": {"venture": {"customer_inputs": {"description": DESCRIPTION, "intake": record}}}}
+    found = {f["key"]: f for f in economics.figures(context)["figures"]}
+    assert found["fixed_costs_month"]["value"] == 1250
+    # A second answer to the same question takes the first one's place.
+    intake.add_number_corrections(session, [{"key": "fixed_costs", "text": "make that £1,300 a month"}], model=Model(missed))
+    assert session["number_answers"] == {"fixed_costs": "make that £1,300 a month"}
+
+
+def test_a_correction_typed_again_is_the_latest_word_once_more():
+    session, model = _session(), Model()
+    for text in ("rent is £900 a month", "rent is £1,000 a month", "rent is £900 a month"):
+        intake.add_number_corrections(session, [text], model=model)
+    assert session["number_corrections"] == ["rent is £1,000 a month", "rent is £900 a month"]
+    assert model.calls == 3
+
+
+def test_a_correction_gives_way_when_the_answer_it_corrected_is_changed_again():
+    session, model = _session(), Model()
+    intake.read_quantities(session, model=model)
+    corrected = {"quantities": READ["quantities"] + [
+        {"kind": "price", "amount": 45, "currency": "GBP", "per": "guest night", "said": "£45 a night per guest",
+         "field": "number_corrections"},
+        {"kind": "fixed_cost", "amount": 1300, "currency": "GBP", "period": "month", "label": "rent",
+         "said": "rent is £1,300 a month", "field": "number_corrections"}]}
+    model.answer = corrected
+    intake.add_number_corrections(session, ["actually £45 a night per guest", "rent is £1,300 a month"], model=model)
+    assert len(session["number_corrections"]) == 2
+    # The founder goes back and changes the price answer itself: that is now the later word
+    # on the price; the correction to the rent, an answer they did not touch, stands.
+    model.answer = {"quantities": [
+        {"kind": "price", "amount": 50, "currency": "GBP", "per": "guest night", "said": "£50 a night per guest"},
+        *[q for q in corrected["quantities"] if q.get("kind") != "price"]]}
+    intake.apply_form_answers(session, {**ANSWERS, "business_model": "£50 a night per guest, all in."})
+    shown = intake.read_quantities(session, model=model)
+    assert session["number_corrections"] == ["rent is £1,300 a month"]
+    assert any(l["what"] == "Price" and l["read"].startswith("£50") for l in shown["lines"])
+    intake.mark_confirmed(session)
+    context = {"prep": {"venture": {"customer_inputs": {"description": DESCRIPTION, "intake": session["intake_record"]}}}}
+    assert economics.price(context)[0] == 50.0
+    assert {f["key"]: f["value"] for f in economics.figures(context)["figures"]}["fixed_costs_month"] == 1350

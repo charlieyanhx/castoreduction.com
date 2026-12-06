@@ -112,9 +112,13 @@ def unit_cost(context: dict, unit: str | None = None, price: float | None = None
     # A price the founder states for what they sell is not a cost when the cost answer
     # says it again: "$14 retail, $8.50 wholesale. per jar: ..." made the cost of a jar
     # $25.97 and its margin negative (2026-12-01).
+    # Only where the cost answer says it as a price ("retail", "wholesale", "sells at"): a
+    # cost that happens to equal a price ("$5 for materials" beside a "$5 booking fee") is
+    # still a cost, and dropping it left no cost at all (review, 2026-12-06).
     prices = {_number(m.group(2)) for k in ("business_model", "pricing")
               for m in _AMOUNT.finditer(revenue_plan.answer_to(context, k) or "")}
-    found = [m for m in _AMOUNT.finditer(costs) if _number(m.group(2)) not in prices]
+    found = [m for m in _AMOUNT.finditer(costs)
+             if not (_number(m.group(2)) in prices and _PRICE_WORD.search(_clause_of(costs, m)))]
     parts = [_number(m.group(2)) for m in found]
     total = _own_total(costs, found)
     if total is not None:
@@ -128,15 +132,36 @@ def unit_cost(context: dict, unit: str | None = None, price: float | None = None
     return sum(parts) if parts else None
 
 
-_CENTS = re.compile(r"\b(\d{1,2})\s*(?:cents?\b|¢)", re.I)
-_PENCE = re.compile(r"\b(\d{1,2})\s*(?:p|pence)\b", re.I)
+#: Words that make an amount in the cost answer a price said again.
+_PRICE_WORD = re.compile(r"\b(?:retail|wholesale|trade|rrp|prices?|priced|sell(?:s|ing)?|sold|charg(?:e|es|ing))\b",
+                         re.I)
+_CLAUSE_END = re.compile(r"[;:!?\n]|[,.](?!\d)")
+
+
+def _clause_of(text: str, match: re.Match) -> str:
+    """The words an amount is said in, out to the nearest breaks on either side."""
+    left = max((m.end() for m in _CLAUSE_END.finditer(text, 0, match.start())), default=0)
+    right = _CLAUSE_END.search(text, match.end())
+    return text[left:right.start() if right else len(text)]
+
+
+#: A whole number of cents or pence, or a part of one ("3.5 cents"), not the tail of a
+#: larger number and not a time: "3.5 cents" became "3.$0.05" and "9 p.m." became
+#: "£0.09.m." (review, 2026-12-06).
+_CENTS = re.compile(r"(?<![\d.$£€])(\d{1,2}(?:\.\d+)?)\s*(?:cents?\b|¢)", re.I)
+_PENCE = re.compile(r"(?<![\d.$£€])(\d{1,2}(?:\.\d+)?)\s*(?:pence\b|p\b(?!\.m))", re.I)
+
+
+def _hundredth(sign: str, said: str) -> str:
+    value = float(said) / 100
+    return sign + (f"{value:.2f}" if abs(round(value, 2) - value) < 1e-9 else f"{value:.4f}".rstrip("0"))
 
 
 def in_money(text: str) -> str:
     """Cents and pence written as money: "bag and label 65 cents" is $0.65. Unread, a part
     of the cost of one sale went missing and the margin rose by it (2026-12-01)."""
-    text = _CENTS.sub(lambda m: f"${int(m.group(1)) / 100:.2f}", text)
-    return _PENCE.sub(lambda m: f"£{int(m.group(1)) / 100:.2f}", text)
+    text = _CENTS.sub(lambda m: _hundredth("$", m.group(1)), text)
+    return _PENCE.sub(lambda m: _hundredth("£", m.group(1)), text)
 
 
 #: Words that mark an amount as the total of the others: "about $10 all in".
@@ -168,10 +193,12 @@ def _price(context: dict) -> tuple[float, str, str] | None:
     per-use price is not taken for the price (2026-11-17)."""
     from ..quantity import founder_numbers
 
-    typed = founder_numbers(context).price()
+    numbers = founder_numbers(context)
+    typed = numbers.price()
     if typed is not None and typed.per:
-        # Read once in the survey and checked against the founder's words (quantity.py).
-        return float(typed.amount), typed.per, typed.sign or "$"
+        # Read once in the survey and checked against the founder's words (quantity.py). A
+        # price billed by the week or the year is a month of it: every cost here is monthly.
+        return float(numbers.sale_amount(typed)), typed.per, typed.sign or "$"
     item = revenue_plan.item_price(context)
     if item:
         return item[0], item[1], item[2]
@@ -330,7 +357,7 @@ def _per_seat_month(context: dict, priced) -> bool:
 
     typed = founder_numbers(context).price()
     if typed is not None and typed.per:
-        return typed.period == "month"
+        return typed.period is not None      # billed by the calendar: one customer, each month
     said = " ".join(str(revenue_plan.answer_to(context, k) or "") for k in ("business_model", "pricing"))
     return bool(_SEAT_MONTH.search(said))
 
@@ -340,7 +367,14 @@ def _unit(context: dict, priced) -> tuple[list[dict[str, Any]], float | None]:
     if not priced:
         return [], None
     price, unit, cur = priced
-    out = [_figure("price", "Price", price, f"{cur} per {unit}", "stated", "founder")]
+    from ..quantity import founder_numbers
+
+    typed = founder_numbers(context).price()
+    # A price billed by the year is shown as the month of it the costs are set against,
+    # and says so: "32.5, stated" beside "$390 a year" read as another price.
+    stated = (f"stated as {cur}{typed.amount:,.0f} a year, shown as a month of it"
+              if typed is not None and typed.per and typed.period == "year" else "stated")
+    out = [_figure("price", "Price", price, f"{cur} per {unit}", stated, "founder")]
     cost = unit_cost(context, unit if unit not in ("month", "sale") else None, price)
     if cost is None or cost >= price:
         # A sale that costs what it sells for, or more, is a misreading far more often than

@@ -135,3 +135,175 @@ def test_a_check_that_breaks_never_hides_the_others(monkeypatch):
     monkeypatch.setattr(delivery_check, "CHECKS", (broken, delivery_check.coverage))
     found = delivery_check.check(report({**FACTS, "business_model": "£30 a night per guest"}, figures=[]), text="")
     assert "unread_price" in codes(found)
+
+
+# --- review 2026-12-06: each of these was a false finding, said to the founder as a fact
+import dataclasses  # noqa: E402
+
+UK = [_fig("price", 40.0, "£ per visit", "founder"), _fig("unit_cost", 8.0, "£ per visit"),
+      _fig("unit_margin", 32.0, "£ per visit"), _fig("fixed_costs_month", 440.0, "£ per month"),
+      _fig("break_even_month", 14, "visits"), _fig("capacity_year", 1500.0, "visits per year")]
+UK_FACTS = {"business_model": "£40 a visit.", "unit_economics": "about £8 a visit",
+            "fixed_costs": "van £300, phone £40, insurance £100.", "service_capacity": "6 visits a day, 5 days a week",
+            "success_target": "£6,000 a month in sales"}
+
+
+def _found(text, facts=UK_FACTS, figures=UK, **sections):
+    r = report(facts, figures + [_fig("target_revenue", 72000.0, "£ per year", "founder")])
+    r.result.update(sections)
+    return delivery_check.check(r, text=text)
+
+
+def test_an_answer_with_a_number_but_no_figure_of_that_kind_is_not_called_unread():
+    no_price = {**UK_FACTS, "business_model": "A 12-week coaching programme for new managers."}
+    figures = [f for f in UK if f["key"] not in ("price", "unit_cost", "unit_margin", "break_even_month")]
+    assert "unread_price" not in codes(_found("", no_price, figures))
+    a_limit = {**UK_FACTS, "service_capacity": "between us we can look after maybe 200 clients before we hire"}
+    without = [f for f in UK if f["key"] != "capacity_year"]
+    assert "unread_capacity" not in codes(_found("", a_limit, without))
+    assert "unread_capacity" in codes(_found("", UK_FACTS, without))            # a rate, and not read
+    assert "unread_price" in codes(_found("", UK_FACTS, []))                    # a price, and not read
+
+
+def test_two_names_for_one_unit_are_not_a_mismatch_and_plurals_are_spelled():
+    figures = [_fig("price", 79.0, "$ per inspector", "founder")]
+    years = [{"year": 1, "units": 40, "unit": "paying inspector seats", "revenue": 37920}]
+    assert codes(delivery_check.units(report({"business_model": "$79 per inspector per month"}, figures, years).result,
+                                      {f["key"]: f for f in figures}, years)) == []
+    figures = [_fig("price", 12.0, "$ per batch", "founder"), _fig("capacity_year", 100.0, "batches per year")]
+    years = [{"year": 1, "units": 300, "unit": "batch", "revenue": 3600}]
+    told = delivery_check.bounds({}, {f["key"]: f for f in figures}, years)[0]["message"]
+    assert "300 batches" in told and "batchs" not in told
+
+
+def test_a_number_said_of_something_else_in_the_sentence_is_not_a_second_break_even():
+    assert codes(_found("Break-even needs 14 visits a month, while a busy rival may handle 60 visits a month.")) == []
+    assert codes(_found("Break-even is 30 visits a month.")) == ["break_even_restated"]
+
+
+def test_a_rivals_price_the_research_found_is_not_the_founders_in_the_wrong_currency():
+    rival = {"pricing": {"title": "Pricing", "data": {"competitors": [
+        {"competitor": "A US chain", "url": "https://example.test/chain", "tiers": [{"price": 40, "currency": "USD"}]}]}}}
+    assert codes(_found("A US chain charges $40 a visit.", **rival)) == []
+    assert codes(_found("The founder charges $40 a visit.")) == ["wrong_currency"]
+    # The report's own wording, or a number that is not a price, excuses nothing.
+    own = {"go_to_market": {"title": "Plan", "data": {"steps": ["Week 1: charge $40 a visit to the first ten customers."],
+                                                       "reach": {"currency": "USD", "visits": 40}}},
+           "composition": {"data": {"first_90_days": {"weeks": "Charge $40 a visit."}}}}
+    assert codes(_found("Week 1: charge $40 a visit.", **own)) == ["wrong_currency"]
+
+
+def test_an_unread_answer_is_still_called_unread_however_its_figure_is_written():
+    for said in ("30 GBP a visit", "EUR 30 a visit", "30/visit", "30.50 a visit", "I charge 30 for a visit"):
+        assert "unread_price" in codes(_found("", {**UK_FACTS, "business_model": said}, [])), said
+    without = [f for f in UK if f["key"] != "capacity_year"]
+    for said in ("20 customers daily", "20 customers/day", "20 clients weekly"):
+        assert "unread_capacity" in codes(_found("", {**UK_FACTS, "service_capacity": said}, without)), said
+
+
+def test_the_rule_is_checked_however_it_is_put_and_a_fact_about_the_business_is_not():
+    for said in ("VAT is mandatory for businesses whose turnover exceeds £85,000.",
+                 "Register for VAT as soon as turnover exceeds £85,000.",
+                 "VAT applies once rolling 12-month taxable turnover exceeds £85,000.",
+                 "If the founder's turnover exceeds £85,000 they must register for VAT.",
+                 "The VAT threshold, currently £85,000, is some way off.",
+                 "Turnover that exceeds the £85,000 VAT threshold triggers registration."):
+        assert codes(_found(said)) == ["vat_threshold"], said
+    for said in ("If demand holds, the founder's turnover exceeds £110,000 in year two, which is past the VAT threshold.",
+                 "The founder must register for VAT because turnover exceeds £110,000 in year two.",
+                 "Once the shop opens, the founder's turnover exceeds £110,000, so VAT applies."):
+        assert codes(_found(said)) == [], said
+
+
+def test_a_number_that_is_not_a_price_or_a_rate_is_not_an_unread_one():
+    figures = [f for f in UK if f["key"] not in ("price", "unit_cost", "unit_margin", "break_even_month")]
+    for said in ("Bookings from 9 a.m. to 5 p.m. every day", "Our rates are fair; we cover 3 towns",
+                 "I take 6 a day on average", "The first 2 visits are free"):
+        assert "unread_price" not in codes(_found("", {**UK_FACTS, "business_model": said}, figures)), said
+    without = [f for f in UK if f["key"] != "capacity_year"]
+    assert "unread_capacity" not in codes(_found("", {**UK_FACTS, "service_capacity": "open 5 days a week"}, without))
+
+
+def test_customers_counted_at_a_year_of_a_weekly_price_are_not_a_mismatch():
+    figures = {"price": _fig("price", 5.0, "$ per member-week", "founder")}
+    years = [{"year": 1, "units": 100, "unit": "member", "price": 260.0, "revenue": 26000}]
+    assert delivery_check.units({}, figures, years) == []
+    wrong = [{"year": 1, "units": 100, "unit": "member", "price": 5.0, "revenue": 500}]
+    assert codes(delivery_check.units({}, figures, wrong)) == ["units_mismatch"]
+
+
+def test_more_than_a_number_is_still_a_number_said_of_break_even():
+    assert codes(_found("Break-even needs more than 60 visits a month.")) == ["break_even_restated"]
+
+
+def test_a_thing_and_a_time_of_it_are_not_two_names_for_one_unit():
+    assert delivery_check._same_thing("paying inspector seats", "inspector")
+    assert not delivery_check._same_thing("room night", "room")
+
+
+def test_only_a_statement_of_the_vat_threshold_is_checked_as_one():
+    assert codes(_found("The founder's year 2 turnover exceeds £110,000, so VAT registration follows.")) == []
+    assert codes(_found("The VAT deregistration threshold of £88,000 is not relevant yet.")) == []
+    assert codes(_found("VAT registration is required once turnover exceeds £85,000.")) == ["vat_threshold"]
+    assert codes(_found("The VAT threshold of £85,000 applies.")) == ["vat_threshold"]
+
+
+def test_a_section_of_the_wrong_shape_never_loses_the_finished_report():
+    for broken in ([1], "failed", None):
+        r = Report(type="t", result={"prep": {}, "revenue": broken}, sections=None)
+        after = delivery_check.checked(r)
+        assert delivery_check.KEY in after.execution
+
+
+def test_a_report_that_could_not_be_printed_is_not_recorded_as_checked(monkeypatch):
+    monkeypatch.setattr(delivery_check, "printed_text", lambda report: "")
+    record = delivery_check.checked(report(FACTS)).execution[delivery_check.KEY]
+    assert record["ok"] is False and record["ran"] is False
+
+
+def test_what_the_last_steps_left_undone_is_said_to_the_reader():
+    base = report(FACTS, PRICED + [_fig("target_revenue", 60000.0, "$ per year", "founder")])
+    clean = dataclasses.replace(base, execution={"audit": {"ok": True, "unresolved": 0, "removed": 3}})
+    assert delivery_check.check(clean, text="") == []
+    # Only what is printed is counted, and it is placed by its heading, never quoted: the
+    # check's record also holds text no reader sees.
+    struck = [{"quote": "The largest rival in the town holds 900 reviews online."},
+              {"quote": "It first opened on the high street in 2019."},
+              {"quote": "pre_launch base 2% x 1/(1 + 2/10), clamped to [0.5%, 25%]."}]
+    page = "Competitors\nThe largest rival in the town holds 900 reviews online. It first opened on the high street in 2019."
+    failed = dataclasses.replace(base, execution={"audit": {
+        "ok": False, "unresolved": 3, "failures": ["APITimeoutError"], "verdict_sentences_removed": 1, "struck": struck}})
+    found = delivery_check.check(failed, text=page)
+    assert codes(found) == ["last_check_unfinished", "last_check_unresolved", "verdict_trimmed"]
+    told = " ".join(f["message"] for f in found)
+    assert "did not finish" in told and "2 statements" in told and "under: Competitors." in told
+    assert "900 reviews" not in told and "clamped" not in told
+    assert delivery_check.told(dataclasses.replace(failed, execution={
+        **failed.execution, delivery_check.KEY: {"findings": found}}), "critical") == []     # not a figure to check
+    # A check whose removals could not be applied is said as that, not as one that did not finish.
+    withheld = dataclasses.replace(base, execution={"audit": {"ok": True, "withheld": True, "struck": struck}})
+    found = delivery_check.check(withheld, text=page)
+    assert codes(found) == ["last_check_not_applied"] and "did not finish" not in found[0]["message"]
+    assert "could not be applied" in found[0]["message"] and "2 statements" in found[0]["message"]
+    base.result["composition"] = {"data": {"available": True, "verdict": "Go", "salvaged": "untraced number"}}
+    assert codes(delivery_check.check(base, text="")) == ["verdict_salvaged"]
+
+
+def test_a_founders_answer_the_page_cannot_carry_is_not_quoted_into_it():
+    for said, shown in (("£32 a day per dog — that includes VAT", "£32 a day per dog, that includes VAT"),
+                        ("£32 a day per dog, n/a for puppies", None)):
+        found = _found("", {**UK_FACTS, "business_model": said}, [])
+        message = next(f["message"] for f in found if f["code"] == "unread_price")
+        assert "—" not in message and delivery_check._printable(message)
+        assert (shown in message) if shown else ("(\"" not in message)
+
+
+def test_a_double_quote_in_one_quoted_answer_cannot_unquote_the_next():
+    from packs.market_research_next.print import RULES
+    from treadle.print.check import Result, _text_rules
+    facts = {**UK_FACTS, "business_model": "$30 a visit, 6\" blade", "service_capacity": "6 dogs a day, you bet"}
+    told = [f["message"] for f in _found("", facts, []) if f["code"].startswith("unread_")]
+    assert len(told) >= 2 and all(m.count(chr(34)) == 2 for m in told)
+    seen = Result()
+    _text_rules("Disclosures", "What this report could not read or check " + " ".join(told), RULES, seen)
+    assert seen.ok, seen.errors

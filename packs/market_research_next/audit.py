@@ -22,7 +22,8 @@ import dataclasses
 import json
 import logging
 import re
-from concurrent.futures import ThreadPoolExecutor
+import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from typing import Any, Callable
 
 from .contracts import SITE_MAP
@@ -38,12 +39,35 @@ _MIN_CHARS = 50
 #: A quote shorter than this could match a sentence it was not taken from.
 _MIN_QUOTE = 25
 _EVIDENCE_ROWS = 300
+#: How much of one evidence value and of one record the reader is shown. At 90 characters a
+#: figure from the end of a source's snippet was cut off, and a sentence quoting it looked
+#: unsourced (review, 2026-12-06).
+_EVIDENCE_VALUE, _EVIDENCE_LINE = 200, 600
+#: The whole check stops asking after this long: it runs after the report's own limits.
+MAX_SECONDS = 480.0
+#: Not read and never cut. "figures_to_check" is the composing pass's own list of figures
+#: that disagree: each item states a discrepancy, which is exactly what this check strikes.
+#: A name is what a row is, not a claim about it: never struck and never emptied.
 _NOT_PROSE = frozenset({"citation", "citations", "sources", "source", "source_url", "url", "title",
                         "source_title", "formula", "query", "key", "label", "unit", "written_by",
-                        "research_note", "research_status", "website", "address"})
+                        "research_note", "research_status", "website", "address",
+                        "figures_to_check", "name", "competitor"})
 _NOT_SECTIONS = frozenset({"prep", "brief", SITE_MAP})
 _SOURCED = ("source_url", "url", "citation", "website", "rating", "source_title")
+#: A row with any of these, or a number of its own, is a record: it never goes with its note.
+_ROW_SOURCED = frozenset(_SOURCED) | {"sources", "source", "source_urls", "source_domains"}
+#: A row with one of these is a record of something the research found at an address: the
+#: record stays, and a note beside it that is struck whole is emptied.
+_ROW_FOUND = frozenset({"source_url", "url", "citation", "website", "sources", "source_urls", "source_domains"})
 _SPLIT = re.compile(r"(?<=[.!?])\s+")
+#: A full stop after one of these does not end a sentence: split there, "We have approx."
+#: survived the strike of the sentence it began (review, 2026-12-06). Not "Ltd." or "Inc.":
+#: a company's name ends a sentence as often as not, and two sentences read as one cannot
+#: be struck apart.
+_ABBREVIATION = re.compile(r"\b(?:approx|e\.g|i\.e|vs|incl|excl|mr|mrs|ms|dr)\.$", re.I)
+#: After one of these the sentence ends only where the next word begins with a capital:
+#: "Acme Ltd. The founder" is two sentences, "Acme Ltd. is the biggest rival" is one.
+_NAME_END = re.compile(r"\b(?:ltd|inc|co|corp|plc|st|u\.s|u\.k)\.$", re.I)
 KINDS = ("founder", "unsourced", "figure", "contradiction")
 
 _SYSTEM = """You are the last check on a market research report before a founder reads it.
@@ -78,6 +102,19 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
+def _sentences(line: str) -> list[str]:
+    """A line's sentences, in order, with what lies between them dropped."""
+    out, start = [], 0
+    for gap in _SPLIT.finditer(line):
+        said = line[start:gap.start()]
+        if _ABBREVIATION.search(said) or (_NAME_END.search(said) and not line[gap.end():gap.end() + 1].isupper()):
+            continue
+        out.append(line[start:gap.start()])
+        start = gap.end()
+    out.append(line[start:])
+    return out
+
+
 def _is_prose(key: str, value: Any) -> bool:
     return (isinstance(value, str) and key not in _NOT_PROSE and len(value) >= _MIN_CHARS
             and " " in value and not value.startswith("http"))
@@ -104,11 +141,11 @@ def evidence(result: dict) -> list[str]:
             return
         if isinstance(value, dict):
             if any(k in value for k in _SOURCED):
-                parts = [f"{k}={v if not isinstance(v, str) else v[:90]}" for k, v in value.items()
+                parts = [f"{k}={v if not isinstance(v, str) else v[:_EVIDENCE_VALUE]}" for k, v in value.items()
                          if isinstance(v, (str, int, float)) and not isinstance(v, bool)
                          and v not in ("", None) and k not in ("retrieved_at", "id", "lat", "lng")]
                 if parts:
-                    lines.append("; ".join(parts)[:400])
+                    lines.append("; ".join(parts)[:_EVIDENCE_LINE])
             for child in value.values():
                 walk(child)
         elif isinstance(value, list):
@@ -151,10 +188,13 @@ def _given(result: dict) -> dict:
             "evidence": evidence(result)}
 
 
-def find(result: dict, model: Callable[..., dict], whole: bool = False) -> list[dict]:
-    """The sentences to strike, each {"quote", "kind", "why"}; a failed request finds none.
-    Read in parts, each part is read closely; read whole, one section is set against
-    another, which is the only way "$24" in the plan is seen beside "£24" everywhere else."""
+def find(result: dict, model: Callable[..., dict], whole: bool = False,
+         failed: list[str] | None = None, stop_at: float | None = None) -> list[dict]:
+    """The sentences to strike, each {"quote", "kind", "why"}; a failed request finds none
+    and is named in `failed`, so a reading that did not happen is never taken for one that
+    found nothing. Read in parts, each part is read closely; read whole, one section is set
+    against another, which is the only way "$24" in the plan is seen beside "£24" everywhere
+    else."""
     given = _given(result)
 
     def ask(text: str) -> list[dict]:
@@ -163,8 +203,14 @@ def find(result: dict, model: Callable[..., dict], whole: bool = False) -> list[
                                                         ensure_ascii=False, default=str))
         except Exception as exc:  # the check is optional: the report stands without it
             _log.warning("audit request failed: %s", type(exc).__name__)
+            if failed is not None:
+                failed.append(type(exc).__name__)
             return []
         found = raw.get("strike") if isinstance(raw, dict) else None
+        if not isinstance(found, list):
+            if failed is not None:
+                failed.append("no strike list in the answer")
+            return []
         return [{"quote": f["quote"], "kind": f.get("kind") if f.get("kind") in KINDS else "figure",
                  "why": str(f.get("why") or "")[:300]}
                 for f in found or [] if isinstance(f, dict) and isinstance(f.get("quote"), str)
@@ -175,8 +221,17 @@ def find(result: dict, model: Callable[..., dict], whole: bool = False) -> list[
         return []
     if whole:
         chunks = ["\n\n".join(chunks)]
-    with ThreadPoolExecutor(max_workers=min(4, len(chunks)), thread_name_prefix="audit") as pool:
-        return [finding for found in pool.map(ask, chunks) for finding in found]
+    pool = ThreadPoolExecutor(max_workers=min(4, len(chunks)), thread_name_prefix="audit")
+    try:
+        asked = [pool.submit(ask, chunk) for chunk in chunks]
+        # Not waited for past the check's own limit: a request that hangs is given up on,
+        # and said to have failed, rather than holding a finished report.
+        done, late = wait(asked, timeout=None if stop_at is None else max(1.0, stop_at - time.monotonic()))
+        if late and failed is not None:
+            failed.append("out of time before every reading")
+        return [finding for future in asked if future in done for finding in future.result()]
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 def _struck(sentence: str, quotes: list[str]) -> bool:
@@ -184,13 +239,33 @@ def _struck(sentence: str, quotes: list[str]) -> bool:
     return any(q in said or (len(said) >= _MIN_QUOTE and said in q) for q in quotes)
 
 
+def _marked(line: str, quotes: list[str]) -> list[tuple[str, bool]]:
+    """A line's sentences, each with whether it is struck. A struck sentence that the split
+    broke at a full stop inside it ("It is the No. 1 provider...", "Owner J. Smith...")
+    takes its other piece with it: the piece beside it is struck when the two together are
+    in the quote. Left, "It is the No." stayed in the report (fourth review, 2026-12-06)."""
+    said = _sentences(line)
+    struck = [bool(s.strip()) and _struck(s, quotes) for s in said]
+    for _ in said:                                   # a sentence broken in three takes two steps
+        for i, piece in enumerate(said):
+            if struck[i] or not piece.strip():
+                continue
+            for j in (i - 1, i + 1):
+                if 0 <= j < len(said) and struck[j]:
+                    joined = _norm(f"{said[min(i, j)]} {said[max(i, j)]}")
+                    if any(joined in q for q in quotes):
+                        struck[i] = True
+    return list(zip(said, struck))
+
+
 def _cut_text(text: str, quotes: list[str]) -> tuple[str, int, bool]:
     """The text without its struck sentences, how many went, and whether one had to stay
     because it was all there was."""
     removed, lines = 0, []
     for line in text.split("\n"):
-        kept = [s for s in _SPLIT.split(line) if not s.strip() or not _struck(s, quotes)]
-        removed += len([s for s in _SPLIT.split(line) if s.strip()]) - len([s for s in kept if s.strip()])
+        said = _marked(line, quotes)
+        kept = [s for s, struck in said if not struck]
+        removed += len([s for s, struck in said if struck])
         lines.append(" ".join(kept))
     cut = "\n".join(lines)
     if removed and not cut.strip():
@@ -200,32 +275,52 @@ def _cut_text(text: str, quotes: list[str]) -> tuple[str, int, bool]:
 
 def _wholly(text: Any, quotes: list[str], key: str = "") -> bool:
     """Whether a prose field is struck in every sentence."""
-    return _is_prose(key, text) and all(_struck(s, quotes) for s in _SPLIT.split(text) if s.strip())
+    return _is_prose(key, text) and all(struck for line in text.split("\n")
+                                        for s, struck in _marked(line, quotes) if s.strip())
+
+
+def _statement_row(row: dict) -> bool:
+    """A row that is only a statement: no number of its own and no source. A row with a
+    figure or a source is a record of something, and a record stays when its note is
+    struck: a struck "basis" took years 2 and 3 out of a revenue table (review, 2026-12-06)."""
+    return not any(k in _ROW_SOURCED for k in row) and not any(
+        isinstance(v, (int, float)) and not isinstance(v, bool) for v in row.values())
 
 
 def _cut(value: Any, quotes: list[str], tally: dict, key: str = "", rows: bool = True) -> Any:
     """`value` with struck sentences removed from its prose, never mutating it. With `rows`,
-    a table row whose statement is struck whole goes with it: a cell cannot be left empty,
-    and a row saying a two-person shop is a solo venture is better gone than kept."""
+    a statement row struck whole goes with its statement: a cell cannot be left empty, and
+    a row saying a two-person shop is a solo venture is better gone than kept. Rows of
+    figures never go: nothing under "metrics", and no row with a number or a source."""
     if _is_prose(key, value):
         cut, removed, stayed = _cut_text(value, quotes)
         tally["removed"] += removed
         tally["unresolved"] += int(stayed)
         return cut
     if isinstance(value, dict):
-        return {k: (v if k in _NOT_PROSE else _cut(v, quotes, tally, k, rows)) for k, v in value.items()}
+        return {k: (v if k in _NOT_PROSE else _cut(v, quotes, tally, k, rows and k != "metrics"))
+                for k, v in value.items()}
     if isinstance(value, list):
         if rows and len(value) > 1 and all(isinstance(item, dict) for item in value):
             gone = [i for i, row in enumerate(value)
-                    if any(_wholly(v, quotes, k) for k, v in row.items())]
+                    if _statement_row(row) and any(_wholly(v, quotes, k) for k, v in row.items())]
             if gone and len(gone) < len(value):
                 tally["removed"] += len(gone)
                 value = [row for i, row in enumerate(value) if i not in gone]
+        if rows and all(isinstance(item, dict) for item in value):
+            # A record the research found stays; a note beside it struck whole is emptied.
+            # Left in place, an invented "holds 900 reviews" stayed in the price table.
+            emptied = []
+            for row in value:
+                struck = [k for k, v in row.items() if _ROW_FOUND & row.keys() and _wholly(v, quotes, k)]
+                tally["removed"] += sum(len([s for s in _sentences(row[k]) if s.strip()]) for k in struck)
+                emptied.append({k: ("" if k in struck else v) for k, v in row.items()} if struck else row)
+            value = emptied
         items = [_cut(item, quotes, tally, key, rows) for item in value]
         if all(isinstance(item, str) for item in value) and len(value) > 1:
             # A list of statements: one that is wholly struck is dropped, not kept whole.
             whole = [i for i, item in enumerate(value)
-                     if _is_prose(key, item) and all(_struck(s, quotes) for s in _SPLIT.split(item) if s.strip())]
+                     if _wholly(item, quotes, key)]
             if whole and len(whole) < len(value):
                 tally["removed"] += len(whole)
                 tally["unresolved"] -= len(whole)
@@ -251,21 +346,63 @@ def clean(result: dict, model: Callable[..., dict], passes: int = PASSES,
     """The result after up to `passes` rounds of find and cut, and the record of them: read
     in parts, then whole, then in parts once more if the whole reading removed anything."""
     record = {"passes": 0, "removed": 0, "unresolved": 0, "struck": []}
+    failed: list[str] = []
+    stop_at = time.monotonic() + MAX_SECONDS
+    verdict_before = _verdict_sentences(result)
     for n in range(passes):
+        if n and time.monotonic() > stop_at:
+            failed.append("out of time before every reading")
+            break
         # In parts first, then whole, then in parts again if the whole reading changed it.
-        findings = find(result, model, whole=n == 1)
+        findings = find(result, model, whole=n == 1, failed=failed, stop_at=stop_at)
         record["passes"] += 1
         removed = 0
         if findings:
             result, tally = cut(result, findings, rows)
             removed = tally["removed"]
             record["removed"] += removed
-            record["unresolved"] = tally["unresolved"]
             record["struck"] += [{"kind": f["kind"], "why": f["why"], "quote": f["quote"][:240]}
                                  for f in findings]
         if not removed and n >= 1:
             break
-    return result, record
+    # A reading that failed is not a reading that found nothing: the record says which.
+    record["failed_requests"] = len(failed)
+    record["ok"] = not failed
+    if failed:
+        record["failures"] = sorted(set(failed))
+    record["verdict_sentences_removed"] = max(0, verdict_before - _verdict_sentences(result))
+    return result, _tallied(record, result)
+
+
+def _verdict_sentences(result: dict) -> int:
+    """The sentences written beside the verdict, each once: the headline, the reasons, the
+    short answer and what decides it. Not the plan or the steps, and not the same short
+    answer counted again where the section repeats it."""
+    composition = result.get("composition")
+    data = composition.get("data") if isinstance(composition, dict) else None
+    said = [data.get(k) for k in ("headline", "rationale", "short_answer", "deciding_question")] if isinstance(data, dict) else []
+    return len({s.strip() for text in said if isinstance(text, str) for s in _sentences(text) if s.strip()})
+
+
+def remaining(result: dict, struck: list[dict]) -> list[str]:
+    """The struck sentences still in the report: each was the whole of its field, or a note
+    beside a figure, and could not go without leaving a gap."""
+    quotes = [_norm(s["quote"]) for s in struck if isinstance(s.get("quote"), str)]
+    if not quotes:
+        return []
+    found = [s.strip() for key, section in result.items()
+             if key not in _NOT_SECTIONS and isinstance(section, dict)
+             for text in prose(section) for line in text.split("\n") for s, struck in _marked(line, quotes)
+             if struck]
+    return list(dict.fromkeys(found))
+
+
+def _tallied(record: dict, result: dict) -> dict:
+    """The record with what is still in `result` counted from the result itself. Kept as
+    each pass's own tally, the count was the last pass's alone: a report with seven struck
+    sentences still in it was recorded as having three (second review, 2026-12-06)."""
+    left = remaining(result, record.get("struck") or [])
+    return {**record, "unresolved": len(left), "remaining": [s[:200] for s in left[:12]]}
 
 
 def cleaned(report: Any, model: Callable[..., dict] | None) -> Any:
@@ -277,19 +414,22 @@ def cleaned(report: Any, model: Callable[..., dict] | None) -> Any:
         result, record = clean(copy.deepcopy(report.result), model)
     except Exception as exc:  # never the reason a finished report is lost
         _log.warning("audit failed: %s", type(exc).__name__)
-        return report
+        return dataclasses.replace(report, execution={**(report.execution or {}), "audit": {
+            "passes": 0, "removed": 0, "unresolved": 0, "struck": [], "failed_requests": 1,
+            "ok": False, "failures": [type(exc).__name__]}})
     execution = {**(report.execution or {}), "audit": record}
     after = dataclasses.replace(report, result=result, execution=execution)
     if record["removed"] and not _prints(after) and _prints(report):
         # A table that cannot lose a row: the same sentences struck again, rows kept whole.
         kept, tally = cut(copy.deepcopy(report.result), [{"quote": s["quote"]} for s in record["struck"]],
                           rows=False)
-        record = {**record, "removed": tally["removed"], "unresolved": tally["unresolved"], "rows_kept": True}
+        record = _tallied({**record, "removed": tally["removed"], "rows_kept": True}, kept)
         after = dataclasses.replace(report, result=kept, execution={**(report.execution or {}), "audit": record})
     if record["removed"] and not _prints(after) and _prints(report):
         _log.warning("audit withheld: the cleaned report broke a house rule")
-        return dataclasses.replace(report, execution={**(report.execution or {}),
-                                                      "audit": {**record, "withheld": True}})
+        # The report goes out as it was written: nothing was removed, and the record says so.
+        record = _tallied({**record, "removed": 0, "verdict_sentences_removed": 0, "withheld": True}, report.result)
+        return dataclasses.replace(report, execution={**(report.execution or {}), "audit": record})
     return after
 
 

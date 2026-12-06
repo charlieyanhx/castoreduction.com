@@ -190,3 +190,8 @@ if __name__ == "__main__":
 class Compounds(unittest.TestCase):
     def test_do_it_yourself_is_not_the_second_person(self):
         self.assertEqual(check(doc(Para(text("Customers weigh do-it-yourself options and pick-your-own farms.")))).errors, [])
+
+
+def test_thousands_written_with_a_k_are_the_figure_shown_in_full():
+    from treadle.print.check import numbers
+    assert numbers("about $15k a month, 3 sites, 4.5k visits") == {15000.0, 3.0, 4500.0}

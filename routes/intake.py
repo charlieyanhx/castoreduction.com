@@ -271,6 +271,10 @@ def post_intake_form(session_id: str, body: dict | None = None):
                 "final_description": s.get("final_description"), "numbers": numbers}
 
 
+#: Saves of corrections one founder may make in the limiter's window.
+NUMBERS_PER_WINDOW = 30
+
+
 @router.post("/intake/{session_id}/numbers")
 def post_intake_numbers(session_id: str, body: dict | None = None):
     """The founder corrects how a number was read, in their own words.
@@ -278,14 +282,32 @@ def post_intake_numbers(session_id: str, body: dict | None = None):
     Corrections are kept as the founder's words beside their answers, never as edits to
     a parsed value: the run's quote check only accepts a figure that quotes the founder,
     so a correction has to be something they typed. The numbers are then read again."""
+    from api import _client_ip, _current_owner
     from intake import add_number_corrections
+    import quota
     s = _owned_session(session_id)
     texts = (body or {}).get("corrections")
     if isinstance(texts, str):
         texts = [texts]
     if not isinstance(texts, list):
         raise HTTPException(status_code=400, detail="corrections must be a list of short sentences")
-    return {"ok": True, "numbers": add_number_corrections(s, texts)}
+    # Each save reads the numbers again, which is a call to the reader: counted like files.
+    owner = _current_owner()
+    key = f"intake-numbers:{_client_ip() if quota.is_guest(owner) else owner}"
+    try:
+        quota.check_rate(key, NUMBERS_PER_WINDOW, "That is a lot of corrections in a short time. "
+                         "Wait a few minutes and try again.")
+    except quota.QuotaExceeded as exc:
+        raise HTTPException(status_code=429, detail=str(exc))
+    quota.record_login_failure(key)
+    try:
+        numbers = add_number_corrections(s, texts)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:                                        # noqa: BLE001
+        # The corrections are kept; the reading is tried again when the page next loads.
+        numbers = None
+    return {"ok": True, "numbers": numbers}
 
 
 @router.get("/intake/{session_id}/preview")

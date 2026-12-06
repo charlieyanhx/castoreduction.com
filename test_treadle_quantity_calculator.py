@@ -100,3 +100,29 @@ def test_a_refused_quantity_leaves_the_words_to_be_read_as_before():
     said = "$90 a visit"
     typed = [{"kind": "price", "amount": 95, "currency": "USD", "per": "visit", "said": "$90 a visit"}]   # wrong amount
     assert economics.price(context(said, typed, business_model="$90 a visit")) == (90.0, "visit", "$")
+
+
+# --- review 2026-12-06
+def test_a_price_by_the_week_or_the_day_is_a_price_for_a_week_or_a_day_of_the_thing():
+    # "67 dogs a month" was the wrong unit, not the wrong number: it is 67 dog-weeks. Made
+    # a month of every day, "£32 a day per dog" became £973 a dog (second review).
+    said = "$40 a week per dog. food about $10 a week per dog. rent $2,000 a month"
+    ctx = context(said, [
+        {"kind": "price", "amount": 40, "currency": "USD", "per": "dog", "period": "week", "said": "$40 a week per dog"},
+        {"kind": "unit_cost", "amount": 10, "currency": "USD", "per": "dog", "said": "food about $10 a week per dog"},
+        {"kind": "fixed_cost", "amount": 2000, "currency": "USD", "period": "month", "label": "rent", "said": "rent $2,000 a month"}])
+    found = figures(ctx)
+    assert economics.price(ctx) == (40.0, "dog-week", "$") and found["unit_margin"]["value"] == 30
+    assert found["break_even_month"]["value"] == 67 and found["break_even_month"]["unit"] == "dog-weeks"
+    daily = context("£32 a day per dog. treats about £6 a dog a day. rent £2,000 a month. about 400 dog days a month", [
+        {"kind": "price", "amount": 32, "currency": "GBP", "per": "dog", "period": "day", "said": "£32 a day per dog"},
+        {"kind": "unit_cost", "amount": 6, "currency": "GBP", "per": "dog", "period": "day", "said": "treats about £6 a dog a day"},
+        {"kind": "fixed_cost", "amount": 2000, "currency": "GBP", "period": "month", "label": "rent", "said": "rent £2,000 a month"},
+        {"kind": "capacity", "amount": 400, "of": "dog day", "period": "month", "said": "about 400 dog days a month"}])
+    found = figures(daily)
+    assert economics.price(daily) == (32.0, "dog-day", "£") and found["unit_margin"]["value"] == 26
+    assert found["break_even_month"]["value"] == 77 and found["capacity_year"]["value"] == 4800
+    yearly = context("$390 per seat per year. hosting $1,000 a month", [
+        {"kind": "price", "amount": 390, "currency": "USD", "per": "seat", "period": "year", "said": "$390 per seat per year"},
+        {"kind": "unit_cost", "amount": 6, "currency": "USD", "per": "seat", "said": "$390 per seat per year"}])
+    assert economics.price(yearly) == (32.5, "seat", "$")

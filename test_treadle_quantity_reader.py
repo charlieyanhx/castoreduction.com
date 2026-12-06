@@ -141,3 +141,81 @@ def test_a_unit_said_more_fully_is_the_same_unit():
     assert qr._same((30.0, "night", "£"), (30.0, "guest-night", "£"))
     assert not qr._same((30.0, "night", "£"), (30.0, "guest", "£"))
     assert not qr._same((30.0, "night", "£"), (35.0, "night", "£"))
+
+
+# --- review 2026-12-06
+COSTS = {"fixed_costs": "rent £1,200 a month, van £300 a month, phone £40 a month"}
+RENT = {"kind": "fixed_cost", "amount": 1200, "currency": "GBP", "period": "month", "label": "rent", "said": "rent £1,200 a month"}
+VAN = {"kind": "fixed_cost", "amount": 300, "currency": "GBP", "period": "month", "label": "van", "said": "van £300 a month"}
+PHONE = {"kind": "fixed_cost", "amount": 40, "currency": "GBP", "period": "month", "label": "phone", "said": "phone £40 a month"}
+DEARER = {**RENT, "amount": 1300, "said": "rent is £1,300 a month"}
+
+
+def _asked(model_answer, corrections=(), open_before=None):
+    reading = qr.read(COSTS, "A mobile valeting round.", list(corrections), model=Model({"quantities": model_answer}))
+    return [q["key"] for q in qr.payload(COSTS, "A mobile valeting round.", reading, list(corrections), open_before)["questions"]]
+
+
+def test_the_answer_a_figure_came_from_is_set_by_code_not_by_the_reader():
+    lied = [{**RENT, "field": "monthly_cost_estimate"}]
+    reading = qr.read(COSTS, "", model=Model({"quantities": lied}))
+    assert reading.quantities[0]["field"] == "fixed_costs"
+    fixed = qr.read(COSTS, "", ["rent is £1,300 a month"], model=Model({"quantities": [DEARER]}))
+    assert fixed.quantities[0]["field"] == qr.CORRECTIONS_FIELD
+
+
+def test_one_corrected_line_settles_the_sum_only_if_the_readers_agreed_before():
+    # The two readers agree on 1,540; the founder then corrects the rent: nothing to ask.
+    assert _asked([RENT, VAN, PHONE]) == []
+    assert _asked([RENT, VAN, PHONE, DEARER], ["rent is £1,300 a month"], open_before=[]) == []
+    # The reader missed the phone, so the sum was asked about; correcting the rent alone
+    # does not settle a sum that was never agreed.
+    assert _asked([RENT, VAN]) == ["fixed_costs"]
+    assert _asked([RENT, VAN, DEARER], ["rent is £1,300 a month"], open_before=["fixed_costs"]) == ["fixed_costs"]
+    # Nor does a total typed unasked: whether it is the whole figure is read from its words,
+    # so a sum the readers never agreed on is still put to the founder.
+    total = {"kind": "fixed_cost", "amount": 1640, "currency": "GBP", "period": "month", "label": "all costs",
+             "said": "fixed costs are £1,640 a month in total"}
+    assert _asked([RENT, VAN, total], ["fixed costs are £1,640 a month in total"], open_before=["fixed_costs"]) == ["fixed_costs"]
+
+
+def test_a_correction_that_moves_a_sum_a_long_way_is_put_to_the_founder():
+    # The readers agreed on 1,540. A forgotten £60 is taken as typed; a correction that
+    # trebles the figure, or wipes it, is confirmed first, however its words were read.
+    small = {"kind": "fixed_cost", "amount": 60, "currency": "GBP", "period": "month", "said": "insurance £60 a month"}
+    assert _asked([RENT, VAN, PHONE, small], ["I forgot insurance £60 a month"], open_before=[]) == []
+    def after(text, amount):
+        big = {"kind": "fixed_cost", "amount": amount, "currency": "GBP", "period": "month", "said": f"£{amount:,} a month"}
+        reading = qr.read(COSTS, "A mobile valeting round.", [text], model=Model({"quantities": [RENT, VAN, PHONE, big]}))
+        return qr.payload(COSTS, "A mobile valeting round.", reading, [text], [])
+
+    # Read as one more line (3,280) or as the whole figure (2,400): far from 1,540 either way.
+    for text, amount in (("actually it's £1,740 a month overall", 1740), ("actually my fixed costs are £2,400 a month", 2400)):
+        asked = after(text, amount)["questions"]
+        assert [q["key"] for q in asked] == ["fixed_costs"] and "Your corrections change" in asked[0]["ask"], text
+    # The whole figure, a little above what was read: taken as typed, and shown.
+    near = after("actually my fixed costs are £1,740 a month", 1740)
+    assert near["questions"] == [] and any(l["read"].startswith("£1,740 a month across 1 item") for l in near["lines"])
+
+
+def test_a_goal_read_as_a_count_of_customers_is_a_goal_read_not_one_to_ask_about():
+    answers = {"business_model": "$19 a month per instructor", "success_target": "300 paying instructors by the end of next year"}
+    typed = [{"kind": "price", "amount": 19, "currency": "USD", "per": "instructor", "period": "month", "said": "$19 a month per instructor"},
+             {"kind": "goal_count", "amount": 300, "of": "paying instructors", "by": "by the end of next year",
+              "said": "300 paying instructors by the end of next year"}]
+    reading = qr.read(answers, "A diary app for driving instructors.", model=Model({"quantities": typed}))
+    shown = qr.payload(answers, "A diary app for driving instructors.", reading)
+    assert shown["questions"] == []
+    assert {l["what"]: l["read"] for l in shown["lines"]}["Goal"] == "300 paying instructors by the end of next year"
+
+
+def test_a_figure_read_in_a_unit_nothing_ties_to_the_price_is_asked_about_as_that():
+    answers = {"business_model": "£35 an hour per student", "unit_economics": "worksheets about 50p a lesson",
+               "service_capacity": "5 lessons a day, Monday to Thursday"}
+    typed = [{"kind": "price", "amount": 35, "currency": "GBP", "per": "student hour", "said": "£35 an hour per student"},
+             {"kind": "unit_cost", "amount": 0.5, "currency": "GBP", "per": "lesson", "said": "50p a lesson"},
+             {"kind": "capacity", "amount": 5, "of": "lesson", "period": "day", "said": "5 lessons a day"}]
+    reading = qr.read(answers, "Maths tutoring online.", model=Model({"quantities": typed}))
+    asked = {q["key"]: q["ask"] for q in qr.payload(answers, "Maths tutoring online.", reading)["questions"]}
+    assert set(asked) == {"unit_cost", "capacity"}
+    assert all("per lesson" in a and "per student hour" in a and "could not read" not in a for a in asked.values())

@@ -35,6 +35,25 @@ PER_YEAR = {"day": 365, "week": 52, "month": 12, "year": 1}
 CURRENCIES = {"USD": "$", "GBP": "£", "EUR": "€"}
 _MONEY_KINDS = frozenset({"price", "unit_cost", "fixed_cost", "goal_sales", "goal_pay"})
 _COUNT_KINDS = frozenset({"capacity", "ceiling", "goal_count", "count"})
+#: The survey field a founder's correction is kept under, as their own words. A quantity
+#: found there is the founder's later word on that figure and outranks an earlier one.
+CORRECTIONS_FIELD = "number_corrections"
+#: The figures a founder can be asked about on the review page. What they type in answer
+#: to "what is your cost of each sale?" is kept under ANSWER_PREFIX + "unit_cost", and is
+#: that figure whole: it stands in place of everything read for it before. A correction
+#: typed without being asked is one line put right, and replaces only the line it names.
+ASKED = ("price", "unit_cost", "fixed_costs", "capacity", "goal")
+ANSWER_PREFIX = "number_answer_"
+_ASKED_AS = {"price": "price", "unit_cost": "unit_cost", "fixed_cost": "fixed_costs", "capacity": "capacity",
+             "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal"}
+#: Fields code sets from where and how the quote sits in the founder's words. A reader's
+#: value for them is never used.
+CODE_OWNED = ("total", "context", "order")
+_IRREGULAR = {"children": "child", "people": "person", "men": "man", "women": "woman", "feet": "foot",
+              "loaves": "loaf", "shelves": "shelf", "halves": "half", "knives": "knife", "scarves": "scarf",
+              "leaves": "leaf", "tomatoes": "tomato", "potatoes": "potato"}
+#: Nouns whose singular ends in -ie: "cookies" is "cookie", where "parties" is "party".
+_IE = frozenset({"cook", "brown", "smooth", "mov", "hood", "calor", "zomb", "freeb", "vegg", "pix", "good"})
 
 
 def _unit(word: Any) -> str | None:
@@ -45,13 +64,22 @@ def _unit(word: Any) -> str | None:
     if not parts:
         return None
     last = parts[-1]
-    if last.endswith("ies") and len(last) > 4:
-        last = last[:-3] + "y"
+    if last in _IRREGULAR:
+        last = _IRREGULAR[last]
+    elif last.endswith("ies") and len(last) > 4:
+        last = last[:-3] + ("ie" if last[:-3] in _IE else "y")
     elif last.endswith(("ches", "shes", "sses", "xes", "zes")):
         last = last[:-2]                                  # batches, boxes, glasses
     elif last.endswith("s") and not last.endswith(("ss", "us", "is")) and len(last) > 3:
         last = last[:-1]
     return "-".join(parts[:-1] + [last])
+
+
+def _key(word: Any) -> str | None:
+    """A unit as it is compared: any noun in -ie and its plural are one unit, listed above
+    or not ("selfie" and "selfies"). Never shown; `_unit` is the spelling a reader sees."""
+    unit = _unit(word)
+    return unit[:-2] + "y" if unit and unit.endswith("ie") and len(unit) > 3 else unit
 
 
 @dataclasses.dataclass(frozen=True)
@@ -74,10 +102,24 @@ class Quantity:
     label: str | None = None
     said: str = ""
     field: str = ""
+    #: The founder's own total of the figures beside it ("so about £2 all in"). Set by
+    #: `accepted` from the words around the quote, never by the reader.
+    total: bool = False
+    #: For a correction, the whole of what the founder typed: which earlier line it puts
+    #: right is read from these words. Set by `accepted`.
+    context: str = ""
+    #: Where the quote sits in what the founder typed, later being larger. Set by `accepted`.
+    order: int = 0
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             raise ValueError(f"unknown kind {self.kind!r}")
+        if self.amount is not None and (isinstance(self.amount, bool) or not isinstance(self.amount, (int, float))):
+            raise ValueError("an amount is a number")
+        if self.share is not None and (self.kind != "unit_cost" or self.amount is not None):
+            raise ValueError("a share of the price is a cost of one sale, with no amount of its own")
+        if self.amount is None and self.share is None and self.kind != "fixed_cost":
+            raise ValueError(f"a {self.kind} needs its amount")
         if self.period is not None and self.period not in PERIODS:
             raise ValueError(f"unknown period {self.period!r}")
         if self.currency is not None and self.currency not in CURRENCIES:
@@ -126,7 +168,8 @@ class Quantity:
         return CURRENCIES.get(self.currency or "", "")
 
     def as_dict(self) -> dict[str, Any]:
-        return {k: v for k, v in dataclasses.asdict(self).items() if v not in (None, "")}
+        return {k: v for k, v in dataclasses.asdict(self).items()
+                if v not in (None, "") and v is not False and k != "order"}
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "Quantity":
@@ -168,12 +211,13 @@ class Units:
     def __init__(self, ratios: Iterable[Ratio] = ()) -> None:
         self._edges: dict[str, dict[str, float]] = {}
         for r in ratios:
-            self._edges.setdefault(r.per, {})[r.unit] = r.amount
-            self._edges.setdefault(r.unit, {})[r.per] = 1 / r.amount
+            unit, per = _key(r.unit), _key(r.per)
+            self._edges.setdefault(per, {})[unit] = r.amount
+            self._edges.setdefault(unit, {})[per] = 1 / r.amount
 
     def factor(self, from_unit: str | None, to_unit: str | None) -> float | None:
         """How many `to_unit` one `from_unit` is; None when no stated ratio connects them."""
-        a, b = _unit(from_unit), _unit(to_unit)
+        a, b = _key(from_unit), _key(to_unit)
         if not a or not b:
             return None
         if a == b:
@@ -195,11 +239,58 @@ class Units:
 
 
 # --------------------------------------------------------------------------- acceptance
-_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
-                     r"a\s+dozen|half|a\s+quarter|a\s+third)\b", re.I)
 _WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
-          "ten": 10, "eleven": 11, "twelve": 12, "a dozen": 12, "half": 0.5, "a quarter": 0.25,
-          "a third": 1 / 3}
+          "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+          "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40,
+          "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "a hundred": 100,
+          "a thousand": 1000, "a dozen": 12, "half": 0.5, "a quarter": 0.25, "a third": 1 / 3}
+_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?|\b(?:" + "|".join(
+    w.replace(" ", r"\s+") for w in sorted(_WORDS, key=len, reverse=True)) + r")\b", re.I)
+#: Where one figure's words end: a comma, colon or full stop that is not inside a number.
+_CLAUSE_END = re.compile(r"[;:!?\n]|[,.](?!\d)")
+#: Words that can make an amount the founder's own total of the ones beside it. Words
+#: alone decide nothing in an answer: "rent £800 so far" and "fuel £150 a month in total"
+#: are single costs, and "total: £1,100" has its word outside the clause. There the
+#: amount must also be the sum of the lines beside it (`_sums`), as the words path asks
+#: of a total. In a correction the words are enough: the founder was telling us the figure.
+_TOTAL = re.compile(r"\b(?:so(?!\s+far\b)|total(?:s|ling|led)?|altogether|overall|all[\s-]in|all\s+told|all\s+up|in\s+all|"
+                    r"comes?\s+to|adds?\s+up\s+to|works?\s+out|bring(?:s|ing)\s+it\s+to)\b|=", re.I)
+#: A correction that gives the whole figure rather than one line of it: it names the
+#: figure, or says plainly that it is the total. Not "so" or "overall": "I forgot
+#: insurance, so add £60 a month" is one more line, and read as the whole figure it left
+#: £60 where £1,260 had been (fourth review, 2026-12-06).
+_WHOLE_FIGURE = re.compile(r"\b(?:fixed\s+costs?|overheads?|outgoings|running\s+costs?|monthly\s+costs?|"
+                           r"costs?\s+(?:are|is|come|comes|total)|cost\s+of\s+(?:a|one|each)\s+sale|"
+                           r"in\s+total|all[\s-]in|all\s+told|altogether|comes?\s+to|adds?\s+up\s+to)\b", re.I)
+#: A correction that adds a line rather than putting one right.
+_ADDS = re.compile(r"\b(?:forgot|forgotten|also|another|plus|as\s+well|on\s+top|extra|too|missed|left\s+out|"
+                   r"add|added|more)\b", re.I)
+#: A clause that only says how the figure before it is billed: "..., billed annually".
+_BILLED = re.compile(r"\s*(?:and\s+)?(?:is\s+|it'?s\s+|that'?s\s+)?(?:billed|paid|charged|invoiced|payable|due)\b", re.I)
+#: A cost paid once is not a cost of every month.
+_ONE_OFF = re.compile(r"\bone[\s-]?(?:time|off)\b|\bonce\b|\bup[\s-]?front\b", re.I)
+_PAID = r"[$£€]\s?[\d,.]+k?\s?"
+_PERIOD_SAID = {
+    "day": re.compile(r"\b(?:day|daily)\b|/\s?day\b", re.I),
+    "week": re.compile(r"\b(?:week|weekly|wk|(?:mon|tues|wednes|thurs|fri|satur|sun)day)\b|/\s?w(?:ee)?k\b", re.I),
+    "month": re.compile(rf"\b(?:month|monthly|pcm)\b|/\s?mo(?:nth)?\b|{_PAID}(?:pm|p\.m\.?)(?![a-z])", re.I),
+    "year": re.compile(rf"\b(?:year|yearly|annual|annually|annum|yr)\b|/\s?y(?:ea)?r\b|{_PAID}(?:pa|p\.a\.?)(?![a-z])",
+                       re.I),
+}
+#: Any word about which days are worked, for a reader's count of them to rest on.
+_DAYS_SAID = re.compile(r"\b(?:mon|tues?|wed|weds|thur?s?|fri|sat|sun)(?:s|days?|sdays?|nesdays?|urdays?)?\b|"
+                        r"\bweek(?:day|end)s?\b|\bdays\b", re.I)
+#: Kinds whose period, left out by the reader, is taken from the words when they name one:
+#: unread, a yearly premium is a monthly cost and a monthly goal is a year's.
+_PERIOD_FILLED = frozenset({"fixed_cost", "capacity", "goal_sales", "goal_pay"})
+#: Something in the answer that says what the price includes, for a VAT basis to rest on.
+_VAT_SAID = re.compile(r"\bVAT\b|\btax\b|\ball[\s-]in\b|\binclu|\b(?:what|price)\s+(?:[a-z']+\s+){0,3}?pays?\b",
+                       re.I)
+#: Answers about other people: what customers use today and who the rivals are. A price or
+#: a cost found there is theirs, whatever kind the reader gave it; a count may still be the
+#: founder's ("the two B&Bs on Fore Street").
+_ABOUT_OTHERS = frozenset({"named_competitors", "status_quo"})
+_SIGNS = {sign: code for code, sign in CURRENCIES.items()}
 
 
 def _norm(text: str) -> str:
@@ -208,70 +299,382 @@ def _norm(text: str) -> str:
 
 
 def _numbers_in(text: str) -> set[float]:
-    """Every number a phrase says, in digits or words, with "k" read as thousands and a
-    number of cents or pence as money: "$9.5k" 9500, "65 cents" 0.65, "five" 5."""
+    """Every number a phrase says, in digits or words, as the amount it means: "$9.5k" is
+    9500, "65 cents" is 0.65, "3%" is 0.03, "£1.2m" is 1.2 million, "five" is 5. Only that
+    amount: with the bare digits accepted as well, "65 cents" passed as $65."""
     out: set[float] = set()
     for m in _NUMBER.finditer(text):
         word = re.sub(r"\s+", " ", m.group(0).lower())
         if word in _WORDS:
             out.add(float(_WORDS[word]))
             continue
-        value = float(word.replace(",", ""))
-        out.add(value)
-        tail = text[m.end():m.end() + 8].lower()
+        value = float(word.replace(",", "").rstrip("."))
+        tail = text[m.end():m.end() + 9].lower()
+        money = text[max(0, m.start() - 2):m.start()].rstrip()[-1:] in _SIGNS
         if re.match(r"\s?k\b", tail):
-            out.add(value * 1000)
-        if re.match(r"\s?(?:cents?|p\b|pence|¢)", tail):
-            out.add(round(value / 100, 4))
-        if re.match(r"\s?%", tail):
-            out.add(round(value / 100, 6))
+            value *= 1000
+        elif re.match(r"\s?(?:million|mn)\b", tail) or (money and re.match(r"m\b", tail)):
+            value *= 1_000_000
+        elif re.match(r"\s?(?:cents?\b|pence\b|p\b(?!\.)|¢)", tail):
+            value = round(value / 100, 4)
+        elif re.match(r"\s?(?:%|percent\b|per\s+cent\b)", tail):
+            value = round(value / 100, 6)
+        out.add(value)
     return out
 
 
 def _amount_said(value: float, said: str) -> bool:
-    numbers = _numbers_in(said)
-    return any(abs(value - n) <= max(0.005, 0.001 * abs(n)) for n in numbers)
+    return any(abs(value - n) <= max(0.005, 0.001 * abs(n)) for n in _numbers_in(said))
 
 
-def accepted(raw: Iterable[Mapping[str, Any]], founder_text: str) -> tuple[list[Quantity], list[Ratio], list[str]]:
+def _find(quote: str, text: str) -> int | None:
+    """Where `quote` sits in `text` as whole words and whole numbers; None when it does not.
+    "£12" is not in "£125 a visit", and "5 days" is not in "15 days"."""
+    at = text.find(quote)
+    while at >= 0:
+        end = at + len(quote)
+        before, after = text[at - 1:at], text[end:end + 2]
+        cut_before = quote[0].isalnum() and (before.isalnum() or (
+            quote[0].isdigit() and before in (".", ",") and text[at - 2:at - 1].isdigit()))
+        cut_after = quote[-1].isalnum() and (after[:1].isalnum() or (
+            quote[-1].isdigit() and after[:1] in (".", ",") and after[1:2].isdigit()))
+        if not cut_before and not cut_after:
+            return at
+        at = text.find(quote, at + 1)
+    return None
+
+
+def _parts(founder_text: Any) -> list[tuple[str, str]]:
+    """The founder's words as (field, text) parts. A quote must sit inside one part: joined
+    into one string, a quote could run from the end of one answer into the next."""
+    if isinstance(founder_text, str):
+        return [("", _norm(founder_text))]
+    if isinstance(founder_text, Mapping):
+        # Each correction is its own part (they are kept one to a line): a quote does not
+        # run from one into the next, and a correction's own words are known whole.
+        return [(str(k), _norm(part)) for k, v in founder_text.items() if v
+                for part in (str(v).split("\n") if k == CORRECTIONS_FIELD else [str(v)]) if part.strip()]
+    return [("", _norm(str(v))) for v in founder_text or [] if v]
+
+
+def _clause(text: str, start: int, end: int) -> str:
+    """The words one figure is said in: around the quote, out to the nearest breaks."""
+    left = max((m.end() for m in _CLAUSE_END.finditer(text, 0, start)), default=0)
+    right = _CLAUSE_END.search(text, end)
+    return text[left:right.start() if right else len(text)]
+
+
+
+def _own_words(clause: str, quote: str) -> str:
+    """The part of a clause that is about this figure: its quote, and what follows up to
+    the next figure. In "rent £800 and insurance £60 a year" the year is the insurance's."""
+    at = clause.find(quote)
+    if at < 0:
+        return clause
+    after = _NUMBER.search(clause, at + len(quote))
+    return clause[at:after.start() if after else len(clause)]
+
+
+def _billing(text: str, end: int) -> str:
+    """The clause after a figure's own when it only says how the figure is billed:
+    "$390 per seat, billed annually". Any other clause is about something else."""
+    stop = _CLAUSE_END.search(text, end)
+    if not stop:
+        return ""
+    after = _CLAUSE_END.search(text, stop.end())
+    said = text[stop.end():after.start() if after else len(text)]
+    return said if _BILLED.match(said) and not _NUMBER.search(said) else ""
+
+
+def _lead_in(text: str, start: int) -> str:
+    """The words leading into a figure's clause when they hold no figure of their own:
+    the "total" of "total: £1,100 a month"."""
+    ends = [m for m in _CLAUSE_END.finditer(text, 0, start)]
+    if not ends:
+        return ""
+    before = text[ends[-2].end() if len(ends) > 1 else 0:ends[-1].start()]
+    return "" if _NUMBER.search(before) else before
+
+
+def _periods_said(text: str, unit: str | None = None) -> set[str]:
+    """The calendar periods a phrase names, leaving out one that is part of the unit: in
+    "£45 a day per child", priced per child day, the day is what is bought."""
+    inside = set((unit or "").split("-"))
+    return {p for p, said in _PERIOD_SAID.items() if said.search(text) and p not in inside}
+
+
+_PERIOD_OF = {"daily": "day", "weekly": "week", "monthly": "month", "yearly": "year", "annually": "year",
+              "nightly": "night", "hourly": "hour"}
+
+
+def _vocabulary(parts: list[tuple[str, str]]) -> set[str]:
+    """Every word the founder used, as units are compared. "weekly" is also their "week"."""
+    words = {_key(w) for _, text in parts for w in re.findall(r"[a-z]+", text)}
+    return words | {_PERIOD_OF[w] for w in words if w in _PERIOD_OF}
+
+
+def _in_words(unit: str | None, vocabulary: set[str]) -> bool:
+    """Whether a unit is made of the founder's own words. "sale" always is: it is what the
+    calculator itself calls one of whatever is sold when the founder says "£30 each"."""
+    return all(w == "sale" or _key(w) in vocabulary for w in (unit or "").split("-") if w)
+
+
+def _only(periods: set[str]) -> str | None:
+    return next(iter(periods)) if len(periods) == 1 else None
+
+
+
+def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], order: int) -> Quantity | str:
+    """`q` with every label the words can settle taken from the words, or why it is refused.
+    The reader proposes; where the founder's own words say otherwise, the words stand."""
+    quote = _norm(q.said)
+    clause = _clause(text, at, at + len(quote))
+    if field in _ABOUT_OTHERS and q.kind != "count":
+        return f"{q.kind} from an answer about someone else ({field})"
+    if not _in_words(q.per, vocabulary) or not _in_words(q.of, vocabulary):
+        # A unit is the founder's word for what they sell or count: one they never used
+        # cannot be matched to their other figures, and is the reader's invention.
+        return f"{q.kind} in a unit the founder never used ({(q.per or q.of or '').replace('-', ' ')})"
+    label = q.label if q.label and _in_words(_unit(q.label), {_key(w) for w in re.findall(r"[a-z]+", clause)}
+                                             - {"sale"}) else None
+    # What is counted, without the words that only say they pay: "300 paying instructors"
+    # counts instructors, the unit the price is per.
+    of = "-".join(w for w in (q.of or "").split("-") if w not in ("paying", "active")) or q.of
+    by = re.sub(r"^by\s+", "", q.by.strip(), flags=re.I) if q.by else q.by
+    signs = {_SIGNS[c] for c in quote if c in _SIGNS}
+    if q.currency and signs and q.currency not in signs:
+        return f"{q.kind} in {q.currency}, but its quote is in {'/'.join(sorted(signs))}"
+    # The period the figure's own words give it. Where they name one and the reader gave
+    # another, the words stand ("£600 a year" tagged monthly); where they name none, the
+    # reader's stands, since it may rest on words further off ("£600, billed annually")
+    # that code reads badly: borrowing the next clause's period made "insurance £420, we
+    # open daily" a daily cost (third review, 2026-12-06). The read-back shows the founder
+    # each period that was used.
+    said = _periods_said(_own_words(clause, quote), q.per or q.of) or _periods_said(
+        _billing(text, at + len(quote)), q.per or q.of)
+    if q.kind == "fixed_cost" and _ONE_OFF.search(clause) and not said:
+        return "a cost paid once is not a monthly cost"     # "£60 once a week" is a weekly cost
+    period, per = q.period, q.per
+    if said and period not in said and (period or q.kind in _PERIOD_FILLED):
+        period = _only(said) or period
+    elif not said and q.kind in ("price", "unit_cost"):
+        # A price is billed by the calendar only when its own words say so: a period the
+        # reader adds to a price per use changes every figure after it.
+        period = None
+    if q.kind == "price" and period in ("day", "week"):
+        # A price by the day or the week is a price for a day or a week of the thing: what
+        # is sold is the dog-day. Kept as a billing period it was made a month of 30 days
+        # a dog, thirty times the price (second review, 2026-12-06).
+        per, period = (f"{per}-{period}" if per else period), None
+    days, weeks = q.days_a_week, q.weeks_a_year
+    if q.kind == "capacity":
+        from .analysis import revenue_plan      # the one reading of "open tuesday to saturday"
+
+        heard = revenue_plan._days_a_week(text)
+        # Code counts the days where the answer says them plainly; where it speaks of days
+        # in a way code does not count ("alternate Saturdays", "closed Mondays"), the
+        # reader's count stands; where it says nothing of days, there is none.
+        days = (heard if heard is not None else days if _DAYS_SAID.search(text) else None) if period == "day" else None
+        worked = revenue_plan._WEEKS_A_YEAR.search(text)
+        weeks = int(worked.group(1)) if worked and 1 <= int(worked.group(1)) <= 52 else None
+    vat = q.vat if q.vat and _VAT_SAID.search(text) else None
+    return dataclasses.replace(q, per=per, period=period, days_a_week=days, weeks_a_year=weeks, vat=vat,
+                               label=label, of=of, by=by, field=field, order=order,
+                               total=bool(_TOTAL.search(clause) or _TOTAL.search(_lead_in(text, at))),
+                               context=text if field == CORRECTIONS_FIELD or field.startswith(ANSWER_PREFIX) else "")
+
+
+def _later(field: str) -> int:
+    """How late a part is in what the founder typed: an answer to being asked, then an
+    unasked correction, then the survey's own answers."""
+    return 2 if field.startswith(ANSWER_PREFIX) else 1 if field == CORRECTIONS_FIELD else 0
+
+
+def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[Quantity], list[Ratio], list[str]]:
     """The quantities and ratios a record may use, and why each other one was refused.
 
-    A value is used only when its quote is the founder's own words, found in what they
-    typed, and its number is in that quote: an extractor that paraphrases or computes is
-    refused, never trusted (2026-12-02; see extractor-paraphrase-is-not-founder-speech).
-    A ratio is refused the same way. A worked total ("so like 120 a month") is the founder's
-    own words and passes."""
-    said_all = _norm(founder_text)
-    quantities, ratios, refused = [], [], []
+    A value is used only when its quote is the founder's own words, found whole inside one
+    of their answers, and its number is in that quote as the amount it means: an extractor
+    that paraphrases or computes is refused, never trusted (2026-12-02; see
+    extractor-paraphrase-is-not-founder-speech). Its period, working days, VAT basis, the
+    answer it came from and whether it is the founder's own total are then taken from the
+    words around the quote (`_checked`), so a wrong label from the reader cannot pass
+    (review, 2026-12-06). `founder_text` is the answers by field, or their text.
+    A worked total ("so like 120 a month") is the founder's own words and passes.
+
+    Words the founder typed later stand over the same words typed before: a quote found in
+    a correction and in the answer it corrects is the correction's. Asked "which is
+    right?", founders retype the figure they meant, in the words they first used."""
+    parts = _parts(founder_text)
+    vocabulary = _vocabulary(parts)
+    quantities, ratios, refused, seen = [], [], [], set()
     for item in raw or []:
         if not isinstance(item, Mapping):
             refused.append("not an object")
             continue
-        quote = str(item.get("said") or "")
-        if not quote or _norm(quote) not in said_all:
-            refused.append(f"quote not in the founder's answers: {quote[:80]!r}")
+        said = str(item.get("said") or "")
+        quote = _norm(said)
+        hint = str(item.get("field") or "")
+        found = [(order, field, text, _find(quote, text)) for order, (field, text) in enumerate(parts)] if quote else []
+        found = [f for f in found if f[3] is not None]
+        if not found:
+            refused.append(f"quote not in the founder's answers: {said[:80]!r}")
             continue
+        # Which part the quote is from, when it is in several. The answer to being asked
+        # for this very figure claims it. A correction claims it only when the reader says
+        # the item came from a correction: "£40" also turning up in a correction about
+        # something else does not make the price a correction (third review).
+        asked = ANSWER_PREFIX + _ASKED_AS.get(str(item.get("kind") or ""), "-")
+        later = [f for f in found if f[1] == asked] or (
+            [f for f in found if _later(f[1])] if _later(hint) else [])
+        order, field, text, at = (max(later, key=lambda f: (_later(f[1]), f[0])) if later
+                                  else next((f for f in found if f[1] == hint), found[0]))
         try:
             if item.get("ratio") or ("unit" in item and "per" in item and "kind" not in item):
-                ratio = Ratio.from_dict(item)
-                if not _amount_said(ratio.amount, quote) and ratio.amount != 1:
-                    refused.append(f"ratio {ratio.amount:g} not in its quote: {quote[:80]!r}")
+                ratio = Ratio.from_dict({**item, "field": field})
+                if not _in_words(ratio.unit, vocabulary) or not _in_words(ratio.per, vocabulary):
+                    refused.append(f"ratio between units the founder never used: {said[:80]!r}")
+                    continue
+                if ratio.amount == 1:
+                    # No number to check, so the two units must both be in the quote.
+                    words = {_key(w) for w in re.findall(r"[a-z]+", quote)}
+                    if not {_key(w) for w in f"{ratio.unit}-{ratio.per}".split("-")} <= words:
+                        refused.append(f"ratio of one, but its units are not in its quote: {said[:80]!r}")
+                        continue
+                elif not _amount_said(ratio.amount, quote):
+                    refused.append(f"ratio {ratio.amount:g} not in its quote: {said[:80]!r}")
                     continue
                 ratios.append(ratio)
                 continue
-            q = Quantity.from_dict(item)
+            q = Quantity.from_dict({k: v for k, v in item.items() if k not in CODE_OWNED})
         except (TypeError, ValueError) as exc:
-            refused.append(f"{exc}: {quote[:80]!r}")
+            refused.append(f"{exc}: {said[:80]!r}")
             continue
         figure = q.share if q.share is not None else q.amount
         if figure is not None and not _amount_said(figure, quote):
-            refused.append(f"{q.kind} {figure:g} not in its quote: {quote[:80]!r}")
+            refused.append(f"{q.kind} {figure:g} not in its quote: {said[:80]!r}")
             continue
-        quantities.append(q)
+        checked = _checked(q, text, at, field, vocabulary, order)
+        if isinstance(checked, str):
+            refused.append(f"{checked}: {said[:80]!r}")
+            continue
+        same = (checked.kind, figure, quote, field, checked.per, checked.of)
+        if same in seen:
+            continue        # the same figure listed twice is one figure
+        seen.add(same)
+        quantities.append(checked)
     return quantities, ratios, refused
 
 
 # --------------------------------------------------------------------------- reading
+def _is_answer(q: Quantity) -> bool:
+    """The founder's answer to being asked for this very figure on the review page."""
+    return q.field == ANSWER_PREFIX + _ASKED_AS.get(q.kind, "-")
+
+
+def _is_correction(q: Quantity) -> bool:
+    return q.field == CORRECTIONS_FIELD or q.field.startswith(ANSWER_PREFIX)
+
+
+def _latest(items: list[Quantity]) -> Quantity | None:
+    """The founder's last word on a figure: their answer to being asked for it, else their
+    latest correction, else the first stated. Which the reader listed first decides
+    nothing: later is by where the words sit in what the founder typed."""
+    answers = [q for q in items if _is_answer(q)]
+    corrected = [q for q in items if _is_correction(q)]
+    later = answers or corrected
+    return max(later, key=lambda q: q.order) if later else next(iter(items), None)
+
+
+#: Words a correction uses to speak of the figure itself, which name no line of it.
+_OF_THE_FIGURE = frozenset({"fixed", "overhead", "outgoing", "running", "monthly", "sale", "figure", "true",
+                            "real", "said", "spend", "everything", "come", "overall", "altogether", "thought",
+                            "nearer", "closer", "more", "less", "than"})
+
+
+def _whole(q: Quantity) -> bool:
+    """Whether an unasked correction gives the whole figure rather than one line of it: it
+    speaks of the figure, does not say it is adding, and names nothing else. "The insurance
+    costs are now £70 a month" names the insurance, and read as the whole figure it left
+    £70 where £1,270 belonged (fifth review, 2026-12-06)."""
+    return bool(q.context and q.field == CORRECTIONS_FIELD and _WHOLE_FIGURE.search(q.context)
+                and not _ADDS.search(q.context) and not _content(q.context, q.per, q.of) - _OF_THE_FIGURE)
+
+
+_STOP = frozenset({"the", "and", "for", "now", "has", "have", "are", "was", "per", "month", "week", "year",
+                   "day", "about", "gone", "from", "with", "that", "this", "its", "our", "new", "going",
+                   "actually", "really", "each", "every", "cost", "costing", "pay", "paying", "will", "not",
+                   "forgot", "also", "another", "one", "off", "all", "told", "total"})
+
+
+def _content(text: str | None, *units: str | None) -> set[str]:
+    """The words of a phrase that say what it is about, as units are compared."""
+    skip = {_key(w) for unit in units for w in (unit or "").split("-") if w}
+    return {_key(w) for w in re.findall(r"[a-z]{3,}", (text or "").lower())} - _STOP - skip
+
+
+def _settle(items: list[Quantity]) -> tuple[list[Quantity], dict[int, Quantity]]:
+    """The lines of one figure after the founder's corrections, and for each correction
+    that took a line's place, the line first stated there (by id of the correction).
+
+    Their answer to being asked for the figure is the figure: nothing else stands. A
+    correction typed unasked puts one line right. It replaces the line it names: the one
+    whose whole name is in what the founder typed ("storage has gone up, the unit is £110 a
+    month" replaces "storage unit £90 a month"), a later correction of the same line
+    included. A correction that names no line is a cost they had left out: "I forgot the
+    van fuel" shares a word with "van insurance" and is not it. Corrections are taken in
+    the order typed; when one sentence gives several figures, each must name its line in
+    its own words. Matched by a label alone, a correction was added beside the line it
+    corrected and the cost counted twice (live reading, 2026-12-06)."""
+    answers = [q for q in items if _is_answer(q)]
+    if answers:
+        return sorted(answers, key=lambda q: q.order), {}
+    lines = [q for q in items if not _is_correction(q)]
+    free = sorted((q for q in items if _is_correction(q)), key=lambda q: q.order)
+    several = {c.context for c in free if sum(1 for other in free if other.context == c.context) > 1}
+    first: dict[int, Quantity] = {}
+
+    def name(line: Quantity) -> set[str]:
+        origin = first.get(id(line), line)
+        return _content(origin.label or origin.said, origin.per, origin.of)
+
+    for c in free:
+        typed = _content(c.context or c.said, c.per, c.of)
+        own = _content(c.said, c.per, c.of) | _content(c.label)
+        # 1. A line the correction names whole; the longest name when it names several.
+        named = [(len(name(line)), -i) for i, line in enumerate(lines)
+                 if name(line) and name(line) <= typed and (c.context not in several or name(line) & own)]
+        at = -max(named)[1] if named else None
+        if at is None and own:
+            # 2. The one line whose name holds the correction's own: "insurance is £50 a
+            # month now" is the "van insurance". Two such lines, and it is not said which.
+            partly = [i for i, line in enumerate(lines) if own <= name(line)]
+            at = partly[0] if len(partly) == 1 else None
+        if at is None and not _whole(c) and not _ADDS.search(c.context or ""):
+            # 3. The only line of its sort, when one of the two has no name to tell them
+            # apart: "the snacks are now £4 a child a day" corrects the one cost given.
+            alike = [i for i, line in enumerate(lines) if (line.share is None) == (c.share is None)]
+            if len(alike) == 1 and (not own or not name(lines[alike[0]])):
+                at = alike[0]
+        if at is None:
+            lines.append(c)
+        else:
+            first[id(c)] = first.get(id(lines[at]), lines[at])
+            lines[at] = c
+    return lines, first
+
+
+def _sums(total: Quantity, lines: list[Quantity]) -> bool:
+    """Whether `total` is the sum of the lines beside it in the same answer, as amounts of
+    one month. A word like "total" or "so" beside an amount is not enough to make it one:
+    "fuel £150 a month in total" is a cost. The words path asks the same of a total."""
+    def month(q: Quantity) -> float:
+        return float(q.monthly() if q.period else q.amount or 0.0)
+
+    beside = [q for q in lines if q is not total and q.amount is not None and q.field == total.field and not q.total]
+    return bool(beside) and abs(month(total) - sum(month(q) for q in beside)) <= 0.05 * month(total)
+
+
 @dataclasses.dataclass(frozen=True)
 class FounderNumbers:
     """The accepted quantities of one founder, with the questions the calculator asks."""
@@ -289,48 +692,86 @@ class FounderNumbers:
     def of_kind(self, *kinds: str) -> list[Quantity]:
         return [q for q in self.quantities if q.kind in kinds]
 
+    def corrected(self, *kinds: str) -> list[Quantity]:
+        """The quantities of these kinds the founder gave as a correction or an answer."""
+        return [q for q in self.of_kind(*kinds) if _is_correction(q)]
+
+    def answered(self, *kinds: str) -> list[Quantity]:
+        """The quantities of these kinds given in answer to being asked for that figure."""
+        return [q for q in self.of_kind(*kinds) if _is_answer(q)]
+
     def price(self, channel: str | None = None) -> Quantity | None:
-        """The main price (the first stated, or the one with no channel), or a channel's."""
-        prices = [q for q in self.of_kind("price") if q.amount is not None]
+        """The main price (the one with no channel; the corrected one when the founder
+        corrected it), or a channel's."""
+        prices = self.prices()
         if channel is not None:
-            return next((q for q in prices if q.channel == channel), None)
-        return next((q for q in prices if not q.channel), None) or next(iter(prices), None)
+            return _latest([q for q in prices if q.channel == channel])
+        return _latest([q for q in prices if not q.channel] or prices)
 
     def prices(self) -> list[Quantity]:
         return [q for q in self.of_kind("price") if q.amount is not None]
 
+    def sale_amount(self, price: Quantity | None = None) -> float | None:
+        """What one customer pays in the calculator's month: the price itself for a price
+        per use or per month, a twelfth of a price billed by the year. (A price by the day
+        or the week is a price per use: `accepted` makes the day part of the unit.)"""
+        price = price or self.price()
+        if price is None or price.amount is None:
+            return None
+        return float(price.amount) / 12 if price.period == "year" else float(price.amount)
+
     def unit_cost(self, price: Quantity | None = None) -> float | None:
         """The cost of one sale of `price`'s unit: each cost converted to that unit, and each
-        share taken of that price. None when a cost cannot be put in that unit."""
+        share taken of that price. A cost said by the day or the week against a price for
+        a day or a week of the thing is the same unit ("$10 a week per dog" beside "$40 a
+        week per dog"); against a price billed by the month or the year it is a month of
+        it. None when a cost cannot be put in that unit."""
         price = price or self.price()
-        costs = self.of_kind("unit_cost")
-        if price is None or not costs:
+        each = self.sale_amount(price)
+        costs = self.unit_costs()
+        if price is None or each is None or not costs:
             return None
-        total = 0.0
-        for q in costs:
-            if q.share is not None:
-                total += q.share * float(price.amount or 0)
-                continue
-            if q.amount is None:
-                continue
+        total = sum(q.share * each for q in costs if q.share is not None)
+        for q in (q for q in costs if q.share is None):
+            amount = float(q.amount)
+            period = q.period or _only(_periods_said(q.said, q.per))
             per_sale = self.units.factor(price.per, q.per) if q.per else 1.0
+            if per_sale is None and q.per and period in ("day", "week"):
+                per_sale, period = self.units.factor(price.per, f"{q.per}-{period}"), None
+            elif per_sale is not None and period and period in (price.per or "").split("-"):
+                period = None           # the price's own day or week, said again of the cost
             if per_sale is None:
                 return None
-            total += q.amount * per_sale
+            if period and price.period:
+                amount = amount * PER_YEAR[period] / 12
+            elif period and q.period:
+                return None             # a cost by the calendar against a price per use
+            total += amount * per_sale
         return round(total, 4)
+
+    def unit_costs(self) -> list[Quantity]:
+        """The costs of one sale the calculator adds up, after the founder's corrections:
+        each share of the price, and each amount, or their own total in place of the
+        amounts it sums."""
+        costs, first = _settle(self.of_kind("unit_cost"))
+        amounts = [q for q in costs if q.share is None and q.amount is not None]
+        # A correction that gives the whole figure (and put no one line right) stands for
+        # every amount before it, and one typed after it adds to it.
+        whole = max((q for q in amounts if _whole(q) and id(q) not in first), key=lambda q: q.order, default=None)
+        if whole is not None:
+            amounts = [whole] + [q for q in amounts if _is_correction(q) and q.order > whole.order]
+        # In an answer to being asked, an amount said as the total is the answer. In the
+        # survey's own answer it must also be the sum of the amounts beside it.
+        said = [q for q in amounts if q.total and q is not whole and (_is_answer(q) or _sums(q, amounts))]
+        if said:
+            amounts = [q for q in amounts if q.field != said[-1].field or q is said[-1]]
+        return [q for q in costs if q.share is not None] + amounts
 
     def fixed_costs(self) -> tuple[list[dict[str, Any]], list[str]]:
         """Each priced fixed cost as a month's amount, and the names of costs the founder
         could not price yet."""
         lines, unknown = [], []
-        costs = self.of_kind("fixed_cost")
-        # The founder's overall estimate ("about £1,300 a month all told") beside their
-        # itemised list is the same money twice: the items stand, as founder_costs.py
-        # decides for the words (a live reading summed both, 2026-12-05).
-        if any(q.field == "fixed_costs" for q in costs):
-            costs = [q for q in costs if q.field != "monthly_cost_estimate"]
-        for q in costs:
-            name = q.label or q.said
+        for q, name in self.fixed_cost_lines():
             if q.amount is None:
                 unknown.append(name)
             elif q.period is None:
@@ -339,30 +780,98 @@ class FounderNumbers:
                 lines.append({"name": name, "amount": round(q.monthly() or 0.0, 2)})
         return lines, unknown
 
+    def fixed_cost_lines(self) -> list[tuple[Quantity, str]]:
+        """The fixed costs the calculator uses, each with its name. The items stand over
+        the founder's own total of them and over their overall estimate, as
+        founder_costs.py decides for the words: the same money is not counted twice (a live
+        reading summed both, 2026-12-05). A corrected line takes the place, and the name,
+        of the line it puts right; a corrected total, or an answer to being asked for the
+        figure, stands alone."""
+        costs, first = _settle(self.of_kind("fixed_cost"))
+        answered = any(_is_answer(q) for q in costs)
+        stands = max((q for q in costs if q.amount is not None and _whole(q) and id(q) not in first),
+                     key=lambda q: q.order, default=None)
+        said = [q for q in costs if answered and q.amount is not None and q.total]
+        if said:
+            # Asked for the figure, the founder gave its total: that is the answer, whether
+            # or not the items typed beside it add up to it.
+            costs = said[-1:]
+        elif stands is not None and not answered:
+            # The whole figure, and any line the founder added after giving it.
+            costs = [stands] + [q for q in costs if _is_correction(q) and q.order > stands.order]
+        else:
+            # In the survey's own answer the items stand over the founder's total of them
+            # ("rent 800, insurance 300, so £1,100 in all") and over their overall estimate.
+            priced = [q for q in costs if q.amount is not None]
+            items = [q for q in priced if (answered or q.field != "monthly_cost_estimate")
+                     and not (q.total and _sums(q, priced))]
+            if items:
+                costs = [q for q in costs if q.amount is None or any(q is item for item in items)]
+        return [(q, (first[id(q)].label if id(q) in first else None) or q.label or q.said) for q in costs]
+
     def capacity(self, unit: str | None = None) -> dict[str, Any] | None:
         """The most the founder can serve a year, in `unit` (the price's), through the stated
-        ratios; None when none is stated or it cannot be put in that unit."""
+        ratios; None when none is stated or it cannot be put in that unit. Of the lines
+        that can be: the founder's latest answer or correction, else the one said for the
+        longest period, else the largest. "6 dogs a day" beside "about 120 dogs a month" is
+        120 a month whichever was said first: the month is the founder's own count of the
+        days they work. A count of beds read as capacity cannot be put in guest nights and
+        never hides the line that can (2026-12-05); which line the reader listed first
+        decides nothing."""
         found = [q for q in self.of_kind("capacity") if q.amount is not None and q.period]
-        if not found:
+
+        def into(q: Quantity) -> float | None:
+            k = self.units.factor(q.of, unit) if unit else 1.0
+            if k is None and q.period in ("day", "week") and _key(unit) == _key(f"{q.of}-{q.period}"):
+                # "6 dogs a day" against a price per dog-day: each dog served in a day is
+                # one dog-day. Unconverted, the founder's own capacity was lost the moment
+                # the price was read by the day (third review, 2026-12-06).
+                k = 1.0
+            return k
+
+        usable = [(q, k) for q in found if (k := into(q)) is not None]
+        if not usable:
             return None
-        # The line already in the unit sold first, then any a stated ratio reaches: a
-        # count of beds read as capacity hid the founder's own "400 guest nights a month"
-        # behind it (2026-12-05).
-        want = _unit(unit) if unit else None
-        ranked = sorted(found, key=lambda q: (q.of != want, found.index(q)))
-        q, k = next(((q, self.units.factor(q.of, unit) if unit else 1.0) for q in ranked
-                     if (self.units.factor(q.of, unit) if unit else 1.0) is not None), (None, None))
-        if q is None:
-            return None
+        last = _latest([q for q, _ in usable if _is_correction(q)])
+        q, k = (next(pair for pair in usable if pair[0] is last) if last is not None else
+                max(usable, key=lambda pair: (PERIODS.index(pair[0].period), (pair[0].yearly() or 0.0) * pair[1])))
+        if _is_correction(q) and q.period == "day" and q.days_a_week is None:
+            # A corrected rate keeps the days of the line it corrects: "actually 8 a day"
+            # after "6 a day, 5 days a week" is still a five-day week. Dropped, the
+            # corrected capacity ran every day of the year (fourth review, 2026-12-06).
+            before = next((o for o, _ in usable if not _is_correction(o) and o.days_a_week), None)
+            if before is not None:
+                q = dataclasses.replace(q, days_a_week=before.days_a_week,
+                                        weeks_a_year=q.weeks_a_year or before.weeks_a_year)
         yearly = (q.yearly() or 0.0) * k
         return {"amount": q.amount * k, "noun": _unit(unit) or q.of, "period": q.period,
-                "yearly": yearly, "days_a_year": q.days_a_year(), "said": q.said}
+                "yearly": yearly, "days_a_year": q.days_a_year(), "days_a_week": q.days_a_week, "said": q.said}
 
     def ceiling(self) -> Quantity | None:
-        return next(iter(self.of_kind("ceiling")), None)
+        return _latest(self.of_kind("ceiling"))
 
     def goal(self) -> Quantity | None:
-        return next(iter(self.of_kind("goal_sales", "goal_pay", "goal_count")), None)
+        return _latest(self.of_kind("goal_sales", "goal_pay", "goal_count"))
+
+
+def correction_fields(corrections: Iterable[str] = (), answered: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The survey fields the founder's corrections are kept under, as their own words: the
+    ones typed unasked one to a line, and each answer to being asked for a figure under
+    that figure's own field."""
+    out = {ANSWER_PREFIX + key: str(text).strip() for key, text in (answered or {}).items()
+           if key in ASKED and str(text).strip()}
+    free = [str(c).strip() for c in corrections or [] if isinstance(c, str) and c.strip()]
+    return {**({CORRECTIONS_FIELD: "\n".join(free)} if free else {}), **out}
+
+
+def founder_words(context: Mapping[str, Any]) -> dict[str, str]:
+    """Everything the founder typed, by field: what a quote may be found in."""
+    inputs = ((context.get("prep") or {}).get("venture") or {}).get("customer_inputs") or {}
+    inputs = inputs if isinstance(inputs, Mapping) else {}
+    intake = inputs.get("intake") if isinstance(inputs.get("intake"), Mapping) else {}
+    facts = intake.get("facts") if isinstance(intake.get("facts"), Mapping) else {}
+    return {"description": str(inputs.get("description") or ""),
+            **{str(k): str(v) for k, v in facts.items() if isinstance(v, (str, int, float))}}
 
 
 def founder_numbers(context: Mapping[str, Any]) -> FounderNumbers:
@@ -372,9 +881,7 @@ def founder_numbers(context: Mapping[str, Any]) -> FounderNumbers:
     raw = intake.get("quantities") if isinstance(intake, Mapping) else None
     if not raw:
         return FounderNumbers()
-    facts = intake.get("facts") or {}
-    text = " ".join([str(inputs.get("description") or ""), *(str(v) for v in facts.values())])
-    quantities, ratios, refused = accepted(raw, text)
+    quantities, ratios, refused = accepted(raw, founder_words(context))
     return FounderNumbers(tuple(quantities), tuple(ratios), tuple(refused))
 
 
@@ -430,24 +937,39 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
     def line(what: str, read: str, said: str = "") -> None:
         out.append({"what": what, "read": read, "said": said})
 
-    for q in numbers.prices():
+    # Each figure as the calculator will use it: a price the founder corrected is shown
+    # once, as corrected, never beside the reading it replaced.
+    main = numbers.price()
+    channels = dict.fromkeys(q.channel for q in numbers.prices() if q.channel and q is not main)
+    for q in [p for p in [main, *(numbers.price(c) for c in channels)] if p is not None]:
         each = f"{_money(q)} per {(q.per or 'sale').replace('-', ' ')}" + (f" per {q.period}" if q.period else "")
         vat = {"included": ", VAT included", "excluded": ", plus VAT"}.get(q.vat or "", "")
         line(f"{q.channel.capitalize()} price" if q.channel else "Price", each + vat, q.said)
-    for q in numbers.of_kind("unit_cost"):
-        read = (f"{q.share:.1%}".replace(".0%", "%") + " of each sale") if q.share is not None else \
+    for q in numbers.unit_costs():
+        read = (f"{q.share * 100:.2f}".rstrip("0").rstrip(".") + "% of each sale") if q.share is not None else \
             f"{_money(q)} per {(q.per or 'sale').replace('-', ' ')}"
         line("Cost of each sale", read, q.said)
     lines, unknown = numbers.fixed_costs()
     if lines:
         total = sum(l["amount"] for l in lines)
         sign = next((q.sign for q in numbers.of_kind("fixed_cost") if q.sign), "")
+        # Each line with the month's amount it was read as, so a yearly cost read as a
+        # monthly one, or the other way round, shows where the founder can see it.
+        def shown(q: Quantity) -> str:
+            month = q.monthly() if q.period else q.amount
+            other = f", from {q.sign}{q.amount:,.0f} a {q.period}" if q.period not in (None, "month") else ""
+            return f"{q.said} ({q.sign}{month:,.0f} a month{other})"
+
         line("Fixed costs", f"{sign}{total:,.0f} a month across {len(lines)} item{'s' if len(lines) != 1 else ''}",
-             "; ".join(q.said for q in numbers.of_kind("fixed_cost") if q.amount is not None))
+             "; ".join(shown(q) for q, _ in numbers.fixed_cost_lines() if q.amount is not None))
     if unknown:
         line("Not priced yet", ", ".join(unknown) + " (left out until you have a figure)")
+    used = numbers.capacity(main.per) if main is not None and main.per else None
     for q in numbers.of_kind("capacity"):
-        days = f", {q.days_a_week} days a week" if q.days_a_week else ""
+        if used is not None and q.said != used["said"]:
+            continue                # the line the calculator uses, not every rate beside it
+        worked = used["days_a_week"] if used is not None else q.days_a_week
+        days = f", {worked} days a week" if worked else ""
         line("Capacity", f"{q.amount:,g} {_plural(q.of, q.amount or 2)} a {q.period}{days}", q.said)
     for q in numbers.of_kind("ceiling"):
         line("Most you can serve", f"{q.amount:,g} {_plural(q.of, q.amount or 2)}", q.said)

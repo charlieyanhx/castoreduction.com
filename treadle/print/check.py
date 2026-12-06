@@ -21,7 +21,10 @@ _PLACEHOLDER_IN_TEXT = re.compile(r"(?<![\w/])(n/a|NaN)(?![\w/])", re.I)
 #: "you" on its own, not inside a compound such as do-it-yourself or pick-your-own.
 _SECOND = re.compile(r"(?<![\w-])you(?:r|rs|rself|'re|'ve|'ll|'d)?(?![\w-])", re.I)
 _QUOTED = re.compile(r"\"[^\"]*\"|“[^”]*”")
-_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+#: A number as written, with the "k" a writer puts on thousands: "$15k" is the "$15,000"
+#: shown elsewhere. Read as 15, the verdict's own figure "appeared nowhere else in the
+#: report" and a finished report was refused its PDF (fourth review, 2026-12-06).
+_NUMBER = re.compile(r"(\d[\d,]*(?:\.\d+)?)(k\b)?", re.I)
 _TABLE_ROWS_LIMIT = 80
 
 
@@ -45,9 +48,9 @@ class Result:
 
 def numbers(s: str) -> set[float]:
     found = set()
-    for n in _NUMBER.findall(s):
+    for n, thousands in _NUMBER.findall(s):
         try:
-            found.add(float(n.replace(",", "")))
+            found.add(float(n.replace(",", "")) * (1000 if thousands else 1))
         except ValueError:
             pass
     return found

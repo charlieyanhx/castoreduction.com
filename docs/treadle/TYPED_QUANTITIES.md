@@ -133,3 +133,31 @@ walk read six figures with no questions and nothing refused; a posted correction
 night per guest from next season") replaced the price, kept everything else, and was not
 asked about again. A per-night-per-guest price, which produced no figure at all on
 2026-12-02, now gives a price, a margin and a break-even.
+
+## After the review of 2026-12-06
+
+The whole change was reviewed and fixed over five rounds (docs/treadle/REVIEW_2026-12-06.md).
+What the survey side and the calculator now agree on:
+
+- `quantity.accepted(raw, words)` takes the founder's words by field. A quote must sit
+  whole inside one answer; the amount must be in it as the amount it means; the unit must
+  be the founder's own word; a figure from `named_competitors` or `status_quo` is not the
+  founder's. `_checked` then sets, from the words, the field, the period (when the
+  figure's own clause or a billing clause names one), the days worked, the VAT basis, the
+  label, `total` (a total word beside the amount), and for a correction its `context` and
+  `order`. A price by the day or the week becomes a price per thing-day or thing-week.
+- `FounderNumbers` decides at use: a total stands for the lines it sums only when it is
+  their sum (`_sums`); corrections are settled by `_settle`; capacity is the founder's
+  correction, else the line for the longest period, else the largest; a daily capacity
+  meets a per-day price (`dog` a day, `dog-day`).
+- Corrections are kept in two places on the session: `number_corrections` (typed
+  unasked, one to a line in `facts`) and `number_answers` (typed into a question's box,
+  kept under `number_answer_<key>`). An answer is that figure whole. An unasked
+  correction replaces the line it names or adds one; it is the whole figure only when it
+  speaks of the figure, names nothing else and does not say it adds. A changed survey
+  answer drops what was typed about the figure read from it.
+- The review page asks when the two readers differ, when neither read an answer that
+  holds a number, when a figure was read in a unit nothing ties to the unit sold, and
+  when unasked corrections move a sum by more than a quarter.
+- The record a run receives carries quantities only while they are a reading of the
+  answers as they stand (`intake._current_quantities`).

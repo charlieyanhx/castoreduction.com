@@ -571,6 +571,7 @@
       numbers.questions.forEach(function (q) {
         check.appendChild(el("p", null, q.ask));
         var ta = el("textarea"); ta.rows = 1; ta.placeholder = "Your " + q.what + ", in your own words";
+        ta.dataset.key = q.key;   /* an answer to this question is that figure, whole */
         check.appendChild(ta); inputs.push(ta);
       });
       box.appendChild(check);
@@ -581,7 +582,9 @@
     var save = el("button", "ghost", "Save corrections");
     save.type = "button";
     save.onclick = async function () {
-      var texts = inputs.map(function (t) { return t.value.trim(); }).filter(Boolean);
+      var texts = inputs.filter(function (t) { return t.value.trim(); }).map(function (t) {
+        return t.dataset.key ? { key: t.dataset.key, text: t.value.trim() } : t.value.trim();
+      });
       if (!texts.length) return;
       save.disabled = true; save.textContent = "Reading…";
       try {

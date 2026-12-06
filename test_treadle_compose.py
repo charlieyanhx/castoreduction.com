@@ -278,3 +278,52 @@ def test_an_answer_with_no_valid_verdict_is_still_no_answer():
     bad = _answer(verdict="Maybe")
     data = compose.produce(_context(), model=Writer(*[bad] * compose.ATTEMPTS))["data"]
     assert not data["available"] and "verdict" in data["detail"]
+
+
+# --- review 2026-12-06
+def test_a_salvaged_rationale_says_where_it_stands_that_reasons_were_left_out():
+    # The sentences with figures are the ones that fail: what is left can read as the
+    # opposite of the verdict it sits under. The verdict is kept, and the reader is told
+    # at the reasons themselves, whether one sentence went or three.
+    for rationale in ("Break-even needs 4,700 sales a month. The shop can proceed as planned.",
+                      "Break-even needs 4,700 sales a month. Rivals sell 9,100 a month. "
+                      "Costs run to $88,000 a year. The shop can proceed as planned."):
+        thin = _answer(verdict="Rework the plan", rationale=rationale)
+        data = compose.produce(_context(), model=Writer(*[thin] * compose.ATTEMPTS))["data"]
+        assert data["available"] and data["verdict"] == "Rework the plan" and data["salvaged"]
+        assert data["rationale"] == "The shop can proceed as planned. " + compose.REASONS_LEFT_OUT
+
+
+def test_a_headline_too_long_keeps_its_opening_clauses_whole_or_gives_way_to_the_verdict():
+    filler = " ".join(["Rivals sell between $28 and $40."] * 9)
+    long = _answer(headline="Worth testing before any money goes in, " + " ".join(["worth"] * 40) + ".", short_answer=filler)
+    data = compose.produce(_context(), model=Writer(*[long] * compose.ATTEMPTS))["data"]
+    assert data["available"] and data["headline"] == "Worth testing before any money goes in."
+    one = _answer(headline=" ".join(["worth"] * 60) + ".", short_answer=filler)
+    data = compose.produce(_context(), model=Writer(*[one] * compose.ATTEMPTS))["data"]
+    assert data["available"] and data["headline"] == data["verdict"] + "."
+
+
+def test_a_headline_with_nothing_left_does_not_cost_the_verdict():
+    bad = _answer(headline="About 4,700 shops could stock it.")
+    data = compose.produce(_context(), model=Writer(*[bad] * compose.ATTEMPTS))["data"]
+    assert data["available"] and data["salvaged"] and data["headline"] == data["verdict"] + "."
+
+
+def test_the_note_that_reasons_were_left_out_is_said_once():
+    echoed = _answer(rationale="Break-even needs 4,700 sales a month. The shop can proceed. " + compose.REASONS_LEFT_OUT)
+    data = compose.produce(_context(), model=Writer(*[echoed] * compose.ATTEMPTS))["data"]
+    assert data["rationale"].count(compose.REASONS_LEFT_OUT) == 1
+
+
+def test_what_a_salvage_left_out_is_kept_with_the_composition():
+    long = " ".join(["Rivals sell between $28 and $40."] * 9)
+    bad = _answer(short_answer=long, figures_to_check=["Rivals sell at $28 and $40.", "About 4,700 shops stock it."])
+    data = compose.produce(_context(), model=Writer(*[bad] * compose.ATTEMPTS))["data"]
+    assert data["available"] and data["salvaged"] and data["figures_left_out"] == 1
+
+
+def test_a_deciding_question_with_nothing_left_is_left_out_not_borrowed():
+    bad = _answer(deciding_question="Will about 4,700 shops stock it?")
+    data = compose.produce(_context(), model=Writer(*[bad] * compose.ATTEMPTS))["data"]
+    assert data["available"] and data["salvaged"] and data["deciding_question"] == ""
