@@ -435,6 +435,12 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         # A unit is the founder's word for what they sell or count: one they never used
         # cannot be matched to their other figures, and is the reader's invention.
         return f"{q.kind} in a unit the founder never used ({(q.per or q.of or '').replace('-', ' ')})"
+    if q.kind == "price" and not _later(field) and not _in_words(q.per, _vocabulary([(field, text)])):
+        # What a price is per is said where the price is said. "£35 an hour per student"
+        # read as per lesson, a word from the capacity answer, made the cost of a lesson
+        # and the lessons a day fit a price they were never said of (answer set, 2026-12-06).
+        # A correction may lean on the answer it corrects, so this is asked of answers only.
+        return f"price per {q.per.replace('-', ' ')}, which its own answer does not say"
     label = q.label if q.label and _in_words(_unit(q.label), {_key(w) for w in re.findall(r"[a-z]+", clause)}
                                              - {"sale"}) else None
     # What is counted, without the words that only say they pay: "300 paying instructors"
@@ -763,9 +769,13 @@ class FounderNumbers:
         # In an answer to being asked, an amount said as the total is the answer. In the
         # survey's own answer it must also be the sum of the amounts beside it.
         said = [q for q in amounts if q.total and q is not whole and (_is_answer(q) or _sums(q, amounts))]
+        shares = [q for q in costs if q.share is not None]
         if said:
+            # The founder's all-in total holds everything said with it: the amounts, and a
+            # share of the price such as a card fee. Added again, the fee was counted twice.
             amounts = [q for q in amounts if q.field != said[-1].field or q is said[-1]]
-        return [q for q in costs if q.share is not None] + amounts
+            shares = [q for q in shares if q.field != said[-1].field]
+        return shares + amounts
 
     def fixed_costs(self) -> tuple[list[dict[str, Any]], list[str]]:
         """Each priced fixed cost as a month's amount, and the names of costs the founder

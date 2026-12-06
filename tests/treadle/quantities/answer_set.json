@@ -1,0 +1,527 @@
+{
+ "version": "2026-12-06",
+ "about": "A frozen set of founder answers and, for each, the figures a careful person reads from them by hand. An expected figure of null means none should be worked out from these words; a figure left out is not scored. Each step adds what the founder typed on the review page: corrections typed unasked, or an answer to being asked for a figure.",
+ "cases": [
+  {
+   "id": "guesthouse",
+   "why": "A price per night per guest; a yearly cost beside monthly ones; a cost not priced yet; a count of beds beside the capacity; an overall estimate beside the items.",
+   "description": "A small guesthouse by the harbour in a Cornish fishing town, three rooms, open most of the year.",
+   "answers": {
+    "status_quo": "they book a chain hotel out by the ring road",
+    "monthly_cost_estimate": "about £1,300 a month all told",
+    "customer_evidence": "a dozen friends of friends have stayed and said they'd come back",
+    "named_competitors": "the two B&Bs on Fore Street",
+    "success_target": "want £6k a month coming in by next summer",
+    "business_model": "£30 a night per guest, that's what people pay, all in.",
+    "delivery_mode": "in person",
+    "geography": "the harbour end of town, walking distance of the quay",
+    "service_capacity": "8 beds, open friday to sunday, so about 400 guest nights a month max",
+    "scalability": "could open the attic room, that's two more beds",
+    "acquisition_channels": "the booking sites and a sign on the quay",
+    "unit_economics": "linen and breakfast maybe £6 a guest",
+    "fixed_costs": "rent £1,200 a month, insurance £600 a year, council tax I don't know yet",
+    "constraints": "the council wants a fire certificate for more than six beds"
+   },
+   "expected": {
+    "price": {
+     "amount": 30,
+     "unit": "guest night",
+     "sign": "£"
+    },
+    "unit_cost": 6,
+    "fixed_costs": 1250,
+    "capacity": 4800,
+    "goal": {
+     "yearly": 72000,
+     "basis": "revenue"
+    }
+   },
+   "steps": [
+    {
+     "corrections": [
+      "£35 a night per guest from next season"
+     ],
+     "expected": {
+      "price": {
+       "amount": 35,
+       "unit": "guest night",
+       "sign": "£"
+      },
+      "fixed_costs": 1250,
+      "capacity": 4800
+     }
+    }
+   ]
+  },
+  {
+   "id": "refill-stall",
+   "why": "Pence; a card fee as a share; the founder's own all-in total beside its parts; a one-off cost; a rival's price; a goal for pay; a worked capacity total.",
+   "description": "A market stall selling refill washing-up liquid and laundry liquid by the litre at two weekly markets in a Yorkshire town.",
+   "answers": {
+    "status_quo": "they buy bottles at the supermarket, about £2.50 each",
+    "monthly_cost_estimate": "probably £700 a month overall",
+    "customer_evidence": "ran a trial stall for 4 saturdays, about 60 people bought each time",
+    "named_competitors": "the zero waste shop on Bridge Street charges £4 a litre",
+    "success_target": "I'd like to clear £1,500 a month for myself by the end of 2027",
+    "business_model": "£3.20 a litre, and that's the price people pay",
+    "delivery_mode": "in person",
+    "geography": "the wednesday and saturday markets, most people walk",
+    "service_capacity": "about 90 litres a market day, two days a week, so roughly 780 litres a month",
+    "scalability": "could add a third market, or get my sister to run a second stall",
+    "acquisition_channels": "footfall and the market's facebook page",
+    "unit_economics": "the liquid costs me £1.10 a litre, labels 5p, card fees 1.75%, so about £1.20 all in",
+    "fixed_costs": "pitch fees £220 a month, van insurance £480 a year, storage unit £90 a month, gazebo £300 one-off",
+    "constraints": "need public liability insurance, about £5 million cover"
+   },
+   "expected": {
+    "price": {
+     "amount": 3.2,
+     "unit": "litre",
+     "sign": "£"
+    },
+    "unit_cost": 1.2,
+    "fixed_costs": 350,
+    "capacity": 9360,
+    "goal": {
+     "yearly": 18000,
+     "basis": "take_home"
+    }
+   },
+   "steps": [
+    {
+     "corrections": [
+      "storage has gone up, the unit is £110 a month now"
+     ],
+     "expected": {
+      "fixed_costs": 370
+     }
+    },
+    {
+     "answered": {
+      "unit_cost": "it works out about £1.20 a litre all in"
+     },
+     "expected": {
+      "unit_cost": 1.2,
+      "fixed_costs": 370
+     }
+    }
+   ]
+  },
+  {
+   "id": "diary-app",
+   "why": "A price per seat per month with a yearly option; a cost per seat a month and a processor's share; a goal as a count of customers by a date; a limit on customers.",
+   "description": "A scheduling app for independent driving instructors, with lesson reminders by text.",
+   "answers": {
+    "status_quo": "paper diaries and whatsapp",
+    "monthly_cost_estimate": "around $1,700",
+    "customer_evidence": "11 instructors near me use the beta, 4 said they'd pay",
+    "named_competitors": "DriveBook charges $35 a month",
+    "success_target": "300 paying instructors by the end of next year",
+    "business_model": "$19 a month per instructor, or $190 if they pay for the year",
+    "delivery_mode": "online",
+    "geography": "US, starting in Ohio and Indiana",
+    "service_capacity": "I can onboard maybe 15 instructors a week on my own",
+    "scalability": "support gets hard past about 400 instructors unless I hire",
+    "acquisition_channels": "instructor facebook groups",
+    "unit_economics": "hosting and texts work out about $2.50 per instructor a month, stripe takes 2.9%",
+    "fixed_costs": "my contractor $1,500 a month, tools about $120 monthly, accountant $900 a year",
+    "constraints": "nothing special"
+   },
+   "expected": {
+    "price": {
+     "amount": 19,
+     "unit": "instructor",
+     "sign": "$"
+    },
+    "unit_cost": 3.05,
+    "fixed_costs": 1695,
+    "goal": {
+     "count": 300
+    }
+   },
+   "steps": [
+    {
+     "corrections": [
+      "the contractor is $1,800 a month from January"
+     ],
+     "expected": {
+      "fixed_costs": 1995
+     }
+    }
+   ]
+  },
+  {
+   "id": "craft-workshop",
+   "why": "A price per session per person; 'pm' and 'billed annually'; a cost paid up front; a goal in sales said with 'pay myself'; a rate per session beside the monthly total.",
+   "description": "A drop-in craft workshop space for adults in a seaside town, with tools and materials provided.",
+   "answers": {
+    "status_quo": "evening classes at the college, about £90 a term",
+    "monthly_cost_estimate": "£750 or so",
+    "customer_evidence": "ran 6 taster sessions, thirty people came in total",
+    "named_competitors": "the pottery cafe charges £25 a session",
+    "success_target": "£3k a month in sales by next autumn so I can pay myself something",
+    "business_model": "£18 a session per person, tea included. regulars can pay £60 a month for unlimited",
+    "delivery_mode": "in person",
+    "geography": "the old town, mostly locals within 5 miles",
+    "service_capacity": "12 people a session, two sessions a day, weekdays only, so about 480 person sessions a month",
+    "scalability": "could add evening sessions, twenty more people a week",
+    "acquisition_channels": "instagram and the noticeboard at the library",
+    "unit_economics": "materials are about £4 per person a session, card fees 1.7%",
+    "fixed_costs": "unit rent £650 pm, insurance is £420, billed annually, broadband £35 a month, a kiln £1,200 up front",
+    "constraints": "public liability, and the kiln needs its own circuit"
+   },
+   "expected": {
+    "price": {
+     "amount": 18,
+     "unit": "person session",
+     "sign": "£"
+    },
+    "unit_cost": 4.31,
+    "fixed_costs": 720,
+    "capacity": 5760,
+    "goal": {
+     "yearly": 36000,
+     "basis": "revenue"
+    }
+   },
+   "steps": [
+    {
+     "corrections": [
+      "broadband is £42 a month now"
+     ],
+     "expected": {
+      "fixed_costs": 727
+     }
+    }
+   ]
+  },
+  {
+   "id": "maths-tutor",
+   "why": "A price per hour per student with a cost per lesson and a capacity in lessons: nothing says a lesson is an hour, so neither is worked out. Yearly costs; a forgotten cost added later.",
+   "description": "An online maths tutoring service for GCSE students, run from home in Leeds.",
+   "answers": {
+    "status_quo": "parents use a local tutor or YouTube",
+    "monthly_cost_estimate": "under £50",
+    "customer_evidence": "I tutor six students now, four came by word of mouth",
+    "named_competitors": "the big agencies charge £45 an hour",
+    "success_target": "I want to take home £2,000 a month by September",
+    "business_model": "£35 an hour per student, or £120 a month for a weekly slot",
+    "delivery_mode": "online",
+    "geography": "UK, mostly West Yorkshire",
+    "service_capacity": "5 lessons a day, Monday to Thursday, no weekends",
+    "scalability": "could take on another tutor",
+    "acquisition_channels": "school parent groups on Facebook",
+    "unit_economics": "the booking platform takes 8%, worksheets cost me about 50p a lesson",
+    "fixed_costs": "zoom £13 pm, the whiteboard app is £96, billed annually, DBS and insurance £140 a year",
+    "constraints": "need an enhanced DBS check"
+   },
+   "expected": {
+    "price": {
+     "amount": 35,
+     "unit": "student hour",
+     "sign": "£"
+    },
+    "unit_cost": null,
+    "fixed_costs": 32.67,
+    "capacity": null,
+    "goal": {
+     "yearly": 24000,
+     "basis": "take_home"
+    }
+   },
+   "steps": [
+    {
+     "corrections": [
+      "I forgot my phone contract, so add £20 a month"
+     ],
+     "expected": {
+      "fixed_costs": 52.67
+     }
+    }
+   ]
+  },
+  {
+   "id": "window-round",
+   "why": "A plain price per house with a dearer one beside it; a daily rate with days a week and weeks a year; a rival's price; an estimate beside the items; an answer to being asked.",
+   "description": "A window cleaning round for houses in two suburbs of Columbus.",
+   "answers": {
+    "status_quo": "they do it themselves twice a year or not at all",
+    "monthly_cost_estimate": "about $550 a month",
+    "customer_evidence": "14 neighbours on my street already pay me",
+    "named_competitors": "two other rounds work the area, they charge about $40",
+    "success_target": "take home $4,500 a month",
+    "business_model": "$45 a house, $60 for the big ones",
+    "delivery_mode": "in person",
+    "geography": "Clintonville and Worthington",
+    "service_capacity": "9 houses a day, 5 days a week, 48 weeks a year",
+    "scalability": "could hire a helper and run two ladders",
+    "acquisition_channels": "door hangers and the neighbourhood app",
+    "unit_economics": "water, soap and fuel about $6 a house",
+    "fixed_costs": "van payment $380 a month, insurance $1,400 a year, phone $45 a month",
+    "constraints": "need a vendor licence from the city"
+   },
+   "expected": {
+    "price": {
+     "amount": 45,
+     "unit": "house",
+     "sign": "$"
+    },
+    "unit_cost": 6,
+    "fixed_costs": 541.67,
+    "capacity": 2160,
+    "goal": {
+     "yearly": 54000,
+     "basis": "take_home"
+    }
+   },
+   "steps": [
+    {
+     "answered": {
+      "fixed_costs": "it comes to about $545 a month"
+     },
+     "expected": {
+      "fixed_costs": 545
+     }
+    }
+   ]
+  },
+  {
+   "id": "jam-maker",
+   "why": "Cents; a second, wholesale price; a weekly cost; a capacity in batches with jars to a batch stated; a goal in sales by a date; a forgotten cost.",
+   "description": "Small-batch jam sold at farmers markets and to two delis in Vermont.",
+   "answers": {
+    "status_quo": "supermarket jam",
+    "monthly_cost_estimate": "maybe $550",
+    "customer_evidence": "sold out at 5 of the last 6 markets",
+    "named_competitors": "one other jam stall at the Saturday market",
+    "success_target": "$3,000 a month in sales by the end of the year",
+    "business_model": "$9 a jar at the market, $6 a jar wholesale to the delis",
+    "delivery_mode": "in person",
+    "geography": "the Burlington area",
+    "service_capacity": "one batch is 48 jars, I can do 3 batches a week",
+    "scalability": "a second pan would double it",
+    "acquisition_channels": "the markets and the delis' shelves",
+    "unit_economics": "fruit and sugar about $1.80 a jar, the jar and lid 70 cents, label 15 cents",
+    "fixed_costs": "kitchen rental $300 a month, market stall $40 a week, liability insurance $500 a year",
+    "constraints": "needs a licensed kitchen"
+   },
+   "expected": {
+    "price": {
+     "amount": 9,
+     "unit": "jar",
+     "sign": "$"
+    },
+    "unit_cost": 2.65,
+    "fixed_costs": 515,
+    "capacity": 7488,
+    "goal": {
+     "yearly": 36000,
+     "basis": "revenue"
+    }
+   },
+   "steps": [
+    {
+     "corrections": [
+      "I forgot the card reader, that's $25 a month"
+     ],
+     "expected": {
+      "fixed_costs": 540
+     }
+    }
+   ]
+  },
+  {
+   "id": "desk-booking",
+   "why": "A price per desk per month with a yearly option; cents per desk and a processor's share; a goal counted in offices where the price is per desk; a limit on customers.",
+   "description": "Desk booking software for small offices with hybrid teams.",
+   "answers": {
+    "status_quo": "a shared spreadsheet",
+    "monthly_cost_estimate": "around $3,300",
+    "customer_evidence": "6 offices are trialling it, a typical office has about 40 desks",
+    "named_competitors": "the big suites charge $8 a desk",
+    "success_target": "150 paying offices by the end of 2027",
+    "business_model": "$4 per desk per month, or $40 per desk if they pay for the year",
+    "delivery_mode": "online",
+    "geography": "US and Canada",
+    "service_capacity": "we can onboard about 10 offices a month",
+    "scalability": "support gets hard past about 300 offices unless we hire",
+    "acquisition_channels": "office manager newsletters",
+    "unit_economics": "hosting works out about 30 cents per desk a month, the payment processor takes 2.9%",
+    "fixed_costs": "two contractors $3,000 a month, tools $180 a month, accountant $1,200 a year",
+    "constraints": "nothing special"
+   },
+   "expected": {
+    "price": {
+     "amount": 4,
+     "unit": "desk",
+     "sign": "$"
+    },
+    "unit_cost": 0.42,
+    "fixed_costs": 3280,
+    "goal": {
+     "count": 150
+    }
+   },
+   "steps": []
+  },
+  {
+   "id": "holiday-club",
+   "why": "A price per day per child; a cost per child a day; a licence count beside the capacity; Monday to Friday; a cost not priced yet, priced later.",
+   "description": "A holiday club for primary school children in a church hall in Bristol.",
+   "answers": {
+    "status_quo": "grandparents, or a childminder",
+    "customer_evidence": "30 parents at the school said they'd book",
+    "named_competitors": "the leisure centre runs a sports camp",
+    "success_target": "want £12k a month coming in",
+    "business_model": "£45 a day per child, that's what parents pay",
+    "delivery_mode": "in person",
+    "geography": "families within a couple of miles of the hall",
+    "service_capacity": "licensed for 24 children, monday to friday, so about 480 child days a month",
+    "scalability": "a second hall across town",
+    "acquisition_channels": "the school newsletter",
+    "unit_economics": "snacks and craft stuff about £3 a child a day",
+    "fixed_costs": "hall hire £1,400 a month, insurance £600 a year, two helpers £1,800 a month, rates I don't know yet",
+    "constraints": "Ofsted registration"
+   },
+   "expected": {
+    "price": {
+     "amount": 45,
+     "unit": "child day",
+     "sign": "£"
+    },
+    "unit_cost": 3,
+    "fixed_costs": 3250,
+    "capacity": 5760,
+    "goal": {
+     "yearly": 144000,
+     "basis": "revenue"
+    }
+   },
+   "steps": [
+    {
+     "corrections": [
+      "the rates will be £150 a month"
+     ],
+     "expected": {
+      "fixed_costs": 3400
+     }
+    }
+   ]
+  },
+  {
+   "id": "wedding-flowers",
+   "why": "A large price per job; a monthly rate in season beside the year's total; 'pm'; a yearly cost naming two things; a goal for pay by the year; one line corrected later.",
+   "description": "Wedding flowers for couples marrying in the Cotswolds.",
+   "answers": {
+    "status_quo": "the venue's own florist",
+    "monthly_cost_estimate": "£800 all told",
+    "customer_evidence": "9 weddings booked for next summer",
+    "named_competitors": "three florists in Cheltenham",
+    "success_target": "£40k a year for myself after costs",
+    "business_model": "about £1,800 a wedding on average",
+    "delivery_mode": "in person",
+    "geography": "venues within an hour of Stroud",
+    "service_capacity": "3 weddings a month in season, about 20 a year",
+    "scalability": "a freelancer on big days",
+    "acquisition_channels": "venue referrals and Instagram",
+    "unit_economics": "flowers and sundries come to roughly £650 a wedding",
+    "fixed_costs": "studio £450 pm, van £260 a month, website and insurance £900 a year",
+    "constraints": "none"
+   },
+   "expected": {
+    "price": {
+     "amount": 1800,
+     "unit": "wedding",
+     "sign": "£"
+    },
+    "unit_cost": 650,
+    "fixed_costs": 785,
+    "capacity": 20,
+    "goal": {
+     "yearly": 40000,
+     "basis": "take_home"
+    }
+   },
+   "steps": [
+    {
+     "corrections": [
+      "the van is £300 a month now"
+     ],
+     "expected": {
+      "fixed_costs": 825
+     }
+    }
+   ]
+  },
+  {
+   "id": "pie-stall",
+   "why": "Pence beside pounds; weekly costs; a capacity in trays with pies to a tray stated; a goal for pay by the week.",
+   "description": "Hot pies sold from a market stall on Saturdays in a Lancashire town.",
+   "answers": {
+    "status_quo": "the bakery chain on the high street",
+    "customer_evidence": "sold 180 pies at the Christmas market",
+    "named_competitors": "a burger van",
+    "success_target": "I'd like to clear £300 a week",
+    "business_model": "£4.50 a pie",
+    "delivery_mode": "in person",
+    "geography": "the Saturday market",
+    "service_capacity": "one tray is 24 pies, I can bake 10 trays a week",
+    "scalability": "a second oven",
+    "acquisition_channels": "the market and a chalkboard",
+    "unit_economics": "meat and pastry about £1.20 a pie, the box 15p",
+    "fixed_costs": "pitch £35 a week, gas £20 a week, insurance £180 a year",
+    "constraints": "food hygiene rating"
+   },
+   "expected": {
+    "price": {
+     "amount": 4.5,
+     "unit": "pie",
+     "sign": "£"
+    },
+    "unit_cost": 1.35,
+    "fixed_costs": 253.33,
+    "capacity": 12480,
+    "goal": {
+     "yearly": 15600,
+     "basis": "take_home"
+    }
+   },
+   "steps": []
+  },
+  {
+   "id": "spanish-classes",
+   "why": "A price per class per student; a one-off purchase and the founder's own monthly total beside the items; a weekly capacity worked out in the answer.",
+   "description": "Evening Spanish classes for adults, online, in small groups.",
+   "answers": {
+    "status_quo": "apps on their phone",
+    "customer_evidence": "22 people on the waiting list",
+    "named_competitors": "the adult education centre",
+    "success_target": "£2,500 a month in sales",
+    "business_model": "£12 a class per student, sold in blocks of ten",
+    "delivery_mode": "online",
+    "geography": "UK",
+    "service_capacity": "4 classes a week with up to 8 students each, so 32 student classes a week",
+    "scalability": "more evenings",
+    "acquisition_channels": "local Facebook groups",
+    "unit_economics": "zoom and materials work out about £1 a student a class",
+    "fixed_costs": "website £15 a month, advertising about £100 a month, a new laptop £900 one-off, so around £115 a month",
+    "constraints": "none"
+   },
+   "expected": {
+    "price": {
+     "amount": 12,
+     "unit": "student class",
+     "sign": "£"
+    },
+    "unit_cost": 1,
+    "fixed_costs": 115,
+    "capacity": 1664,
+    "goal": {
+     "yearly": 30000,
+     "basis": "revenue"
+    }
+   },
+   "steps": []
+  }
+ ]
+}

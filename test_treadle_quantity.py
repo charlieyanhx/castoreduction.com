@@ -701,3 +701,29 @@ def test_asked_for_the_figure_a_total_typed_with_its_items_is_the_answer():
              for a, q in ((800, "rent £800"), (300, "insurance £300"), (70, "software £70"), (1500, "so about £1,500 all in"))]
     numbers = founder_numbers(words(fixed_costs=FOUR, number_answer_fixed_costs=typed, quantities=FOUR_READ + items))
     assert [l["amount"] for l in numbers.fixed_costs()[0]] == [1500]
+
+
+# --- the frozen answer set's first run, 2026-12-06
+def test_what_a_price_is_per_is_said_where_the_price_is_said():
+    said = {"business_model": "£35 an hour per student", "service_capacity": "5 lessons a day"}
+    wrong = {"kind": "price", "amount": 35, "currency": "GBP", "per": "lesson", "said": "£35 an hour per student"}
+    assert "its own answer does not say" in _one(wrong, said)
+    assert _one({**wrong, "per": "student hour"}, said).per == "student-hour"
+    # A correction leans on the answer it corrects and need not name the unit again.
+    kept, _, _ = accepted([{**wrong, "per": "student hour", "amount": 40, "said": "£40", "field": "number_corrections"}],
+                          {**said, "number_corrections": "make it £40"})
+    assert kept and kept[0].per == "student-hour"
+
+
+def test_a_share_said_inside_the_all_in_total_is_not_added_to_it():
+    answer = "the liquid costs me £1.10 a litre, labels 5p, card fees 1.75%, so about £1.20 all in"
+    read = [{"kind": "price", "amount": 3.2, "currency": "GBP", "per": "litre", "said": "£3.20 a litre"},
+            {"kind": "unit_cost", "amount": 1.1, "currency": "GBP", "per": "litre", "said": "£1.10 a litre"},
+            {"kind": "unit_cost", "amount": 0.05, "currency": "GBP", "said": "labels 5p"},
+            {"kind": "unit_cost", "share": 0.0175, "said": "card fees 1.75%"},
+            {"kind": "unit_cost", "amount": 1.2, "currency": "GBP", "said": "so about £1.20 all in"}]
+    numbers = founder_numbers(words(business_model="£3.20 a litre", unit_economics=answer, quantities=read))
+    assert numbers.unit_cost() == 1.2
+    # Without the total, the parts and the fee are what there is.
+    assert founder_numbers(words(business_model="£3.20 a litre", unit_economics=answer,
+                                 quantities=read[:-1])).unit_cost() == round(1.15 + 0.0175 * 3.2, 4)

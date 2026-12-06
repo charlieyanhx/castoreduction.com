@@ -46,8 +46,8 @@ phrasing and fresh briefs bring new ones.
    own words (`number_corrections`, also in `facts` so the run's quote check accepts a
    quantity quoting it); the numbers are read again, and a corrected figure is not asked
    about again. `POST /intake/{id}/numbers`.
-6. **Measure for free**: the delivery check is the measure; a frozen set of founder answers
-   with their expected quantities is still to write.
+6. **Measure for free**: done, 2026-12-06. The delivery check is the measure on a report;
+   the frozen answer set is the measure on the reading (see "The frozen answer set").
 
 ## Step 3 as built (the design questions, answered)
 
@@ -161,3 +161,43 @@ What the survey side and the calculator now agree on:
   when unasked corrections move a sum by more than a quarter.
 - The record a run receives carries quantities only while they are a reading of the
   answers as they stand (`intake._current_quantities`).
+
+## The frozen answer set (step 6, 2026-12-06)
+
+Twelve made-up businesses, none of them a brief the product was tuned on, each with the
+figures a careful person reads from the founder's words by hand: price and its unit, cost
+of a sale, fixed costs a month, capacity a year, goal. Ten of them go on to a step on the
+review page: a correction typed unasked, or an answer to being asked. 71 figures in all.
+
+    tests/treadle/quantities/answer_set.json   the answers and the expected figures
+    tests/treadle/quantities/readings.json     the reader's answers as they came (Gemini), one a step
+    tests/treadle/quantities/variants.json     the same words read another way, kept by hand
+    tests/treadle/quantities/baseline.json     the verdict each figure gets on the kept readings
+    packs/market_research_next/quantity_set.py the scorer
+    scripts/treadle_quantity_set.py            the command
+    test_treadle_quantity_set.py               the suite's run of it
+
+Each figure gets one verdict: `right`; `asked` (not the expected figure, and the review page
+asks the founder about it); `missing` (nothing worked out and nothing asked); `wrong`
+(another figure reaches the run with no question). `wrong` is never accepted, and no figure
+may be worse than its baseline.
+
+    .venv/bin/python scripts/treadle_quantity_set.py            kept readings, as the suite runs it; free
+    .venv/bin/python scripts/treadle_quantity_set.py --live     ask the reader again: 22 Gemini calls, no Claude credit
+    .venv/bin/python scripts/treadle_quantity_set.py --record   ask again and keep the answers and the baseline
+    .venv/bin/python scripts/treadle_quantity_set.py --update   keep the baseline after a change that made a figure better
+
+Run `--live` after changing the reader's prompt, after a Gemini model or alias change
+(gemini-alias-drift), and before a release. Run it twice when it matters: the reader does
+not give the same reading twice. A live misreading worth keeping goes into `variants.json`
+with the figure it must hold.
+
+What it found on its first run, before anything else used it: the reader gave "£35 an hour
+per student" as a price per lesson, a word from the capacity answer, and the cost of a
+lesson and the lessons a day then fitted a price they were never said of. A price's unit
+must now be named in the price's own answer. It also showed a card fee added on top of the
+founder's own all-in total; a share said inside a standing total is now part of it.
+Kept readings: 70 right, 1 asked. Second live run: 71 right.
+
+The set does not say the reader is right about businesses it has not seen; the four live
+walks and the next paid round say that. It says the figures these words gave still come out.

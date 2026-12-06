@@ -1,0 +1,141 @@
+{
+ "guesthouse": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "capacity": "right",
+   "goal": "right"
+  },
+  {
+   "price": "right",
+   "fixed_costs": "right",
+   "capacity": "right"
+  }
+ ],
+ "refill-stall": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "capacity": "right",
+   "goal": "right"
+  },
+  {
+   "fixed_costs": "right"
+  },
+  {
+   "unit_cost": "right",
+   "fixed_costs": "right"
+  }
+ ],
+ "diary-app": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "goal": "right"
+  },
+  {
+   "fixed_costs": "right"
+  }
+ ],
+ "craft-workshop": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "capacity": "right",
+   "goal": "right"
+  },
+  {
+   "fixed_costs": "right"
+  }
+ ],
+ "maths-tutor": [
+  {
+   "price": "asked",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "capacity": "right",
+   "goal": "right"
+  },
+  {
+   "fixed_costs": "right"
+  }
+ ],
+ "window-round": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "capacity": "right",
+   "goal": "right"
+  },
+  {
+   "fixed_costs": "right"
+  }
+ ],
+ "jam-maker": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "capacity": "right",
+   "goal": "right"
+  },
+  {
+   "fixed_costs": "right"
+  }
+ ],
+ "desk-booking": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "goal": "right"
+  }
+ ],
+ "holiday-club": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "capacity": "right",
+   "goal": "right"
+  },
+  {
+   "fixed_costs": "right"
+  }
+ ],
+ "wedding-flowers": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "capacity": "right",
+   "goal": "right"
+  },
+  {
+   "fixed_costs": "right"
+  }
+ ],
+ "pie-stall": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "capacity": "right",
+   "goal": "right"
+  }
+ ],
+ "spanish-classes": [
+  {
+   "price": "right",
+   "unit_cost": "right",
+   "fixed_costs": "right",
+   "capacity": "right",
+   "goal": "right"
+  }
+ ]
+}
