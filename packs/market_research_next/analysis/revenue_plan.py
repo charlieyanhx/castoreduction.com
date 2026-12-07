@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from . import base, sizing
+from . import base, lineage, sizing
 
 NO_TARGET = ("No yearly revenue is shown because the founder stated no sales target to work "
              "it out from.")
@@ -312,15 +312,29 @@ def stated_capacity(context: dict, unit: str) -> dict | None:
 
     numbers = founder_numbers(context)
     if numbers.of_kind("capacity"):
-        return numbers.capacity(unit)
+        typed = numbers.capacity(unit)
+        if typed:
+            lineage.read("capacity", typed["yearly"], text=typed["said"], field="service_capacity", how="typed",
+                         note="put in the unit sold and over a year by quantity.FounderNumbers.capacity")
+        return typed
     found = _capacity_rates(context, unit, starting=False)
-    return max(found, key=lambda r: r["yearly"], default=None)
+    top = max(found, key=lambda r: r["yearly"], default=None)
+    if top:
+        lineage.read("capacity", top["yearly"], pattern=_RATE, field="service_capacity",
+                     text=f"{top['amount']:g} {top['noun']} a {top['period']}",
+                     note="the largest rate said, over a year")
+    return top
 
 
 def starting_volume(context: dict, unit: str) -> dict | None:
     """What the founder expects to sell at first, when the capacity answer hedges a rate
     as a starting estimate."""
-    return next(iter(_capacity_rates(context, unit, starting=True)), None)
+    first = next(iter(_capacity_rates(context, unit, starting=True)), None)
+    if first:
+        lineage.read("starting", first["yearly"], pattern=_RATE, field="service_capacity",
+                     text=f"{first['amount']:g} {first['noun']} a {first['period']}",
+                     note="a rate hedged as a starting estimate (_STARTING)")
+    return first
 
 
 def _customers(text: str) -> dict | None:
@@ -337,6 +351,7 @@ def item_price(context: dict) -> tuple[float, str, str] | None:
                 # Only "£4 a dog" can be a cost: "charges £45 per groom" and "a £14 basket
                 # costs" say a price in their own words.
                 if pattern is not _PER_UNIT or not _in_a_cost(text, match.start()):
+                    lineage.read("price", float(match.group(2)), match, field=name)
                     return float(match.group(2)), _singular(match.group(3)), match.group(1)
     return None
 
@@ -382,8 +397,10 @@ def _market(context: dict) -> dict | None:
 
 def _row(year: int, units: float, unit: str, price: float, basis: str) -> dict[str, Any]:
     units = round(units)
-    return {"year": str(year), "units": units, "unit": unit, "price": price,
-            "revenue": round(units * price, 2), "basis": basis}
+    row = {"year": str(year), "units": units, "unit": unit, "price": price,
+           "revenue": round(units * price, 2), "basis": basis}
+    lineage.made(row, read=("goal", "capacity", "price"), helpers=("_row", "_multiples", "later"))
+    return row
 
 
 def _multiples(first: float, unit: str, price: float, basis: str, most: float | None,
@@ -515,10 +532,15 @@ def goal_of(context: dict) -> dict | None:
     if q is not None and q.kind in ("goal_sales", "goal_pay") and q.amount is not None:
         period = q.period or "year"
         said = f"{q.sign}{q.amount:,.0f}" + (f" a {period}" if q.period else "")
+        lineage.read("goal", q.amount * _PER_YEAR[period], q)
         return {"amount": q.amount, "sign": q.sign or "$", "period": period,
                 "yearly": q.amount * _PER_YEAR[period],
                 "basis": "take_home" if q.kind == "goal_pay" else "revenue", "said": said}
-    return read_target(answer_to(context, "success_target"))
+    goal = read_target(answer_to(context, "success_target"))
+    if goal:
+        lineage.read("goal", goal["yearly"], pattern=_MONEY, text=goal["said"], field="success_target",
+                     note=f"read as {goal['basis']} by read_target")
+    return goal
 
 
 def money_target_of(context: dict) -> float | None:
@@ -538,6 +560,7 @@ def _typed_customers(context: dict) -> dict | None:
     q = founder_numbers(context).goal()
     if q is None or q.kind != "goal_count" or q.amount is None:
         return None
+    lineage.read("goal", q.amount, q)
     return {"amount": q.amount, "noun": q.of, "by_year_end": bool(q.by)}
 
 
@@ -553,15 +576,30 @@ def plan(context: dict) -> dict | None:
     said = goal["said"] if goal else ""
     rate = _rate(target)
     if rate:
+        lineage.read("goal", rate["yearly"], pattern=_RATE, field="success_target",
+                     text=f"{rate['amount']:g} {rate['noun']} a {rate['period']}", note="a rate of sales, over a year")
         return _from_rate(rate, context, said)
     if goal and goal["basis"] == "take_home":
         return _from_take_home(goal, context)
     market = _market(context)
     customers = _customers(target)
     if customers:
+        lineage.read("goal", customers["amount"], pattern=_COUNT, field="success_target",
+                     text=f"{customers['amount']:g} {customers['noun']}", note="a count of customers")
         customers["by_year_end"] = bool(_BY_YEAR_END.search(target))
         return _from_customers(customers, context, market)
     return _from_money(goal["yearly"], goal["sign"], context, market, goal) if goal else None
+
+
+def explain(context: dict) -> dict[str, Any]:
+    """The yearly rows of `plan`, each with the function that decided it and how the
+    founder's goal, capacity and price under it were read (lineage.py); the reason when
+    there are no rows. For a diagnosis only."""
+    with lineage.tracing() as trace:
+        planned = plan(context)
+        years = [{k: v for k, v in row.items() if k != "uses"} for row in trace.tree((planned or {}).get("years") or [])]
+        return {"years": years, "reason": (planned or {}).get("reason") if planned else "the goal could not be read",
+                "read": [] if years else trace.readings}
 
 
 def read_target(text: str) -> dict | None:

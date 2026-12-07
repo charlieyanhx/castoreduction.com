@@ -201,7 +201,7 @@ def _child(directory: str) -> None:
 
     # This process is the run, so its own ledger is the run's ledger: the transcript is
     # attached here, against this interpreter's LEDGER, under the job's id.
-    from treadle import jobs
+    from treadle import jobs, run_files
     handle = jobs._attach_transcript(spec["job_id"])
     try:
         module_name, _, attr = spec["target"].partition(":")
@@ -210,6 +210,7 @@ def _child(directory: str) -> None:
         receipt = {"status": "ok", "value": value}
     except BaseException as exc:                            # noqa: BLE001
         log.exception("[run_process] job %s failed", spec["job_id"][:8])
+        run_files.note_exception("run", exc)
         result = getattr(exc, "result", None)
         receipt = {"status": "error", "type": type(exc).__name__, "message": str(exc),
                    "result": result if isinstance(result, dict) else None}

@@ -444,6 +444,11 @@ def _attach_transcript(job_id: str):
     either way, so every failure path here is swallowed.
     """
     try:
+        from treadle import run_files
+        run_files.begin(job_id)       # the run's own folder, beside its transcript
+    except Exception:
+        pass
+    try:
         from treadle.entry import hooks as _hooks
         from treadle.persistence import transcript as _t
         from treadle.persistence.ledger import LEDGER
@@ -467,6 +472,11 @@ def _attach_transcript(job_id: str):
 def _detach_transcript(handle) -> None:
     """Unsubscribe + close the transcript, so the next job in this process doesn't
     append into the previous job's file."""
+    try:
+        from treadle import run_files
+        run_files.end()
+    except Exception:
+        pass
     if not handle:
         return
     writer, token = handle

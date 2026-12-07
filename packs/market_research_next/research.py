@@ -12,6 +12,7 @@ import re
 from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
 
+from treadle import run_files
 from treadle.harness.agent import MAX_STEPS_CEILING, AgentResult, run_agent
 from treadle.workflow import ReviewIssue
 
@@ -718,6 +719,8 @@ class LocalResearchBackend:
         from .analysis.founder_costs import checks as founder_checks, fixed_lines, unknown_costs
 
         is_revenue = section_key == "revenue"
+        if is_revenue:
+            self._keep_figures(context)
         return _Given(
             economics=economics.figures(context)["figures"],
             area=self._trade_area(context) if section_key == "market_size" else [],
@@ -750,12 +753,27 @@ class LocalResearchBackend:
             raise ResearchError(f"{section_key}: external research failed") from exc
         return _research_material(section_key, result)
 
+    def _keep_figures(self, context: dict) -> None:
+        """The figures this run is written from, each with the code that made it and the
+        reading under it, in the run's own folder. The stored report keeps the prose and
+        not the figures, so a wrong one could only be worked out again, with whatever the
+        code had become since (scripts/treadle_figures.py). Never the run's problem."""
+        if run_files.current() is None:
+            return
+        try:
+            from .analysis import economics, revenue_plan
+            run_files.append("figures.jsonl", {"figures": economics.explain(context),
+                                               "plan": revenue_plan.explain(context)})
+        except Exception as exc:
+            run_files.note_exception("keeping the figures", exc)
+
     def _planned(self, context: dict) -> dict | None:
         """Code's yearly revenue; the writer's rows stand when it cannot be worked out."""
         try:
             return self.revenue_plan(context) if self.revenue_plan else None
         except Exception as exc:
             _log.warning("revenue plan failed: %s", type(exc).__name__)
+            run_files.note_exception("revenue plan", exc)
             return None
 
     def _trade_area(self, context: dict) -> list[dict]:

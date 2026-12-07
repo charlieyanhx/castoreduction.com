@@ -107,6 +107,14 @@ def run(case: Mapping[str, Any], model: Callable[[str, str], dict | None]) -> li
     return out
 
 
+def context_of(case: Mapping[str, Any], raws: list[Any]) -> dict:
+    """What the calculator is given for a case as the survey first read it, from the
+    reader's kept answers: the context a diagnosis runs the figures in."""
+    answers, description = dict(case["answers"]), case["description"]
+    reading = quantity_reader.read(answers, description, [], model=Recorded(raws), answered={})
+    return quantity_reader._context(answers, description, list(reading.quantities))
+
+
 class Recorded:
     """The reader's kept answers for one case, given back one step at a time."""
 

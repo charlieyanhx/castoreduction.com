@@ -20,6 +20,8 @@ import os
 import re
 from typing import Any, Callable
 
+from treadle import run_files
+
 from .analysis import number_guard, rival_prices
 from .analysis.sizing import money
 
@@ -470,7 +472,19 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: s
     system, asked = _SYSTEM, ask
     if notes.strip():
         system, asked = _SYSTEM + _NOTES_RULE, {**ask, "founder_notes": notes.strip()}
-    for _ in range(ATTEMPTS):
+    # Every attempt's reason, in order. Only the last was kept until 2026-12-06, so a
+    # verdict that was salvaged, or missing, said what the third answer got wrong and
+    # nothing of the first two.
+    rejections: list[str] = []
+
+    def turned_down(attempt: int, reason: str, answer: Any = None) -> None:
+        rejections.append(f"attempt {attempt}: {reason}"[:400])
+        _on_file(attempt, "rejected", reason, answer)
+
+    def composed(data: dict) -> dict:
+        return _envelope({**data, **({"rejections": list(rejections)} if rejections else {})})
+
+    for attempt in range(1, ATTEMPTS + 1):
         body = asked if problem is None else {**asked, "previous_answer_rejected": problem}
         try:
             raw = writer(system=system, user=json.dumps(body, ensure_ascii=False, default=str))
@@ -481,6 +495,7 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: s
             _log.warning("composing answer rejected: %s %r", type(exc).__name__,
                          str(getattr(exc, "doc", "") or "")[:200])
             failed = f"{type(exc).__name__}: {str(exc)[:160]}"
+            turned_down(attempt, failed, str(getattr(exc, "doc", "") or ""))
             problem = ("the answer was not one complete JSON object; return only the object, "
                        "with no text or fence around it")
             continue
@@ -489,29 +504,42 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: s
             # (2026-12-01). It is tried again like any other failed attempt.
             _log.warning("composing call failed: %s", type(exc).__name__)
             failed = type(exc).__name__
+            run_files.note_exception("composing call", exc)
+            turned_down(attempt, failed)
             continue
         last = raw if isinstance(raw, dict) else None
         try:
             data = parse(raw if isinstance(raw, dict) else {}, ask, allowed, rivals)
         except (ValueError, KeyError, TypeError) as exc:
             problem = failed = str(exc)
+            _log.warning("composing answer rejected: %s", failed[:300])
+            turned_down(attempt, failed, raw)
             continue
-        return _envelope({"available": True, **data,
-                          "written_by": getattr(writer, "model_name", None)})
+        _on_file(attempt, "accepted", "", raw)
+        return composed({"available": True, **data,
+                         "written_by": getattr(writer, "model_name", None)})
     if last is not None:
         # No answer passed whole. What passes of the last one stands: a verdict with one
         # sentence fewer serves the reader, and a report with no verdict does not.
         try:
             data = parse(last, ask, allowed, rivals, lenient=True)
             _log.warning("composing answer salvaged after: %s", failed)
-            return _envelope({"available": True, **data, "salvaged": failed,
-                              "written_by": getattr(writer, "model_name", None)})
+            _on_file(ATTEMPTS, "salvaged", failed or "", None)
+            return composed({"available": True, **data, "salvaged": failed,
+                             "written_by": getattr(writer, "model_name", None)})
         except (ValueError, KeyError, TypeError) as exc:
             failed = f"{failed}; nothing to salvage: {exc}"
     _log.warning("composing pass gave no usable answer: %s", problem)
     # Why, kept for whoever reads the stored run: the sections run in child processes whose
     # log goes nowhere, so a missing verdict could not be traced (2026-12-01).
-    return _envelope({"available": False, "reason": "no usable answer", "detail": failed})
+    return composed({"available": False, "reason": "no usable answer", "detail": failed})
+
+
+def _on_file(attempt: int, outcome: str, reason: str, answer: Any) -> None:
+    """One attempt, with the answer the model gave, in the run's own folder. The report
+    keeps the reason and never the answer: a rejected answer is text no check has passed."""
+    run_files.append("compose.jsonl", {"attempt": attempt, "outcome": outcome,
+                                       "reason": reason, "answer": answer})
 
 
 def validate(value: Any) -> None:

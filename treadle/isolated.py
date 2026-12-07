@@ -21,6 +21,7 @@ from typing import Any, Callable
 
 import cloudpickle
 
+from . import run_files
 from .execution_limits import (BudgetExceeded, ProviderFatal, _count, _duration, activate_budget,
                                check_budget)
 
@@ -54,11 +55,16 @@ class ManagedCall:
         self.allowances = {"model_calls": model_calls, "tool_calls": tool_calls}
         self._process: subprocess.Popen | None = None
         self._receipt: CallReceipt | None = None
+        self._log: str = ""
 
     @classmethod
     def start(cls, func: Callable, *, args: tuple = (), kwargs: dict | None = None,
-              deadline: float, model_calls: int, tool_calls: int) -> ManagedCall:
-        """Serialize and launch with the deadline already running, including startup."""
+              deadline: float, model_calls: int, tool_calls: int, label: str = "") -> ManagedCall:
+        """Serialize and launch with the deadline already running, including startup.
+
+        `label` names what the process runs ("r0-pricing"). Inside a run it is the name of
+        the file the process's own output is kept in (run_files.py); the receipt the parent
+        reads is unchanged."""
         if not callable(func):
             raise TypeError("func must be callable")
         _duration("deadline", deadline)
@@ -83,10 +89,19 @@ class ManagedCall:
             source_root = str(Path(__file__).resolve().parent.parent)
             env["PYTHONPATH"] = os.pathsep.join(filter(None,
                 (source_root, env.get("PYTHONPATH", ""))))
-            call._process = subprocess.Popen(  # pylint: disable=consider-using-with
-                [sys.executable, "-m", "treadle.isolated", directory.name],
-                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, start_new_session=os.name == "posix", env=env)
+            env.update(run_files.worker_env())
+            kept = _open_log(label)
+            if kept is not None:
+                call._log = kept.name
+                env["PYTHONUNBUFFERED"] = "1"     # a process that is killed flushes nothing
+            try:
+                call._process = subprocess.Popen(  # pylint: disable=consider-using-with
+                    [sys.executable, "-m", "treadle.isolated", directory.name],
+                    stdin=subprocess.DEVNULL, stdout=kept or subprocess.DEVNULL,
+                    stderr=kept or subprocess.DEVNULL, start_new_session=os.name == "posix", env=env)
+            finally:
+                if kept is not None:
+                    kept.close()          # the process holds its own handle from here
         except Exception:
             call.close()
             raise
@@ -105,6 +120,11 @@ class ManagedCall:
             elapsed=time.monotonic() - self.started, usage_valid=usage_valid,
             llm_usage=llm_usage or {})
         self._directory.cleanup()
+        try:
+            if self._log and os.path.getsize(self._log) == 0:
+                os.unlink(self._log)              # a section that said nothing leaves no file
+        except OSError:
+            pass
         return self._receipt
 
     def poll(self) -> CallReceipt | None:
@@ -213,6 +233,15 @@ class ManagedCall:
             self._directory.cleanup()
 
 
+def _open_log(label: str):
+    """The file a process's output is kept in, or None: outside a run, or with no label."""
+    try:
+        path = run_files.log_path(label)
+        return path.open("ab") if path is not None else None
+    except Exception:
+        return None
+
+
 def _reject_constant(_value: str) -> None:
     raise ValueError("non-finite JSON value")
 
@@ -228,7 +257,21 @@ def _token_usage() -> dict:
         return {}
 
 
+def _keep_the_stack_when_stopped() -> None:
+    """A process stopped at its deadline says where it was. SIGTERM ends Python with no
+    cleanup, so a section that hung left nothing; the handler writes every thread's stack
+    to this process's kept output and then lets the signal do what it was sent to do."""
+    if not os.environ.get(run_files.ENV_DIR):
+        return
+    try:
+        import faulthandler
+        faulthandler.register(signal.SIGTERM, file=sys.stderr, all_threads=True, chain=True)
+    except Exception:       # no such signal on this platform, or no real file behind stderr
+        pass
+
+
 def _worker(directory: str) -> None:
+    _keep_the_stack_when_stopped()
     path = Path(directory)
     with (path / "input.pkl").open("rb") as stream:
         payload = cloudpickle.load(stream)
@@ -246,6 +289,7 @@ def _worker(directory: str) -> None:
             value = None
             status = "budget_exceeded" if isinstance(exc, BudgetExceeded) else "error"
             error = type(exc).__name__[:100]
+            run_files.note_exception("task", exc)      # in full, to the run's own folder
         try:
             scope.seal()
         except ProviderFatal as exc:

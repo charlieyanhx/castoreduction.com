@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from . import base
+from . import base, lineage
 
 #: Costs that grow with each sale: in fixed_cost as well as the unit cost, they count twice.
 #: Only general words: what a venture's own per-sale costs are is read from its unit-cost
@@ -124,12 +124,19 @@ def fixed_lines(context: dict) -> list[dict[str, Any]]:
     costs are used first, each a month's amount whatever period it was said for."""
     from ..quantity import founder_numbers
 
-    typed, _ = founder_numbers(context).fixed_costs()
+    numbers = founder_numbers(context)
+    typed, _ = numbers.fixed_costs()
     if typed:
+        if lineage.active():
+            for q, name in numbers.fixed_cost_lines():
+                if q.amount is not None:
+                    lineage.read("fixed_costs", q.amount if q.period is None else round(q.monthly() or 0.0, 2),
+                                 q, note=f"line \"{name}\"")
         return typed
     facts = base.intake_facts(context)
     total, estimate, covers = _estimate(facts)
     listed = _lines(facts.get("fixed_costs", ""))
+    said_as_fixed = list(listed)
     all_in = estimate if len(estimate) >= 2 else []
     if not all_in:
         if total is not None and covers:
@@ -145,8 +152,12 @@ def fixed_lines(context: dict) -> list[dict[str, Any]]:
     # founder's own word that a cost is fixed.
     unit_cost = facts.get("unit_economics", "")
     unit_words = set(_WORD.findall(unit_cost.lower())) if _CURRENCY.search(unit_cost) else set()
-    return [line for line in lines
+    kept = [line for line in lines
             if not (unit_words and line in all_in and _per_sale(line["name"], unit_words))]
+    for line in kept:
+        lineage.read("fixed_costs", line["amount"], pattern=_LINE, text=line["name"],
+                     field="fixed_costs" if any(line is one for one in said_as_fixed) else "monthly_cost_estimate")
+    return kept
 
 
 def _per_sale(name: str, unit_words: set[str]) -> bool:

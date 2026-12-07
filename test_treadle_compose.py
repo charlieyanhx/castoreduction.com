@@ -110,7 +110,8 @@ def test_no_estimate_without_a_sourced_count_and_the_founders_price():
 def test_the_pass_never_fails_the_report():
     down = [RuntimeError("provider down")] * compose.ATTEMPTS
     data = compose.produce(_context(), model=Writer(*down))["data"]
-    assert data == {"available": False, "reason": "no usable answer", "detail": "RuntimeError"}
+    assert data == {"available": False, "reason": "no usable answer", "detail": "RuntimeError",
+                    "rejections": [f"attempt {n}: RuntimeError" for n in (1, 2, 3)]}
     compose.validate({"data": data})
 
 
@@ -327,3 +328,46 @@ def test_a_deciding_question_with_nothing_left_is_left_out_not_borrowed():
     bad = _answer(deciding_question="Will about 4,700 shops stock it?")
     data = compose.produce(_context(), model=Writer(*[bad] * compose.ATTEMPTS))["data"]
     assert data["available"] and data["salvaged"] and data["deciding_question"] == ""
+
+
+# --- every rejection is kept, not only the last (2026-12-06, docs/treadle/RUN_RECORD_PLAN.md)
+def test_every_rejection_is_kept_in_order_not_only_the_last():
+    writer = Writer(ConnectionError("reset"), ValueError("PREP model did not finish: max_tokens"),
+                    _answer(verdict="Maybe"))
+    data = compose.produce(_context(), model=writer)["data"]
+    assert not data["available"] and "verdict" in data["detail"]
+    first, second, third = data["rejections"]
+    assert first == "attempt 1: ConnectionError"
+    assert second.startswith("attempt 2: ValueError") and "max_tokens" in second
+    assert third.startswith("attempt 3:") and "verdict" in third
+
+
+def test_an_answer_that_stood_after_a_rejection_says_what_was_rejected_first():
+    bad = _answer(short_answer="Rivals sell at $28 and $40. About 4,700 shops could stock it.")
+    data = compose.produce(_context(), model=Writer(bad, _answer()))["data"]
+    assert data["available"] and "salvaged" not in data
+    (only,) = data["rejections"]
+    assert only.startswith("attempt 1:") and "4,700" in only
+
+
+def test_an_answer_that_passed_at_once_carries_no_rejections():
+    assert "rejections" not in compose.produce(_context(), model=Writer(_answer()))["data"]
+
+
+def test_each_attempts_answer_is_kept_in_the_runs_own_folder_and_not_in_the_report(tmp_path, monkeypatch):
+    import json
+
+    from treadle import run_files
+    monkeypatch.setenv("CASTOR_TRANSCRIPT_DIR", str(tmp_path))
+    folder = run_files.begin("job-9")
+    try:
+        bad = _answer(short_answer="Rivals sell at $28 and $40. About 4,700 shops could stock it.")
+        result = compose.produce(_context(), model=Writer(bad, _answer()))
+    finally:
+        run_files.end()
+    kept = [json.loads(line) for line in (folder / "compose.jsonl").read_text().splitlines()]
+    assert [k["attempt"] for k in kept] == [1, 2]
+    assert kept[0]["outcome"] == "rejected" and "4,700" in kept[0]["reason"]
+    assert "4,700" in kept[0]["answer"]["short_answer"]          # the answer that was turned down
+    assert kept[1]["outcome"] == "accepted" and kept[1]["reason"] == ""
+    assert "could stock it" not in json.dumps(result["data"])     # the reason, never the answer

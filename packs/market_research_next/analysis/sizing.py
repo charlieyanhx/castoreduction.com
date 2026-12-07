@@ -12,7 +12,7 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
-from . import base, source_quality
+from . import base, lineage, source_quality
 
 KEY = "sizing"
 LABEL = "Sizing calculation"
@@ -333,12 +333,15 @@ def founder_price(context: dict, currency: str = "USD") -> tuple[float | None, d
     typed = founder_numbers(context).price()
     if typed is not None and typed.period and (typed.currency or "USD") == currency:
         annual = typed.yearly()
+        lineage.read("price", annual, typed, note="a year of the price")
         cite = {"url": "", "title": "Founder's answer (pricing)", "retrieved_at": None, "source_type": "founder"}
         return annual, cite, (f"Founder price {money(typed.amount, currency)} annualized to "
                               f"{money(annual, currency)}.")
     for label, value in _price_sources(context):
         annual, amount = _price_from(value, currency)
         if annual is not None:
+            lineage.read("price", annual, pattern=_AMOUNTS[currency], field=label, note="a year of the price",
+                         text=str(value.get("value") if isinstance(value, dict) else value)[:200])
             cite = {"url": "", "title": f"Founder's answer ({label})", "retrieved_at": None,
                     "source_type": "founder"}
             return annual, cite, (f"Founder price {money(amount, currency)} annualized to "

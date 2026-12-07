@@ -22,6 +22,7 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import Any, Callable, Iterable, Mapping, MutableMapping, Optional, Protocol, Sequence
 
 from .core.section import FAILED, FLAGGED, OK, SKIPPED, Section, SectionResult, _assemble_one, digest, plan
+from . import run_files
 from .execution_limits import PROVIDER_STOPS, ExecutionLimits, TaskContract
 from .isolated import ManagedCall
 
@@ -592,7 +593,7 @@ class _BoundedExecution:
                                   self.workflow.repair if self.round else None, issues),
                             deadline=min(self.deadline,
                                          time.monotonic() + self.limits.task_timeout_s),
-                            **allocation)
+                            label=f"r{self.round}-{key}", **allocation)
                     except Exception as exc:
                         self._record(key, None, allocation, error=type(exc).__name__)
                         self._finish(section, SectionResult(key, FAILED,
@@ -692,7 +693,7 @@ class _BoundedExecution:
                                            [v.as_dict() for v in verdicts], self.keys),
                                      deadline=min(self.deadline, time.monotonic()
                                                   + self.limits.review_timeout_s),
-                                     **allocation)
+                                     label=f"r{self.round}-review", **allocation)
             receipt = self._wait(call)
         except Exception as exc:
             error = type(exc).__name__
@@ -737,6 +738,9 @@ def _bounded_work(section: Section, snapshot: dict, given: frozenset[str],
         except Exception as exc:
             # Provider text never reaches the record; an error written in the pack's own
             # words, which marks itself safe_to_record, does, so a failure can be diagnosed.
+            # The whole of it, message and stack, goes to the run's own folder, which no
+            # customer sees: "producer raised ValueError" alone could not be diagnosed.
+            run_files.note_exception(f"section {section.key}", exc)
             said = str(exc)[:300] if getattr(exc, "safe_to_record", False) else ""
             raise RuntimeError(f"producer raised {type(exc).__name__}"
                                + (f": {said}" if said else "")) from None
@@ -760,6 +764,7 @@ def _bounded_invariant(check: Callable) -> Callable:
             finding = check(payload)
             return str(finding) if finding else ""
         except Exception as exc:
+            run_files.note_exception(f"detector {getattr(check, '__name__', '')}".strip(), exc)
             return f"detector raised {type(exc).__name__}"
     return inspect
 
@@ -768,6 +773,7 @@ def _validate_contract(validator: Callable, value: Any, direction: str) -> None:
     try:
         answer = validator(copy.deepcopy(value))
     except Exception as exc:
+        run_files.note_exception(f"{direction} contract", exc)
         raise ValueError(f"{direction} contract failed: {type(exc).__name__}") from None
     if answer is not None:
         raise ValueError(f"{direction} contract validator must return None or raise")
