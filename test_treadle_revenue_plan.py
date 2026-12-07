@@ -322,3 +322,20 @@ def test_pay_words_after_a_comma_are_about_something_else():
 def test_a_range_of_days_is_the_days_worked_whatever_else_is_said():
     assert revenue_plan._days_a_week("6 a day, Monday to Friday, no weekends") == 5
     assert revenue_plan._days_a_week("Tuesday to Saturday, closed Sundays") == 5
+
+
+# --- found by scripts/treadle_figures.py on a stored report, 2026-12-06
+def test_an_amount_the_founder_calls_the_price_is_the_price_wherever_it_is_said():
+    """"£120 per walk is the price, £40 is paid to the guide" sat in the cost answer, where
+    an amount per item is otherwise a cost: no price was read, and the report had no figure."""
+    said = context(business_model="Pay per walk", unit_economics="£120 per walk is the price, £40 is paid to the guide.")
+    assert revenue_plan.item_price(said) == (120.0, "walk", "£")
+    for words in ("The price is £120 per walk, and £40 goes to the guide.", "Our price is about £120 a walk."):
+        assert revenue_plan.item_price(context(business_model="Pay per walk", unit_economics=words)) == (120.0, "walk", "£"), words
+
+
+def test_an_amount_per_item_in_the_cost_answer_is_still_not_a_price_unless_called_one():
+    # "We are charged £3 a parcel" is a cost: who is charged is not something code can tell.
+    for words in ("£4 per plant is what the compost costs.", "The guide is paid £40 a walk.",
+                  "£40 per walk goes to the guide. The price is on the website.", "We are charged £3 a walk by the booking site."):
+        assert revenue_plan.item_price(context(business_model="Pay per walk", unit_economics=words)) is None, words

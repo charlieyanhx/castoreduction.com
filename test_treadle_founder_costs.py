@@ -198,3 +198,16 @@ def test_a_target_in_millions_is_read_in_millions():
 def test_two_of_a_cost_at_a_price_each_count_twice():
     facts = context(fixed_costs="Two vehicle leases at £300 each, insurance £100, phone £20.")
     assert sum(l["amount"] for l in founder_costs.fixed_lines(facts)) == 720
+
+
+# --- found by scripts/treadle_figures.py on a stored report, 2026-12-06
+def test_a_total_said_first_is_not_added_to_the_parts_that_follow_it():
+    said = ("About £90 a month: roughly £55 for the till system and about £30 for the card reader. "
+            "Add the phone at about £5 a month.")
+    lines = founder_costs.fixed_lines(context(fixed_costs=said))
+    assert sum(line["amount"] for line in lines) == 90 and len(lines) == 3
+
+
+def test_an_opening_amount_the_rest_do_not_add_up_to_stays_a_line():
+    said = "About £400 a month: roughly £55 for the till system and about £30 for the card reader."
+    assert sum(line["amount"] for line in founder_costs.fixed_lines(context(fixed_costs=said))) == 485

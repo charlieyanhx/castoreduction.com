@@ -107,6 +107,12 @@ def unit_cost(context: dict, unit: str | None = None, price: float | None = None
         if typed is not None:
             lineage.read("unit_cost", typed, numbers.unit_costs())
             return typed
+        if numbers.untied_cost():
+            # Costs read per bundle and per customer beside a price per order cannot be
+            # added, and the wording below would take its first "costs about $18" for the
+            # whole cost of a sale: the margin of a live report was $31 where the founder's
+            # own was $7 (found 2026-12-06). No figure, and the review page asks.
+            return None
     text = in_money(revenue_plan.answer_to(context, "unit_economics") or "")
     if not text or _other_unit(text, unit, revenue_plan.answer_to(context, "business_model") or "",
                                context):
@@ -122,8 +128,10 @@ def unit_cost(context: dict, unit: str | None = None, price: float | None = None
     # Only where the cost answer says it as a price ("retail", "wholesale", "sells at"): a
     # cost that happens to equal a price ("$5 for materials" beside a "$5 booking fee") is
     # still a cost, and dropping it left no cost at all (review, 2026-12-06).
+    # The price itself is one of them wherever it was read: "£120 per walk is the price,
+    # £40 is paid to the guide" is a cost of £40, not of £160.
     prices = {_number(m.group(2)) for k in ("business_model", "pricing")
-              for m in _AMOUNT.finditer(revenue_plan.answer_to(context, k) or "")}
+              for m in _AMOUNT.finditer(revenue_plan.answer_to(context, k) or "")} | ({price} if price else set())
     found = [m for m in _AMOUNT.finditer(costs)
              if not (_number(m.group(2)) in prices and _PRICE_WORD.search(_clause_of(costs, m)))]
     parts = [_number(m.group(2)) for m in found]

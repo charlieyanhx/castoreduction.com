@@ -431,6 +431,10 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     clause = _clause(text, at, at + len(quote))
     if field in _ABOUT_OTHERS and q.kind != "count":
         return f"{q.kind} from an answer about someone else ({field})"
+    if q.kind in ("goal_sales", "goal_pay") and q.per and _unit(q.per) not in PERIODS:
+        # "I keep about £6 a sale" is a margin. Read as the goal it stood as £6 a year
+        # (found 2026-12-06). A goal is an amount for a period.
+        return f"a goal per {q.per.replace('-', ' ')}: an amount for each sale is not a goal"
     if not _in_words(q.per, vocabulary) or not _in_words(q.of, vocabulary):
         # A unit is the founder's word for what they sell or count: one they never used
         # cannot be matched to their other figures, and is the reader's invention.
@@ -670,7 +674,7 @@ def _settle(items: list[Quantity]) -> tuple[list[Quantity], dict[int, Quantity]]
     return lines, first
 
 
-def _sums(total: Quantity, lines: list[Quantity]) -> bool:
+def _sums(total: Quantity, lines: list[Quantity], least: int = 1) -> bool:
     """Whether `total` is the sum of the lines beside it in the same answer, as amounts of
     one month. A word like "total" or "so" beside an amount is not enough to make it one:
     "fuel £150 a month in total" is a cost. The words path asks the same of a total."""
@@ -678,7 +682,38 @@ def _sums(total: Quantity, lines: list[Quantity]) -> bool:
         return float(q.monthly() if q.period else q.amount or 0.0)
 
     beside = [q for q in lines if q is not total and q.amount is not None and q.field == total.field and not q.total]
-    return bool(beside) and abs(month(total) - sum(month(q) for q in beside)) <= 0.05 * month(total)
+    return len(beside) >= least and abs(month(total) - sum(month(q) for q in beside)) <= 0.05 * month(total)
+
+
+#: Words that say an amount is rough, and name nothing.
+_ROUGHLY = frozenset({"roughly", "around", "approximately", "approx", "maybe", "probably", "say", "some",
+                      "just", "only", "like", "ish"})
+
+
+def _unnamed_total(q: Quantity, lines: list[Quantity]) -> bool:
+    """Whether `q` is the founder's total of the lines beside it though no word says so:
+    it names nothing, and at least two lines of the same answer add up to it. "About £90
+    a month: £55 for the till, £30 for the card reader, the phone £5" is £90; a live report
+    summed such a total with its parts and doubled it (found 2026-12-06). A cost with a name of its own is a
+    cost whatever the others add up to: arithmetic alone decides nothing."""
+    names = _content(q.label or q.said, q.per, q.of) - _OF_THE_FIGURE - _ROUGHLY
+    return not names and not q.total and _sums(q, lines, least=2)
+
+
+def _said_once(costs: list[Quantity]) -> list[Quantity]:
+    """The costs of a sale without those said again in another answer. Founders repeat
+    themselves: the description, the cost answer and the fixed-cost answer each said what
+    the helper is paid for a sale, the three were added, and the cost of a sale came to the
+    price (found 2026-12-06). The same amount, in the same unit, in a different answer is
+    the same cost, and the answer that asks for the cost of a sale is the one kept. Two
+    equal amounts in one answer are two costs; a correction is never dropped here."""
+    kept: list[Quantity] = []
+    for q in sorted(costs, key=lambda q: (q.field != "unit_economics", q.order)):
+        again = any(o.field != q.field and o.share == q.share and o.amount == q.amount
+                    and (o.per is None or q.per is None or _key(o.per) == _key(q.per)) for o in kept)
+        if _is_correction(q) or not again:
+            kept.append(q)
+    return [q for q in costs if any(q is k for k in kept)]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -755,11 +790,22 @@ class FounderNumbers:
             total += amount * per_sale
         return round(total, 4)
 
+    def untied_cost(self) -> tuple[str, str] | None:
+        """The unit of a cost of a sale that nothing ties to the unit the price is per, with
+        the price's unit; None when the costs add up or there are none. Such costs cannot
+        be added, and no other reading of the answer is trusted in their place."""
+        price = self.price()
+        if price is None or not price.per or not self.of_kind("unit_cost") or self.unit_cost(price) is not None:
+            return None
+        return next(((q.per, price.per) for q in self.unit_costs()
+                     if q.per and self.units.factor(price.per, q.per) is None), None)
+
     def unit_costs(self) -> list[Quantity]:
         """The costs of one sale the calculator adds up, after the founder's corrections:
         each share of the price, and each amount, or their own total in place of the
         amounts it sums."""
         costs, first = _settle(self.of_kind("unit_cost"))
+        costs = _said_once(costs)
         amounts = [q for q in costs if q.share is None and q.amount is not None]
         # A correction that gives the whole figure (and put no one line right) stands for
         # every amount before it, and one typed after it adds to it.
@@ -814,7 +860,7 @@ class FounderNumbers:
             # ("rent 800, insurance 300, so £1,100 in all") and over their overall estimate.
             priced = [q for q in costs if q.amount is not None]
             items = [q for q in priced if (answered or q.field != "monthly_cost_estimate")
-                     and not (q.total and _sums(q, priced))]
+                     and not (q.total and _sums(q, priced)) and not _unnamed_total(q, priced)]
             if items:
                 costs = [q for q in costs if q.amount is None or any(q is item for item in items)]
         return [(q, (first[id(q)].label if id(q) in first else None) or q.label or q.said) for q in costs]

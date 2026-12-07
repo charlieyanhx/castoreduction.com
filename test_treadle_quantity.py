@@ -727,3 +727,88 @@ def test_a_share_said_inside_the_all_in_total_is_not_added_to_it():
     # Without the total, the parts and the fee are what there is.
     assert founder_numbers(words(business_model="£3.20 a litre", unit_economics=answer,
                                  quantities=read[:-1])).unit_cost() == round(1.15 + 0.0175 * 3.2, 4)
+
+
+# --- found by scripts/treadle_figures.py on two stored reports, 2026-12-06
+STALL_COSTS = "About £90 a month: roughly £55 for the till system and about £30 for the card reader. Add the phone at about £5 a month."
+
+
+def _line(amount, quote, label=None):
+    return {"kind": "fixed_cost", "amount": amount, "currency": "GBP", "period": "month", "said": quote,
+            **({"label": label} if label else {})}
+
+
+STALL_LINES = [_line(55, "roughly £55 for the till system", "till system"),
+               _line(30, "about £30 for the card reader", "card reader"), _line(5, "phone at about £5 a month", "phone")]
+
+
+def test_an_amount_with_no_name_that_is_the_sum_of_the_named_lines_beside_it_is_their_total():
+    # No "total" and no "so": the amount comes first and names nothing, and the lines after
+    # it add up to it. Counted beside them, a live report had fixed costs of twice the
+    # founder's own figure.
+    numbers = founder_numbers(words(fixed_costs=STALL_COSTS, quantities=[_line(90, "About £90 a month")] + STALL_LINES))
+    lines, _ = numbers.fixed_costs()
+    assert sum(l["amount"] for l in lines) == 90
+    assert [l["name"] for l in lines] == ["till system", "card reader", "phone"]
+
+
+def test_a_named_cost_that_happens_to_equal_the_others_is_still_a_cost():
+    # Arithmetic alone does not make a total: the rent is a cost whatever the rest add up to.
+    said = "rent £90 a month, roughly £55 for the till system, about £30 for the card reader, phone at about £5 a month"
+    numbers = founder_numbers(words(fixed_costs=said, quantities=[_line(90, "rent £90 a month", "rent")] + STALL_LINES))
+    assert sum(l["amount"] for l in numbers.fixed_costs()[0]) == 180
+
+
+def test_an_unnamed_amount_the_lines_do_not_add_up_to_is_a_cost_of_its_own():
+    numbers = founder_numbers(words(fixed_costs=STALL_COSTS.replace("£90", "£400"),
+                                    quantities=[_line(400, "About £400 a month")] + STALL_LINES))
+    assert sum(l["amount"] for l in numbers.fixed_costs()[0]) == 490
+
+
+WALKS = dict(business_model="Pay per walk",
+             unit_economics="£120 per walk is the price, £40 is paid to the guide.",
+             fixed_costs="Guide pay (£40/walk)")
+WALKS_SAID = "The guides would make £40 a walk, and walkers would be charged £120 a walk."
+WALK_PRICE = {"kind": "price", "amount": 120, "currency": "GBP", "per": "walk", "said": "£120 per walk is the price"}
+
+
+def _walks(*costs):
+    return founder_numbers({"prep": {"venture": {"customer_inputs": {"description": WALKS_SAID, "intake": {
+        "facts": dict(WALKS), "quantities": [WALK_PRICE, *costs]}}}}})
+
+
+def test_a_cost_of_a_sale_said_again_in_another_answer_is_one_cost():
+    # The same £40 in the description, in the cost answer and in the fixed-cost answer was
+    # added three times: the cost of a sale came to the price, and the report had no margin.
+    cost = lambda quote: {"kind": "unit_cost", "amount": 40, "currency": "GBP", "per": "walk", "said": quote}  # noqa: E731
+    numbers = _walks(cost("The guides would make £40 a walk"), cost("£40 is paid to the guide"), cost("Guide pay (£40/walk)"))
+    assert numbers.unit_cost() == 40
+    assert [q.field for q in numbers.unit_costs()] == ["unit_economics"]          # the answer that asks for it
+
+
+def test_two_costs_of_the_same_amount_in_one_answer_are_two_costs():
+    numbers = founder_numbers(words(business_model="£12 a box", unit_economics="bread £2 a box and fruit £2 a box", quantities=[
+        {"kind": "price", "amount": 12, "currency": "GBP", "per": "box", "said": "£12 a box"},
+        {"kind": "unit_cost", "amount": 2, "currency": "GBP", "per": "box", "said": "bread £2 a box"},
+        {"kind": "unit_cost", "amount": 2, "currency": "GBP", "per": "box", "said": "fruit £2 a box"}]))
+    assert numbers.unit_cost() == 4
+
+
+def test_a_cost_said_only_outside_the_cost_answer_is_still_counted():
+    numbers = founder_numbers(words(business_model="£12 a box, and the courier is £3 a box", unit_economics="bread £2 a box",
+                                    quantities=[
+        {"kind": "price", "amount": 12, "currency": "GBP", "per": "box", "said": "£12 a box"},
+        {"kind": "unit_cost", "amount": 3, "currency": "GBP", "per": "box", "said": "the courier is £3 a box"},
+        {"kind": "unit_cost", "amount": 2, "currency": "GBP", "per": "box", "said": "bread £2 a box"}]))
+    assert numbers.unit_cost() == 5
+
+
+def test_an_amount_for_each_sale_is_not_a_goal():
+    # "I keep about £6 a sale" is a margin. Read as the goal, it stood as £6 a year.
+    said = dict(business_model="After everything I keep about £6 a sale.",
+                success_target="roughly £90,000 in sales over the year")
+    quantities, _, refused = accepted([
+        {"kind": "goal_pay", "amount": 6, "currency": "GBP", "per": "sale", "said": "about £6 a sale"},
+        {"kind": "goal_sales", "amount": 90000, "currency": "GBP", "period": "year", "said": "roughly £90,000 in sales"}], said)
+    assert [(q.kind, q.amount) for q in quantities] == [("goal_sales", 90000)]
+    assert any("goal" in why and "per sale" in why for why in refused)

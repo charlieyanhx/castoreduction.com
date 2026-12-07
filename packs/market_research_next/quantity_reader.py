@@ -252,6 +252,13 @@ _SUMS = ("fixed_costs", "unit_cost")
 _FAR = 0.25
 
 
+def _ask_untied(what: str, mine: str, theirs: str) -> str:
+    mine, theirs = mine.replace("-", " "), theirs.replace("-", " ")
+    return (f"Your {what} is given per {mine}, and your price is per {theirs}. Nothing says how the two "
+            f"relate, so no figure is worked out from it. Type your {what} per {theirs}, in your own words.")
+
+
+
 def questions(answers: Mapping[str, str], description: str, numbers: FounderNumbers,
               open_before: list[str] | None = None) -> list[dict[str, str]]:
     """What the founder is asked on the review page: a figure the two readers disagree on,
@@ -273,7 +280,13 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             continue
         if key in settled:
             continue
-        if a is not None and b is not None and not _same(a, b):
+        untied = numbers.untied_cost() if key == "unit_cost" else None
+        if untied:
+            # The typed costs cannot be put in the unit sold, so the calculator works out
+            # no cost of a sale (economics.unit_cost). Said as that whatever the wording
+            # reader made of the answer on its own.
+            out.append({"key": key, "what": what, "ask": _ask_untied(what, *untied)})
+        elif a is not None and b is not None and not _same(a, b):
             out.append({"key": key, "what": what,
                         "ask": (f"We read your {what} two ways: {_shown(key, b, sign)} from the figures above, "
                                 f"or {_shown(key, a, sign)} from the wording. Which is right? Type the figure in "
@@ -286,11 +299,7 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             if said and other and price is not None and price.per and key in ("unit_cost", "capacity"):
                 # Read, but in a unit nothing ties to the unit sold: said as that, since
                 # "we could not read a figure" beside its own read-back line is not true.
-                mine, theirs = other.replace("-", " "), price.per.replace("-", " ")
-                out.append({"key": key, "what": what,
-                            "ask": (f"Your {what} is given per {mine}, and your price is per {theirs}. Nothing "
-                                    f"says how the two relate, so no figure is worked out from it. Type your "
-                                    f"{what} per {theirs}, in your own words.")})
+                out.append({"key": key, "what": what, "ask": _ask_untied(what, other, price.per)})
             elif said:
                 out.append({"key": key, "what": what,
                             "ask": (f"We could not read a figure for your {what} from \"{str(said)[:90]}\". "

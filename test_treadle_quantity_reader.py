@@ -219,3 +219,23 @@ def test_a_figure_read_in_a_unit_nothing_ties_to_the_price_is_asked_about_as_tha
     asked = {q["key"]: q["ask"] for q in qr.payload(answers, "Maths tutoring online.", reading)["questions"]}
     assert set(asked) == {"unit_cost", "capacity"}
     assert all("per lesson" in a and "per student hour" in a and "could not read" not in a for a in asked.values())
+
+
+# --- found by scripts/treadle_figures.py on a stored report, 2026-12-06
+def test_costs_read_in_a_unit_nothing_ties_to_the_price_are_asked_about_even_when_the_wording_gives_a_number():
+    # The typed costs are per bundle and per customer, the price per order: they cannot be
+    # added. The wording reader's first "costs about £22" then stood as the whole cost of a
+    # sale, both readings "agreed" on it, and nothing was asked.
+    answers = {"business_model": "Customers pay a one-time price per order, with a typical order of about £65.",
+               "unit_economics": "The flagship bundle costs about £22 delivered. Returns cost about £6 on average. That leaves about £37 per order before ads. Ads cost about £21 per customer."}
+    typed = [{"kind": "price", "amount": 65, "currency": "GBP", "per": "order", "said": "typical order of about £65"},
+             {"kind": "unit_cost", "amount": 22, "currency": "GBP", "per": "bundle", "said": "costs about £22 delivered"},
+             {"kind": "unit_cost", "amount": 6, "currency": "GBP", "per": "bundle", "said": "Returns cost about £6 on average"},
+             {"kind": "unit_cost", "amount": 21, "currency": "GBP", "per": "customer", "said": "Ads cost about £21 per customer"}]
+    reading = qr.read(answers, "An online shop.", model=Model({"quantities": typed}))
+    asked = {q["key"]: q["ask"] for q in qr.payload(answers, "An online shop.", reading)["questions"]}
+    assert "unit_cost" in asked and "per bundle" in asked["unit_cost"] and "per order" in asked["unit_cost"]
+    # And the calculator works out no cost of a sale from it, as the question says.
+    from packs.market_research_next.analysis import economics
+    made = {f["key"] for f in economics.figures(qr._context(answers, "An online shop.", list(reading.quantities)))["figures"]}
+    assert "price" in made and not made & {"unit_cost", "unit_margin", "break_even_month"}

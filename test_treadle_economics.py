@@ -520,3 +520,10 @@ def test_part_cents_and_times_of_day_are_not_mangled_into_money():
 
 def test_pence_at_the_end_of_a_sentence_are_still_pence():
     assert economics.in_money("flour £1, label 5p.") == "flour £1, label £0.05."
+
+
+# --- found by scripts/treadle_figures.py on a stored report, 2026-12-06
+def test_a_price_said_in_the_cost_answer_is_the_price_and_not_one_of_the_costs():
+    said = context(business_model="Pay per walk", unit_economics="£120 per walk is the price, £40 is paid to the guide.")
+    by_key = {f["key"]: f["value"] for f in economics.figures(said)["figures"]}
+    assert (by_key["price"], by_key["unit_cost"], by_key["unit_margin"]) == (120, 40, 80)

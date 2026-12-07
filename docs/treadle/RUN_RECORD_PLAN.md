@@ -152,6 +152,21 @@ lines there: the total counted beside its own parts, each amount named by the wo
 before it. Both reports predate the typed reader. (The figures quoted in this section are
 made up to the same shape; the founders' own are not kept in this repository.)
 
+**Fixed the same day**, after running both answer sets through today's survey reader (the
+answers themselves are customers' and are not in the repository; the tests use made-up
+answers of the same shape). The reader found more than the wording had:
+
+| What the report got wrong | Where | The rule now |
+| --- | --- | --- |
+| No price from "£120 per walk is the price" | `revenue_plan._PRICE_SAID` | An amount the founder calls the price is the price in any answer (`_CALLED_PRICE`, `_PRICE_IS`), and is not then one of the costs. |
+| One cost, said in three answers, added three times: cost of a sale equal to the price, no margin | `quantity.FounderNumbers.unit_costs` | The same amount in the same unit in another answer is the same cost (`_said_once`); the cost answer's own is kept. Two equal amounts in one answer are two costs. |
+| Fixed costs of twice the founder's own total | `quantity.fixed_cost_lines`, `founder_costs.fixed_lines` | An amount that names nothing and that at least two lines beside it add up to is their total (`_unnamed_total`, `_without_their_total`). A named cost that equals the rest stays a cost. |
+| Cost of a sale under half the founder's own sums: the typed costs were in two units the price was not per, and the first amount the wording found after "costs about" stood in | `economics.unit_cost` | Typed costs that cannot be put in the unit sold give no figure, and the review page says so and asks. |
+| A margin, "I keep about £6 a sale", read as a goal of £6 a year | `quantity._checked` | A goal is an amount for a period: one per sale is refused. |
+
+Every stored report was worked out before and after: only these two changed. The frozen
+answer set is unchanged (70 right, 1 asked, none wrong).
+
 ### Step 3. The writer, the guards and the composer leave their evidence (links 4 to 6)
 
 1. Switch the run log on in each section process, with the job id and the section.

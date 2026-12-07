@@ -52,6 +52,8 @@ _COUNT = re.compile(r"^(\d{1,2}|" + "|".join(_COUNT_WORDS) + r")\s+\w", re.I)
 _EACH = re.compile(r"\s*(?:each|apiece|a\s+piece)\b", re.I)
 #: A stated total and its items further apart than this are two different numbers.
 MISMATCH = 0.1
+#: An unnamed amount within this of the lines beside it is their total (quantity._sums).
+SAME_SUM = 0.05
 #: A target that is a rate ("200 drinks a day") is not a yearly revenue figure.
 _RATE_TARGET = re.compile(r"\d\s+[a-z-]+\s+(?:a|an|per|each)\s+(?:day|week|month)\b", re.I)
 #: A cost line's name that names something, not "around" or "not sure, roughly".
@@ -119,6 +121,19 @@ def _estimate(facts: dict) -> tuple[float | None, list[dict[str, Any]], str]:
     return (_value(amount) if amount else None), _lines(covers), covers.strip(" .")
 
 
+def _without_their_total(lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The lines without the founder's own total of them. "About £90 a month: roughly £55
+    for the till, about £30 for the card reader, the phone at about £5" is £90, and a live
+    report doubled such a total (found 2026-12-06). A total is a line that names nothing and that the other
+    lines add up to; a named cost that happens to equal the rest is still a cost."""
+    for line in lines:
+        rest = [other for other in lines if other is not line]
+        if (len(rest) >= 2 and not _NAMED.search(line["name"])
+                and abs(sum(other["amount"] for other in rest) - line["amount"]) <= SAME_SUM * line["amount"]):
+            return rest
+    return lines
+
+
 def fixed_lines(context: dict) -> list[dict[str, Any]]:
     """Each stated monthly fixed cost once; empty when the founder gave no breakdown. Typed
     costs are used first, each a month's amount whatever period it was said for."""
@@ -135,7 +150,7 @@ def fixed_lines(context: dict) -> list[dict[str, Any]]:
         return typed
     facts = base.intake_facts(context)
     total, estimate, covers = _estimate(facts)
-    listed = _lines(facts.get("fixed_costs", ""))
+    listed = _without_their_total(_lines(facts.get("fixed_costs", "")))
     said_as_fixed = list(listed)
     all_in = estimate if len(estimate) >= 2 else []
     if not all_in:

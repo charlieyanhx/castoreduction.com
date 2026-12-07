@@ -83,11 +83,18 @@ _CHARGE = re.compile(rf"\bcharges?\s+(?:about\s+|around\s+)?([$£€])(\d+(?:\.\
 _ITEM_COSTS = re.compile(r"([$£€])(\d+(?:\.\d+)?)\s+([a-z]+)\s+costs?\b", re.I)
 _PER_UNIT = re.compile(rf"([$£€])(\d+(?:\.\d+)?)\s+(?:per|a|an|each)\s+"
                        rf"(?!(?:day|week|month|year)\b)({_NOUN})", re.I)
-#: Where a price is said, and how: the unit-cost answer gives prices only in these two forms,
-#: because its "per item" amounts are what an item costs the founder.
-_PRICE_SAID = (("business_model", (_CHARGE, _ITEM_COSTS, _PER_UNIT)),
-               ("pricing", (_CHARGE, _ITEM_COSTS, _PER_UNIT)),
-               ("unit_economics", (_CHARGE, _ITEM_COSTS)))
+#: An amount the founder calls the price in so many words: "£120 per walk is the price",
+#: "the price is £120 a walk". Said in the cost answer it is still the price: a live
+#: report had no figure at all because nothing read it there (found 2026-12-06).
+_CALLED_PRICE = re.compile(rf"([$£€])(\d+(?:\.\d+)?)\s+(?:per|a|an|each)\s+({_NOUN})\s+is\s+(?:the|our|my)\s+price\b",
+                           re.I)
+_PRICE_IS = re.compile(rf"\b(?:the|our|my)\s+price\s+is\s+(?:about\s+|around\s+)?([$£€])(\d+(?:\.\d+)?)\s+"
+                       rf"(?:per|a|an|each)\s+({_NOUN})", re.I)
+#: Where a price is said, and how: the unit-cost answer gives prices only in forms that say
+#: they are one, because its "per item" amounts are what an item costs the founder.
+_PRICE_SAID = (("business_model", (_CHARGE, _ITEM_COSTS, _CALLED_PRICE, _PRICE_IS, _PER_UNIT)),
+               ("pricing", (_CHARGE, _ITEM_COSTS, _CALLED_PRICE, _PRICE_IS, _PER_UNIT)),
+               ("unit_economics", (_CHARGE, _ITEM_COSTS, _CALLED_PRICE, _PRICE_IS)))
 _TIER = re.compile(r"\b([A-Z][a-z]+)\s+([$£€])(\d+(?:\.\d+)?)\s+(?:a|per)\s+month\b")
 _MIX = re.compile(r"(\d{1,3})\s?%\s+([A-Z][a-z]+)")
 _BY_YEAR_END = re.compile(r"\bby (?:the )?(?:end of )?(?:month 12|month twelve|year[- ]end|"
