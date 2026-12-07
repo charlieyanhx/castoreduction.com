@@ -320,6 +320,10 @@ def stated_capacity(context: dict, unit: str) -> dict | None:
     first, converted to the unit sold through the founder's own ratios (quantity.py)."""
     from ..quantity import founder_numbers
 
+    from ..quantity import not_known
+
+    if not_known(context, "capacity"):
+        return None
     numbers = founder_numbers(context)
     if numbers.of_kind("capacity"):
         typed = numbers.capacity(unit)
@@ -371,6 +375,10 @@ def item_price(context: dict) -> tuple[float, str, str] | None:
     times the capacity while the figures beside it said a third (found 2026-12-07)."""
     from ..quantity import founder_numbers
 
+    from ..quantity import not_known
+
+    if not_known(context, "price"):
+        return None
     numbers = founder_numbers(context)
     typed = numbers.price()
     if typed is not None and typed.per and not typed.period:
@@ -578,6 +586,10 @@ def goal_of(context: dict) -> dict | None:
     record has one, else read from the words."""
     from ..quantity import founder_numbers
 
+    from ..quantity import not_known
+
+    if not_known(context, "goal"):
+        return None
     q = founder_numbers(context).goal()
     if q is not None and q.kind in ("goal_sales", "goal_pay") and q.amount is not None:
         period = q.period or "year"
@@ -597,6 +609,10 @@ def money_target_of(context: dict) -> float | None:
     """A year of the founder's sales goal in money, typed first; None otherwise."""
     from ..quantity import founder_numbers
 
+    from ..quantity import not_known
+
+    if not_known(context, "goal"):
+        return None
     q = founder_numbers(context).goal()
     if q is not None:
         return q.amount * _PER_YEAR[q.period or "year"] if q.kind == "goal_sales" and q.amount else None
@@ -607,7 +623,9 @@ def _typed_customers(context: dict) -> dict | None:
     """A goal stated as a count of customers, typed: "60 paying clinics by the end of 2027"."""
     from ..quantity import founder_numbers
 
-    q = founder_numbers(context).goal()
+    from ..quantity import not_known
+
+    q = None if not_known(context, "goal") else founder_numbers(context).goal()
     if q is None or q.kind != "goal_count" or q.amount is None:
         return None
     lineage.read("goal", q.amount, q)
@@ -617,6 +635,10 @@ def _typed_customers(context: dict) -> dict | None:
 
 def plan(context: dict) -> dict | None:
     """{"years", "reason"} from the founder's answers; None when they could not be read."""
+    from ..quantity import not_known
+
+    if not_known(context, "goal"):
+        return {"years": [], "reason": NO_TARGET}
     target = answer_to(context, "success_target")
     typed = _typed_customers(context)
     if not target and typed is None:

@@ -330,6 +330,10 @@ def founder_price(context: dict, currency: str = "USD") -> tuple[float | None, d
     """
     from ..quantity import founder_numbers
 
+    from ..quantity import not_known
+
+    if not_known(context, "price"):
+        return None, None, "The founder was asked for the price and said it is not settled yet."
     typed = founder_numbers(context).price()
     if typed is not None and typed.period and (typed.currency or "USD") == currency:
         annual = typed.yearly()

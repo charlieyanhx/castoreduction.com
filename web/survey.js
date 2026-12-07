@@ -32,7 +32,7 @@
           var d = body && body.detail;
           detail = Array.isArray(d)
             ? d.map(function (x) { return x && x.msg ? x.msg : String(x); }).join("; ")
-            : (d ? String(d) : "");
+            : (d && d.message ? String(d.message) : (d ? String(d) : ""));
         } catch (_) { /* not JSON; fall back to the status */ }
         var e = new Error(detail || (method + " " + path + " returned " + r.status));
         e.status = r.status;
@@ -490,6 +490,7 @@
   /* --------------------------------------------------------------- stage 3: the reveal -- */
   function renderReveal() {
     form.innerHTML = "";
+    saveTypedNumbers = null;   /* set again by renderNumbers, for the boxes now on the page */
     var wrap = el("div", "reveal");
     var summary = el("div", "answer-review");
     summary.appendChild(el("h2", null, "Your business description"));
@@ -538,7 +539,10 @@
     form.appendChild(wrap);
 
     go.textContent = "Run the full report";
-    tally.textContent = "Review your answers, then start the research.";
+    tally.textContent = openChecks().length
+      ? "Answer the " + (openChecks().length === 1 ? "question" : openChecks().length + " questions") +
+        " under \"Please answer before the report starts\", then start the research."
+      : "Review your answers, then start the research.";
     paint("Review your business",
       "Use Back to change an answer. Anything you skipped remains an unknown; " +
       "research estimates will be labelled as assumptions.");
@@ -548,6 +552,9 @@
   /* The figures the report's calculations will use, read once from the answers and
      shown back here. A correction is typed in the founder's own words and sent as text:
      the run only accepts a figure that quotes the founder, so a correction has to be one. */
+  var NOT_KNOWN = "I don't know yet";   /* quantity.NOT_KNOWN: the answer the server reads as "leave it out" */
+  var saveTypedNumbers = null;
+
   function renderNumbers(numbers) {
     var box = el("div", "numbers");
     box.appendChild(el("h2", null, "How we read your numbers"));
@@ -566,36 +573,53 @@
     }
     var inputs = [];
     if (numbers.questions && numbers.questions.length) {
+      /* Each of these has to be answered before the report starts: the figure was read
+         two ways, or not at all, and a run would otherwise use one reading as if it were
+         settled. "I don't know yet" is an answer; the report then leaves that figure out. */
       var check = el("div", "numbers-check");
-      check.appendChild(el("h3", null, "Please check"));
+      check.appendChild(el("h3", null, "Please answer before the report starts"));
       numbers.questions.forEach(function (q) {
         check.appendChild(el("p", null, q.ask));
         var ta = el("textarea"); ta.rows = 1; ta.placeholder = "Your " + q.what + ", in your own words";
         ta.dataset.key = q.key;   /* an answer to this question is that figure, whole */
         check.appendChild(ta); inputs.push(ta);
+        var unsure = el("label", "not-known");
+        var tick = el("input"); tick.type = "checkbox";
+        tick.onchange = function () {
+          ta.disabled = tick.checked;
+          ta.value = tick.checked ? NOT_KNOWN : "";
+        };
+        unsure.appendChild(tick);
+        unsure.appendChild(document.createTextNode(" I don't know this yet. Leave it out of the report."));
+        check.appendChild(unsure);
       });
       box.appendChild(check);
     }
     var other = el("textarea"); other.rows = 1;
     other.placeholder = "Anything else read wrongly? Type the right figure, e.g. \"$45 per visit\"";
     box.appendChild(other); inputs.push(other);
-    var save = el("button", "ghost", "Save corrections");
+    var save = el("button", "ghost", numbers.questions && numbers.questions.length ? "Save answers" : "Save corrections");
     save.type = "button";
-    save.onclick = async function () {
+    /* Also run when the founder presses "Run the full report" with answers typed and not
+       yet saved: what they typed is their answer whether or not they pressed this first. */
+    saveTypedNumbers = async function () {
       var texts = inputs.filter(function (t) { return t.value.trim(); }).map(function (t) {
         return t.dataset.key ? { key: t.dataset.key, text: t.value.trim() } : t.value.trim();
       });
-      if (!texts.length) return;
+      if (!texts.length) return false;
       save.disabled = true; save.textContent = "Reading…";
       try {
         var res = await api("POST", "/intake/" + session + "/numbers", { corrections: texts });
-        questionnaire.numbers = res.numbers;
+        if (res.numbers) questionnaire.numbers = res.numbers;
         renderReveal();
+        return true;
       } catch (e) {
         err.textContent = "Could not save that: " + e.message;
-        save.disabled = false; save.textContent = "Save corrections";
+        save.disabled = false; save.textContent = "Save answers";
+        throw e;
       }
     };
+    save.onclick = function () { saveTypedNumbers().catch(function () {}); };
     box.appendChild(save);
     if (numbers.corrections && numbers.corrections.length) {
       box.appendChild(el("p", "hint", "Your corrections so far: " + numbers.corrections.join(" | ")));
@@ -702,7 +726,25 @@
     return guardedLaunch(prepareAndLaunch);
   }
 
+  /* The check questions still unanswered: the report does not start until there are none.
+     The server refuses too (POST /intake/{id}/confirm, 409); this only says so sooner. */
+  function openChecks() {
+    var numbers = questionnaire && questionnaire.numbers;
+    return (numbers && numbers.available !== false && numbers.questions) || [];
+  }
+
   async function prepareAndLaunch() {
+    if (saveTypedNumbers) {
+      try { await saveTypedNumbers(); } catch (e) { return; }
+    }
+    if (openChecks().length) {
+      err.textContent = "Before the report can start, please answer: " +
+        openChecks().map(function (q) { return "your " + q.what; }).join(", ") +
+        ". If you do not know a figure yet, tick the box under it.";
+      var box = document.querySelector(".numbers-check");
+      if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     // CONFIRM READS, IT DOES NOT COMMIT. The endpoint returns the assembled description
     // and the intake record, and it also flags the session confirmed — which is what
     // drafts() uses to decide a session became a report. Calling it before /plan meant a

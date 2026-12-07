@@ -376,6 +376,18 @@ def post_intake_confirm(session_id: str, body: dict | None = None):
     # paywall destroyed the interview. Default true, because every other caller (and the
     # confirmation card) means the committing kind.
     _commit = (body or {}).get("commit", True) is not False
+    # A check question left open is a figure in doubt, and a run would use one of its two
+    # readings as if it were settled. So the report does not start until each is answered,
+    # with the figure or with "I don't know yet" (the owner's call, 2026-12-07). Nothing is
+    # asked when the reader could not be reached, or of a session from before the survey.
+    from intake import numbers_payload
+    still_open = (numbers_payload(s) or {}).get("questions") or []
+    if still_open:
+        what = ", ".join(q["what"] for q in still_open)
+        raise HTTPException(status_code=409, detail={
+            "message": (f"Before the report can start, please answer the check on your {what}. "
+                        "If you do not know a figure yet, say so and the report will leave it out."),
+            "open": [q["key"] for q in still_open], "questions": still_open})
     from intake import ALL_FIELDS, _mark_founder_owned
     from survey_questions import FIELDS, SURVEY_VERSION
     import slots

@@ -27,8 +27,8 @@ import re
 from typing import Any, Callable, Mapping
 
 from . import quantity
-from .quantity import (CORRECTIONS_FIELD, FounderNumbers, Quantity, Ratio, accepted,
-                       correction_fields, founder_numbers, readback)
+from .quantity import (accepted, ANSWER_PREFIX, correction_fields, CORRECTIONS_FIELD, founder_numbers,
+                       FounderNumbers, Quantity, Ratio, readback, says_not_known)
 
 _log = logging.getLogger(__name__)
 
@@ -208,6 +208,9 @@ _ANSWERS_FOR = {"price": ("business_model",), "unit_cost": ("unit_economics",),
                 "fixed_costs": ("fixed_costs", "monthly_cost_estimate"),
                 "capacity": ("service_capacity",), "goal": ("success_target",)}
 _HAS_NUMBER = re.compile(r"\d")
+#: The read-back line each figure is shown under (quantity.readback).
+_READ_AS = {"price": "Price", "unit_cost": "Cost of each sale", "fixed_costs": "Fixed costs",
+            "capacity": "Capacity", "goal": "Goal"}
 
 
 def _shown(key: str, value: Any, sign: str) -> str:
@@ -279,7 +282,9 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
     typed = [q.as_dict() for q in numbers.quantities] + [{"ratio": True, **r.as_dict()} for r in numbers.ratios]
     words, both = _figures(_context(answers, description, None)), _figures(_context(answers, description, typed))
     sign = next((q.sign for q in numbers.quantities if q.sign), "")
-    settled = _settled(numbers, open_before)
+    # "I don't know yet" is an answer: nothing more is asked, and nothing is worked out
+    # from that figure (quantity.not_known).
+    settled = _settled(numbers, open_before) | {key for key in _WHAT if says_not_known(answers.get(ANSWER_PREFIX + key))}
     out: list[dict[str, str]] = []
     for key, what in _WHAT.items():
         a, b = words.get(key), both.get(key)
@@ -341,8 +346,10 @@ def payload(answers: Mapping[str, str], description: str, reading: Reading | Map
     later = correction_fields(corrections, answered)
     facts = {**answers, **later}
     numbers = founder_numbers(_context(facts, description, raw.get("quantities") or []))
+    unknown = [{"what": _READ_AS[key], "read": "Not known yet, as you said. The report works nothing out from it.",
+                "said": ""} for key in _WHAT if says_not_known(facts.get(ANSWER_PREFIX + key))]
     return {"available": bool(raw.get("available", True)),
-            "lines": readback(numbers),
+            "lines": [l for l in readback(numbers) if l["what"] not in {u["what"] for u in unknown}] + unknown,
             "questions": (questions(facts, description, numbers, open_before)
                           if raw.get("available", True) else []),
             "refused": len(raw.get("refused") or []),

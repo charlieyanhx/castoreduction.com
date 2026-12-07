@@ -937,6 +937,29 @@ class FounderNumbers:
         return _latest(self.of_kind("goal_sales", "goal_pay", "goal_count"))
 
 
+#: What the review page sends when a founder ticks that they do not know a figure yet.
+NOT_KNOWN = "I don't know yet"
+_NOT_KNOWN = re.compile(r"\b(?:don'?t\s+know|do\s+not\s+know|not\s+sure|unsure|no\s+idea|unknown|tbd|n/?a|"
+                        r"not\s+(?:yet\s+)?(?:known|worked\s+out|figured\s+out|decided|settled)|"
+                        r"haven'?t\s+(?:worked|figured|decided))\b", re.I)
+
+
+def says_not_known(text: Any) -> bool:
+    """Whether an answer says the figure is not known and gives none: "I don't know yet".
+    "Not sure, about £900 a month" gives one, and is read as a figure."""
+    said = _norm(str(text or ""))
+    return bool(said) and not re.search(r"\d", said) and bool(_NOT_KNOWN.search(said))
+
+
+def not_known(context: Mapping[str, Any], key: str) -> bool:
+    """Whether the founder, asked for this figure on the review page, said they do not
+    know it yet. A check question has to be answered before a report starts (2026-12-07):
+    the two readers disagreed, and an unanswered question left one reading in use as if it
+    were settled. "I don't know" is an answer, and the honest reading of it is that the
+    figure is not stated: the calculator works out nothing from it, from either reader."""
+    return says_not_known(founder_words(context).get(ANSWER_PREFIX + key))
+
+
 def correction_fields(corrections: Iterable[str] = (), answered: Mapping[str, str] | None = None) -> dict[str, str]:
     """The survey fields the founder's corrections are kept under, as their own words: the
     ones typed unasked one to a line, and each answer to being asked for a figure under

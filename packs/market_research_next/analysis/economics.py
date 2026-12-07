@@ -106,6 +106,10 @@ def unit_cost(context: dict, unit: str | None = None, price: float | None = None
     """
     from ..quantity import founder_numbers
 
+    from ..quantity import not_known
+
+    if not_known(context, "unit_cost"):
+        return None
     numbers = founder_numbers(context)
     if numbers.of_kind("unit_cost") and numbers.price() is not None:
         typed = numbers.unit_cost()
@@ -228,6 +232,10 @@ def _price(context: dict) -> tuple[float, str, str] | None:
     per-use price is not taken for the price (2026-11-17)."""
     from ..quantity import founder_numbers
 
+    from ..quantity import not_known
+
+    if not_known(context, "price"):
+        return None
     numbers = founder_numbers(context)
     typed = numbers.price()
     if typed is not None and typed.per:

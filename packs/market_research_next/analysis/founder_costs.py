@@ -139,6 +139,10 @@ def fixed_lines(context: dict) -> list[dict[str, Any]]:
     costs are used first, each a month's amount whatever period it was said for."""
     from ..quantity import founder_numbers
 
+    from ..quantity import not_known
+
+    if not_known(context, "fixed_costs"):
+        return []
     numbers = founder_numbers(context)
     typed, _ = numbers.fixed_costs()
     if typed:
@@ -188,6 +192,13 @@ def unknown_costs(context: dict) -> str | None:
     jobs a month, as if that one payment were all the costs. A hedged answer with no
     breakdown gives no break-even; an estimate ("about $4,000 a month") is not hedged.
     """
+    from ..quantity import not_known
+
+    if not_known(context, "fixed_costs"):
+        # Asked which of two readings of their costs was right, the founder said they do
+        # not know yet: neither reading is used.
+        return ("The monthly costs are not worked out yet, so no break-even is given here: the founder "
+                "was asked for the figure and said it is not known yet.")
     facts = base.intake_facts(context)
     said = " ".join(str(facts.get(k, "")) for k in ("monthly_cost_estimate", "fixed_costs"))
     if not _HEDGE.search(said) or fixed_lines(context):

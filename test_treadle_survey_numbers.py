@@ -258,3 +258,90 @@ def test_a_correction_gives_way_when_the_answer_it_corrected_is_changed_again():
     context = {"prep": {"venture": {"customer_inputs": {"description": DESCRIPTION, "intake": session["intake_record"]}}}}
     assert economics.price(context)[0] == 50.0
     assert {f["key"]: f["value"] for f in economics.figures(context)["figures"]}["fixed_costs_month"] == 1350
+
+
+# --- a check question must be answered before a report starts (the owner's call, 2026-12-07)
+MISSED = {"quantities": [q for q in READ["quantities"] if q.get("label") != "insurance"]}
+
+
+def _surveyed(monkeypatch, model):
+    from fastapi.testclient import TestClient
+    import api as api_mod
+
+    monkeypatch.setattr(qr, "gemini_model", model)
+    client = TestClient(api_mod.app)
+    sid = intake.start_session(owner_id=client.get("/auth/me").json()["owner"])["session_id"]
+    numbers = client.post(f"/intake/{sid}/form", json={"answers": ANSWERS, "survey_version": "2026-10"}).json()["numbers"]
+    return client, sid, numbers
+
+
+def test_a_report_cannot_start_while_a_check_question_is_open(monkeypatch):
+    # The two readers disagree on the fixed costs. Left unanswered, the run used one of
+    # the two readings as if it were settled, and the report said nothing of the doubt.
+    client, sid, numbers = _surveyed(monkeypatch, Model(MISSED))
+    assert [q["key"] for q in numbers["questions"]] == ["fixed_costs"]
+    for commit in (False, True):
+        refused = client.post(f"/intake/{sid}/confirm", json={"commit": commit})
+        assert refused.status_code == 409
+        body = refused.json()["detail"]
+        assert body["open"] == ["fixed_costs"] and "fixed costs" in body["message"]
+    assert not intake.get_session(sid).get("confirmed")           # and the draft is not spent
+
+
+def test_an_answer_with_a_figure_opens_the_way(monkeypatch):
+    model = Model(MISSED)
+    client, sid, _ = _surveyed(monkeypatch, model)
+    model.answer = {"quantities": MISSED["quantities"] + [
+        {"kind": "fixed_cost", "amount": 1250, "currency": "GBP", "period": "month", "said": "£1,250 a month"}]}
+    client.post(f"/intake/{sid}/numbers", json={"corrections": [{"key": "fixed_costs", "text": "it comes to £1,250 a month"}]})
+    assert client.post(f"/intake/{sid}/confirm", json={"commit": False}).status_code == 200
+
+
+def test_i_dont_know_yet_is_an_answer_and_the_report_works_out_nothing_from_that_figure(monkeypatch):
+    client, sid, _ = _surveyed(monkeypatch, Model(MISSED))
+    after = client.post(f"/intake/{sid}/numbers", json={"corrections": [
+        {"key": "fixed_costs", "text": "I don't know yet"}]}).json()["numbers"]
+    assert after["questions"] == []
+    line = next(l for l in after["lines"] if l["what"] == "Fixed costs")
+    assert "not known yet" in line["read"].lower()
+    confirmed = client.post(f"/intake/{sid}/confirm", json={"commit": False})
+    assert confirmed.status_code == 200
+    record = confirmed.json()["intake_record"]
+    context = {"prep": {"venture": {"customer_inputs": {"description": DESCRIPTION, "intake": record}}}}
+    made = {f["key"] for f in economics.figures(context)["figures"]}
+    assert "price" in made and not made & {"fixed_costs_month", "break_even_month"}
+    from packs.market_research_next.analysis import founder_costs
+    assert "not worked out yet" in founder_costs.unknown_costs(context)
+
+
+def test_an_answer_no_figure_can_be_read_from_leaves_the_question_open(monkeypatch):
+    client, sid, _ = _surveyed(monkeypatch, Model(MISSED))
+    after = client.post(f"/intake/{sid}/numbers", json={"corrections": [
+        {"key": "fixed_costs", "text": "what I said before"}]}).json()["numbers"]
+    assert [q["key"] for q in after["questions"]] == ["fixed_costs"]
+    assert client.post(f"/intake/{sid}/confirm", json={"commit": False}).status_code == 409
+
+
+def test_nothing_is_required_of_a_founder_when_the_reader_could_not_be_reached(monkeypatch):
+    client, sid, numbers = _surveyed(monkeypatch, Model(None))
+    assert not numbers["available"] and numbers["questions"] == []
+    assert client.post(f"/intake/{sid}/confirm", json={"commit": False}).status_code == 200
+
+
+def test_the_other_figures_can_be_declared_not_known_too():
+    from packs.market_research_next import quantity
+    from packs.market_research_next.analysis import revenue_plan
+
+    def context(**unknown):
+        facts = {**ANSWERS, **{quantity.ANSWER_PREFIX + key: text for key, text in unknown.items()}}
+        return {"prep": {"venture": {"customer_inputs": {"description": DESCRIPTION, "intake": {
+            "facts": facts, "quantities": READ["quantities"]}}}}}
+
+    assert economics.price(context()) is not None and revenue_plan.goal_of(context()) is not None
+    assert economics.price(context(price="not sure yet")) is None
+    assert economics.unit_cost(context(unit_cost="no idea"), "guest-night", 30) is None
+    assert revenue_plan.stated_capacity(context(capacity="I don't know yet"), "guest-night") is None
+    assert revenue_plan.goal_of(context(goal="I don’t know")) is None
+    assert revenue_plan.plan(context(goal="I don’t know"))["years"] == []
+    # A figure typed beside the doubt is a figure: "not sure, about £900 a month" is £900.
+    assert not quantity.not_known(context(fixed_costs="not sure, about £900 a month"), "fixed_costs")

@@ -47,13 +47,20 @@ out before and after (none changed, since none has typed figures).
 
 Not fixed, in the order I would take them.
 
-1. **An unanswered question is not a safe figure.** The review page's questions are
-   optional. Left unanswered, the run uses the typed reading as if it were settled, and the
-   report does not say a figure was in doubt. On these 25 sets, 13 questions are about
-   fixed costs, and in about half of them the typed reading is the wrong one. This is the
-   one that matters: asking only protects a founder who answers. It needs a decision: make
-   the questions required, or let the run go on and have it work out nothing from a
-   disputed figure and say why.
+1. **An unanswered question was not a safe figure.** The review page's questions were
+   optional. Left unanswered, the run used the typed reading as if it were settled, and the
+   report did not say a figure was in doubt. On these 25 sets, 13 questions are about
+   fixed costs, and in about half of them the typed reading is the wrong one. Asking only
+   protected a founder who answered.
+
+   **Decided and built the same day: an answer is required.** `POST /intake/{id}/confirm`
+   refuses (409) while a check question is open, so no report starts, and the review page
+   says which ones before it asks the server. A founder who does not know a figure ticks
+   "I don't know this yet": that is an answer, and the calculator then works out nothing
+   from that figure, from either reader (`quantity.not_known`). An answer no figure can be
+   read from leaves the question open. Nothing is required when the reader could not be
+   reached, or of a session from before the survey. This makes item 2 matter more: every
+   needless question is now one a founder must answer.
 2. **Too many questions.** 46 over 25 founders; one founder in 25 is asked nothing. Most
    come from the two readers disagreeing where one of them is plainly right:
    "Two van leases at £420 each" (typed reads 420), "$900 (3 x $300)" (typed adds the 300),
