@@ -812,3 +812,35 @@ def test_an_amount_for_each_sale_is_not_a_goal():
         {"kind": "goal_sales", "amount": 90000, "currency": "GBP", "period": "year", "said": "roughly £90,000 in sales"}], said)
     assert [(q.kind, q.amount) for q in quantities] == [("goal_sales", 90000)]
     assert any("goal" in why and "per sale" in why for why in refused)
+
+
+# --- a second pass over every answer set on the machine, 2026-12-07
+def test_a_range_is_not_two_figures_to_add():
+    # A range was read as two monthly costs and summed.
+    said = dict(monthly_cost_estimate="£800-£1,000", unit_economics="£10 to £20 to buy, sells for £50-100")
+    quantities, _, refused = accepted([
+        {"kind": "fixed_cost", "amount": 800, "currency": "GBP", "period": "month", "said": "£800"},
+        {"kind": "fixed_cost", "amount": 1000, "currency": "GBP", "period": "month", "said": "£1,000"},
+        {"kind": "unit_cost", "amount": 10, "currency": "GBP", "said": "£10"},
+        {"kind": "unit_cost", "amount": 20, "currency": "GBP", "said": "£20"}], said)
+    assert quantities == [] and all("range" in why for why in refused) and len(refused) == 4
+    # A dash that is not between two amounts is not a range.
+    kept, _, _ = accepted([{"kind": "fixed_cost", "amount": 800, "currency": "GBP", "period": "month",
+                            "said": "rent £800"}], dict(fixed_costs="rent £800 - that is the lot, 5-6 days a week"))
+    assert [q.amount for q in kept] == [800]
+
+
+def test_a_cost_the_founder_would_take_on_by_growing_is_not_a_cost_they_have():
+    # "Hire a technician at about 50 clients, roughly £2,200 a month" was added to today's
+    # fixed costs, and then added again as the planned hire.
+    numbers = founder_numbers(words(fixed_costs="van £380 a month, phone £25 a month",
+                                    scalability="hire a technician at about 50 clients, roughly £2,200 a month",
+                                    quantities=[_line(380, "van £380 a month", "van"), _line(25, "phone £25 a month", "phone"),
+                                                _line(2200, "roughly £2,200 a month", "technician")]))
+    assert sum(l["amount"] for l in numbers.fixed_costs()[0]) == 405
+
+
+def test_a_cost_of_nothing_is_not_a_line():
+    numbers = founder_numbers(words(fixed_costs="rent £0 a month for now", monthly_cost_estimate="about £90 a month",
+                                    quantities=[_line(0, "rent £0 a month", "rent"), _line(90, "about £90 a month")]))
+    assert sum(l["amount"] for l in numbers.fixed_costs()[0]) == 90

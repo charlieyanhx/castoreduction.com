@@ -239,3 +239,64 @@ def test_costs_read_in_a_unit_nothing_ties_to_the_price_are_asked_about_even_whe
     from packs.market_research_next.analysis import economics
     made = {f["key"] for f in economics.figures(qr._context(answers, "An online shop.", list(reading.quantities)))["figures"]}
     assert "price" in made and not made & {"unit_cost", "unit_margin", "break_even_month"}
+
+
+# --- a second pass over every answer set on the machine, 2026-12-07
+def _read(answers, typed, description="A small business."):
+    reading = qr.read(answers, description, model=Model({"quantities": typed}))
+    ctx = qr._context(answers, description, list(reading.quantities))
+    return qr._figures(ctx), {q["key"]: q["ask"] for q in qr.payload(answers, description, reading)["questions"]}, ctx
+
+
+WASH = {"business_model": "£60 a wash, that is what people pay",
+        "unit_economics": "shampoo and cloths maybe £4 a car. fuel maybe £5 a stop. the card reader takes 3%",
+        "service_capacity": "6 cars a day, 5 days a week. so like 120 a month"}
+WASH_READ = [{"kind": "price", "amount": 60, "currency": "GBP", "per": "wash", "said": "£60 a wash"},
+             {"kind": "unit_cost", "amount": 4, "currency": "GBP", "per": "car", "said": "£4 a car"},
+             {"kind": "unit_cost", "amount": 5, "currency": "GBP", "per": "stop", "said": "£5 a stop"},
+             {"kind": "unit_cost", "share": 0.03, "said": "the card reader takes 3%"},
+             {"kind": "capacity", "amount": 6, "of": "car", "period": "day", "days_a_week": 5, "said": "6 cars a day"},
+             {"kind": "capacity", "amount": 120, "of": "car", "period": "month", "said": "120 a month"}]
+
+
+def test_two_readers_that_agree_on_a_figure_stand_though_its_unit_is_named_another_way():
+    # The typed costs are per car and per stop, the price per wash: no ratio ties them. But
+    # the wording reader, which checks the unit in its own way, reads the same total from
+    # the same answer. Two readings that agree are not asked about, and are not thrown away.
+    figures, asked, _ = _read(WASH, WASH_READ)
+    assert figures["unit_cost"] == 10.8 and figures["capacity"] == 1440
+    assert "unit_cost" not in asked and "capacity" not in asked
+
+
+def test_two_readers_that_do_not_agree_give_no_figure_and_a_question():
+    typed = [q if q.get("said") != "£5 a stop" else {**q, "amount": 50, "said": "£50 a stop"} for q in WASH_READ]
+    answers = {**WASH, "unit_economics": WASH["unit_economics"].replace("£5 a stop", "£50 a stop")}
+    typed[4:] = [{"kind": "capacity", "amount": 9, "of": "car", "period": "day", "days_a_week": 5, "said": "9 cars a day"}]
+    figures, asked, _ = _read({**answers, "service_capacity": "9 cars a day on a good day, 5 days a week. so like 120 a month"}, typed)
+    assert figures["capacity"] is None and "capacity" in asked and "per car" in asked["capacity"]
+
+
+def test_costs_that_add_up_to_the_price_or_more_are_put_to_the_founder():
+    # A month of supplier costs read as the cost of one order made a sale cost a hundred times its price.
+    answers = {"business_model": "about £65 an order", "unit_economics": "the supplier is £22 an order, and £6,100 an order in a busy month"}
+    typed = [{"kind": "price", "amount": 65, "currency": "GBP", "per": "order", "said": "£65 an order"},
+             {"kind": "unit_cost", "amount": 22, "currency": "GBP", "per": "order", "said": "£22 an order"},
+             {"kind": "unit_cost", "amount": 6100, "currency": "GBP", "per": "order", "said": "£6,100 an order"}]
+    figures, asked, _ = _read(answers, typed)
+    assert "unit_cost" in asked and "£65" in asked["unit_cost"] and "6,122" in asked["unit_cost"]
+
+
+def test_one_price_named_two_ways_is_one_price():
+    # "$79 per inspector seat": the typed reading says seat, the wording stops at inspector.
+    answers = {"business_model": "£79 per inspector seat per month"}
+    typed = [{"kind": "price", "amount": 79, "currency": "GBP", "per": "seat", "period": "month", "said": "£79 per inspector seat per month"}]
+    _, asked, _ = _read(answers, typed)
+    assert "price" not in asked
+    # Two different amounts are still two readings.
+    two = {"business_model": "Pay per job. Basic tune £45, full service £85. The average job comes out around £75."}
+    _, asked, _ = _read(two, [{"kind": "price", "amount": 45, "currency": "GBP", "per": "job", "said": "Basic tune £45"}])
+    assert "price" in asked
+    # And two things are not one phrase: a night and a guest are asked about, as before.
+    assert not qr._one_phrase((30.0, "night", "£"), (30.0, "guest", "£"),
+                              founder_numbers(qr._context({"business_model": "£30 a night per guest"}, "", [
+                                  {"kind": "price", "amount": 30, "currency": "GBP", "per": "guest night", "said": "£30 a night per guest"}])).price())

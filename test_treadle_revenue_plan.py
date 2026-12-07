@@ -339,3 +339,42 @@ def test_an_amount_per_item_in_the_cost_answer_is_still_not_a_price_unless_calle
     for words in ("£4 per plant is what the compost costs.", "The guide is paid £40 a walk.",
                   "£40 per walk goes to the guide. The price is on the website.", "We are charged £3 a walk by the booking site."):
         assert revenue_plan.item_price(context(business_model="Pay per walk", unit_economics=words)) is None, words
+
+
+# --- a second pass over every answer set on the machine, 2026-12-07
+def _typed(quantities, **facts):
+    return {"prep": {"venture": {"customer_inputs": {"description": "", "intake": {"facts": facts, "quantities": quantities}}}}}
+
+
+def test_the_plan_uses_the_price_and_capacity_the_figures_use():
+    """A price per person-session was read by the wording as per session, the capacity put
+    in sessions, and the report said the target needed four times what could be served
+    while its own figures said a third."""
+    said = _typed([{"kind": "price", "amount": 18, "currency": "GBP", "per": "person session", "said": "£18 a session per person"},
+                   {"kind": "capacity", "amount": 480, "of": "person session", "period": "month", "said": "480 person sessions a month"},
+                   {"kind": "goal_sales", "amount": 3000, "currency": "GBP", "period": "month", "said": "£3k a month in sales"}],
+                  business_model="£18 a session per person, tea included",
+                  service_capacity="12 people a session, two sessions a day, weekdays only, so about 480 person sessions a month",
+                  success_target="£3k a month in sales by next autumn")
+    planned = revenue_plan.plan(said)
+    assert planned["reason"] is None and planned["years"][0]["unit"] == "person-session"
+    assert planned["years"][0]["units"] == 2000 and planned["years"][0]["revenue"] == 36000
+
+
+def test_a_goal_for_the_end_of_year_two_is_not_reached_in_month_twelve():
+    said = _typed([{"kind": "price", "amount": 35, "currency": "GBP", "per": "seat", "period": "month", "said": "£35 per seat a month"},
+                   {"kind": "goal_count", "amount": 600, "of": "seat", "by": "end of year two", "said": "600 seats by the end of year two"}],
+                  business_model="£35 per seat a month", success_target="600 seats by the end of year two.")
+    one, two, three = revenue_plan.plan(said)["years"]
+    assert (one["units"], two["units"], three["units"]) == (150, 450, 600)
+    assert "end of year 2" in one["basis"] and "month 12" not in one["basis"]
+
+
+def test_tiers_with_a_stated_mix_are_priced_at_the_mix_whichever_tier_was_read_first():
+    said = _typed([{"kind": "price", "amount": 39, "currency": "USD", "per": "subscription", "period": "month", "said": "Starter $39 a month"},
+                   {"kind": "price", "amount": 99, "currency": "USD", "per": "subscription", "period": "month", "said": "Pro $99 a month"},
+                   {"kind": "goal_count", "amount": 300, "of": "customer", "by": "month 12", "said": "300 paying customers by month 12"}],
+                  business_model="Subscription. Starter $39 a month, Pro $99 a month. I expect about 70% Starter and 30% Pro.",
+                  success_target="300 paying customers by month 12.")
+    first = revenue_plan.plan(said)["years"][0]
+    assert first["price"] == 684 and "70% Starter" in first["basis"]

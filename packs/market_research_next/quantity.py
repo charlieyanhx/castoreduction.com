@@ -293,6 +293,16 @@ _ABOUT_OTHERS = frozenset({"named_competitors", "status_quo"})
 _SIGNS = {sign: code for code, sign in CURRENCIES.items()}
 
 
+#: Two amounts said as a range: "£800-£1,000", "£50-100", "£10 to £20". With "to" the
+#: second amount must carry its sign: "£500 to 3 suppliers" is not a range.
+_RANGE = re.compile(r"[$£€]\s?\d[\d,]*(?:\.\d+)?k?\s*(?:[-–—]\s*[$£€]?|\bto\s+[$£€])\s?\d[\d,]*(?:\.\d+)?k?")
+
+
+def _in_a_range(text: str, start: int, end: int) -> bool:
+    """Whether the words from `start` to `end` hold an end of a range of amounts."""
+    return any(m.start() < end and start < m.end() for m in _RANGE.finditer(text))
+
+
 def _norm(text: str) -> str:
     text = (text.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"'))
     return re.sub(r"\s+", " ", text).strip().lower()
@@ -564,6 +574,12 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
         if figure is not None and not _amount_said(figure, quote):
             refused.append(f"{q.kind} {figure:g} not in its quote: {said[:80]!r}")
             continue
+        if q.kind in _MONEY_KINDS and q.share is None and _in_a_range(text, at, at + len(quote)):
+            # "£800-£1,000" is one figure the founder has not settled, not two to add: a
+            # live reading summed such a range (found 2026-12-07). Neither end is taken;
+            # the review page asks.
+            refused.append(f"{q.kind} from a range, not one figure: {said[:80]!r}")
+            continue
         checked = _checked(q, text, at, field, vocabulary, order)
         if isinstance(checked, str):
             refused.append(f"{checked}: {said[:80]!r}")
@@ -790,6 +806,14 @@ class FounderNumbers:
             total += amount * per_sale
         return round(total, 4)
 
+    def plain_unit_cost(self) -> float | None:
+        """The costs of a sale added up as they stand, whatever each is said per: what a
+        second reading of the same answer is compared with when units cannot be tied."""
+        each, costs = self.sale_amount(), self.unit_costs()
+        if each is None or not costs:
+            return None
+        return round(sum(q.share * each if q.share is not None else float(q.amount) for q in costs), 4)
+
     def untied_cost(self) -> tuple[str, str] | None:
         """The unit of a cost of a sale that nothing ties to the unit the price is per, with
         the price's unit; None when the costs add up or there are none. Such costs cannot
@@ -843,7 +867,10 @@ class FounderNumbers:
         reading summed both, 2026-12-05). A corrected line takes the place, and the name,
         of the line it puts right; a corrected total, or an answer to being asked for the
         figure, stands alone."""
-        costs, first = _settle(self.of_kind("fixed_cost"))
+        # Not a cost the founder has: one of nothing ("rent £0 for now"), and one they would
+        # take on by growing. "Hire a technician at about 50 clients, roughly £2,200 a
+        # month" was counted in today's costs and again as the planned hire (2026-12-07).
+        costs, first = _settle([q for q in self.of_kind("fixed_cost") if q.amount != 0 and q.field != "scalability"])
         answered = any(_is_answer(q) for q in costs)
         stands = max((q for q in costs if q.amount is not None and _whole(q) and id(q) not in first),
                      key=lambda q: q.order, default=None)

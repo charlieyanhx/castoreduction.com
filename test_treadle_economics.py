@@ -527,3 +527,17 @@ def test_a_price_said_in_the_cost_answer_is_the_price_and_not_one_of_the_costs()
     said = context(business_model="Pay per walk", unit_economics="£120 per walk is the price, £40 is paid to the guide.")
     by_key = {f["key"]: f["value"] for f in economics.figures(said)["figures"]}
     assert (by_key["price"], by_key["unit_cost"], by_key["unit_margin"]) == (120, 40, 80)
+
+
+# --- a second pass over every answer set on the machine, 2026-12-07
+def test_a_subscription_is_not_also_a_membership_beside_itself():
+    said = {"prep": {"venture": {"customer_inputs": {"description": "", "intake": {"facts": {
+        "business_model": "Subscription, $26 a month for one 12 lb box.", "success_target": "2,000 active subscribers by the end of month 12."},
+        "quantities": [{"kind": "price", "amount": 26, "currency": "USD", "per": "box", "said": "$26 a month for one 12 lb box"}]}}}}}
+    made = {f["key"]: f for f in economics.figures(said)["figures"]}
+    assert "price" in made and not any(key.startswith("member") for key in made)
+
+
+def test_a_unit_is_made_plural_as_a_reader_would_write_it():
+    assert [economics.many(u) for u in ("box", "class", "lunch", "jar", "person-session")] == [
+        "boxes", "classes", "lunches", "jars", "person-sessions"]

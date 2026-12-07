@@ -97,6 +97,9 @@ _PRICE_SAID = (("business_model", (_CHARGE, _ITEM_COSTS, _CALLED_PRICE, _PRICE_I
                ("unit_economics", (_CHARGE, _ITEM_COSTS, _CALLED_PRICE, _PRICE_IS)))
 _TIER = re.compile(r"\b([A-Z][a-z]+)\s+([$£€])(\d+(?:\.\d+)?)\s+(?:a|per)\s+month\b")
 _MIX = re.compile(r"(\d{1,3})\s?%\s+([A-Z][a-z]+)")
+#: A goal for the end of the second year, not the first.
+_BY_YEAR_TWO = re.compile(r"\b(?:year\s+(?:two|2)|(?:the\s+)?second\s+year|two\s+years|2\s+years|24\s+months|month\s+24)\b",
+                          re.I)
 _BY_YEAR_END = re.compile(r"\bby (?:the )?(?:end of )?(?:month 12|month twelve|year[- ]end|"
                           r"(?:the )?end of (?:the )?(?:first )?year|(?:the )?end of (?:20\d\d|next year))\b",
                           re.I)
@@ -323,7 +326,19 @@ def stated_capacity(context: dict, unit: str) -> dict | None:
         if typed:
             lineage.read("capacity", typed["yearly"], text=typed["said"], field="service_capacity", how="typed",
                          note="put in the unit sold and over a year by quantity.FounderNumbers.capacity")
-        return typed
+            return typed
+        # Counted in a unit no ratio ties to the unit sold ("6 dogs a day", priced per
+        # groom). The wording reader checks what is counted in its own way: where it reads
+        # the same year as one of the typed lines, the two agree and it stands. Otherwise
+        # no figure, and the review page asks.
+        years = [q.yearly() for q in numbers.of_kind("capacity") if q.amount is not None and q.period]
+        said = max(_capacity_rates(context, unit, starting=False), key=lambda r: r["yearly"], default=None)
+        if said and any(y and abs(y - said["yearly"]) <= 0.005 * said["yearly"] for y in years):
+            lineage.read("capacity", said["yearly"], pattern=_RATE, field="service_capacity",
+                         text=f"{said['amount']:g} {said['noun']} a {said['period']}",
+                         note="the wording, which agrees with a typed line in another unit")
+            return said
+        return None
     found = _capacity_rates(context, unit, starting=False)
     top = max(found, key=lambda r: r["yearly"], default=None)
     if top:
@@ -350,7 +365,17 @@ def _customers(text: str) -> dict | None:
 
 
 def item_price(context: dict) -> tuple[float, str, str] | None:
-    """The founder's price for one item, its unit and currency: what they charge."""
+    """The founder's price for one item, its unit and currency: what they charge. The
+    typed price first, as the figures use it: read from the wording alone, a price per
+    person-session became a price per session, and the plan said the target needed four
+    times the capacity while the figures beside it said a third (found 2026-12-07)."""
+    from ..quantity import founder_numbers
+
+    numbers = founder_numbers(context)
+    typed = numbers.price()
+    if typed is not None and typed.per and not typed.period:
+        lineage.read("price", float(typed.amount), typed)
+        return float(typed.amount), typed.per, typed.sign or "$"
     for name, patterns in _PRICE_SAID:
         text = answer_to(context, name)
         for pattern in patterns:
@@ -458,12 +483,17 @@ def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | No
             f"The target of {goal['amount']:,.0f} {goal['noun']} is more than the "
             f"{market['value']:,.0f} {market['unit']} counted ({market['geography']}), so no "
             "revenue was worked out from it.")}
-    annual, mix = sizing.founder_price(context)[0], ""
-    if annual is None and (tiered := _tier_price(context)):
+    # In the founder's own currency: asked in dollars, a price in pounds billed by the
+    # month had no year, and a UK subscription got no rows at all (found 2026-12-07).
+    currency = sizing.venture_currency(context)
+    annual, mix = sizing.founder_price(context, currency)[0], ""
+    if tiered := _tier_price(context):
+        # The founder's own mix of their tiers, whichever tier was read as the price:
+        # "Starter $39, Pro $99, about 70% Starter" is $57 a month, not $39 (2026-12-07).
         annual, mix = tiered[0], f", {tiered[1]}"
     if annual is None:
         return None
-    unit, per = _singular(goal["noun"]), sizing.priced_per(context)
+    unit, per = _singular(goal["noun"]), sizing.priced_per(context, currency)
     from ..quantity import founder_numbers
 
     # "5 seats a clinic": a goal in clinics is priced at five seats each, not one (a review
@@ -485,12 +515,25 @@ def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | No
         # own limit instead of passing it unremarked (2026-12-02).
         most, limit = ceiling.amount, f"the founder's stated limit of {ceiling.amount:,.0f} {unit}s"
     years = _multiples(goal["amount"], unit, annual, basis, most, limit, of=of)
-    if goal.get("by_year_end"):
+    if goal.get("by_year_two"):
+        # Reached at the end of year two: read as month 12, year one was twice what the
+        # founder's own goal gives (found 2026-12-07).
+        reached = f"{goal['amount']:,.0f} {goal['noun']}"
+        ramp = f"A straight ramp from none to {reached} by the end of year 2{floor}{mix}. Assumed: no ramp was given."
+
+        def year(number: int, units: float, said: str) -> dict:
+            held = bool(most and units > most)
+            return _row(number, most if held else units, unit, annual, said + (f" Held at {limit}." if held else ""))
+
+        years = [year(1, goal["amount"] / 4, f"{ramp} About {goal['amount'] / 4:,.0f} pay on average through year 1."),
+                 year(2, goal["amount"] * 3 / 4, f"{ramp} About {goal['amount'] * 3 / 4:,.0f} pay on average through year 2."),
+                 year(3, goal["amount"], f"Assumed for illustration: the {reached} reached by the end of year 2, all year.")]
+    elif goal.get("by_year_end"):
         # The count is where year 1 ends, so a year at that count is a run rate, not year 1.
         average = goal["amount"] / 2
         years[0] = _row(1, average, unit, annual, (
             f"A straight ramp from none to {goal['amount']:,.0f} {goal['noun']} by month 12, so "
-            f"about {average:,.0f} pay on average through year 1{mix}. Assumed: no ramp was given."))
+            f"about {average:,.0f} pay on average through year 1{floor}{mix}. Assumed: no ramp was given."))
     return {"years": years, "reason": None}
 
 
@@ -498,7 +541,7 @@ def _from_money(target: float, cur: str, context: dict, market: dict | None,
                 goal: dict | None = None) -> dict | None:
     """A target such as $120,000, or £10k a month, as the sales that reach it at the
     founder's price."""
-    annual, item = sizing.founder_price(context)[0], item_price(context)
+    annual, item = sizing.founder_price(context, sizing.venture_currency(context))[0], item_price(context)
     if annual:
         price, unit = annual, "customer"
     elif item:
@@ -568,7 +611,8 @@ def _typed_customers(context: dict) -> dict | None:
     if q is None or q.kind != "goal_count" or q.amount is None:
         return None
     lineage.read("goal", q.amount, q)
-    return {"amount": q.amount, "noun": q.of, "by_year_end": bool(q.by)}
+    later = bool(q.by and _BY_YEAR_TWO.search(q.by))
+    return {"amount": q.amount, "noun": q.of, "by_year_end": bool(q.by) and not later, "by_year_two": later}
 
 
 def plan(context: dict) -> dict | None:
@@ -605,7 +649,8 @@ def explain(context: dict) -> dict[str, Any]:
     with lineage.tracing() as trace:
         planned = plan(context)
         years = [{k: v for k, v in row.items() if k != "uses"} for row in trace.tree((planned or {}).get("years") or [])]
-        return {"years": years, "reason": (planned or {}).get("reason") if planned else "the goal could not be read",
+        return {"years": years, "reason": (planned or {}).get("reason") if planned else
+                "no yearly rows: the goal, or a price to put against it, could not be read",
                 "read": [] if years else trace.readings}
 
 

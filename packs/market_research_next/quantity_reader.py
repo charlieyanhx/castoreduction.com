@@ -252,6 +252,18 @@ _SUMS = ("fixed_costs", "unit_cost")
 _FAR = 0.25
 
 
+def _one_phrase(a: tuple, b: tuple, typed: Any) -> bool:
+    """Whether two readings of the price are one amount whose units are two words of one
+    phrase in the founder's own quote: "$79 per inspector seat" is read per seat by one
+    reader and per inspector by the other, and asking which was asking nothing. "£30 a
+    night per guest" is not that: night and guest are two things."""
+    if typed is None or not _same(a[0], b[0]) or a[2] != b[2]:
+        return False
+    said = re.sub(r"[^a-z]+", " ", str(typed.said).lower())
+    x, y = (re.sub(r"[^a-z]+", " ", str(u).lower()).strip() for u in (a[1], b[1]))
+    return bool(x and y) and (f" {x} {y} " in f" {said} " or f" {y} {x} " in f" {said} ")
+
+
 def _ask_untied(what: str, mine: str, theirs: str) -> str:
     mine, theirs = mine.replace("-", " "), theirs.replace("-", " ")
     return (f"Your {what} is given per {mine}, and your price is per {theirs}. Nothing says how the two "
@@ -280,18 +292,30 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             continue
         if key in settled:
             continue
-        untied = numbers.untied_cost() if key == "unit_cost" else None
+        untied = numbers.untied_cost() if key == "unit_cost" and b is None else None
+        price = both.get("price")
         if untied:
-            # The typed costs cannot be put in the unit sold, so the calculator works out
-            # no cost of a sale (economics.unit_cost). Said as that whatever the wording
-            # reader made of the answer on its own.
+            # The typed costs cannot be put in the unit sold and the wording does not read
+            # the same total, so the calculator works out no cost of a sale
+            # (economics.unit_cost). Said as that, whatever the wording made of it alone.
             out.append({"key": key, "what": what, "ask": _ask_untied(what, *untied)})
+        elif key == "unit_cost" and isinstance(b, (int, float)) and price and b >= price[0]:
+            # A sale that costs what it sells for, or more, is a misreading far more often
+            # than a business: a month of supplier costs read as one order's (2026-12-07).
+            out.append({"key": key, "what": what,
+                        "ask": (f"The costs we read for each sale add up to {_shown(key, b, sign)}, which is not less "
+                                f"than your price of {_shown('price', price, sign).split(' per ')[0]}. Type what one "
+                                "sale costs you, in your own words.")})
+        elif key == "price" and a is not None and b is not None and _one_phrase(a, b, numbers.price()):
+            continue
         elif a is not None and b is not None and not _same(a, b):
             out.append({"key": key, "what": what,
                         "ask": (f"We read your {what} two ways: {_shown(key, b, sign)} from the figures above, "
                                 f"or {_shown(key, a, sign)} from the wording. Which is right? Type the figure in "
                                 "your own words.")})
-        elif a is None and b is None:
+        elif b is None and (a is None or (key == "capacity" and numbers.of_kind("capacity"))):
+            # Nothing to use: neither reader read it, or the typed capacity is counted in a
+            # unit nothing ties to the unit sold and the wording does not agree with it.
             said = next((answers[f] for f in _ANSWERS_FOR[key] if answers.get(f) and _HAS_NUMBER.search(str(answers[f]))), None)
             price = numbers.price()
             other = next((q.per or q.of for q in numbers.of_kind(*_KINDS[key])

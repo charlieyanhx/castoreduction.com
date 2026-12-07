@@ -62,6 +62,11 @@ def _number(text: str) -> float:
     return float(text.replace(",", ""))
 
 
+def many(unit: str) -> str:
+    """A unit in the plural as a reader would write it: "boxes", where "boxs" was printed."""
+    return unit + ("es" if unit.endswith(("s", "x", "z", "ch", "sh")) else "s")
+
+
 def _figure(key: str, label: str, value: float, unit: str, formula: str,
             basis: str = "calculated", *, uses: tuple[str, ...] = (), read: Any = None) -> dict[str, Any]:
     """One figure of the report. `uses` are the keys of the figures it was worked out from
@@ -109,10 +114,19 @@ def unit_cost(context: dict, unit: str | None = None, price: float | None = None
             return typed
         if numbers.untied_cost():
             # Costs read per bundle and per customer beside a price per order cannot be
-            # added, and the wording below would take its first "costs about $18" for the
-            # whole cost of a sale: the margin of a live report was $31 where the founder's
-            # own was $7 (found 2026-12-06). No figure, and the review page asks.
-            return None
+            # added, and the wording would take its first "costs about" amount for the whole
+            # cost of a sale: the margin of a live report was four times the founder's own
+            # (found 2026-12-06). The wording stands only where it reads the same
+            # total as the typed costs added as they are ("$7 a dog" beside "$110 a groom":
+            # one sale, named two ways). Otherwise no figure, and the review page asks.
+            said, plain = _unit_cost_said(context, unit, price), numbers.plain_unit_cost()
+            agree = said is not None and plain is not None and abs(said - plain) <= 0.005 * max(said, plain)
+            return said if agree else None
+    return _unit_cost_said(context, unit, price)
+
+
+def _unit_cost_said(context: dict, unit: str | None, price: float | None) -> float | None:
+    """The cost of one sale as the wording of the cost answer gives it."""
     text = in_money(revenue_plan.answer_to(context, "unit_economics") or "")
     if not text or _other_unit(text, unit, revenue_plan.answer_to(context, "business_model") or "",
                                context):
@@ -231,7 +245,7 @@ def _price(context: dict) -> tuple[float, str, str] | None:
         lineage.read("price", _number(average.group(3)), average,
                      field="unit_economics" if average.string is texts[0] else "business_model")
         return _number(average.group(3)), average.group(1).lower(), average.group(2)
-    annual, _, _ = sizing.founder_price(context)
+    annual, _, _ = sizing.founder_price(context, sizing.venture_currency(context))
     if annual:
         lineage.read("price", annual / 12, text="the yearly price above", note="a twelfth of it")
         return annual / 12, "month", founder_costs.symbol(*texts)
@@ -482,7 +496,7 @@ def _break_even(break_even: float | None, priced, days_a_year: int | None = None
     if unit == "month" or seat:
         # A subscription is paid monthly: break-even is customers paying each month, and
         # "8.7 practitioners a day" means nothing (clinic beta report, 2026-11-20).
-        noun = "paying customers" if unit == "month" else f"paying {unit}s"
+        noun = "paying customers" if unit == "month" else f"paying {many(unit)}"
         return [_figure("break_even_month", f"{noun.capitalize()} needed to break even{unpaid}",
                         break_even, noun, "monthly fixed costs / monthly margin per customer, rounded up",
                         uses=("fixed_costs_month", "unit_margin"))]
@@ -490,14 +504,14 @@ def _break_even(break_even: float | None, priced, days_a_year: int | None = None
     # counted working days while break-even divided by 30 (2026-11-20).
     days = days_a_year or 365
     per = f"{days} working days" if days_a_year else "365 days"
-    return [_figure("break_even_month", "Break-even a month" + unpaid, break_even, f"{unit}s",
+    return [_figure("break_even_month", "Break-even a month" + unpaid, break_even, many(unit),
                     "monthly fixed costs / margin on one sale, rounded up to a whole sale",
                     uses=("fixed_costs_month", "unit_margin")),
             _figure("break_even_day", ("Break-even a working day" if days_a_year else
                                        "Break-even a day") + unpaid,
-                    break_even * 12 / days, f"{unit}s", f"monthly break-even x 12 / {per}",
+                    break_even * 12 / days, many(unit), f"monthly break-even x 12 / {per}",
                     uses=("break_even_month",), read="capacity"),
-            _figure("break_even_year", "Break-even a year" + unpaid, break_even * 12, f"{unit}s",
+            _figure("break_even_year", "Break-even a year" + unpaid, break_even * 12, many(unit),
                     "monthly break-even x 12", uses=("break_even_month",))]
 
 
@@ -554,7 +568,7 @@ def _channels(context: dict, priced, margin: float | None, fixed: float | None,
     if fixed and channel_margin > 0:
         out.append(_figure(f"break_even_month_all_{channel}",
                            f"Break-even a month if every sale is {channel}{unpaid}",
-                           math.ceil(fixed / channel_margin - 1e-9), f"{unit}s",
+                           math.ceil(fixed / channel_margin - 1e-9), many(unit),
                            f"monthly fixed costs / margin on one {channel} sale, rounded up",
                            uses=("fixed_costs_month", f"{channel}_margin")))
     mix = " ".join(str(revenue_plan.answer_to(context, k) or "")
@@ -574,7 +588,7 @@ def _channels(context: dict, priced, margin: float | None, fixed: float | None,
             if fixed and blended > 0:
                 out.append(_figure("break_even_month_blended",
                                    f"Break-even a month at the stated mix{unpaid}",
-                                   fixed / blended, f"{unit}s",
+                                   fixed / blended, many(unit),
                                    "monthly fixed costs / margin at the stated mix",
                                    uses=("fixed_costs_month", "blended_margin")))
     return out
@@ -611,7 +625,7 @@ def _planned_hire(context: dict, priced, margin: float | None, fixed: float | No
         unit = priced[1]
         out.append(_figure("break_even_month_after_hire", "Break-even a month after the planned hire",
                            (fixed + wage) / margin,
-                           "paying customers" if unit == "month" else f"{unit}s",
+                           "paying customers" if unit == "month" else many(unit),
                            "(monthly fixed costs + planned hire) / margin on one sale",
                            uses=("fixed_costs_month_after_hire", "unit_margin")))
     return out
@@ -621,7 +635,7 @@ def _capacity_rows(capacity: dict | None, priced, break_even: float | None) -> l
     if not capacity:
         return []
     top = capacity["yearly"]
-    out = [_figure("capacity_year", "Most that can be sold a year", top, f"{priced[1]}s",
+    out = [_figure("capacity_year", "Most that can be sold a year", top, many(priced[1]),
                    "stated capacity over a year", read="capacity"),
            _figure("revenue_at_capacity_year", "Revenue at full capacity a year",
                    top * priced[0], f"{priced[2]} per year", "yearly capacity x price",
@@ -640,7 +654,7 @@ def _starting(context: dict, priced, break_even: float | None) -> list[dict[str,
         return []
     month = start["yearly"] / 12
     out = [_figure("starting_volume_month", "Expected sales a month at first", month,
-                   f"{priced[1]}s", f"stated {start['amount']:g} a {start['period']}, over a month",
+                   many(priced[1]), f"stated {start['amount']:g} a {start['period']}, over a month",
                    read="starting")]
     if break_even:
         out.append(_figure("break_even_covered_at_start", "Share of break-even the starting "
@@ -712,7 +726,7 @@ def _after_vat(context: dict, priced, margin, fixed, unpaid: str) -> list[dict[s
                    f"£ per {priced[1]}", "margin - a sixth of the price", uses=("unit_margin", "price"))]
     if fixed and each > 0:
         out.append(_figure("break_even_month_after_vat", "Break-even a month once VAT is charged" + unpaid,
-                           math.ceil(fixed / each - 1e-9), f"{priced[1]}s",
+                           math.ceil(fixed / each - 1e-9), many(priced[1]),
                            "monthly fixed costs / margin once VAT is charged, rounded up",
                            uses=("fixed_costs_month", "margin_after_vat")))
     return out
@@ -748,7 +762,7 @@ def _take_home(context: dict, goal: dict, priced, capacity) -> list[dict[str, An
         return out
     monthly = needed["units"] / 12
     out.append(_figure("sales_for_take_home", "Sales a month that leave it", monthly,
-                       f"{unit}s per month", f"(monthly fixed costs + amount kept a month) / margin per {unit}",
+                       f"{many(unit)} per month", f"(monthly fixed costs + amount kept a month) / margin per {unit}",
                        uses=("fixed_costs_month", "target_take_home", "unit_margin")))
     out.append(_figure("revenue_for_take_home", "Revenue a year those sales bring",
                        needed["units"] * needed["price"], f"{needed['sign']} per year",
@@ -805,6 +819,10 @@ def _membership(context: dict, priced, margin: float | None, fixed: float | None
     if not fee or not members or not priced or priced[1] == "month":
         return []
     fee_value, count = _number(fee.group(2)), _number(members.group(1))
+    if abs(fee_value - priced[0]) < 1e-9:
+        # The price itself, read per box where the founder said "subscription, $26 a
+        # month": one stream, shown as a membership beside itself (found 2026-12-07).
+        return []
     revenue = fee_value * count
     out = [_figure("membership_fee", "Membership fee", fee_value, f"{cur} per member per month",
                    "stated", "founder", read=fee),
@@ -816,7 +834,7 @@ def _membership(context: dict, priced, margin: float | None, fixed: float | None
         return out
     unit = priced[1]
     out.append(_figure("break_even_month_with_members", "Break-even a month with the member target",
-                       (fixed - revenue) / margin, f"{unit}s",
+                       (fixed - revenue) / margin, many(unit),
                        "(monthly fixed costs - membership revenue) / margin on one sale, "
                        "if members buy nothing at a discount",
                        uses=("fixed_costs_month", "membership_revenue_month", "unit_margin")))
@@ -830,7 +848,7 @@ def _membership(context: dict, priced, margin: float | None, fixed: float | None
         if member_margin > 0:
             out.append(_figure("break_even_month_all_members",
                                "Break-even a month with the member target, if every sale is a "
-                               "member's", (fixed - revenue) / member_margin, f"{unit}s",
+                               "member's", (fixed - revenue) / member_margin, many(unit),
                                "(monthly fixed costs - membership revenue) / margin on a "
                                "member's sale after the discount",
                                uses=("fixed_costs_month", "membership_revenue_month", "price",
