@@ -704,5 +704,28 @@ def test_flags_that_cannot_be_assessed_before_launch_are_not_counted_as_no():
     context = _context()
     context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
     html = generic_strategy.render_data(generic_strategy.produce(context, model=Fake(_strategy_answer()))["data"])
-    assert "0 of 0 assessable flags (6 not assessable before launch), not yet assessable" in html
+    assert "0 of 0 that could be assessed (6 not assessable before launch)" in html
     assert "0 of 6 flags" not in html
+
+
+# --- 2026-12-08, the evidence audit.
+def test_a_count_of_warning_signs_is_shown_without_a_verdict_no_study_supports():
+    # "3 of 6 flags = likely stuck in the middle": the cut-off is not Porter's and the code
+    # credited it to nobody; the research on generic strategies does not agree on one.
+    context = _context()
+    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
+    answer = _strategy_answer()
+    for key in list(answer["stuck_in_the_middle"])[:4]:
+        if isinstance(answer["stuck_in_the_middle"][key], dict):
+            answer["stuck_in_the_middle"][key] = {"flag": True, "reason": "the founder's answers say so"}
+    html = generic_strategy.render_data(generic_strategy.produce(context, model=Fake(answer))["data"])
+    assert "likely stuck" not in html and "not likely" not in html
+    assert "Warning signs of being stuck in the middle" in html and "a count, not a test" in html
+
+
+def test_the_forces_ratings_are_said_to_be_judgement():
+    # Each force's overall rating is a model's separate call: code only checks the label is
+    # High, Medium or Low, and Porter gives no such scale.
+    context = _context()
+    html = five_forces.render_data(five_forces.produce(context, model=Fake(_forces_answer()))["data"])
+    assert "judgement" in html and "not measured" in html

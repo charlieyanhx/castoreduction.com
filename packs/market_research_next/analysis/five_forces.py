@@ -152,6 +152,14 @@ def validate_data(data: dict) -> None:
         _text(item, "implication")
 
 
+#: Said under the tables until the ratings rest on measured drivers (audit, 2026-12-08).
+#: Porter gives no High, Medium or Low scale, and a force's overall rating here is the
+#: writer's separate call: code checks only that it is one of the three words.
+JUDGEMENT_NOTE = ("These ratings are this report's judgement from the research above, not measured "
+                  "values. Each force's overall rating is a separate judgement and is not worked "
+                  "out from the rows under it.")
+
+
 def render_data(data: dict) -> str:
     parts = []
     for name, label in FORCE_LABELS.items():
@@ -163,6 +171,7 @@ def render_data(data: dict) -> str:
     governing = ", ".join(FORCE_LABELS[g] for g in data["governing_forces"])
     parts.append(f"<p>Governing forces: {base.esc(governing)}. "
                  f"Profit potential: {base.esc(data['profit_potential'])}.</p>")
+    parts.append(f"<p>{base.esc(JUDGEMENT_NOTE)}</p>")
     parts.append("<h4>Implications</h4>" + base.render_list(data["implications"]))
     return "".join(parts)
 

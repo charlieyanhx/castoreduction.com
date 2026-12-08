@@ -193,13 +193,10 @@ def render_data(data: dict) -> str:
     assessed = len(flags) - unassessed
     # A flag that cannot be assessed before launch is not a "no": counting it as one printed
     # "0 of 6 flags, not likely stuck" for ventures that had not opened (2026-11-20 beta).
-    if stuck["likely_stuck"]:
-        verdict = "likely stuck in the middle"
-    elif assessed < STUCK_THRESHOLD:
-        verdict = "not yet assessable"
-    else:
-        verdict = "not likely stuck"
-    counted = (f"{stuck['flag_count']} of {assessed} assessable flags"
+    # A count and no verdict. "3 or more of 6 = likely stuck in the middle" was printed as a
+    # finding: the cut-off is not Porter's, nothing credits it, and the studies of generic
+    # strategies do not agree on one (audit, 2026-12-08). The count is kept in the data.
+    counted = (f"{stuck['flag_count']} of {assessed} that could be assessed"
                + (f" ({unassessed} not assessable before launch)" if unassessed else ""))
     return "".join((
         f"<p>Recommended strategy: {base.esc(rec)}. "
@@ -214,7 +211,8 @@ def render_data(data: dict) -> str:
         "<h4>Risks</h4>",
         base.render_table(("Risk", "Relevance", "Note"),
                           ((r["risk"], r["relevance"], r["note"]) for r in data["risks"])),
-        f"<h4>Stuck in the middle: {base.esc(counted)}, {base.esc(verdict)}</h4>",
+        f"<h4>Warning signs of being stuck in the middle: {base.esc(counted)}</h4>"
+        "<p>This is a count, not a test: no study sets how many signs make a business stuck.</p>",
         base.render_table(("Question", "Flag", "Reason"),
                           ((FLAGS[k], "yes" if f["flag"] else "no", f["reason"])
                            for k, f in stuck["flags"].items())),

@@ -6,12 +6,19 @@ product code. cognitivemarketresearch.com was added as a content mill: it suppli
 $9.65B productivity-app figure on 2026-11-04.
 
   PRIMARY       a filing, a regulator, a statistics agency, an issuer's own IR page.
-  RESEARCH      a named research house. One path to a figure, never independent proof.
+  RESEARCH      a named research house or a company database. One path to a figure, never
+                independent proof.
   PRESS         reported journalism. Corroborates events; does not size markets.
   CONTENT_MILL  a long-tail market-research storefront. Resolves, but proves nothing.
   PADDING       vendor and framework documentation. Never evidence about a market.
   COMMUNITY     forums, review sites, social. Customer voice, not market structure.
   UNKNOWN       unrecognised. Stays unknown.
+
+What the report does with a tier: sizing drops market figures from content mills, vendor
+pages and forums, does not count a research house as independent proof, and the reader is
+told each source's kind. A news report or an unrecognised page can still supply a figure.
+(A function here once declared that only a primary source or a research house could; it
+was never called, and was removed on 2026-12-08 so the module claims only what is done.)
 """
 from __future__ import annotations
 
@@ -35,10 +42,18 @@ class Tier(Enum):
 # Matched by exact host or proper suffix — never by substring (see
 # test_a_substring_is_not_an_identity for why that distinction is load-bearing).
 _PRIMARY = {
-    "sec.gov", "crunchbase.com", "pitchbook.com", "tracxn.com",
-    "markets.businessinsider.com", "osm.org", "openstreetmap.org",
+    "sec.gov", "osm.org", "openstreetmap.org",
+    # Official statistics served from a host outside a government's own namespace: Nomis
+    # is the Office for National Statistics' service for the census and labour market.
+    "nomisweb.co.uk", "europa.eu",
 }
+#: A government's own namespace under a country's domain: gov.uk, gov.au, gc.ca, gouv.fr,
+#: govt.nz, gob.mx, go.jp. The label sits directly before the country code (or is the
+#: whole top-level domain, as .gov is), so "gov.uk.example.com" is not one.
+_GOVERNMENT_LABELS = frozenset({"gov", "gouv", "govt", "gob", "go"})
 _RESEARCH = {
+    # Company databases: what a firm told them or they estimated, not a filing.
+    "crunchbase.com", "pitchbook.com", "tracxn.com",
     "grandviewresearch.com", "mordorintelligence.com", "statista.com",
     "researchandmarkets.com", "marketsandmarkets.com", "gartner.com",
     "forrester.com", "idc.com", "nielsen.com", "mckinsey.com", "ibisworld.com",
@@ -136,7 +151,7 @@ def classify(source: Optional[str]) -> Tier:
     if host:
         # A government or issuer-relations host is authoritative by construction, and
         # neither list can practically be enumerated.
-        if host.endswith(".gov") or host.startswith("ir."):
+        if _government(host) or host.startswith("ir."):
             return Tier.PRIMARY
         for domains, tier in _BY_TIER:
             if _matches(host, domains):
@@ -150,10 +165,14 @@ def classify(source: Optional[str]) -> Tier:
     return Tier.UNKNOWN
 
 
-def can_anchor_sizing(tier: Tier) -> bool:
-    """May a market figure REST on this source alone?
-
-    Only a filing/agency or a named research house. Press corroborates events but does
-    not size markets; a content mill resolves without proving anything.
-    """
-    return tier in (Tier.PRIMARY, Tier.RESEARCH)
+def _government(host: str) -> bool:
+    """A host in a government's own namespace, in any country. Only ".gov" was recognised:
+    the Census of England and Wales and the ONS reached founders as "a web page" twelve
+    times in 23 stored reports, beside a US Census called "government statistics"."""
+    labels = host.split(".")
+    if labels[-1] == "gov":
+        return True
+    if len(labels) < 3 or len(labels[-1]) != 2:
+        return False
+    # gc.ca is Canada's alone; the other labels are used under many countries' domains.
+    return labels[-2] in _GOVERNMENT_LABELS or labels[-2:] == ["gc", "ca"]

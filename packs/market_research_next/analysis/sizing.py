@@ -5,6 +5,13 @@ shares. No model is asked: every number is arithmetic on figures the market_size
 cited, the founder's own price, or another section's output, and each carries its formula,
 inputs, citations and a confidence the citations earn. A method without its inputs says
 which input is missing instead of guessing one.
+
+What has no evidence behind it (audit of 2026-12-08). The stage bases of 2%, 5% and 10%,
+the 30% default for the reachable share, the division by one plus a tenth of the rival
+count and the clamp all came with market-recon's code; no study supports any of the values
+and no accepted figure exists for either share. Until they are replaced, the report says
+so: the winnable share is called this report's assumption, and the reachable and winnable
+figures carry the low confidence of an assumed share, whatever the whole market earned.
 """
 from __future__ import annotations
 
@@ -16,12 +23,10 @@ from . import base, lineage, source_quality
 
 KEY = "sizing"
 LABEL = "Sizing calculation"
-STALE_DAYS = 180
 METHODS = ("bottom_up", "top_down", "value_theory")  # also the anchor preference
 FIGURE_KINDS = frozenset({"market_value", "customer_count", "price", "serviceable_share",
                           "growth_rate", "broader_spend", "other"})
 STAGE_BASE = {"pre_launch": 0.02, "early_customers": 0.05, "scaling": 0.10}
-SATURATION = {"low": 1.25, "medium": 1.0, "high": 0.6}
 DEFAULT_SHARE = 0.30
 DEFAULT_SHARE_WARNING = ("No sourced serviceable share was found, so SAM uses the default "
                          "30% of TAM.")
@@ -108,19 +113,22 @@ def clamp(value: float, low: float, high: float) -> float:
     return max(low, min(high, value))
 
 
-def estimate_som_share(competitors: int, stage: str, saturation: str) -> float:
-    """clamp(base x 1/(1 + competitors/10) x saturation, 0.005, 0.25)."""
+def estimate_som_share(competitors: int, stage: str) -> float:
+    """clamp(base x 1/(1 + competitors/10), 0.005, 0.25). A third term, for how crowded the
+    market is, was in the formula and no section ever supplied it: it read "x medium
+    saturation 1" in every stored report, so it is gone (2026-12-08)."""
     if competitors < 0:
         raise ValueError("a competitor count cannot be negative")
-    share = STAGE_BASE[stage] / (1 + competitors / 10) * SATURATION[saturation]
-    return clamp(share, 0.005, 0.25)
+    return clamp(STAGE_BASE[stage] / (1 + competitors / 10), 0.005, 0.25)
 
 
 def share_text(som_share: dict) -> str:
     """The winnable share for the reader. The rationale is the formula, kept in the data
     for checking; printed, it read "pre launch base 2% x 1/(1 + 1/10) ..." (2026-11-20)."""
-    return (f"Winnable share is an estimate of about {som_share['value']:.1%}: what a business "
-            "at this stage usually wins, reduced for each rival already serving the area.")
+    return (f"Winnable share is set at about {som_share['value']:.1%}. That is this report's "
+            "working assumption for a business at this stage, reduced for each rival counted: "
+            "no published rate stands behind it, so read the winnable figure as an "
+            "illustration and not as a forecast.")
 
 def positioning_factor(price: float | None, comparable: float) -> float:
     return 1.0 if price is None else clamp(price / comparable, 0.5, 2.0)
@@ -148,8 +156,12 @@ def _parse_day(value: Any) -> date | None:
 
 
 def judge(value: float | None, citations: list[dict], now: datetime) -> tuple[str | None, bool]:
-    """Confidence and verified. High needs two independent fresh web domains; the founder's
-    word is no domain, so alone it is low; anything else cited is medium."""
+    """Confidence and verified. High needs two independent web domains; the founder's
+    word is no domain, so alone it is low; anything else cited is medium.
+
+    It once also needed every page "read within 180 days". A page is stamped with the day of
+    the run when it is read, so that was true of every figure and said nothing of the year
+    the figure describes. The year is shown beside the source instead (render_data)."""
     if not citations:
         return ("low" if value is not None else None), False
     web = [c for c in citations if c["source_type"] == "web"]
@@ -158,17 +170,11 @@ def judge(value: float | None, citations: list[dict], now: datetime) -> tuple[st
     # often restate one estimate, so they do not make it high.
     independent = {base.registered_domain(c["url"]) for c in web
                    if source_quality.classify(c["url"]) is not source_quality.Tier.RESEARCH} - {""}
-    fresh = all(_fresh(c["retrieved_at"], now) for c in web)
-    if len(independent) >= 2 and fresh:
+    if len(independent) >= 2:
         return "high", True
     if all(c["source_type"] == "founder" for c in citations):
         return "low", False
     return "medium", bool(domains)
-
-
-def _fresh(retrieved_at: str | None, now: datetime) -> bool:
-    day = _parse_day(retrieved_at)
-    return day is not None and -1 <= (now.date() - day).days <= STALE_DAYS
 
 
 def number(value: float | None, formula: str, inputs: dict, citations: list[dict],
@@ -246,7 +252,7 @@ def read_figure(raw: Any, currency: str = "USD") -> tuple[dict | None, str | Non
             return None, f'serviceable share "{name}" is outside (0, 0.9] and was skipped'
     citation = {"url": url, "title": str(raw.get("source_title") or url),
                 "retrieved_at": raw.get("retrieved_at") if _parse_day(raw.get("retrieved_at")) else None,
-                "source_type": "web"}
+                "source_type": "web", "year": _numeric(raw.get("year"))}
     return {"kind": kind, "name": name, "value": value, "unit": unit,
             "geography": str(raw.get("geography") or ""), "citation": citation,
             "year": _numeric(raw.get("year")), "trade_area": raw.get("trade_area") is True}, None
@@ -667,16 +673,13 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     count, count_source, count_warning = competitor_input(context)
     warnings += [count_warning] if count_warning else []
     stage = stage_of(base.stated(context, "stage"))
-    landscape = ((base.upstream(context, "competitive_landscape") or {}).get("metrics") or {})
-    saturation = landscape.get("saturation") if landscape.get("saturation") in SATURATION else "medium"
     if count is None:
         som_share = {"value": None, "rationale": "Needs a count of rivals, and none could be found."}
     else:
-        share = estimate_som_share(count, stage, saturation)
+        share = estimate_som_share(count, stage)
         som_share = {"value": round(share, 4), "rationale": (
-            f"{stage} base {STAGE_BASE[stage]:.0%} x 1/(1 + {count}/10) x {saturation} saturation "
-            f"{SATURATION[saturation]:g}, clamped to [0.5%, 25%]; competitor count from "
-            f"{count_source}.")}
+            f"{stage} base {STAGE_BASE[stage]:.0%} x 1/(1 + {count}/10), clamped to [0.5%, 25%]; "
+            f"competitor count from {count_source}.")}
     methods = {name: _method(name, inputs, (price, price_cite, price_note), som_share, now)
                for name in METHODS}
     anchor = next((m for m in METHODS if methods[m]["tam"]["value"] is not None), None)
@@ -753,18 +756,37 @@ def _method(name: str, inputs: dict, founder: tuple, som_share: dict, now: datet
                 "som": _missing("SOM = SAM x obtainable_share", need), "assumptions": [],
                 "needs": need}
     tam = number(value, formula, ins, cites, now)
+    if name != "top_down":
+        # High means two independent sources gave the same figure. A count times a price has
+        # one source for each input, so two domains among its citations corroborate nothing.
+        tam = _no_surer(tam, tam["confidence"], "medium")
     share = sourced_share if sourced_share is not None else DEFAULT_SHARE
     if sourced_share is None:
         assumptions.append("SAM uses the default serviceable share of 30%.")
     sam = number(tam["value"] * share, "SAM = TAM x serviceable_share",
                  {"tam": tam["value"], "serviceable_share": share}, cites + share_c, now)
+    # A figure is no surer than the least sure thing it was multiplied from. The reachable
+    # share is sourced or this report's default; the winnable share is always its own
+    # assumption. Both figures took the whole market's confidence, and 9 of 11 stored
+    # sizings printed "medium" beside a default 30% (2026-12-08).
+    sam = _no_surer(sam, tam["confidence"],
+                    judge(share, share_c, now)[0] if sourced_share is not None else "low")
     if som_share["value"] is None:
         som = _missing("SOM = SAM x obtainable_share", ["a competitor count"])
     else:
         som = number(sam["value"] * som_share["value"], "SOM = SAM x obtainable_share",
                      {"sam": sam["value"], "obtainable_share": som_share["value"]},
                      sam["citations"], now)
+        som = _no_surer(som, "low")
     return {"tam": tam, "sam": sam, "som": som, "assumptions": assumptions}
+
+
+def _no_surer(figure: dict, *inputs: str | None) -> dict:
+    """The figure with the confidence of its least sure input, and verified only when that
+    is better than low."""
+    order = {"high": 2, "medium": 1, "low": 0, None: 0}
+    least = min(inputs, key=lambda c: order[c])
+    return {**figure, "confidence": least or "low", "verified": figure["verified"] and order[least] > 0}
 
 
 # --------------------------------------------------------------------------- text
@@ -869,6 +891,18 @@ HOW = {"top_down": "The published total for this market",
                        "the founder's price compares (between half and double)"}
 
 
+#: Under the table: the one confidence shown is the whole market's.
+SHARES_NOTE = ("The reachable and winnable figures are the whole market multiplied by assumed "
+               "shares, so they are less sure than it: read both as low confidence unless a "
+               "source for the share is listed.")
+
+
+def _of_year(citation: dict) -> str:
+    """The year a source's figure describes, said beside it; nothing when it gave none."""
+    year = citation.get("year")
+    return f" (figure for {year:g})" if isinstance(year, (int, float)) and year else ""
+
+
 def render_data(data: dict) -> str:
     """Only the methods that produced a figure: an uncomputed one is a gap, listed with the
     report's other unknowns, never a row of "n/a" (2026-11-20)."""
@@ -881,8 +915,11 @@ def render_data(data: dict) -> str:
                      *(money(m[part]["value"], currency) if m[part]["value"] is not None
                        else "not yet sourced" for part in ("tam", "sam", "som")),
                      m["tam"]["confidence"] or "", HOW.get(name, "")))
-    html = (base.render_table(("Method", "Whole market", "Reachable", "Winnable", "Confidence",
-                               "How it was worked out"), rows) if rows else "")
+    html = (base.render_table(("Method", "Whole market", "Reachable", "Winnable",
+                               "Confidence in the whole market", "How it was worked out"), rows)
+            if rows else "")
+    if rows:
+        html += f"<p>{base.esc(SHARES_NOTE)}</p>"
     if data["som_share"]["value"] is not None:
         html += f"<p>{base.esc(share_text(data['som_share']))}</p>"
     if data.get("ceiling"):
@@ -890,7 +927,7 @@ def render_data(data: dict) -> str:
     sources = {c["title"]: c for name in METHODS for c in data["methods"][name]["tam"]["citations"]}
     if sources:
         html += "<h4>Sources</h4>" + base.render_list(
-            f"{c['title']} {c['url']}".strip() for c in sources.values())
+            f"{c['title']} {c['url']}".strip() + _of_year(c) for c in sources.values())
     if data["warnings"]:
         html += "<h4>Warnings</h4>" + base.render_list(data["warnings"])
     return html

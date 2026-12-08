@@ -1,0 +1,107 @@
+# Every business on a line, every number with a basis (2026-12-08)
+
+## Why
+
+A partner ran an online-only business through the report and was given physical rivals.
+The cause was a word list: the founder wrote that the business had no physical premises,
+"physical" was on the list of in-person words, and a map search ran around a sentence.
+Looking for more of the same turned into two audits of the whole research engine, done in
+session with no paid calls.
+
+## What was found
+
+**The engine sorts where it should measure.** About 110 places decide something by a
+property of the business as a yes or no, a fixed list, a threshold, a default or a word
+list. A business near the edge of a box, or in two boxes, gets the wrong tools.
+
+**Most of what it decides has no stated basis.** Of 181 numbers, formulas, scales and
+rules that shape what a founder is told:
+
+| What it rests on | Count |
+|---|---|
+| Arbitrary: no stated source | 93 |
+| Our own measurement or a recorded incident | 28 |
+| A model's judgement with no rubric | 25 |
+| Cited (mostly to other tools' code, not to evidence) | 21 |
+| The founder's answer | 9 |
+| Outside data at run time | 5 |
+
+The literature was then read for what should stand in their place. Where it gives no
+accepted number, that is the finding: there is none for a reachable or winnable share, a
+growth multiple for a new firm, time to break-even, or a cut-off for "stuck in the middle".
+
+## The rule
+
+Every business, and every rival, is a point on the same lines; no part of the engine may
+assume one end of a line. Every number is one of four things: what the founder said,
+measured data, a cited method, or a stated assumption shown with a range. A default is
+never presented as a norm.
+
+The lines:
+
+- **Where the customers are:** reach (same street to the whole world); residents or
+  visitors; country; money; language.
+- **How the sale happens:** what moves (the customer, the business, goods, or only
+  information; a mix is allowed); through whom (direct, or through others).
+- **Who buys:** one person to a large organisation; how narrow the group; who decides,
+  pays and uses.
+- **What is sold:** form; how it is charged; how often it is bought; rules.
+- **The business itself:** stage; scale and what caps output; rhythm through the year;
+  what the founder wants.
+- **The field:** how close each rival is; how crowded.
+- **The evidence:** how public the market is; how sure each fact is.
+
+## The steps
+
+1. **Stop saying what we cannot support.** Done, see below.
+2. **The reach record and routing.** Asked as ticks (what moves, where, how far, when, who
+   buys, who is there, currency, country), read once into one typed record; the word lists
+   go; every reader takes the record; each way of reaching customers goes to a catchment,
+   regional or market-wide method.
+3. **Money and country.** Any currency through every calculator and printed figure; said
+   plainly where no area data or tax rule exists for a country.
+4. **Rival search per route.** A map search only where there is a place, looking wider
+   than the business's reach; a web search scoped to the country otherwise; the "no rival
+   found on this route" check for every route.
+5. **Rival grading.** Need, offer and buyers judged with a quoted reason; access measured;
+   closeness and the label worked out in code; the founder asked where customers would go
+   otherwise.
+6. **Market size and share.** The stage shares, the default 30%, the rival formula and the
+   clamp deleted. Shown instead: households or firms per seller, the share the founder's
+   goal needs, the equal-terms share, capacity, and the outside view.
+7. **Forecast and time.** A range in place of fixed multiples; trading days and seasons
+   asked; survival rates beside the forecast.
+8. **Unit economics.** Lifetime value by the standard form; break-even with and without the
+   owner's pay; start-up costs shown; commission, hourly and quoted work as ways to charge.
+9. **Strategy frameworks.** Measured drivers for the five forces; no forced generic
+   strategy; positioning from real prices; personas as hypotheses.
+10. **Evidence grades and verdict.** Four graded levels for each claim; the verdict derived
+    from them; "not enough evidence to judge" allowed.
+11. **Sources and language.** Sources chosen by who buys and where; unused research tools
+    used or removed; a non-English business told plainly what cannot be done.
+
+A prototype of the catchment model was tested on a stored test report with census
+households before any of this was planned. It showed that such a model shares custom out
+among known sellers but cannot say how far custom comes from, so reach is asked and never
+worked out; that the result barely moves across the plausible range of its one assumption;
+and that what moves it is which businesses are counted as rivals.
+
+## Step 1, done
+
+| Was | Now |
+|---|---|
+| "What a business at this stage usually wins" | Called this report's working assumption, with no published rate behind it |
+| A saturation term in the share formula | Removed: no section ever supplied it |
+| Reachable and winnable figures at the whole market's confidence | Each no surer than the share it rests on; the table says whose confidence it shows |
+| "Fresh within 180 days", by the day the page was read | Removed; the year a figure describes is shown beside its source |
+| "High" for a count from one source times a price from another | High needs two independent sources for the same figure |
+| Official statistics outside the US called "a web page" | Called government statistics, in any country |
+| Company databases listed as primary sources | Listed as what they are |
+| A rule on which sources may size a market, never called | Removed; the module says what is applied |
+| "Likely stuck in the middle" at three of six flags | The count, said to be a count and not a test |
+| Five-forces ratings shown bare | Said to be judgement, not measured |
+
+Measured on the 23 stored reports through the new code: official figures shown as "a web
+page" fell from 12 to none; the 11 sizings that all read medium, medium, medium now read
+medium, low, low (9) or medium, medium, low where the share has a source (2); no
+confidence rose; every report that printed before still prints.

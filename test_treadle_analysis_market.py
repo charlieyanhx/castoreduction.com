@@ -589,14 +589,14 @@ def test_sourced_share_and_no_founder_price():
 
 
 def test_som_share_clamps_both_ends():
-    # 0.02 / (1 + 20/10) x 0.6 = 0.004 -> 0.005
-    assert sizing.estimate_som_share(20, "pre_launch", "high") == 0.005
-    # The largest reachable share with the spec's constants is 0.10 x 1.25 = 0.125, so the
-    # 0.25 ceiling only shows on the clamp itself.
-    assert sizing.estimate_som_share(0, "scaling", "low") == 0.125
+    # 0.02 / (1 + 40/10) = 0.004 -> 0.005
+    assert sizing.estimate_som_share(40, "pre_launch") == 0.005
+    # The largest share the constants reach is 0.10, so the 0.25 ceiling only shows on the
+    # clamp itself.
+    assert sizing.estimate_som_share(0, "scaling") == 0.10
     assert sizing.clamp(0.4, 0.005, 0.25) == 0.25
     with pytest.raises(ValueError):
-        sizing.estimate_som_share(-1, "scaling", "low")
+        sizing.estimate_som_share(-1, "scaling")
 
 
 @pytest.mark.parametrize("text,stage", [("Pre-launch idea", "pre_launch"),
@@ -614,15 +614,16 @@ def test_sizing_confidence_rules():
     founder = {"url": "", "title": "f", "retrieved_at": None, "source_type": "founder"}
     assert sizing.judge(1.0, [web("https://a.com"), web("https://news.b.co.uk")], NOW) == ("high", True)
     assert sizing.judge(1.0, [web("https://a.com"), web("https://www.a.com/x")], NOW) == ("medium", True)
-    assert sizing.judge(1.0, [web("https://a.com"), web("https://b.com", STALE)], NOW) == ("medium", True)
-    assert sizing.judge(1.0, [web("https://a.com"), web("https://b.com", None)], NOW) == ("medium", True)
+    # The day a page was read says nothing of how old its figure is (2026-12-08).
+    assert sizing.judge(1.0, [web("https://a.com"), web("https://b.com", STALE)], NOW) == ("high", True)
+    assert sizing.judge(1.0, [web("https://a.com"), web("https://b.com", None)], NOW) == ("high", True)
     assert sizing.judge(1.0, [founder], NOW) == ("low", False)
     assert sizing.judge(1.0, [web("https://a.com"), founder, web("https://b.com")], NOW) == ("high", True)
     assert sizing.judge(1.0, [], NOW) == ("low", False)
     assert sizing.judge(None, [], NOW) == (None, False)
 
 
-def test_section_confidence_and_stale_citation():
+def test_section_confidence_and_a_citation_read_long_ago():
     # Two analyst houses are one path to a figure (2026-11-12), so they stay medium.
     data = size(*FIGURES, competitor_count=places(0))["data"]
     assert data["methods"]["top_down"]["tam"]["confidence"] == "medium"
@@ -630,7 +631,7 @@ def test_section_confidence_and_stale_citation():
                 fig("market_value", 6e9, "https://www.bls.gov/b")) + FIGURES[2:]
     assert size(*agencies)["data"]["methods"]["top_down"]["tam"]["confidence"] == "high"
     stale = (fig("market_value", 4e9, "https://www.census.gov/a", retrieved=STALE),) + agencies[1:]
-    assert size(*stale)["data"]["methods"]["top_down"]["tam"]["confidence"] == "medium"
+    assert size(*stale)["data"]["methods"]["top_down"]["tam"]["confidence"] == "high"
 
 
 def test_missing_inputs_are_named_and_anchor_falls_back():
@@ -1172,3 +1173,67 @@ def test_two_analyst_houses_are_not_two_independent_sources():
     assert sizing.judge(5e9, analysts, NOW)[0] == "medium"
     agencies = [cite("https://www.census.gov/c"), cite("https://www.bls.gov/b")]
     assert sizing.judge(5e9, agencies, NOW)[0] == "high"
+
+
+# --- 2026-12-08, the evidence audit: what the report said that nothing stood behind.
+def test_the_winnable_share_is_called_an_assumption_and_no_norm_is_claimed():
+    # It read "what a business at this stage usually wins". The 2%, 5% and 10% came from
+    # another tool's code, with no study behind them, and no accepted figure exists.
+    text = sizing.share_text({"value": 0.0143, "rationale": "r"})
+    assert "1.4%" in text and "usually" not in text
+    assert "assumption" in text and "no published rate" in text
+
+
+def test_a_term_that_nothing_ever_set_is_not_in_the_share():
+    # "x medium saturation 1" was in every one of 17 stored reports: no section supplies it.
+    assert not hasattr(sizing, "SATURATION")
+    data = size(*FIGURES, competitor_count=places(4))["data"]
+    assert "saturation" not in data["som_share"]["rationale"]
+    assert data["som_share"]["value"] == round(0.02 / 1.4, 4)
+
+
+def test_the_reachable_and_winnable_figures_are_no_surer_than_the_shares_they_rest_on():
+    agencies = (fig("market_value", 4e9, "https://www.census.gov/a"),
+                fig("market_value", 6e9, "https://www.bls.gov/b")) + FIGURES[2:]
+    section = size(*agencies, competitor_count=places(4))
+    top = section["data"]["methods"]["top_down"]
+    assert top["tam"]["confidence"] == "high"
+    # 30% of the whole is this report's default and the winnable share its own assumption:
+    # both printed as "high" beside the whole-market figure they were multiplied from.
+    assert (top["sam"]["confidence"], top["sam"]["verified"]) == ("low", False)
+    assert (top["som"]["confidence"], top["som"]["verified"]) == ("low", False)
+    html = sizing.render_data(section["data"])
+    assert "Confidence in the whole market" in html and "assumed shares" in html
+    # A share that has a source of its own keeps what its sources earn, never more than the whole's.
+    shared = agencies + (fig("serviceable_share", 0.4, "https://www.census.gov/s", unit="fraction"),
+                         fig("serviceable_share", 0.4, "https://www.bls.gov/s", unit="fraction"))
+    assert size(*shared, competitor_count=places(4))["data"]["methods"]["top_down"]["sam"]["confidence"] == "high"
+    assert size(*shared, competitor_count=places(4))["data"]["methods"]["top_down"]["som"]["confidence"] == "low"
+
+
+def test_how_old_a_figure_is_is_shown_and_not_judged_from_the_day_it_was_read():
+    # Every figure is stamped with the day of the run when its page is read, so "read within
+    # 180 days" was true of all of them and said nothing of the year the figure describes.
+    assert not hasattr(sizing, "STALE_DAYS")
+    agencies = (fig("market_value", 4e9, "https://www.census.gov/a", retrieved=STALE, year=2019),
+                fig("market_value", 6e9, "https://www.bls.gov/b", year=2024)) + FIGURES[2:]
+    section = size(*agencies, competitor_count=places(4))
+    assert section["data"]["methods"]["top_down"]["tam"]["confidence"] == "high"
+    html = sizing.render_data(section["data"])
+    assert "figure for 2019" in html and "figure for 2024" in html
+
+
+def test_a_count_from_one_source_times_a_price_from_another_is_not_two_sources_for_one_figure():
+    # High means two independent sources gave the same figure. Households from the census
+    # times a price from one trade blog has one source for each input. It was held at medium
+    # only by accident (a census figure carries no read date, and "not fresh" capped it).
+    figures = (fig("customer_count", 10_000, "https://data.census.gov/", unit="households", retrieved=None),
+               fig("price", 40, "https://a-trade-blog.com/p", unit="USD/month"),
+               fig("price", 60, "https://another-blog.co.uk/p", unit="USD per month"))
+    methods = size(*figures, facts={"business_model": "We have not set a price."}, competitor_count=places(4))["data"]["methods"]
+    assert methods["bottom_up"]["tam"]["value"] is not None
+    assert methods["bottom_up"]["tam"]["confidence"] == "medium"
+    assert methods["value_theory"]["tam"]["confidence"] in ("medium", None)
+    # Two agencies that each put a value on the same market are two sources for one figure.
+    agencies = (fig("market_value", 4e9, "https://www.census.gov/a"), fig("market_value", 6e9, "https://www.bls.gov/b"))
+    assert size(*agencies, competitor_count=places(4))["data"]["methods"]["top_down"]["tam"]["confidence"] == "high"
