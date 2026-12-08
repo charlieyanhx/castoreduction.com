@@ -16,11 +16,17 @@ It is held to the rule the verdict is held to (compose.py): every number it writ
 number it was given, a rival's price is one that rival publishes, and the founder is never
 addressed as "you". What fails is asked for again and then left out, never shipped. With
 no usable answer the report reads as it did before, from its sections.
+
+It writes after the last check (audit.py) has read the notes, and its own text is then read
+once against exactly what it was given (added). Run as a step of the workflow, before the
+check, it copied claims from the notes that the check went on to cut, and lost them twice.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
+import os
 from typing import Any, Callable
 
 from treadle import run_files
@@ -60,7 +66,8 @@ You are given, as data:
 - worked_out_figures: the figures code worked out from those answers. These are the
   report's figures for price, cost, margin, break-even, capacity and goals.
 - yearly_plan: the yearly revenue rows code worked out, or why there are none.
-- verdict: the verdict already reached, its reasons and the question that would change it.
+- verdict: the verdict already reached, its reasons and the question that would change it,
+  with the first steps and the 90-day plan the report prints after your last part.
 - notes: the researchers' notes by section. They repeat each other and sometimes disagree.
 - open_questions: what the research could not establish.
 - exhibits: for each part, the tables and charts the report prints after your text.
@@ -87,7 +94,8 @@ Write one text for each part named in "parts_to_write". Rules:
    for a part are printed after your text as they stand: refer to one by its name where
    it helps, do not repeat its rows, and refer to no table or chart that is not named
    there. Where your reading of the evidence differs from an exhibit, say so and why;
-   never contradict one in silence. No dash used as punctuation.
+   never contradict one in silence. The same holds for the verdict's first steps and
+   90-day plan: what you say to do first agrees with them. No dash used as punctuation.
 8. Each part is one to three paragraphs, separated by a blank line, and no more than
    350 words. Shorter is better where there is little to say; where the research found
    nothing for a part, say so in one or two sentences and say what that leaves open.
@@ -97,9 +105,16 @@ exactly the parts named in "parts_to_write"."""
 
 
 def _notes(section: dict) -> dict:
-    """A section as notes: everything its researcher recorded, and the data it gathered."""
-    keep = {k: section.get(k) for k in ("narrative", "findings", "assumptions", "cautions", "uncertainties")
-            if section.get(k)}
+    """A section as notes: everything its researcher recorded, and the data it gathered.
+    Not a note the engine wrote about its own pass, which the layout leaves out of what a
+    reader is shown (document._engine_note): handed "a community archive lookup failed", the
+    author reworded it, and the reworded note passed the printed report's rule against it."""
+    from .document import _engine_note
+
+    keep = {k: section.get(k) for k in ("narrative", "findings", "assumptions", "cautions", "uncertainties")}
+    keep = {k: [item for item in v if not (isinstance(item, str) and _engine_note(item))] if isinstance(v, list) else v
+            for k, v in keep.items()}
+    keep = {k: v for k, v in keep.items() if v}
     data = section.get("data")
     return {**keep, **({"data": data} if isinstance(data, (dict, list)) and data else {})}
 
@@ -118,8 +133,12 @@ def payload(context: dict) -> dict:
     return {"founder_answers": (prep.get("venture") or {}).get("customer_inputs"),
             "worked_out_figures": [_figure(f) for f in economics.figures(context).get("figures") or []],
             "yearly_plan": plan,
+            # The whole verdict a reader is shown, its steps and plan with it: given the
+            # reasons alone, the author told the founder to ask one pool where the plan
+            # printed under its text said to ask all three.
             "verdict": {k: verdict.get(k) for k in ("verdict", "headline", "rationale", "deciding_question",
-                                                    "short_answer", "estimate") if verdict.get(k)},
+                                                    "short_answer", "estimate", "how_to_find_out",
+                                                    "first_90_days") if verdict.get(k)},
             "notes": {key: _notes(value) for key, value in context.items()
                       if key not in _NOT_NOTES and isinstance(value, dict)},
             "open_questions": compose.open_questions(context),
@@ -253,6 +272,39 @@ def validate(value: Any) -> None:
         raise ValueError("the author's section must say whether it is available")
     if data["available"] and not (isinstance(data.get("parts"), dict) and data["parts"]):
         raise ValueError("an available body needs its parts")
+
+
+def chosen() -> Callable[..., dict] | None:
+    """The model for this pass where it is switched on (TREADLE_AUTHOR=1), on the composing
+    model; otherwise none. It is a second paid pass: asked for, never assumed."""
+    return compose._model() if os.environ.get("TREADLE_AUTHOR", "").strip() == "1" else None
+
+
+def added(report: Any, model: Callable[..., dict] | None,
+          reader: Callable[..., dict] | None = None) -> Any:
+    """The report with its body written by one author, from the notes as the last check
+    left them; then, where there is a `reader`, that text read once against what the author
+    was given. The report unchanged when there is no model, and when the report printed
+    before the author's text and would not with it: an author never costs a founder the
+    report."""
+    from . import audit
+
+    result = getattr(report, "result", None)
+    if model is None or not isinstance(result, dict):
+        return report
+    context = {key: value for key, value in result.items() if key != KEY}
+    body = produce(context, model=model)
+    record: dict = {"available": bool(parts_of({KEY: body}))}
+    if record["available"] and reader is not None:
+        text, record["check"] = audit.held_to_brief(
+            {"title": LABEL, "data": {"parts": body["data"]["parts"]}}, payload(context), reader)
+        body = {**body, "data": {**body["data"], "parts": text["data"]["parts"]}}
+    execution = {**(getattr(report, "execution", None) or {})}
+    after = dataclasses.replace(report, result={**context, KEY: body}, execution={**execution, KEY: record})
+    if record["available"] and not audit._prints(after) and audit._prints(report):
+        _log.warning("the author's text was left out: the report would not print with it")
+        return dataclasses.replace(report, execution={**execution, KEY: {**record, "withheld": True}})
+    return after
 
 
 def parts_of(result: dict) -> dict[str, str]:

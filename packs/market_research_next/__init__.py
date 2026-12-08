@@ -24,8 +24,7 @@ from treadle.workflow import DeterministicWorkflow, ReviewIssue
 from .analysis import registry as analysis_registry
 from . import compose as composing
 from .analysis import revenue_plan, trade_area
-from . import author as authoring
-from .contracts import AUTHOR, COMPOSITION, SITE_MAP, task_contracts, validate_prep_input
+from .contracts import COMPOSITION, SITE_MAP, task_contracts, validate_prep_input
 from .form import form, from_form
 from .models import ExplicitPrepModel
 from .prep import REPORT_SECTIONS, prepare_recursive
@@ -56,7 +55,7 @@ DEPENDENCIES = {
 FULL_ORDER = analysis_registry.display_order(REPORT_ORDER)
 _ALL_SECTIONS = frozenset(REPORT_ORDER) | frozenset(analysis_registry.ANALYSIS)
 #: Sections a reviewer may name but never send back for correction.
-_NOT_REPAIRABLE = frozenset({"prep", COMPOSITION, SITE_MAP, AUTHOR}) | analysis_registry.COMPUTED
+_NOT_REPAIRABLE = frozenset({"prep", COMPOSITION, SITE_MAP}) | analysis_registry.COMPUTED
 #: Sections whose stated figures the number review compares. Research sections only: they
 #: are rewritten with the review's issues in hand, so a repair can actually fix a conflict.
 _MODEL_WRITTEN = frozenset(REPORT_ORDER)
@@ -145,7 +144,7 @@ def _for_review(result: dict) -> dict:
     which no section's text rests on. With them a Denver run sent the reviewer about four
     million tokens, the call hit its 90 seconds and the provider's quota, and the run was
     stopped twice on 2026-11-30."""
-    return {key: value for key, value in result.items() if key not in (SITE_MAP, AUTHOR)}
+    return {key: value for key, value in result.items() if key != SITE_MAP}
 
 
 def _model_review(result: dict, verdicts: tuple,
@@ -220,8 +219,7 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
                       analysis: bool = True,
                       analysis_producers: Mapping[str, Callable] | None = None,
                       compose: bool = True,
-                      compose_model: Callable | None = None,
-                      author_model: Callable | None = None) -> ReportType:
+                      compose_model: Callable | None = None) -> ReportType:
     """Build an unregistered, fully injectable pack. Register once under its own key.
 
     PREP builds the recursive business object and then its research specification.
@@ -252,9 +250,6 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
         raise ValueError(f"no analysis section(s) {sorted(unknown)} in this report type")
     planned = frozenset(REPORT_ORDER) | frozenset(extra)
     compose = compose and (compose_model is not None or prep_model is None)
-    # The body by one author (author.py) is written only where a model is named for it:
-    # it reads the verdict, so it needs the composing pass, and it is a paid call.
-    write = compose and author_model is not None
 
     def optional_for(name: str) -> tuple[str, ...]:
         if name == "summary":
@@ -303,16 +298,10 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
                 COMPOSITION, partial(composing.produce, model=compose_model),
                 consumes=("prep",), optional=tuple(n.key for n in nodes if n.key not in ("prep", SITE_MAP)),
                 label=composing.LABEL, origin="llm"))
-        if write:
-            # After the verdict, which it writes back from; like it, it fails no section.
-            nodes.append(Section(
-                AUTHOR, partial(authoring.produce, model=author_model),
-                consumes=("prep",), optional=tuple(n.key for n in nodes if n.key not in ("prep", SITE_MAP)),
-                label=authoring.LABEL, origin="llm"))
         return nodes
 
     def repair(section: Section, context: dict, issues: tuple) -> dict:
-        if section.key in (COMPOSITION, SITE_MAP, AUTHOR):
+        if section.key in (COMPOSITION, SITE_MAP):
             return section.produce(context)
         if section.key == "prep":
             # Invalid PREP is retried within the same global budget; it never silently
@@ -334,7 +323,7 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
         workflow=DeterministicWorkflow(
             max_workers=max_workers, max_correction_rounds=max_correction_rounds,
             review=review if review is not None else consistency_review, repair=repair,
-            limits=limits, contracts=(task_contracts(extra, compose=compose, author=write)
+            limits=limits, contracts=(task_contracts(extra, compose=compose)
                        if limits is not None else None),
         ),
     )

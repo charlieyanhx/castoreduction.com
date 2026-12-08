@@ -780,16 +780,20 @@ def _take_home(context: dict, goal: dict, priced, capacity) -> list[dict[str, An
     needed = sales_for_take_home(context, goal["yearly"])
     if needed is None:
         return out
-    monthly = needed["units"] / 12
+    # Whole sales, as break-even is, and what follows worked out from the whole number.
+    # Stored as 195.5955, four sections and the author each wrote "195.5955 lessons a
+    # month", and the revenue beside it ran to four decimal places (real run, 2026-12-08).
+    monthly = math.ceil(needed["units"] / 12 - 1e-9)
     out.append(_figure("sales_for_take_home", "Sales a month that leave it", monthly,
-                       f"{many(unit)} per month", f"(monthly fixed costs + amount kept a month) / margin per {unit}",
+                       f"{many(unit)} per month", f"(monthly fixed costs + amount kept a month) / margin per {unit}, "
+                       "rounded up to a whole sale",
                        uses=("fixed_costs_month", "target_take_home", "unit_margin")))
     out.append(_figure("revenue_for_take_home", "Revenue a year those sales bring",
-                       needed["units"] * needed["price"], f"{needed['sign']} per year",
-                       f"sales a year x price per {unit}", uses=("sales_for_take_home", "price")))
+                       monthly * 12 * needed["price"], f"{needed['sign']} per year",
+                       f"sales a month x 12 x price per {unit}", uses=("sales_for_take_home", "price")))
     if capacity and capacity["yearly"]:
         out.append(_figure("take_home_share_of_capacity", "Share of capacity the goal needs",
-                           needed["units"] / capacity["yearly"], "fraction",
+                           monthly * 12 / capacity["yearly"], "fraction",
                            "sales a year needed / yearly capacity",
                            uses=("sales_for_take_home", "capacity_year")))
     return out

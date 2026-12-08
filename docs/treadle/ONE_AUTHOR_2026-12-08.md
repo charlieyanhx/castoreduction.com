@@ -126,9 +126,8 @@ free test could not show:
    on competition. They were facts about rivals that the notes record and the check found
    no support for. The author trusts the notes; the check does not; and the check can only
    delete. A blind reader found three places in the author's text that read as cut: "The
-   business differs on two points", with no points after it. This is the next thing to
-   settle: either the notes are checked before the author writes from them, or the check
-   sends text back to be rewritten.
+   business differs on two points", with no points after it. Settled the same day: see
+   "The author and the last check were reading different things" below.
 3. **The author found a calculator fault.** It wrote that the card fee was missing from the
    cost of a sale, and it was: answering "comes to about £4.70, plus card fees of 2%", the
    founder's total was taken to hold the fee said after it. Fixed in
@@ -140,6 +139,74 @@ The same run with and without the author's text (the sections' own are still sto
 12,737 printed words against 9,683; the price stated 43 times against 23. A reader given
 both blind preferred the author's: contradictions of the founder or the figures 5 against
 3, all three in the tables and lists both share; paragraphs of filler 12 against 3.
+
+## The author and the last check were reading different things
+
+Finding 2 above was researched on the stored run before anything was changed. Of the 14
+sentences the check took from the author:
+
+- **6 were true.** They gave a rival's published prices, a count of places from the map
+  search, and the ratings in the report's own five-forces table. All of it was in what the
+  run had stored. The check was not shown it: its evidence was one line for each record
+  that names a source, and a record's own lines only. A rival's 26 stored prices sit
+  inside its record, so the check was told the rival's name and web address and nothing
+  else, and wrote "the evidence gives no price" for it. The same gap took 5 true sentences
+  out of the sections' notes.
+- **6 were copied from the notes**, and the check cut the same claims from the notes for
+  the same reason: no stored record carried them. The author had run as a step of the
+  workflow, before the check, so it wrote from notes the check had not yet read.
+- **2 were the author's own**, and the check was right about them.
+
+So neither "send the text back to be rewritten" nor "check the notes first" was the whole
+answer. One rule covers all three: **each text is checked against what it was written
+from.**
+
+1. The notes and the verdict are read against what the run kept, and a record with a
+   source is shown whole, with the records inside it (`audit.evidence`). Over the 28
+   stored reports this adds between 0 and 31 lines to the check's evidence.
+2. The author writes after that reading, from the notes as the check left them. It is no
+   longer a step of the workflow: `customer_pipeline` runs the check, then `author.added`.
+3. The author's text is read once against exactly what the author was given
+   (`audit.held_to_brief`): the same rules, with "the notes" where the notes' own reading
+   has "the evidence".
+
+Both steps now keep what their paid calls used (`execution["audit"]["spent"]`,
+`execution["author"]["spent"]`); until now no run said what its last check had cost.
+
+### Tested on the stored run, at no cost
+
+The stored notes are already as the check left them, so an in-session author writing from
+them writes as the author now would, and an in-session check reads a text against its
+brief.
+
+| | The real run | The same run, new order |
+|---|---|---|
+| Sentences the check took from the author | 14 of 123 | 1 of 93 |
+| of them true | 6 | 0 |
+| of them copied from notes the check then cut | 6 | 0 |
+| Places a blind reader said read as cut | 3 clear, 2 minor | 0 clear, 3 minor |
+| The report prints | after the gate fix | yes |
+
+The new reading was also given the paid author's original text: it took 8 sentences, none
+of the 6 true ones, 3 of the copied claims (the checked notes no longer carry them), 4
+that state a cost the calculator has since been corrected on, and 1 fair catch.
+
+The blind reader found three more things, each fixed the same day:
+
+- The author told the founder to approach one supplier where the 90-day plan printed under
+  its text said all three. It had been given the verdict's reasons and not its steps or
+  plan. It is now given the whole verdict a reader is shown.
+- The author reworded a note the engine writes about its own pass, which the layout leaves
+  out of what a reader is shown, and the reworded note passed print's rule against it.
+  Such notes are no longer handed to the author (`document._engine_note`).
+- The sales a take-home goal needs were stored to four decimal places, and four sections
+  and the author each wrote the figure that way. They are whole sales now, as break-even
+  has been since 2026-12-01, and the revenue and share of capacity follow from the whole
+  number.
+
+Not yet tested on a paid run. The stand-in author and check are the same model family as
+the paid ones, read from files; what a real run costs with the extra reading is not
+measured (one more call of about 28,000 tokens in).
 
 ## What this is not yet
 

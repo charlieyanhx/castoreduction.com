@@ -277,3 +277,48 @@ def test_a_sentence_broken_at_a_full_stop_inside_it_goes_whole():
         result["customer_voice"]["narrative"] = f"{RIGHT} {whole} Rivals are few in the town."
         cleaned, record = audit.clean(result, Reader(_strike(whole)))
         assert cleaned["customer_voice"]["narrative"] == f"{RIGHT} Rivals are few in the town.", whole
+
+
+# --- found by the first real run with one author, 2026-12-08: the check told a section
+# "the evidence gives no price" for a rival whose 26 published prices the run had stored.
+# They were held inside the rival's record, and only a record's own lines were shown.
+def test_a_record_with_a_source_is_shown_whole_with_the_records_inside_it():
+    result = {**_result(), "pricing": {"title": "Pricing", "narrative": "", "data": {"competitors": [
+        {"competitor": "Harbour Swim", "url": "https://example.test/prices", "confidence": "medium",
+         "tiers": [{"name": "Quayside pool - 1 group lesson", "price": 21.0, "currency": "GBP", "unit": "per lesson"},
+                   {"name": "Block of ten private lessons", "price": 480.0, "currency": "GBP", "unit": "per block"}]},
+        {"competitor": "No Prices Found Ltd", "url": None, "tiers": []}]}}}
+    lines = audit.evidence(result)
+    group = [l for l in lines if "Quayside pool" in l]
+    assert len(group) == 1 and "21.0" in group[0] and "Harbour Swim" in group[0]     # the price, and whose it is
+    assert any("480.0" in l and "Harbour Swim" in l for l in lines)
+    # A record with no source of its own, under no record that has one, is still not evidence.
+    loose = {**_result(), "pricing": {"title": "Pricing", "data": {"guesses": [{"name": "A guess", "price": 99.0}]}}}
+    assert not any("99.0" in l for l in audit.evidence(loose))
+
+
+# --- and from the same run: a text written from the notes is read against those notes. Read
+# against the short list of evidence instead, six true sentences were struck from the author.
+BRIEF = {"founder_answers": {"description": FOUNDER},
+         "notes": {"pricing": {"narrative": "Harbour Swim charges 21 a lesson.", "data": {"farther_away": 22}}}}
+BODY = {"title": "The report", "narrative": "", "data": {"available": True, "parts": {
+    "competition": f"{RIGHT} {INVENTED} The exhibit lists 22 places farther away from the pool than the founder's own."}}}
+
+
+def test_a_text_is_held_to_the_brief_it_was_written_from():
+    reader = Reader({"strike": [{"quote": INVENTED, "kind": "unsourced", "why": "not in the notes"}]})
+    body, record = audit.held_to_brief(BODY, BRIEF, reader)
+    assert INVENTED not in body["data"]["parts"]["competition"] and RIGHT in body["data"]["parts"]["competition"]
+    assert record["removed"] == 1 and record["ok"] and record["struck"][0]["kind"] == "unsourced"
+    assert BODY["data"]["parts"]["competition"].count(INVENTED) == 1          # the text handed in is not changed
+    # One reading, of the whole text, beside exactly what its writer was given.
+    assert len(reader.asked) == 1
+    import json
+    asked = json.loads(reader.asked[0])
+    assert asked["notes"] == BRIEF["notes"] and asked["founder_answers"] == BRIEF["founder_answers"]
+    assert INVENTED in asked["text"] and "evidence" not in asked
+
+
+def test_a_reading_of_the_written_text_that_fails_leaves_it_whole_and_says_so():
+    body, record = audit.held_to_brief(BODY, BRIEF, Reader(RuntimeError("down")))
+    assert body == BODY and record["removed"] == 0 and record["ok"] is False

@@ -25,6 +25,7 @@ from treadle.registry import REPORT_TYPES
 from treadle.run import Report
 
 from . import audit, delivery_check
+from . import author as authoring
 from . import FULL_ORDER, REPORT_ORDER, build_report_type
 from .models import ExplicitPrepModel
 from .render import render_html
@@ -125,6 +126,22 @@ def _read_progress(path: Path, offset: int, verdicts: dict[str, dict],
 
 #: Stops that only mean the final cross-check did not finish: every section had already.
 _REVIEW_ONLY = frozenset({"review_deadline", "review_failed"})
+
+
+def _costed(report: Report, step: str, run: Callable[[], Report]) -> Report:
+    """A step that runs here, after the workflow, with what its paid calls used kept in its
+    own record. The workflow's receipt counts only the sections' calls: until 2026-12-08 no
+    run said what its last check had cost."""
+    from treadle.llm import get_usage
+
+    before = get_usage().summary()
+    after = run()
+    now = get_usage().summary()
+    record = (after.execution or {}).get(step)
+    if not isinstance(record, dict) or now["calls"] == before["calls"]:
+        return after
+    spent = {k: round(now[k] - before[k], 4) for k in ("calls", "input_tokens", "output_tokens", "usd")}
+    return replace(after, execution={**after.execution, step: {**record, "spent": spent}})
 
 
 def review_unfinished(report: Report) -> bool:
@@ -271,11 +288,10 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
             # first steps or 90-day plan from 2026-11-20 to 2026-11-25.
             from .compose import _model as composing_model
             compose_model = composing_model()
-        if author_model is None and os.environ.get("TREADLE_AUTHOR", "").strip() == "1":
+        if author_model is None:
             # One author for the body (author.py), on the composing model. Off unless
             # asked for: it is a second paid pass, tried on one report before any more.
-            from .compose import _model as authoring_model
-            author_model = authoring_model()
+            author_model = authoring.chosen()
         if audit_model is None:
             # The last check runs for every customer report, on the composing model: left
             # to be injected, it would be skipped as the composing pass once was.
@@ -284,7 +300,7 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
     key = "market_research_customer_" + uuid4().hex
     pack = build_report_type(
         key=key, prep_model=prep_model, business_model=business_model,
-        compose_model=compose_model, author_model=author_model, research=research, review=review,
+        compose_model=compose_model, research=research, review=review,
         max_workers=4, max_correction_rounds=2,
         business_max_calls=6, business_max_depth=6, limits=limits,
         analysis=analysis, analysis_producers=analysis_producers,
@@ -311,7 +327,10 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
                 _read_progress(path, offset, verdicts, steps)
                 report = future.result()
         # The last check: sentences the report cannot stand behind are removed (audit.py).
-        report = audit.cleaned(report, audit_model)
+        report = _costed(report, "audit", lambda: audit.cleaned(report, audit_model))
+        # Then the body by one author, where one is asked for: written from the notes the
+        # check has just read, and read once itself against those notes (author.added).
+        report = _costed(report, authoring.KEY, lambda: authoring.added(report, author_model, audit_model))
         # Then the delivery check: what the calculator could not read, and figures the
         # report states two ways, said in the report itself (delivery_check.py).
         report = delivery_check.checked(report)

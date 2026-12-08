@@ -541,3 +541,24 @@ def test_a_subscription_is_not_also_a_membership_beside_itself():
 def test_a_unit_is_made_plural_as_a_reader_would_write_it():
     assert [economics.many(u) for u in ("box", "class", "lunch", "jar", "person-session")] == [
         "boxes", "classes", "lunches", "jars", "person-sessions"]
+
+
+# --- found by the first real run with one author, 2026-12-08: four notes and the author all
+# wrote that the goal "needs 195.5955 lessons a month". Break-even was made a whole sale on
+# 2026-12-01 for the same reason; the goal had not been.
+def test_the_sales_a_goal_needs_are_whole_sales_as_break_even_is():
+    from test_treadle_quantity_calculator import context
+
+    said = "$90 a visit. supplies $10 a visit. van $700 a month. take home $4,000 a month. I can do 100 visits a month"
+    found = {f["key"]: f for f in economics.figures(context(said, [
+        {"kind": "price", "amount": 90, "currency": "USD", "per": "visit", "said": "$90 a visit"},
+        {"kind": "unit_cost", "amount": 10, "currency": "USD", "per": "visit", "said": "supplies $10 a visit"},
+        {"kind": "fixed_cost", "amount": 700, "currency": "USD", "period": "month", "label": "van", "said": "van $700 a month"},
+        {"kind": "goal_pay", "amount": 4000, "currency": "USD", "period": "month", "said": "take home $4,000 a month"},
+        {"kind": "capacity", "amount": 100, "per": "visit", "period": "month", "said": "100 visits a month"}]))["figures"]}
+    assert found["sales_for_take_home"]["value"] == 59                 # (4,000 + 700) / 80 is 58.75
+    assert "whole" in found["sales_for_take_home"]["formula"]
+    # And what follows from it is worked out from the whole number, so the three agree.
+    assert found["revenue_for_take_home"]["value"] == 59 * 12 * 90
+    if "take_home_share_of_capacity" in found:
+        assert found["take_home_share_of_capacity"]["value"] == pytest.approx(59 * 12 / found["capacity_year"]["value"])

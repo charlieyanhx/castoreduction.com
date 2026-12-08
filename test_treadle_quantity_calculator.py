@@ -93,7 +93,7 @@ def test_a_typed_take_home_goal_is_pay_not_sales():
         {"kind": "fixed_cost", "amount": 700, "currency": "USD", "period": "month", "label": "van", "said": "van $700 a month"},
         {"kind": "goal_pay", "amount": 4000, "currency": "USD", "period": "month", "said": "take home $4,000 a month"}])
     found = figures(ctx)
-    assert found["sales_for_take_home"]["value"] == (4000 + 700) / 80 and "target_revenue" not in found
+    assert found["sales_for_take_home"]["value"] == 59 and "target_revenue" not in found      # 58.75, as whole sales
 
 
 def test_a_refused_quantity_leaves_the_words_to_be_read_as_before():

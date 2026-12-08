@@ -114,74 +114,120 @@ def test_with_no_author_the_report_reads_as_it_did():
     assert render_html(Report(type="example", result=result, sections=None)) == _report(False)
 
 
-def test_the_author_runs_last_after_the_verdict_and_only_where_a_model_is_named_for_it():
-    from packs.market_research_next import build_report_type
-
-    plain = [s.key for s in build_report_type(compose_model=Writer()).sections({"description": "x"})]
-    assert plain[-1] == "composition" and author.KEY not in plain
-    pack = build_report_type(compose_model=Writer(), author_model=Writer())
-    nodes = pack.sections({"description": "x"})
-    assert [n.key for n in nodes][-2:] == ["composition", author.KEY]
-    assert "composition" in nodes[-1].optional and nodes[-1].consumes == ("prep",)
-    # And no author without a verdict to write back from.
-    assert author.KEY not in [s.key for s in build_report_type(compose=False, author_model=Writer()).sections({"description": "x"})]
-
-
-def test_only_the_author_may_be_handed_the_verdict():
+def test_the_author_is_no_step_of_the_workflow_and_a_research_section_is_never_handed_the_verdict():
     import pytest
 
-    from packs.market_research_next import contracts
+    from packs.market_research_next import build_report_type, contracts
 
-    verdict = {"composition": _context()["composition"]}
+    # It writes after the last check has read the notes (customer_pipeline), so the
+    # workflow that makes the notes does not run it.
+    assert [s.key for s in build_report_type(compose_model=Writer()).sections({"description": "x"})][-1] == "composition"
+    assert author.KEY not in contracts.task_contracts((), compose=True)
     with pytest.raises(ValueError):
         # Whatever else is wrong with this input, a research section is never given it.
-        contracts.validate_section_input("pricing", {"prep": {}, **verdict})
-    assert author.KEY in contracts.task_contracts((), compose=True, author=True)
-    assert author.KEY not in contracts.task_contracts((), compose=True)
+        contracts.validate_section_input("pricing", {"prep": {}, "composition": _context()["composition"]})
 
 
-def test_a_customer_run_gets_the_author_only_when_it_is_switched_on(monkeypatch):
-    import pytest
+def test_the_author_is_a_second_paid_pass_that_is_asked_for_and_never_assumed(monkeypatch):
+    monkeypatch.setenv("TREADLE_PREP_MODEL", "claude-opus-5-5")
+    monkeypatch.delenv("TREADLE_AUTHOR", raising=False)
+    assert author.chosen() is None
+    monkeypatch.setenv("TREADLE_AUTHOR", "1")
+    assert author.chosen() is not None
 
-    import packs.market_research_next.customer_pipeline as pipeline
 
-    def build_seen(switch):
-        seen = {}
+CLAIM = "The largest rival nearby charges 64 a visit and holds nine hundred reviews."
+KEPT = "Two rivals nearby publish what they charge, and both sell single visits."
+OVERREACH = "Every one of the founder's regulars has already paid for a second visit in advance."
 
-        def capture(**kwargs):
-            seen.update(kwargs)
-            raise RuntimeError("stop after the build")
 
-        monkeypatch.setattr(pipeline, "validate_customer_pipeline_config", lambda: None)
-        monkeypatch.setattr(pipeline, "build_report_type", capture)
-        monkeypatch.setenv("TREADLE_PREP_MODEL", "claude-opus-5-5")
-        monkeypatch.setenv("TREADLE_AUTHOR", switch)
-        with pytest.raises(RuntimeError, match="stop after the build"):
-            pipeline.run_customer_pipeline("A van that cleans carpets in Bath.")
-        return seen
+def research_with_a_claim(key, context, *, issues=()):
+    from treadle.execution_limits import charge_model_call
 
-    assert build_seen("")["author_model"] is None            # a second paid pass is asked for, never assumed
-    assert build_seen("1")["author_model"] is not None
+    charge_model_call()
+    return {"title": key, "narrative": f"{KEPT} {CLAIM}", "findings": [], "assumptions": [],
+            "uncertainties": [], "metrics": {}}
+
+
+class Check:
+    """The last check: strikes each of its quotes wherever it is asked to read one."""
+
+    def __init__(self, *quotes):
+        self.quotes, self.asked = quotes, []
+
+    def __call__(self, *, system: str, user: str) -> dict:
+        ask = json.loads(user)
+        self.asked.append(ask)
+        return {"strike": [{"quote": q, "kind": "unsourced", "why": "nothing kept says so"}
+                           for q in self.quotes if q in ask["text"]]}
+
+
+def _run(**kwargs):
+    import test_treadle_compose as composing_tests
+    import test_treadle_customer_pipeline as fixture
+    from copy import deepcopy
+    from packs.market_research_next.customer_pipeline import run_customer_pipeline
+
+    return run_customer_pipeline(
+        fixture.DESCRIPTION, intake=deepcopy(fixture.INTAKE), analysis=False, prep_model=fixture.fixture_prep_model,
+        business_model=fixture.fixture_business_model, research=kwargs.pop("research", fixture.fixture_research),
+        review=fixture.clean_review, compose_model=Writer(composing_tests._answer()), **kwargs)
 
 
 def test_a_whole_run_with_the_author_on_stores_its_body_and_prints_as_it_did_without():
-    import test_treadle_compose as composing_tests
-    import test_treadle_customer_pipeline as pipeline_tests
     from packs.market_research_next.customer_pipeline import customer_report
 
-    result = pipeline_tests.run_fixture(compose_model=Writer(composing_tests._answer()), author_model=Writer(_answer()))
+    result = _run(author_model=Writer(_answer()))
     stored = result["_treadle"]["result"]
     assert stored[author.KEY]["data"]["available"] and set(stored[author.KEY]["data"]["parts"]) == set(author.PARTS)
-    states = {v["key"]: v["status"] for v in result["_treadle"]["sections"]["sections"]}
-    assert states[author.KEY] == "ok" and states["composition"] == "ok"
+    assert result["_treadle"]["execution"]["author"]["available"] is True
     # This fixture's venture has no name, so its cover is refused with or without the
     # author: what matters here is that the author's text adds nothing print refuses.
-    plain = pipeline_tests.run_fixture(compose_model=Writer(composing_tests._answer()))
+    plain = _run()
+    assert author.KEY not in plain["_treadle"]["result"]
     assert result["_treadle_status"] == "complete" and result["_print"] == plain["_print"]
     html = render_html(customer_report(result))
     body = html[html.index('<h2 id="your_business">'):html.index('<h2 id="unknowns">')]
     assert "steady interest among the people" in body and "danger" not in body      # the notes are not the reader's text
     assert "danger" in html[html.index('<h2 id="appendix">'):]     # the simulated views are not the author's, and stay
+
+
+# --- found by the first real run, 2026-12-08: the last check took 14 of the author's 123
+# sentences. Six were copied from notes the check went on to cut for the same reason: the
+# author had written first. Now each text is checked against what it was written from, in
+# order: the notes against what the run kept, then the author's text against the notes.
+def test_the_author_writes_from_notes_the_last_check_has_already_read():
+    writer, check = Writer(_answer()), Check(CLAIM)
+    result = _run(research=research_with_a_claim, author_model=writer, audit_model=check)
+    given = json.dumps(writer.calls[0]["notes"])
+    assert CLAIM not in given and KEPT in given
+    assert CLAIM not in json.dumps(result["_treadle"]["result"])
+
+
+def test_the_authors_text_is_read_once_against_exactly_what_the_author_was_given():
+    words = _answer()["parts"]["customers"]
+    writer, check = Writer(_answer(customers=f"{words} {OVERREACH}")), Check(OVERREACH)
+    result = _run(research=research_with_a_claim, author_model=writer, audit_model=check)
+    part = result["_treadle"]["result"][author.KEY]["data"]["parts"]["customers"]
+    assert OVERREACH not in part and "steady interest" in part
+    last = check.asked[-1]
+    assert last["notes"] == writer.calls[0]["notes"] and OVERREACH in last["text"]
+    assert KEPT not in last["text"]                       # the notes are what it is read against, not read again
+    record = result["_treadle"]["execution"]["author"]["check"]
+    assert record["removed"] == 1 and record["struck"][0]["quote"] == OVERREACH
+    # The notes' own check keeps its own record, and no reading of the notes saw the author.
+    assert result["_treadle"]["execution"]["audit"]["removed"] == 0
+
+
+def test_an_author_whose_text_stops_the_report_printing_is_left_out(monkeypatch):
+    from packs.market_research_next import audit
+    from treadle.run import Report
+
+    report = Report(type="t", result=_context(), sections=None)
+    monkeypatch.setattr(audit, "_prints", lambda r: author.KEY not in r.result)
+    after = author.added(report, Writer(_answer()))
+    assert author.KEY not in after.result and after.execution["author"]["withheld"] is True
+    assert author.added(report, None) is report
 
 
 # --- found by the first real run, 2026-12-08: the body was accepted and then print refused
@@ -213,3 +259,50 @@ def _allowed():
     from packs.market_research_next.analysis import number_guard
 
     return number_guard.Allowed(set(), set())
+
+
+def test_what_the_check_and_the_author_spent_is_kept_with_the_run():
+    # The workflow's receipt counts the sections' calls. These two run after it, and until
+    # now no run said what they had cost.
+    from treadle.llm import get_usage
+
+    class Paid(Writer):
+        def __call__(self, *, system: str, user: str) -> dict:
+            get_usage().add("claude-opus-5-5", 1000, 200)
+            return super().__call__(system=system, user=user)
+
+    class PaidCheck(Check):
+        def __call__(self, *, system: str, user: str) -> dict:
+            get_usage().add("claude-opus-5-5", 500, 50)
+            return super().__call__(system=system, user=user)
+
+    done = _run(research=research_with_a_claim, author_model=Paid(_answer()), audit_model=PaidCheck())["_treadle"]["execution"]
+    assert done["author"]["spent"] == {"calls": 2, "input_tokens": 1500, "output_tokens": 250,
+                                       "usd": done["author"]["spent"]["usd"]} and done["author"]["spent"]["usd"] > 0
+    assert done["audit"]["spent"]["calls"] >= 1 and done["audit"]["spent"]["input_tokens"] == 500 * done["audit"]["spent"]["calls"]
+    assert "spent" not in _run()["_treadle"]["execution"].get("audit", {})          # nothing paid, nothing claimed
+
+
+# --- found by the free replay of the real run under the new order, 2026-12-08
+def test_the_author_is_given_the_plan_and_the_steps_printed_beside_its_text():
+    # Given the verdict's reasons and not its plan, the author told the founder to ask one
+    # pool where the 90-day plan printed under it said to ask all three.
+    context = _context()
+    context["composition"]["data"].update(
+        first_90_days={"weeks": [{"when": "Weeks 1 to 4", "what": "Ask every market for a stall."}]},
+        how_to_find_out={"steps": [{"what": "Whether buyers return", "how": "Offer a refill card."}]},
+        figures_to_check=["A list code keeps: not the author's."])
+    verdict = author.payload(context)["verdict"]
+    assert "Ask every market for a stall." in json.dumps(verdict) and "Offer a refill card." in json.dumps(verdict)
+    assert "figures_to_check" not in verdict and "available" not in verdict
+
+
+def test_a_note_the_engine_wrote_about_its_own_pass_is_not_given_to_the_author():
+    # The layout already leaves these out of what a reader is shown (document._engine_note).
+    # Handed one, the author reworded it past the printed report's own rule.
+    from packs.market_research_next.analysis.community_discovery import ARCHIVE_FAILED
+
+    context = _context()
+    context["customer_voice"] = {**context["customer_voice"], "uncertainties": [ARCHIVE_FAILED, "No buyer was asked about refills."]}
+    notes = author.payload(context)["notes"]["customer_voice"]
+    assert notes["uncertainties"] == ["No buyer was asked about refills."]

@@ -20,8 +20,6 @@ from .prep import REPORT_SECTIONS, RECURSIVE_SCHEMA_VERSION, SCHEMA_VERSION, VEN
 COMPOSITION = "composition"
 #: Map data kept for the printed report (site_map.py); never read by a writer.
 SITE_MAP = "site_map"
-#: The body by one author (author.py): runs after the composing pass and reads its verdict.
-AUTHOR = "author"
 
 
 def _finite_json(value, path="value") -> None:
@@ -144,16 +142,11 @@ def validate_section_input(section_key: str, context: dict) -> None:
     if not isinstance(context, dict):
         raise ValueError("Research requires an input object")
     if (section_key not in REPORT_SECTIONS and section_key not in analysis_registry.ANALYSIS
-            and section_key not in (COMPOSITION, SITE_MAP, AUTHOR)):
+            and section_key not in (COMPOSITION, SITE_MAP)):
         raise ValueError("Unknown report section")
     validate_prep_output(context.get("prep"))
     for name, value in context.items():
         if name == "prep":
-            continue
-        if name == COMPOSITION and section_key == AUTHOR:
-            # The author writes back from the verdict, so it alone is given the pass before it.
-            from . import compose as composing
-            composing.validate(value)
             continue
         if name in REPORT_SECTIONS:
             validate_section_output(value)
@@ -164,14 +157,12 @@ def validate_section_input(section_key: str, context: dict) -> None:
 
 
 def task_contracts(analysis: tuple[str, ...] = (), *,
-                   compose: bool = False, author: bool = False) -> dict[str, TaskContract]:
+                   compose: bool = False) -> dict[str, TaskContract]:
     """Return fresh policy objects; models cannot alter validation or dependencies."""
-    from . import author as authoring
     from . import compose as composing
     from . import site_map
 
     return {
-        **({AUTHOR: TaskContract(partial(validate_section_input, AUTHOR), authoring.validate)} if author else {}),
         **({SITE_MAP: TaskContract(partial(validate_section_input, SITE_MAP), site_map.validate)}
            if "competitor_count" in analysis else {}),
         **({COMPOSITION: TaskContract(partial(validate_section_input, COMPOSITION),
