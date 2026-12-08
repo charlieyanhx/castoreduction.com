@@ -247,7 +247,24 @@ def _checked(name: str, text: str, allowed: number_guard.Allowed,
                          + " ".join(wrong[:3]) + " Use only that rival's published prices.")
     if second_person({"narrative": text}):
         raise ValueError(f"the {name} addresses the founder as you; write in the third person")
+    refused = _refused_in_print(text)
+    if refused:
+        raise ValueError(f"the {name} has text the printed report refuses: {refused[0]}. "
+                         "Leave out notes about how the research was run; say only what a reader needs.")
     return text.strip()
+
+
+def _refused_in_print(text: str) -> list[str]:
+    """What the printed report's house rules would refuse in a text: a placeholder, or an
+    engine's own note ("archive lookup failed"). Asked before a text is accepted: the first
+    real run of the author pass was accepted here and refused at the printer, after the
+    report had been paid for (2026-12-08). The em dash and "you" are dealt with where the
+    text is cleaned and checked already."""
+    from treadle.print.check import Rules, text_errors
+
+    from .print.adapter import RULES
+
+    return text_errors(text, Rules(forbidden=RULES.forbidden, second_person=False, em_dash=False))
 
 
 def _kept(text: str, allowed: number_guard.Allowed, rivals: "rival_prices.Check | None") -> str:
@@ -258,7 +275,8 @@ def _kept(text: str, allowed: number_guard.Allowed, rivals: "rival_prices.Check 
         sentence.strip() for sentence in number_guard.sentences(text)
         if not number_guard.untraced(sentence, allowed)
         and not (rivals.wrong(sentence) if rivals else [])
-        and not second_person({"narrative": sentence})).strip()
+        and not second_person({"narrative": sentence})
+        and not _refused_in_print(sentence)).strip()
 
 
 def _field(name: str, text: str, allowed: number_guard.Allowed,

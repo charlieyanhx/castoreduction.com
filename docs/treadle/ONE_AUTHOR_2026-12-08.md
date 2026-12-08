@@ -98,12 +98,53 @@ says so in the text: of one five-forces table, that a rating reads high while th
 given under it reads low. A share the author was handed as a fraction came out as "1.7647
 times capacity" in one answer; shares are now handed over as percents as well.
 
+## The first real run
+
+One report, through the survey on a local server with `TREADLE_AUTHOR=1`, for a business
+never used in a test before.
+
+| Step | Calls | Tokens in / out | Cost | Time |
+| --- | --- | --- | --- | --- |
+| Planning | 7 | 123,178 / 35,797 | $1.21 | 330 s |
+| Verdict | 1 | 16,139 / 4,432 | $0.15 | 40 s |
+| Author | 1 | 38,279 / 8,895 | $0.33 | 84 s |
+
+$1.69 in the receipts. The last check ran three passes and its cost is recorded nowhere,
+so the run cost more than that; about $2.30 if the check costs what it did when measured.
+
+The author's answer was accepted at the first attempt. Four things were learned that the
+free test could not show:
+
+1. **Print refused the finished report.** The author had carried a note about how the
+   research ran ("a community archive lookup failed") into its text, and the printed
+   report forbids that phrase. Its text was checked for numbers and not for the page's own
+   rules. Fixed: the author and the verdict are held to those rules before their text is
+   accepted (`compose._refused_in_print`), so it is sent back, not found at the printer.
+   The stored run was then replayed on the fixed code at no cost, from the answer the run
+   folder had kept: the gate sends that sentence back, and without it the report prints.
+2. **The last check removed 14 of the author's 123 sentences**, 8 of them from the part
+   on competition. They were facts about rivals that the notes record and the check found
+   no support for. The author trusts the notes; the check does not; and the check can only
+   delete. A blind reader found three places in the author's text that read as cut: "The
+   business differs on two points", with no points after it. This is the next thing to
+   settle: either the notes are checked before the author writes from them, or the check
+   sends text back to be rewritten.
+3. **The author found a calculator fault.** It wrote that the card fee was missing from the
+   cost of a sale, and it was: answering "comes to about £4.70, plus card fees of 2%", the
+   founder's total was taken to hold the fee said after it. Fixed in
+   `FounderNumbers.unit_costs`: what is said after a total as something more is added to it.
+4. **The run folder paid for itself.** `author.jsonl` held the model's own answer, which
+   is what made the free replay possible.
+
+The same run with and without the author's text (the sections' own are still stored):
+12,737 printed words against 9,683; the price stated 43 times against 23. A reader given
+both blind preferred the author's: contradictions of the founder or the figures 5 against
+3, all three in the tables and lists both share; paragraphs of filler 12 against 3.
+
 ## What this is not yet
 
-- Not run on a paid model. The in-session model stands in for it; the real call may
-  differ in length, in how often the first answer passes, and in cost.
-- Three reports, and the readers are models.
+- One real run. How often the first answer passes, and what it costs, rest on that one.
+- Four reports in all, and the readers are models.
 - The workshop's rewrite recomposes the verdict and leaves the author's text as it was.
 
-Estimated cost of the pass: about 20,000 to 26,000 tokens read and about 1,750 words
-written, roughly $0.35 a report at the composing model's prices. Not measured.
+Cost of the pass, measured once: $0.33.

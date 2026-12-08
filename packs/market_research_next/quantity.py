@@ -48,7 +48,7 @@ _ASKED_AS = {"price": "price", "unit_cost": "unit_cost", "fixed_cost": "fixed_co
              "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal"}
 #: Fields code sets from where and how the quote sits in the founder's words. A reader's
 #: value for them is never used.
-CODE_OWNED = ("total", "context", "order")
+CODE_OWNED = ("total", "context", "order", "added")
 _IRREGULAR = {"children": "child", "people": "person", "men": "man", "women": "woman", "feet": "foot",
               "loaves": "loaf", "shelves": "shelf", "halves": "half", "knives": "knife", "scarves": "scarf",
               "leaves": "leaf", "tomatoes": "tomato", "potatoes": "potato"}
@@ -110,6 +110,9 @@ class Quantity:
     context: str = ""
     #: Where the quote sits in what the founder typed, later being larger. Set by `accepted`.
     order: int = 0
+    #: Said as something more ("plus card fees of 2%"): its own clause says it adds. Set
+    #: by `accepted`.
+    added: bool = False
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -508,7 +511,12 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     return dataclasses.replace(q, per=per, period=period, days_a_week=days, weeks_a_year=weeks, vat=vat,
                                label=label, of=of, by=by, field=field, order=order,
                                total=bool(_TOTAL.search(clause) or _TOTAL.search(_lead_in(text, at))),
+                               added=bool(_ADDS.search(clause)),
                                context=text if field == CORRECTIONS_FIELD or field.startswith(ANSWER_PREFIX) else "")
+
+
+#: Room for a position inside one part of what the founder typed (`Quantity.order`).
+_PART = 1_000_000
 
 
 def _later(field: str) -> int:
@@ -587,7 +595,9 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
             # the review page asks.
             refused.append(f"{q.kind} from a range, not one figure: {said[:80]!r}")
             continue
-        checked = _checked(q, text, at, field, vocabulary, order)
+        # Later is by where the words sit: first by the part they are in, then by where
+        # in that part, so what follows a figure in one answer is known to follow it.
+        checked = _checked(q, text, at, field, vocabulary, order * _PART + min(at, _PART - 1))
         if isinstance(checked, str):
             refused.append(f"{checked}: {said[:80]!r}")
             continue
@@ -877,8 +887,12 @@ class FounderNumbers:
         if said:
             # The founder's all-in total holds everything said with it: the amounts, and a
             # share of the price such as a card fee. Added again, the fee was counted twice.
-            amounts = [q for q in amounts if q.field != said[-1].field or q is said[-1]]
-            shares = [q for q in shares if q.field != said[-1].field]
+            # Except what they say after it as something more: "comes to about £4.70, plus
+            # card fees of 2%" lost its fee, and the margin was overstated (2026-12-08).
+            total = said[-1]
+            on_top = lambda q: q.added and q.order > total.order                  # noqa: E731
+            amounts = [q for q in amounts if q.field != total.field or q is total or on_top(q)]
+            shares = [q for q in shares if q.field != total.field or on_top(q)]
         return shares + amounts
 
     def fixed_costs(self) -> tuple[list[dict[str, Any]], list[str]]:

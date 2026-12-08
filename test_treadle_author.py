@@ -182,3 +182,34 @@ def test_a_whole_run_with_the_author_on_stores_its_body_and_prints_as_it_did_wit
     body = html[html.index('<h2 id="your_business">'):html.index('<h2 id="unknowns">')]
     assert "steady interest among the people" in body and "danger" not in body      # the notes are not the reader's text
     assert "danger" in html[html.index('<h2 id="appendix">'):]     # the simulated views are not the author's, and stay
+
+
+# --- found by the first real run, 2026-12-08: the body was accepted and then print refused
+# the report, because the author had copied an engine's note into its text.
+def test_text_the_printed_report_would_refuse_is_sent_back_before_it_is_accepted():
+    leaked = _answer(customers="The search found one community, though a community archive lookup failed, so the list may be "
+                               "incomplete. " + _answer()["parts"]["customers"])
+    writer = Writer(leaked, _answer())
+    data = author.produce(_context(), model=writer)["data"]
+    assert data["available"] and "archive lookup failed" not in json.dumps(data["parts"])
+    assert "printed report refuses" in writer.calls[1]["previous_answer_rejected"]
+    # Sent back and written the same way again: that sentence is left out, the part stands.
+    data = author.produce(_context(), model=Writer(leaked, leaked))["data"]
+    assert data["salvaged"] and "archive lookup failed" not in data["parts"]["customers"]
+    assert "steady interest" in data["parts"]["customers"]
+
+
+def test_the_verdict_is_held_to_the_printed_reports_rules_too():
+    import pytest
+
+    from packs.market_research_next import compose
+
+    with pytest.raises(ValueError, match="printed report refuses"):
+        compose._checked("headline", "Worth testing, though an archive lookup failed along the way.", _allowed(), None)
+    assert compose._kept("Demand is unproven. An archive lookup failed here.", _allowed(), None) == "Demand is unproven."
+
+
+def _allowed():
+    from packs.market_research_next.analysis import number_guard
+
+    return number_guard.Allowed(set(), set())

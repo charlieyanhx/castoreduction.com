@@ -867,3 +867,21 @@ def test_what_a_founder_expects_to_sell_at_first_is_not_the_most_they_can_serve(
     kept, _, _ = accepted([{"kind": "capacity", "amount": 40, "of": "hire", "period": "week", "said": "40 hires a week"}],
                           dict(service_capacity="We can do 40 hires a week at most."))
     assert [q.amount for q in kept] == [40]
+
+
+# --- found by the first real run with one author, 2026-12-08: the author wrote that the
+# card fee was missing from the cost of a sale, and it was.
+def test_a_fee_said_after_the_total_is_added_to_it_and_one_said_before_is_inside_it():
+    price = {"kind": "price", "amount": 18, "currency": "GBP", "per": "lesson", "said": "£18 a lesson"}
+
+    def cost_of(answer, *items):
+        numbers = founder_numbers(words(business_model="£18 a lesson", unit_economics="lane hire and fees",
+                                        number_answer_unit_cost=answer, quantities=[price, *items]))
+        return numbers.unit_cost()
+
+    total = {"kind": "unit_cost", "amount": 4.7, "currency": "GBP", "per": "lesson", "said": "comes to about £4.70 a lesson"}
+    fee = {"kind": "unit_cost", "share": 0.02, "said": "card fees of 2%"}
+    # "comes to £4.70, plus card fees of 2%": the fee is on top of the figure before it.
+    assert cost_of("lane hire comes to about £4.70 a lesson, plus card fees of 2%", total, fee) == 5.06
+    # "card fees of 2% and the lane, so it comes to about £4.70 a lesson": the fee is inside the total.
+    assert cost_of("card fees of 2% and the lane, so it comes to about £4.70 a lesson", fee, total) == 4.7

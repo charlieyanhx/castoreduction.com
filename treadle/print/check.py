@@ -218,6 +218,14 @@ def check(doc: Doc, rules: Rules = Rules()) -> Result:
     return res
 
 
+def text_errors(s: str, rules: Rules) -> list[str]:
+    """What these rules refuse in one text, for a pack to hold a writer to before its text
+    is accepted: a report refused at the printer is refused after it has been paid for."""
+    res = Result()
+    _text_rules("", s, rules, res)
+    return [e.removeprefix(": ") for e in res.errors]
+
+
 def _text_rules(where: str, s: str, rules: Rules, res: Result) -> None:
     if not s:
         return
