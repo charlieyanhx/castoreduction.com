@@ -815,6 +815,16 @@ def test_an_amount_for_each_sale_is_not_a_goal():
 
 
 # --- a second pass over every answer set on the machine, 2026-12-07
+def test_a_cost_of_a_sale_that_names_nothing_and_is_the_sum_of_its_parts_is_their_total():
+    said = "Each hire costs us about £2.30: cleaning and a safety check £1.20, wear £1.00, card fee £0.10."
+    cost = lambda amount, quote: {"kind": "unit_cost", "amount": amount, "currency": "GBP", "per": "hire", "said": quote}  # noqa: E731
+    numbers = founder_numbers(words(business_model="£8 a hire", unit_economics=said, quantities=[
+        {"kind": "price", "amount": 8, "currency": "GBP", "per": "hire", "said": "£8 a hire"},
+        cost(2.3, "Each hire costs us about £2.30"), cost(1.2, "cleaning and a safety check £1.20"),
+        cost(1.0, "wear £1.00"), cost(0.1, "card fee £0.10")]))
+    assert numbers.unit_cost() == 2.3 and numbers.own_unit_total() == 2.3
+
+
 def test_a_range_is_not_two_figures_to_add():
     # A range was read as two monthly costs and summed.
     said = dict(monthly_cost_estimate="£800-£1,000", unit_economics="£10 to £20 to buy, sells for £50-100")
@@ -844,3 +854,16 @@ def test_a_cost_of_nothing_is_not_a_line():
     numbers = founder_numbers(words(fixed_costs="rent £0 a month for now", monthly_cost_estimate="about £90 a month",
                                     quantities=[_line(0, "rent £0 a month", "rent"), _line(90, "about £90 a month")]))
     assert sum(l["amount"] for l in numbers.fixed_costs()[0]) == 90
+
+
+def test_what_a_founder_expects_to_sell_at_first_is_not_the_most_they_can_serve():
+    # "Maybe 40 hires a week at first" was read as the capacity: 2,080 a year, and every
+    # share of capacity after it. The words of the figure's own clause say what it is.
+    said = dict(service_capacity="120 items to start. Maybe 40 hires a week at first.")
+    kept, _, refused = accepted([{"kind": "capacity", "amount": 40, "of": "hire", "period": "week",
+                                  "said": "40 hires a week"}], said)
+    assert kept == [] and "at first" in refused[0]
+    # A limit said plainly is a limit.
+    kept, _, _ = accepted([{"kind": "capacity", "amount": 40, "of": "hire", "period": "week", "said": "40 hires a week"}],
+                          dict(service_capacity="We can do 40 hires a week at most."))
+    assert [q.amount for q in kept] == [40]

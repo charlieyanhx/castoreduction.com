@@ -52,9 +52,15 @@ class Model:
         return self.answer
 
 
-def _session():
+#: The same founder with no figure of their own for a month of costs: "about £1,300 a month"
+#: agrees with one of two readings of the fixed costs and so settles which (2026-12-08). The
+#: tests of what happens when the readers disagree need a founder who has not said.
+UNSETTLED = {**ANSWERS, "monthly_cost_estimate": "more than I would like"}
+
+
+def _session(answers=ANSWERS):
     session = {"survey_version": "2026-10", "extracted": {}, "original_description": DESCRIPTION}
-    intake.apply_form_answers(session, ANSWERS)
+    intake.apply_form_answers(session, answers)
     return session
 
 
@@ -187,7 +193,7 @@ def test_a_session_from_before_the_survey_is_not_read_for_quantities():
 
 def test_what_the_readers_disagreed_on_before_a_correction_is_kept_with_the_session():
     missed = {"quantities": [q for q in READ["quantities"] if q.get("label") != "insurance"]}
-    session, model = _session(), Model(missed)
+    session, model = _session(UNSETTLED), Model(missed)
     first = intake.read_quantities(session, model=model)
     assert [q["key"] for q in first["questions"]] == ["fixed_costs"] and session["numbers_asked"] == ["fixed_costs"]
     model.answer = {"quantities": missed["quantities"] + [
@@ -206,7 +212,7 @@ def test_an_answer_typed_into_a_questions_box_is_kept_as_that_figure_and_settles
     monkeypatch.setattr(qr, "gemini_model", model)
     client = TestClient(api_mod.app)
     sid = intake.start_session(owner_id=client.get("/auth/me").json()["owner"])["session_id"]
-    first = client.post(f"/intake/{sid}/form", json={"answers": ANSWERS, "survey_version": "2026-10"}).json()["numbers"]
+    first = client.post(f"/intake/{sid}/form", json={"answers": UNSETTLED, "survey_version": "2026-10"}).json()["numbers"]
     assert [q["key"] for q in first["questions"]] == ["fixed_costs"]
     model.answer = {"quantities": missed["quantities"] + [
         {"kind": "fixed_cost", "amount": 1250, "currency": "GBP", "period": "month", "said": "£1,250 a month"}]}
@@ -271,7 +277,7 @@ def _surveyed(monkeypatch, model):
     monkeypatch.setattr(qr, "gemini_model", model)
     client = TestClient(api_mod.app)
     sid = intake.start_session(owner_id=client.get("/auth/me").json()["owner"])["session_id"]
-    numbers = client.post(f"/intake/{sid}/form", json={"answers": ANSWERS, "survey_version": "2026-10"}).json()["numbers"]
+    numbers = client.post(f"/intake/{sid}/form", json={"answers": UNSETTLED, "survey_version": "2026-10"}).json()["numbers"]
     return client, sid, numbers
 
 
@@ -345,3 +351,38 @@ def test_the_other_figures_can_be_declared_not_known_too():
     assert revenue_plan.plan(context(goal="I don’t know"))["years"] == []
     # A figure typed beside the doubt is a figure: "not sure, about £900 a month" is £900.
     assert not quantity.not_known(context(fixed_costs="not sure, about £900 a month"), "fixed_costs")
+
+
+def test_the_founders_own_figure_for_a_month_of_costs_settles_which_reading_stands():
+    # The reader missed the insurance: £1,200 typed, £1,250 from the wording. The founder
+    # said "about £1,300 a month all told", which the wording agrees with: no question.
+    session = _session()
+    first = intake.read_quantities(session, model=Model(MISSED))
+    assert first["questions"] == []
+    # And the read-back shows the figure the report will use, not the reading set aside.
+    (line,) = [l for l in first["lines"] if l["what"] == "Fixed costs"]
+    assert line["read"].startswith("£1,250 a month") and "your own figure" in line["read"]
+    intake.mark_confirmed(session)
+    context = {"prep": {"venture": {"customer_inputs": {"description": DESCRIPTION, "intake": session["intake_record"]}}}}
+    assert {f["key"]: f["value"] for f in economics.figures(context)["figures"]}["fixed_costs_month"] == 1250
+
+
+def test_an_answer_is_read_once_and_a_correction_does_not_change_how_the_rest_was_read():
+    # The reader does not give the same answer twice. Found in a browser, 2026-12-08: the
+    # founder said yes to "Is one hour one lesson?", the save read everything again, the
+    # price came back per "hour student", and the yes no longer tied anything. What was read
+    # from an answer stands until that answer changes; only what was typed since is read.
+    session, model = _session(UNSETTLED), Model(MISSED)
+    intake.read_quantities(session, model=model)
+    before = [q for q in session["quantities"] if q.get("kind") == "price"]
+    relabelled = [{**q, "per": "guest"} if q.get("kind") == "price" else q for q in MISSED["quantities"]]
+    model.answer = {"quantities": relabelled + [
+        {"kind": "fixed_cost", "amount": 1250, "currency": "GBP", "period": "month", "said": "£1,250 a month"}]}
+    after = intake.add_number_corrections(session, [{"key": "fixed_costs", "text": "it comes to £1,250 a month"}], model=model)
+    assert [q for q in session["quantities"] if q.get("kind") == "price"] == before      # still per guest night
+    assert after["questions"] == [] and any(l["read"].startswith("£1,250") for l in after["lines"])
+    # A changed answer is read again, whole.
+    intake.apply_form_answers(session, {**UNSETTLED, "business_model": "£35 a night per guest, all in."})
+    model.answer = {"quantities": [{"kind": "price", "amount": 35, "currency": "GBP", "per": "guest night", "said": "£35 a night per guest"}]}
+    intake.read_quantities(session, model=model)
+    assert [q["amount"] for q in session["quantities"] if q.get("kind") == "price"] == [35]

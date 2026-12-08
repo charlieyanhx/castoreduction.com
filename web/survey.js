@@ -583,9 +583,26 @@
         var ta = el("textarea"); ta.rows = 1; ta.placeholder = "Your " + q.what + ", in your own words";
         ta.dataset.key = q.key;   /* an answer to this question is that figure, whole */
         check.appendChild(ta); inputs.push(ta);
+        /* A question about a unit ("Is one groom one dog?") stands for the figures it
+           covers: yes is one tick, and "I don't know" is said of each of those figures. */
+        var yes = null;
+        if (q.yes) {
+          var agree = el("label", "not-known");
+          yes = el("input"); yes.type = "checkbox";
+          yes.onchange = function () {
+            if (yes.checked) tick.checked = false;
+            ta.disabled = yes.checked;
+            ta.value = yes.checked ? q.yes : "";
+          };
+          agree.appendChild(yes);
+          agree.appendChild(document.createTextNode(" Yes. " + q.yes));
+          check.appendChild(agree);
+        }
+        if (q.covers && q.covers.length) ta.dataset.covers = q.covers.join(",");
         var unsure = el("label", "not-known");
         var tick = el("input"); tick.type = "checkbox";
         tick.onchange = function () {
+          if (tick.checked && yes) yes.checked = false;
           ta.disabled = tick.checked;
           ta.value = tick.checked ? NOT_KNOWN : "";
         };
@@ -603,8 +620,14 @@
     /* Also run when the founder presses "Run the full report" with answers typed and not
        yet saved: what they typed is their answer whether or not they pressed this first. */
     saveTypedNumbers = async function () {
-      var texts = inputs.filter(function (t) { return t.value.trim(); }).map(function (t) {
-        return t.dataset.key ? { key: t.dataset.key, text: t.value.trim() } : t.value.trim();
+      var texts = [];
+      inputs.filter(function (t) { return t.value.trim(); }).forEach(function (t) {
+        var text = t.value.trim();
+        if (t.dataset.covers && text === NOT_KNOWN) {
+          t.dataset.covers.split(",").forEach(function (key) { texts.push({ key: key, text: text }); });
+        } else {
+          texts.push(t.dataset.key ? { key: t.dataset.key, text: text } : text);
+        }
       });
       if (!texts.length) return false;
       save.disabled = true; save.textContent = "Reading…";

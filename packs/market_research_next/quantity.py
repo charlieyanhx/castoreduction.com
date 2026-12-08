@@ -293,6 +293,9 @@ _ABOUT_OTHERS = frozenset({"named_competitors", "status_quo"})
 _SIGNS = {sign: code for code, sign in CURRENCIES.items()}
 
 
+#: Words in a capacity's own clause that make it what the founder expects to begin with.
+_AT_FIRST = re.compile(r"\b(?:at\s+first|initially|to\s+start(?:\s+with)?|to\s+begin\s+with|in\s+(?:the\s+)?(?:first|early)\s+"
+                       r"(?:weeks?|months?|year))\b", re.I)
 #: Two amounts said as a range: "£800-£1,000", "£50-100", "£10 to £20". With "to" the
 #: second amount must carry its sign: "£500 to 3 suppliers" is not a range.
 _RANGE = re.compile(r"[$£€]\s?\d[\d,]*(?:\.\d+)?k?\s*(?:[-–—]\s*[$£€]?|\bto\s+[$£€])\s?\d[\d,]*(?:\.\d+)?k?")
@@ -441,6 +444,10 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     clause = _clause(text, at, at + len(quote))
     if field in _ABOUT_OTHERS and q.kind != "count":
         return f"{q.kind} from an answer about someone else ({field})"
+    if q.kind == "capacity" and (starting := _AT_FIRST.search(clause)):
+        # What the founder expects to sell to begin with is not the most they can serve:
+        # the figure's own clause says which it is (the wording reader leaves it out too).
+        return f"a capacity said as a start, not a limit ({starting.group(0)})"
     if q.kind in ("goal_sales", "goal_pay") and q.per and _unit(q.per) not in PERIODS:
         # "I keep about £6 a sale" is a margin. Read as the goal it stood as £6 a year
         # (found 2026-12-06). A goal is an amount for a period.
@@ -738,6 +745,8 @@ class FounderNumbers:
     quantities: tuple[Quantity, ...] = ()
     ratios: tuple[Ratio, ...] = ()
     refused: tuple[str, ...] = ()
+    #: What the founder says a sale comes to on average, when they say it (`_stated_average`).
+    average: Quantity | None = None
 
     def __bool__(self) -> bool:
         return bool(self.quantities)
@@ -763,7 +772,16 @@ class FounderNumbers:
         prices = self.prices()
         if channel is not None:
             return _latest([q for q in prices if q.channel == channel])
-        return _latest([q for q in prices if not q.channel] or prices)
+        main = [q for q in prices if not q.channel] or prices
+        listed = {q.amount for q in main}
+        if (self.average is not None and len(listed) > 1 and min(listed) <= self.average.amount <= max(listed)
+                and not any(q.period or _is_correction(q) for q in main)):
+            # Several prices listed, and the founder's own word on what a sale comes to:
+            # their summary is the answer to which price to use. The first listed was
+            # taken, and nothing said so, for 12 founders in 25 (2026-12-07). A price they
+            # corrected is their latest word; a price billed by the month is not averaged.
+            return self.average
+        return _latest(main)
 
     def prices(self) -> list[Quantity]:
         return [q for q in self.of_kind("price") if q.amount is not None]
@@ -806,6 +824,15 @@ class FounderNumbers:
             total += amount * per_sale
         return round(total, 4)
 
+    def own_unit_total(self) -> float | None:
+        """The founder's own total of what one sale costs ("about £8 a pot all in"), when
+        the cost answer gives one that its parts add up to; None otherwise. Their summary
+        of a figure settles a disagreement between two readings of it."""
+        amounts = [q for q in self.of_kind("unit_cost")
+                   if q.share is None and q.amount is not None and not _is_correction(q)]
+        said = [q for q in amounts if (q.total and _sums(q, amounts)) or _unnamed_total(q, amounts)]
+        return float(said[-1].amount) if said else None
+
     def plain_unit_cost(self) -> float | None:
         """The costs of a sale added up as they stand, whatever each is said per: what a
         second reading of the same answer is compared with when units cannot be tied."""
@@ -828,7 +855,10 @@ class FounderNumbers:
         """The costs of one sale the calculator adds up, after the founder's corrections:
         each share of the price, and each amount, or their own total in place of the
         amounts it sums."""
-        costs, first = _settle(self.of_kind("unit_cost"))
+        # Not a cost of each sale: what it costs to win a customer, read from the answer
+        # about how customers find the business ("$45 per new subscriber"). It is paid once
+        # for a customer, and economics reads it as that.
+        costs, first = _settle([q for q in self.of_kind("unit_cost") if q.field != "acquisition_channels"])
         costs = _said_once(costs)
         amounts = [q for q in costs if q.share is None and q.amount is not None]
         # A correction that gives the whole figure (and put no one line right) stands for
@@ -838,7 +868,11 @@ class FounderNumbers:
             amounts = [whole] + [q for q in amounts if _is_correction(q) and q.order > whole.order]
         # In an answer to being asked, an amount said as the total is the answer. In the
         # survey's own answer it must also be the sum of the amounts beside it.
-        said = [q for q in amounts if q.total and q is not whole and (_is_answer(q) or _sums(q, amounts))]
+        # ... or, with no such word, names nothing and is what the lines beside it add up
+        # to: "Each loan costs us about £2.30: cleaning £1.20, wear £1.00, card fee £0.10"
+        # is £2.30, the rule the fixed costs already follow (`_unnamed_total`).
+        said = [q for q in amounts if q is not whole and (
+            (q.total and (_is_answer(q) or _sums(q, amounts))) or _unnamed_total(q, amounts))]
         shares = [q for q in costs if q.share is not None]
         if said:
             # The founder's all-in total holds everything said with it: the amounts, and a
@@ -937,6 +971,36 @@ class FounderNumbers:
         return _latest(self.of_kind("goal_sales", "goal_pay", "goal_count"))
 
 
+#: The review page's question about a unit, "Is one groom one dog?", is asked under
+#: UNITS_PREFIX + the unit ("units_dog"), and "yes" is kept as the sentence it agrees to.
+UNITS_PREFIX = "units_"
+_SAME_UNIT = re.compile(r"^\s*(?:yes[,.]?\s*)?one\s+([a-z][a-z -]*?)\s+is\s+one\s+([a-z][a-z -]*?)\s*\.?\s*$", re.I)
+
+
+def asked_key(key: Any) -> bool:
+    """Whether `key` names a question the review page asks."""
+    return isinstance(key, str) and (key in ASKED or (key.startswith(UNITS_PREFIX) and len(key) > len(UNITS_PREFIX)))
+
+
+def same_unit_sentence(sold: str, other: str) -> str:
+    """What a founder agrees to by answering yes: that the unit the price is per and the
+    unit a cost or a capacity is given in are one sale."""
+    return f"One {sold.replace('-', ' ')} is one {other.replace('-', ' ')}."
+
+
+def _said_same(words: Mapping[str, str]) -> list[Ratio]:
+    """The units the founder has said are one sale, each as a ratio of one."""
+    out = []
+    for field, text in words.items():
+        found = _SAME_UNIT.match(_norm(text)) if field.startswith(ANSWER_PREFIX + UNITS_PREFIX) else None
+        if found:
+            try:
+                out.append(Ratio(1, found.group(1), found.group(2), said=str(text), field=field))
+            except ValueError:
+                pass
+    return out
+
+
 #: What the review page sends when a founder ticks that they do not know a figure yet.
 NOT_KNOWN = "I don't know yet"
 _NOT_KNOWN = re.compile(r"\b(?:don'?t\s+know|do\s+not\s+know|not\s+sure|unsure|no\s+idea|unknown|tbd|n/?a|"
@@ -965,7 +1029,7 @@ def correction_fields(corrections: Iterable[str] = (), answered: Mapping[str, st
     ones typed unasked one to a line, and each answer to being asked for a figure under
     that figure's own field."""
     out = {ANSWER_PREFIX + key: str(text).strip() for key, text in (answered or {}).items()
-           if key in ASKED and str(text).strip()}
+           if asked_key(key) and str(text).strip()}
     free = [str(c).strip() for c in corrections or [] if isinstance(c, str) and c.strip()]
     return {**({CORRECTIONS_FIELD: "\n".join(free)} if free else {}), **out}
 
@@ -987,8 +1051,29 @@ def founder_numbers(context: Mapping[str, Any]) -> FounderNumbers:
     raw = intake.get("quantities") if isinstance(intake, Mapping) else None
     if not raw:
         return FounderNumbers()
-    quantities, ratios, refused = accepted(raw, founder_words(context))
-    return FounderNumbers(tuple(quantities), tuple(ratios), tuple(refused))
+    words = founder_words(context)
+    quantities, ratios, refused = accepted(raw, words)
+    # Units the founder said are one sale, when asked: code reads the sentence they agreed
+    # to, so it does not rest on the reader finding it again.
+    ratios += [r for r in _said_same(words) if not any({r.unit, r.per} == {o.unit, o.per} for o in ratios)]
+    return FounderNumbers(tuple(quantities), tuple(ratios), tuple(refused), _stated_average(words))
+
+
+#: What a sale comes to on average, in the founder's own words: "the average job comes out
+#: around £75", "average order is about $30" (economics._AVERAGE reads the same words).
+_AVERAGE_SAID = re.compile(r"\baverage\s+([a-z]+)\s+(?:is|costs?|comes\s+(?:out\s+)?(?:to|at)?|"
+                           r"works\s+out\s+(?:to|at)?)\s*(?:about\s+|around\s+|roughly\s+)?"
+                           r"([$£€])(\d[\d,]*(?:\.\d+)?)", re.I)
+
+
+def _stated_average(words: Mapping[str, str]) -> Quantity | None:
+    """The founder's own average for one sale, as a price; None when they give none."""
+    for field in ("unit_economics", "business_model", "pricing"):
+        found = _AVERAGE_SAID.search(str(words.get(field) or ""))
+        if found:
+            return Quantity(kind="price", amount=float(found.group(3).replace(",", "")), currency=_SIGNS[found.group(2)],
+                            per=_unit(found.group(1)), said=found.group(0), field=field)
+    return None
 
 
 # --------------------------------------------------------------------------- the survey's side

@@ -1451,7 +1451,11 @@ def read_quantities(session: dict, model=None, force: bool = False) -> dict | No
     if not force and isinstance(last, dict) and last.get("read_from") == stamp and (
             last.get("available", True) or time.time() - float(last.get("tried_at") or 0) < _RETRY_AFTER_S):
         return numbers_payload(session)
-    reading = quantity_reader.read(answers, description, corrections, model=model, answered=answered)
+    # An answer is read once: while the answers themselves have not changed, the reading
+    # of them stands and only what the founder typed since is read (quantity_reader.read).
+    same_answers = isinstance(last, dict) and session.get("numbers_answers_seen") == dict(answers)
+    reading = quantity_reader.read(answers, description, corrections, model=model, answered=answered,
+                                   earlier=last if same_answers else None)
     session["quantities_reading"] = {**reading.as_dict(), "tried_at": time.time()}
     session["quantities"] = list(reading.quantities)
     session["numbers_answers_seen"] = dict(answers)
@@ -1460,7 +1464,9 @@ def read_quantities(session: dict, model=None, force: bool = False) -> dict | No
     words = _reading_stamp(session, corrections=False)
     if not corrections and not answered and reading.available:
         asked = quantity_reader.payload(answers, description, reading)["questions"]
-        session["numbers_asked"], session["numbers_asked_for"] = [q["key"] for q in asked], words
+        # A question about a unit stands for the figures it covers.
+        session["numbers_asked"] = [k for q in asked for k in (q.get("covers") or [q["key"]])]
+        session["numbers_asked_for"] = words
     elif session.get("numbers_asked_for") != words:
         session["numbers_asked"] = session["numbers_asked_for"] = None
     save_session(session)
@@ -1501,7 +1507,7 @@ def add_number_corrections(session: dict, texts: list, model=None) -> dict | Non
     a figure (quantity.ASKED): that answer is the figure whole, and a later answer to the
     same question takes its place. A full list raises ValueError: dropping the oldest to
     make room would quietly undo a figure the founder had already put right."""
-    from packs.market_research_next.quantity import ASKED
+    from packs.market_research_next.quantity import asked_key
     kept = list(session.get("number_corrections") or [])
     answers = dict(session.get("number_answers") or {})
     changed = False
@@ -1510,7 +1516,7 @@ def add_number_corrections(session: dict, texts: list, model=None) -> dict | Non
         text = " ".join(text.split())[:_MAX_CORRECTION_CHARS] if isinstance(text, str) else ""
         if not text:
             continue
-        if key in ASKED:
+        if asked_key(key):
             changed = changed or answers.get(key) != text
             answers[key] = text
         elif not kept or kept[-1] != text:

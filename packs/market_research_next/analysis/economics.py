@@ -114,6 +114,14 @@ def unit_cost(context: dict, unit: str | None = None, price: float | None = None
     if numbers.of_kind("unit_cost") and numbers.price() is not None:
         typed = numbers.unit_cost()
         if typed is not None:
+            own = numbers.own_unit_total()
+            if own is not None and not _near(typed, own) and not numbers.corrected("unit_cost"):
+                # The founder's own total settles it: "about $10 a candle all in" beside a
+                # typed $15.10, which had added a marketplace's cut of trade sales read
+                # from another answer. The reading that gives their total stands.
+                said = _unit_cost_said(context, unit, price)
+                if said is not None and _near(said, own):
+                    return said
             lineage.read("unit_cost", typed, numbers.unit_costs())
             return typed
         if numbers.untied_cost():
@@ -127,6 +135,10 @@ def unit_cost(context: dict, unit: str | None = None, price: float | None = None
             agree = said is not None and plain is not None and abs(said - plain) <= 0.005 * max(said, plain)
             return said if agree else None
     return _unit_cost_said(context, unit, price)
+
+
+def _near(a: float, b: float) -> bool:
+    return abs(a - b) <= 0.005 * max(abs(a), abs(b), 1e-9)
 
 
 def _unit_cost_said(context: dict, unit: str | None, price: float | None) -> float | None:

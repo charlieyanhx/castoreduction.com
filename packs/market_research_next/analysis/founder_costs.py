@@ -146,12 +146,57 @@ def fixed_lines(context: dict) -> list[dict[str, Any]]:
     numbers = founder_numbers(context)
     typed, _ = numbers.fixed_costs()
     if typed:
+        own = stated_total(context)
+        if own and not numbers.corrected("fixed_cost"):
+            # Two readings that disagree, and the founder's own figure for a month of
+            # costs: the reading that agrees with them stands. "Two van leases at £420
+            # each" is £420 to one reader and £840 to the other, and "about £3,200 a month"
+            # says which. One rule, whatever made a reader go wrong (2026-12-08).
+            said = _said_lines(context)
+            ours, theirs = sum(line["amount"] for line in typed), sum(line["amount"] for line in said)
+            if said and fits(theirs, own) and (not fits(ours, own) or nearer(theirs, ours, own)):
+                return said
         if lineage.active():
             for q, name in numbers.fixed_cost_lines():
                 if q.amount is not None:
                     lineage.read("fixed_costs", q.amount if q.period is None else round(q.monthly() or 0.0, 2),
                                  q, note=f"line \"{name}\"")
         return typed
+    return _said_lines(context)
+
+
+#: Words before an amount that make it the most the costs come to: "under £50".
+_CEILING = re.compile(r"\b(?:under|below|less\s+than|up\s+to|at\s+most|no\s+more\s+than|max(?:imum)?(?:\s+of)?)\s*$", re.I)
+
+
+def stated_total(context: dict) -> tuple[float, bool] | None:
+    """The founder's own figure for a month of costs, and whether it is a ceiling ("under
+    £50"): from the answer that asks what a month costs, when it gives exactly one amount
+    before any breakdown. None when it gives none, several, or a cost paid once."""
+    head = str(base.intake_facts(context).get("monthly_cost_estimate") or "").partition(":")[0]
+    found = list(_AMOUNT.finditer(head))
+    if len(found) != 1:
+        return None
+    share = _month_share(head, found[0].end())
+    if share is None:
+        return None
+    return round(_value(found[0]) * share, 2), bool(_CEILING.search(head[:found[0].start()]))
+
+
+def fits(amount: float, own: tuple[float, bool]) -> bool:
+    """Whether a reading of the costs agrees with the founder's own figure for them."""
+    total, ceiling = own
+    return 0 < amount <= total if ceiling else abs(amount - total) <= SAME_SUM * total
+
+
+def nearer(a: float, b: float, own: tuple[float, bool]) -> bool:
+    """Whether `a` is nearer than `b` to the founder's own figure. Under a ceiling neither
+    is: both are allowed by it, and it says nothing more."""
+    return not own[1] and abs(a - own[0]) < abs(b - own[0])
+
+
+def _said_lines(context: dict) -> list[dict[str, Any]]:
+    """The fixed costs as the wording of the two cost answers gives them."""
     facts = base.intake_facts(context)
     total, estimate, covers = _estimate(facts)
     listed = _without_their_total(_lines(facts.get("fixed_costs", "")))

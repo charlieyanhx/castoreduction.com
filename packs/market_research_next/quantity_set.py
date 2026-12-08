@@ -94,7 +94,8 @@ def run(case: Mapping[str, Any], model: Callable[[str, str], dict | None]) -> li
 
         reading = quantity_reader.read(answers, description, corrections, model=recording, answered=answered)
         shown = quantity_reader.payload(answers, description, reading, corrections, asked_first, answered)
-        asked = [q["key"] for q in shown["questions"]]
+        # A question about a unit stands for the figures it covers.
+        asked = [k for q in shown["questions"] for k in (q.get("covers") or [q["key"]])]
         if asked_first is None:
             asked_first = asked
         facts = {**answers, **correction_fields(corrections, answered)}

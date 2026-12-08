@@ -217,7 +217,8 @@ def test_a_figure_read_in_a_unit_nothing_ties_to_the_price_is_asked_about_as_tha
              {"kind": "capacity", "amount": 5, "of": "lesson", "period": "day", "said": "5 lessons a day"}]
     reading = qr.read(answers, "Maths tutoring online.", model=Model({"quantities": typed}))
     asked = {q["key"]: q["ask"] for q in qr.payload(answers, "Maths tutoring online.", reading)["questions"]}
-    assert set(asked) == {"unit_cost", "capacity"}
+    # One question about the unit stands for both figures (2026-12-08).
+    assert set(asked) == {"units_lesson"}
     assert all("per lesson" in a and "per student hour" in a and "could not read" not in a for a in asked.values())
 
 
@@ -234,7 +235,7 @@ def test_costs_read_in_a_unit_nothing_ties_to_the_price_are_asked_about_even_whe
              {"kind": "unit_cost", "amount": 21, "currency": "GBP", "per": "customer", "said": "Ads cost about £21 per customer"}]
     reading = qr.read(answers, "An online shop.", model=Model({"quantities": typed}))
     asked = {q["key"]: q["ask"] for q in qr.payload(answers, "An online shop.", reading)["questions"]}
-    assert "unit_cost" in asked and "per bundle" in asked["unit_cost"] and "per order" in asked["unit_cost"]
+    assert "units_bundle" in asked and "per bundle" in asked["units_bundle"] and "per order" in asked["units_bundle"]
     # And the calculator works out no cost of a sale from it, as the question says.
     from packs.market_research_next.analysis import economics
     made = {f["key"] for f in economics.figures(qr._context(answers, "An online shop.", list(reading.quantities)))["figures"]}
@@ -273,7 +274,7 @@ def test_two_readers_that_do_not_agree_give_no_figure_and_a_question():
     answers = {**WASH, "unit_economics": WASH["unit_economics"].replace("£5 a stop", "£50 a stop")}
     typed[4:] = [{"kind": "capacity", "amount": 9, "of": "car", "period": "day", "days_a_week": 5, "said": "9 cars a day"}]
     figures, asked, _ = _read({**answers, "service_capacity": "9 cars a day on a good day, 5 days a week. so like 120 a month"}, typed)
-    assert figures["capacity"] is None and "capacity" in asked and "per car" in asked["capacity"]
+    assert figures["capacity"] is None and "per car" in asked["units_car"]
 
 
 def test_costs_that_add_up_to_the_price_or_more_are_put_to_the_founder():
@@ -300,3 +301,165 @@ def test_one_price_named_two_ways_is_one_price():
     assert not qr._one_phrase((30.0, "night", "£"), (30.0, "guest", "£"),
                               founder_numbers(qr._context({"business_model": "£30 a night per guest"}, "", [
                                   {"kind": "price", "amount": 30, "currency": "GBP", "per": "guest night", "said": "£30 a night per guest"}])).price())
+
+
+# --- the founder's own summary of a figure settles a disagreement between two readings
+# (2026-12-08). One rule in place of a rule for each way a reader can go wrong: where the
+# founder states their own total, their own ceiling or their own average, the reading that
+# agrees with it stands, and nothing is asked.
+def _cost(amount, quote, **more):
+    return {"kind": "fixed_cost", "amount": amount, "currency": "GBP", "period": "month", "said": quote, **more}
+
+
+VANS = {"fixed_costs": "Two van leases at £420 each, wages £2,250, insurance £140",
+        "monthly_cost_estimate": "About £3,200 a month once both vans are going"}
+VANS_READ = [_cost(420, "Two van leases at £420 each"), _cost(2250, "wages £2,250"), _cost(140, "insurance £140")]
+
+
+def test_the_founders_own_total_of_their_costs_decides_between_two_readings():
+    # The typed reading takes one lease (2,810); the wording counts two (3,230). The founder
+    # said "about £3,200 a month": the wording agrees with them, and it stands.
+    figures, asked, _ = _read(VANS, VANS_READ)
+    assert figures["fixed_costs"] == 3230 and "fixed_costs" not in asked
+    # The other way round: the typed reading agrees with the founder and the wording does not.
+    apps = {"fixed_costs": "zoom £13 pm, the whiteboard app is £96, billed annually", "monthly_cost_estimate": "about £21 a month"}
+    read = [_cost(13, "zoom £13 pm"), {**_cost(96, "the whiteboard app is £96, billed annually"), "period": "year"}]
+    figures, asked, _ = _read(apps, read)
+    assert figures["fixed_costs"] == 21 and "fixed_costs" not in asked
+    # "Under £50" is the founder's ceiling: the reading under it stands.
+    figures, asked, _ = _read({**apps, "monthly_cost_estimate": "under £50"}, read)
+    assert figures["fixed_costs"] == 21 and "fixed_costs" not in asked
+
+
+def test_a_total_neither_reading_agrees_with_settles_nothing():
+    for estimate in ("About £5,000 a month", "rent £1,000 and wages £2,250", ""):
+        _, asked, _ = _read({**VANS, "monthly_cost_estimate": estimate}, VANS_READ)
+        assert "fixed_costs" in asked, estimate
+
+
+def test_the_founders_own_all_in_cost_of_a_sale_decides_between_two_readings():
+    pots = {"business_model": "£30 a pot. Most trade sales go through a marketplace, they take 15%.",
+            "unit_economics": "Wax £2, wick £1, jar £4, box £1. About £8 a pot all in."}
+    read = [{"kind": "price", "amount": 30, "currency": "GBP", "per": "pot", "said": "£30 a pot"},
+            {"kind": "unit_cost", "share": 0.15, "said": "they take 15%"},
+            *({"kind": "unit_cost", "amount": a, "currency": "GBP", "per": "pot", "said": q}
+              for a, q in ((2, "Wax £2"), (1, "wick £1"), (4, "jar £4"), (1, "box £1"), (8, "About £8 a pot all in")))]
+    figures, asked, _ = _read(pots, read)
+    assert figures["unit_cost"] == 8 and "unit_cost" not in asked          # not 12.50, with the marketplace's cut of trade sales
+    # And where the typed reading is the one that gives the founder's own total, it stands unasked.
+    stall = {"business_model": "£3.20 a litre", "unit_economics": "the liquid costs me £1.10 a litre, labels 5p, card fees 1.75%, so about £1.20 all in"}
+    read = [{"kind": "price", "amount": 3.2, "currency": "GBP", "per": "litre", "said": "£3.20 a litre"},
+            {"kind": "unit_cost", "amount": 1.1, "currency": "GBP", "per": "litre", "said": "£1.10 a litre"},
+            {"kind": "unit_cost", "amount": 0.05, "currency": "GBP", "said": "labels 5p"},
+            {"kind": "unit_cost", "share": 0.0175, "said": "card fees 1.75%"},
+            {"kind": "unit_cost", "amount": 1.2, "currency": "GBP", "said": "so about £1.20 all in"}]
+    figures, asked, _ = _read(stall, read)
+    assert figures["unit_cost"] == 1.2 and "unit_cost" not in asked
+
+
+BIKES = {"business_model": "Pay per job. Basic tune £45, full service £85, e-bike service £95.",
+         "unit_economics": "Average job comes out around £75. Parts about £16 a job, card fees 2%."}
+BIKES_READ = [*({"kind": "price", "amount": a, "currency": "GBP", "per": "job", "said": q}
+                for a, q in ((45, "Basic tune £45"), (85, "full service £85"), (95, "e-bike service £95"))),
+              {"kind": "unit_cost", "amount": 16, "currency": "GBP", "per": "job", "said": "Parts about £16 a job"},
+              {"kind": "unit_cost", "share": 0.02, "said": "card fees 2%"}]
+
+
+def test_the_founders_own_average_is_the_price_when_they_list_several():
+    # Three prices were listed and the first was taken, with nothing said: 12 of 25 founders
+    # give more than one price. Where they also say what a sale comes to on average, that
+    # is their own answer to which price to use.
+    figures, asked, ctx = _read(BIKES, BIKES_READ)
+    assert figures["price"] == (75.0, "job", "£") and "price" not in asked
+    assert figures["unit_cost"] == 17.5 and "unit_cost" not in asked       # the card fee is 2% of £75, not of £45
+    line = next(l for l in qr.payload(BIKES, "A small business.", {"quantities": BIKES_READ})["lines"] if l["what"] == "Price")
+    assert line["read"].startswith("£75") and "Average job" in line["said"]
+
+
+def test_an_average_does_not_replace_the_one_price_a_founder_gave_or_one_outside_their_list():
+    one = [BIKES_READ[0], *BIKES_READ[3:]]
+    figures, _, _ = _read({**BIKES, "business_model": "Pay per job. Basic tune £45."}, one)
+    assert figures["price"][0] == 45
+    figures, _, _ = _read({**BIKES, "unit_economics": "Average job comes out around £140. Parts about £16 a job."}, BIKES_READ[:4])
+    assert figures["price"][0] == 45
+    # A price the founder corrected is their latest word, whatever average they gave before.
+    fixed = BIKES_READ + [{"kind": "price", "amount": 60, "currency": "GBP", "per": "job", "said": "£60 a job", "field": "number_corrections"}]
+    reading = qr.read(BIKES, "A small business.", ["call it £60 a job"], model=Model({"quantities": fixed}))
+    numbers = founder_numbers(qr._context({**BIKES, "number_corrections": "call it £60 a job"}, "", list(reading.quantities)))
+    assert numbers.price().amount == 60
+
+
+def test_two_readings_that_both_agree_with_the_founders_total_are_not_asked_about():
+    # "$900 (3 x $300)": one reading adds the 300 again, 1% over the founder's own figure.
+    # Both agree with what the founder said a month costs; the nearer one stands.
+    answers = {"fixed_costs": "Rent £9,500. Software £900 (3 x £300). Insurance £1,100.", "monthly_cost_estimate": "About £11,500 a month."}
+    read = [_cost(9500, "Rent £9,500"), _cost(900, "Software £900"), _cost(300, "3 x £300"), _cost(1100, "Insurance £1,100")]
+    figures, asked, _ = _read(answers, read)
+    assert figures["fixed_costs"] == 11500 and "fixed_costs" not in asked
+
+
+def test_what_it_costs_to_win_a_customer_is_not_a_cost_of_each_sale():
+    # Read from the answer about how customers find the business, "£45 per new subscriber"
+    # is asked about there, not here: it is paid once for a customer, not on every box.
+    answers = {"business_model": "£26 a box, sent every month", "unit_economics": "Litter £7.40, box £1.60, shipping £9.80.",
+               "acquisition_channels": "Paid social, about £45 per new subscriber."}
+    read = [{"kind": "price", "amount": 26, "currency": "GBP", "per": "box", "said": "£26 a box"},
+            {"kind": "unit_cost", "amount": 45, "currency": "GBP", "per": "subscriber", "said": "£45 per new subscriber"},
+            *({"kind": "unit_cost", "amount": a, "currency": "GBP", "per": "box", "said": q}
+              for a, q in ((7.4, "Litter £7.40"), (1.6, "box £1.60"), (9.8, "shipping £9.80")))]
+    figures, asked, _ = _read(answers, read)
+    assert figures["unit_cost"] == 18.8 and "unit_cost" not in asked
+
+
+def test_a_limit_read_from_the_capacity_answer_is_that_answers_figure():
+    # "About 200 clinics before we need to hire" is a ceiling, and it was read: asking for
+    # a capacity "per and how often" asked a software founder for a number they do not have.
+    answers = {"business_model": "£79 per seat per month", "service_capacity": "we can handle maybe 200 clinics before we need to hire someone"}
+    read = [{"kind": "price", "amount": 79, "currency": "GBP", "per": "seat", "period": "month", "said": "£79 per seat per month"},
+            {"kind": "ceiling", "amount": 200, "of": "clinic", "said": "maybe 200 clinics before we need to hire"}]
+    _, asked, _ = _read(answers, read)
+    assert "capacity" not in asked
+
+
+def test_a_price_the_wording_could_put_no_unit_to_is_the_typed_price():
+    assert qr._same((39.0, "sale", "$"), (39.0, "subscription", "$"))
+    assert not qr._same((39.0, "night", "$"), (39.0, "guest", "$"))
+
+
+# --- one question about the unit in place of one about each figure (2026-12-08)
+LESSONS = {"business_model": "£35 a student", "unit_economics": "worksheets about 50p a lesson",
+           "service_capacity": "5 lessons a day, Monday to Thursday"}
+LESSONS_READ = [{"kind": "price", "amount": 35, "currency": "GBP", "per": "student", "said": "£35 a student"},
+                {"kind": "unit_cost", "amount": 0.5, "currency": "GBP", "per": "lesson", "said": "50p a lesson"},
+                {"kind": "capacity", "amount": 5, "of": "lesson", "period": "day", "said": "5 lessons a day"}]
+
+
+def _lessons(**answered):
+    reading = qr.read(LESSONS, "Tutoring.", model=Model({"quantities": LESSONS_READ}), answered=answered)
+    shown = qr.payload(LESSONS, "Tutoring.", reading, answered=answered)
+    facts = {**LESSONS, **{"number_answer_" + k: v for k, v in answered.items()}}
+    return shown, qr._figures(qr._context(facts, "Tutoring.", list(reading.quantities)))
+
+
+def test_costs_and_capacity_in_another_unit_are_one_question_about_the_unit():
+    # Two questions, each asking the founder to work a figure out again, where the only
+    # thing in doubt is whether a lesson and a student are the same sale.
+    shown, _ = _lessons()
+    (asked,) = shown["questions"]
+    assert asked["key"] == "units_lesson" and asked["covers"] == ["unit_cost", "capacity"]
+    assert "Is one student one lesson?" in asked["ask"] and asked["yes"] == "One student is one lesson."
+
+
+def test_yes_ties_the_two_units_and_both_figures_follow():
+    shown, figures = _lessons(units_lesson="One student is one lesson.")
+    assert shown["questions"] == []
+    assert figures["unit_cost"] == 0.5 and figures["capacity"] == 5 * 4 * 52
+    assert any(l["what"] == "Conversion" for l in shown["lines"])           # and it is shown back as read
+
+
+def test_another_answer_to_the_unit_question_falls_back_to_asking_for_each_figure():
+    shown, _ = _lessons(units_lesson="no, a lesson has a few students in it")
+    assert [q["key"] for q in shown["questions"]] == ["unit_cost", "capacity"]
+    # And saying a figure is not known closes its question, as for any other.
+    shown, figures = _lessons(unit_cost="I don't know yet", capacity="I don't know yet")
+    assert shown["questions"] == [] and figures["unit_cost"] is None

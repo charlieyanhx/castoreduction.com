@@ -27,8 +27,8 @@ import re
 from typing import Any, Callable, Mapping
 
 from . import quantity
-from .quantity import (accepted, ANSWER_PREFIX, correction_fields, CORRECTIONS_FIELD, founder_numbers,
-                       FounderNumbers, Quantity, Ratio, readback, says_not_known)
+from .quantity import (ANSWER_PREFIX, CORRECTIONS_FIELD, UNITS_PREFIX, FounderNumbers, Quantity, Ratio, accepted,
+                       correction_fields, founder_numbers, readback, same_unit_sentence, says_not_known)
 
 _log = logging.getLogger(__name__)
 
@@ -118,10 +118,17 @@ def gemini_model(system: str, user: str) -> dict | None:
 
 def read(answers: Mapping[str, str], description: str, corrections: list[str] = (),
          model: Callable[[str, str], dict | None] | None = None,
-         answered: Mapping[str, str] | None = None) -> Reading:
+         answered: Mapping[str, str] | None = None,
+         earlier: Mapping[str, Any] | None = None) -> Reading:
     """Read the founder's answers into accepted quantities. `model` takes (system, user)
     and returns the parsed JSON object or None; Gemini when not given. `answered` is what
-    the founder typed when asked for a figure again, by figure (quantity.ASKED)."""
+    the founder typed when asked for a figure again, by figure (quantity.ASKED).
+
+    `earlier` is the last reading of these same answers. An answer is read once: with it,
+    what was read from the answers stands as it was, and only what the founder has typed
+    since (a correction, an answer to a question) is taken from the new reading. The
+    reader does not give the same answer twice, and a founder who settles one figure must
+    not find another one changed."""
     answers = {k: str(v) for k, v in (answers or {}).items() if isinstance(v, (str, int, float)) and str(v).strip()}
     corrections = [c for c in corrections if isinstance(c, str) and c.strip()]
     later = correction_fields(corrections, answered)
@@ -143,7 +150,15 @@ def read(answers: Mapping[str, str], description: str, corrections: list[str] = 
     # figure came from, and whether it is a correction, are never the model's to say.
     kept, ratios, refused = accepted(items, {"description": description or "", **answers, **later})
     records = [q.as_dict() for q in kept] + [{"ratio": True, **r.as_dict()} for r in ratios]
+    if later and isinstance(earlier, Mapping) and earlier.get("available", True) and earlier.get("quantities"):
+        since = lambda q: _typed_since(str(q.get("field") or ""))       # noqa: E731
+        records = [dict(q) for q in earlier["quantities"] if not since(q)] + [q for q in records if since(q)]
     return Reading(tuple(records), tuple(refused), stamp)
+
+
+def _typed_since(field: str) -> bool:
+    """Whether a field holds what the founder typed after the survey's own answers."""
+    return field == CORRECTIONS_FIELD or field.startswith(ANSWER_PREFIX)
 
 
 # --------------------------------------------------------------------------- two readers
@@ -190,8 +205,9 @@ def _same(a: Any, b: Any) -> bool:
         if len(a) == len(b) == 3 and isinstance(a[1], str) and isinstance(b[1], str):
             # A price billed by the calendar is read from the words as an amount "per
             # month" and typed as a month's amount per customer: one price, said two ways.
+            # "sale" is the wording reader's word for a price it could put no unit to.
             return _same(a[0], b[0]) and a[2] == b[2] and (
-                a[1] == b[1] or _refines(a[1], b[1]) or "month" in (a[1], b[1]))
+                a[1] == b[1] or _refines(a[1], b[1]) or "month" in (a[1], b[1]) or "sale" in (a[1], b[1]))
         return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
         return abs(a - b) <= _CLOSE * max(abs(a), abs(b), 1.0)
@@ -255,6 +271,50 @@ _SUMS = ("fixed_costs", "unit_cost")
 _FAR = 0.25
 
 
+def _as_used(lines: list[dict[str, str]], numbers: FounderNumbers, used: dict) -> list[dict[str, str]]:
+    """The read-back lines with each figure as the calculator will use it. Where the
+    founder's own total chose the wording's reading over the typed one, the typed lines
+    are not what the report will use, and showing them would ask the founder to confirm a
+    figure nothing is worked out from."""
+    from .analysis import economics, founder_costs
+
+    sign = next((q.sign for q in numbers.quantities if q.sign), "")
+    typed, _ = numbers.fixed_costs()
+    in_use = founder_costs.fixed_lines(used)
+    if typed and in_use and abs(sum(l["amount"] for l in in_use) - sum(l["amount"] for l in typed)) > 0.005:
+        own = str((used["prep"]["venture"]["customer_inputs"]["intake"]["facts"]).get("monthly_cost_estimate") or "")
+        total = sum(l["amount"] for l in in_use)
+        line = {"what": "Fixed costs", "said": own[:120],
+                "read": f"{sign}{total:,.0f} a month across {len(in_use)} item{'s' if len(in_use) != 1 else ''}, "
+                        "which agrees with your own figure for a month"}
+        lines = [l for l in lines if l["what"] != "Fixed costs"] + [line]
+    priced = economics.price(used)
+    cost = economics.unit_cost(used, priced[1], priced[0]) if priced else None
+    typed_cost = numbers.unit_cost()
+    if cost is not None and typed_cost is not None and abs(cost - typed_cost) > _CLOSE * max(cost, typed_cost, 1.0):
+        line = {"what": "Cost of each sale", "said": "",
+                "read": f"{sign}{cost:,.2f} per {priced[1].replace('-', ' ')}, your own total for one sale"}
+        lines = [l for l in lines if l["what"] != "Cost of each sale"] + [line]
+    return lines
+
+
+def _own_word_gives(key: str, a: Any, b: Any, numbers: FounderNumbers, used: dict) -> bool:
+    """Whether the founder's own summary of a figure agrees with the reading in use (`b`)
+    and not with the other (`a`): their total for a month of costs, or their all-in total
+    for one sale."""
+    from .analysis import founder_costs
+
+    if key == "fixed_costs":
+        own = founder_costs.stated_total(used)
+        return bool(own) and founder_costs.fits(b, own) and (
+            not founder_costs.fits(a, own) or founder_costs.nearer(b, a, own))
+    if key == "unit_cost":
+        own = numbers.own_unit_total()
+        near = lambda x: abs(x - own) <= _CLOSE * max(abs(x), abs(own), 1.0)   # noqa: E731
+        return own is not None and near(b) and not near(a)
+    return False
+
+
 def _one_phrase(a: tuple, b: tuple, typed: Any) -> bool:
     """Whether two readings of the price are one amount whose units are two words of one
     phrase in the founder's own quote: "$79 per inspector seat" is read per seat by one
@@ -280,7 +340,8 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
     or an answer with a number in it that neither reader could read. Each is
     {"key", "what", "ask"}. Nothing is asked about a figure both readers agree on."""
     typed = [q.as_dict() for q in numbers.quantities] + [{"ratio": True, **r.as_dict()} for r in numbers.ratios]
-    words, both = _figures(_context(answers, description, None)), _figures(_context(answers, description, typed))
+    used = _context(answers, description, typed)
+    words, both = _figures(_context(answers, description, None)), _figures(used)
     sign = next((q.sign for q in numbers.quantities if q.sign), "")
     # "I don't know yet" is an answer: nothing more is asked, and nothing is worked out
     # from that figure (quantity.not_known).
@@ -303,7 +364,7 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             # The typed costs cannot be put in the unit sold and the wording does not read
             # the same total, so the calculator works out no cost of a sale
             # (economics.unit_cost). Said as that, whatever the wording made of it alone.
-            out.append({"key": key, "what": what, "ask": _ask_untied(what, *untied)})
+            out.append({"key": key, "what": what, "ask": _ask_untied(what, *untied), "untied": untied})
         elif key == "unit_cost" and isinstance(b, (int, float)) and price and b >= price[0]:
             # A sale that costs what it sells for, or more, is a misreading far more often
             # than a business: a month of supplier costs read as one order's (2026-12-07).
@@ -313,11 +374,19 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
                                 "sale costs you, in your own words.")})
         elif key == "price" and a is not None and b is not None and _one_phrase(a, b, numbers.price()):
             continue
+        elif a is not None and b is not None and _own_word_gives(key, a, b, numbers, used):
+            # The figure in use is the one the founder's own total, ceiling or average
+            # gives, and the other reading is not: they have already said which.
+            continue
         elif a is not None and b is not None and not _same(a, b):
             out.append({"key": key, "what": what,
                         "ask": (f"We read your {what} two ways: {_shown(key, b, sign)} from the figures above, "
                                 f"or {_shown(key, a, sign)} from the wording. Which is right? Type the figure in "
                                 "your own words.")})
+        elif key == "capacity" and b is None and numbers.ceiling() is not None and not numbers.of_kind("capacity"):
+            # The answer was read, as the most the founder can serve before something has
+            # to change: that is its figure, and it is shown back as one.
+            continue
         elif b is None and (a is None or (key == "capacity" and numbers.of_kind("capacity"))):
             # Nothing to use: neither reader read it, or the typed capacity is counted in a
             # unit nothing ties to the unit sold and the wording does not agree with it.
@@ -328,11 +397,43 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             if said and other and price is not None and price.per and key in ("unit_cost", "capacity"):
                 # Read, but in a unit nothing ties to the unit sold: said as that, since
                 # "we could not read a figure" beside its own read-back line is not true.
-                out.append({"key": key, "what": what, "ask": _ask_untied(what, other, price.per)})
+                out.append({"key": key, "what": what, "ask": _ask_untied(what, other, price.per),
+                            "untied": (other, price.per)})
             elif said:
                 out.append({"key": key, "what": what,
                             "ask": (f"We could not read a figure for your {what} from \"{str(said)[:90]}\". "
                                     f"Type it in your own words, with what it is per and how often.")})
+    return _about_the_unit(out, answers)
+
+
+def _about_the_unit(asked: list[dict], answers: Mapping[str, str]) -> list[dict]:
+    """The questions with one about the unit in place of those it would settle. A cost
+    "per dog" beside a price "per groom" was a question asking the founder to work the
+    figure out again, and the capacity a second one, where all that is in doubt is
+    whether a groom and a dog are the same sale: one question, and yes is one click.
+    Asked once for each unit: when the founder has answered it some other way and the
+    figures still cannot be tied, each figure is asked for as before."""
+    out: list[dict] = []
+    by_unit: dict[str, dict] = {}
+    for q in asked:
+        mine, sold = q.pop("untied", None) or (None, None)
+        key = UNITS_PREFIX + re.sub(r"[^a-z]+", "_", str(mine or "").lower()).strip("_")
+        if not mine or str(answers.get(ANSWER_PREFIX + key) or "").strip():
+            out.append(q)
+            continue
+        if key in by_unit:
+            by_unit[key]["covers"].append(q["key"])
+            by_unit[key]["whats"].append(q["what"])
+            continue
+        by_unit[key] = {"key": key, "what": "units", "covers": [q["key"]], "whats": [q["what"]],
+                        "units": (mine.replace("-", " "), sold.replace("-", " ")),
+                        "yes": same_unit_sentence(sold, mine)}
+        out.append(by_unit[key])
+    for q in by_unit.values():
+        whats, (mine, sold) = q.pop("whats"), q.pop("units")
+        q["ask"] = (f"Your price is per {sold}, and your {' and your '.join(whats)} "
+                    f"{'are' if len(whats) > 1 else 'is'} given per {mine}. Is one {sold} one {mine}? "
+                    f"If not, say how many {mine}s go into one {sold}.")
     return out
 
 
@@ -348,8 +449,9 @@ def payload(answers: Mapping[str, str], description: str, reading: Reading | Map
     numbers = founder_numbers(_context(facts, description, raw.get("quantities") or []))
     unknown = [{"what": _READ_AS[key], "read": "Not known yet, as you said. The report works nothing out from it.",
                 "said": ""} for key in _WHAT if says_not_known(facts.get(ANSWER_PREFIX + key))]
+    shown = _as_used(readback(numbers), numbers, _context(facts, description, raw.get("quantities") or []))
     return {"available": bool(raw.get("available", True)),
-            "lines": [l for l in readback(numbers) if l["what"] not in {u["what"] for u in unknown}] + unknown,
+            "lines": [l for l in shown if l["what"] not in {u["what"] for u in unknown}] + unknown,
             "questions": (questions(facts, description, numbers, open_before)
                           if raw.get("available", True) else []),
             "refused": len(raw.get("refused") or []),
