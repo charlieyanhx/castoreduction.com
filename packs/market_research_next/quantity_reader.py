@@ -100,6 +100,12 @@ def digest(answers: Mapping[str, str], description: str, corrections: list[str] 
 # --------------------------------------------------------------------------- the model
 def gemini_model(system: str, user: str) -> dict | None:
     """One JSON answer from Gemini, or None: never another backend, never a paid one."""
+    return ask_gemini(system, user)
+
+
+def ask_gemini(system: str, user: str, reader: str = "quantity reader") -> dict | None:
+    """The call itself, for any reader of the survey's answers (reach_reader.py has its own
+    seam on it, so one reader can be stood in for without the other)."""
     from treadle.llm import _call_gemini, _parse_payload_ex, backend_configured
 
     if not backend_configured("gemini"):
@@ -107,11 +113,11 @@ def gemini_model(system: str, user: str) -> dict | None:
     try:
         text, _, _ = _call_gemini(system, user, MAX_TOKENS, GEMINI_MODEL, json_mode=True)
     except Exception as exc:  # a throttle or an outage: the words are read as before
-        _log.warning("quantity reader: Gemini unavailable: %s", type(exc).__name__)
+        _log.warning("%s: Gemini unavailable: %s", reader, type(exc).__name__)
         return None
     obj, error, _ = _parse_payload_ex(text or "")
     if not isinstance(obj, dict):
-        _log.warning("quantity reader: no JSON object (%s)", (error or "")[:120])
+        _log.warning("%s: no JSON object (%s)", reader, (error or "")[:120])
         return None
     return obj
 

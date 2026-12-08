@@ -40,10 +40,20 @@ def _plain_place(text: str) -> str:
     return _AREA_WORD.sub("", _ARTICLE.sub("", text)).strip()
 
 
+def applies(context: dict) -> bool:
+    """Whether there is an area to count people or firms in: the business has customers in
+    a place or a region. Not whether its rivals are near: software sold to the firms of one
+    city has people to count there and rivals anywhere (reach.py)."""
+    from .. import reach
+
+    found = reach.of(context)
+    return found.has_place() if found.known() else not competitor_count.inapplicable(context)
+
+
 def figures(context: dict, registry: Any = None) -> list[dict]:
     """Households in the area and their spend; empty when the venture is neither in the
     US nor in England or Wales."""
-    if competitor_count.inapplicable(context):
+    if not applies(context):
         return []
     if registry is None:
         from ..open_tools import research_tools
@@ -54,10 +64,17 @@ def figures(context: dict, registry: Any = None) -> list[dict]:
         evidence = registry[tool].fn(**args)
         return evidence.payload if not evidence.error and isinstance(evidence.payload, dict) else {}
 
-    location = competitor_count.location_phrase(context)
-    # The founder's own words decide a radius, never a planner's paraphrase of them.
-    geography = (base.intake_facts(context).get("geography")
-                 or competitor_count._text(context, "geography"))
+    from .. import reach
+
+    found = reach.of(context)
+    if found.known():
+        # The places and the distance of the record, said as the area tools read them.
+        location, geography = reach.place_text(found.places()), reach.area_text(found.places())
+    else:
+        location = competitor_count.location_phrase(context)
+        # The founder's own words decide a radius, never a planner's paraphrase of them.
+        geography = (base.intake_facts(context).get("geography")
+                     or competitor_count._text(context, "geography"))
     if service_area.applies(location, geography) or _business_buyers(context):
         served = _served(context, location, geography, call)
         if served is not None:
@@ -101,8 +118,12 @@ def _business_buyers(context: dict) -> bool:
     """Whether the customers counted should be businesses: the head of the customer
     description names organisations ("Offices of 20 to 150 people"). Its hedges do not
     count: "whether employers ever pay" is not who buys (2026-11-20, a bike service)."""
+    from .. import reach
     from .pricing import _BUSINESS_BUYERS, _sells_to_businesses
 
+    found = reach.of(context)
+    if found.known():
+        return reach.sells_to_firms(found)
     target = base.stated(context, "target_customer")
     if not target:
         return _sells_to_businesses(context)

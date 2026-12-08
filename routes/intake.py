@@ -210,7 +210,7 @@ def get_intake_form(session_id: str):
     Same deterministic plan the chat walks one turn at a time — each spec carries its
     own input_kind / options / write_in / unit_hint / optional, so the client renders a
     survey rather than a conversation."""
-    from intake import form_questions, report_style_of, _original_description, read_quantities
+    from intake import form_questions, report_style_of, _original_description, read_quantities, read_reach
     from survey_questions import OPENING_QUESTION, INTRODUCTION, GROUPS, SURVEY_VERSION
     s = _owned_session(session_id)
     qs = form_questions(s)
@@ -222,6 +222,10 @@ def get_intake_form(session_id: str):
             numbers = read_quantities(s)
         except Exception:                                    # noqa: BLE001
             numbers = None                                   # the page stands without it
+        try:
+            read_reach(s)                                    # how customers get it, read once
+        except Exception:                                    # noqa: BLE001
+            pass
     return {"session_id": session_id, "questions": qs, "numbers": numbers,
             "survey_version": SURVEY_VERSION,
             "opening_question": OPENING_QUESTION, "introduction": INTRODUCTION,
@@ -241,7 +245,7 @@ def post_intake_form(session_id: str, body: dict | None = None):
     COST into their stated PRICE (audit 1, R2); typed answers now reach the pipeline
     as typed. Returns the confirmation card so the operator still reviews before the
     run starts."""
-    from intake import apply_form_answers, confirmation_payload, read_quantities
+    from intake import apply_form_answers, confirmation_payload, read_quantities, read_reach
     from survey_questions import SURVEY_VERSION
     s = _owned_session(session_id)
     version = (body or {}).get("survey_version")
@@ -264,6 +268,10 @@ def post_intake_form(session_id: str, body: dict | None = None):
             numbers = read_quantities(s)
         except Exception:                                    # noqa: BLE001
             numbers = None
+        try:
+            read_reach(s)
+        except Exception:                                    # noqa: BLE001
+            pass
     try:
         return {**confirmation_payload(s), "numbers": numbers}
     except Exception:                                        # noqa: BLE001

@@ -62,6 +62,8 @@ class Way:
     names: tuple[str, ...] = ()
     km: float | None = None
     minutes: float | None = None
+    #: The unit the founder gave the distance in, for saying it back: "mi" or "km".
+    unit: str = "km"
     when: str = "now"
     buyers: str = "public"
     present: str = "residents"
@@ -76,7 +78,9 @@ class Way:
         out: dict[str, Any] = {"moves": self.moves, "where": self.where, "names": list(self.names),
                                "when": self.when, "buyers": self.buyers, "present": self.present,
                                "source": self.source}
-        out.update({k: v for k, v in (("km", self.km), ("minutes", self.minutes), ("said", self.said),
+        out.update({k: v for k, v in (("km", self.km), ("minutes", self.minutes),
+                                      ("unit", self.unit if self.km and self.unit != "km" else None),
+                                      ("said", self.said),
                                       ("field", self.field), ("also", list(self.also)))
                     if v not in (None, "", [])})
         return out
@@ -131,6 +135,10 @@ class Reach:
     def has_place(self) -> bool:
         return bool(self.places())
 
+    def near(self) -> tuple[Way, ...]:
+        """The ways whose rivals have to be near their customers."""
+        return tuple(r.way for r in self.routes() if r.rivals != "web")
+
     def near_rivals(self) -> bool:
         """Whether any way has rivals that must be near its customers: the only case in
         which a count of the sellers on the map means anything."""
@@ -175,6 +183,35 @@ def _rivals(way: Way) -> str:
     if way.where in ("country", "world") or way.moves == "information":
         return "web"
     return "map" if way.moves in _IN_PERSON else "map and web"
+
+
+def place_text(ways: tuple[Way, ...]) -> str | None:
+    """The places of some ways as one phrase, "Stroud and Cirencester": the form the place
+    and area tools already take, made from the record's names and not from a sentence."""
+    names = list(dict.fromkeys(n for w in ways for n in w.names))
+    if not names:
+        return None
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def farthest(ways: tuple[Way, ...]) -> Way | None:
+    """The way with the longest stated distance: how far the business reaches."""
+    stated = [w for w in ways if w.km]
+    return max(stated, key=lambda w: w.km) if stated else None
+
+
+def area_text(ways: tuple[Way, ...]) -> str | None:
+    """The places with the stated distance, "Reading within 16.1 km", as the area tools read it."""
+    place, far = place_text(ways), farthest(ways)
+    if place is None:
+        return None
+    return f"{place} within {far.km:.4g} km" if far else place
+
+
+def sells_to_firms(found: Reach) -> bool:
+    """Whether every way the business sells today is to firms: then firms are counted, not
+    households. A business that sells to both is counted by its households, as a floor."""
+    return found.known() and all(w.buyers == "business" for w in found.now())
 
 
 # --------------------------------------------------------------------------- checks
@@ -233,7 +270,8 @@ def _way(item: Any, words: Mapping[str, str] | None) -> tuple[Way | None, str | 
         answer = found
     also = item.get("also")
     also = tuple(a for a in (_text(x) for x in (also if isinstance(also, (list, tuple)) else [])) if a)
-    return Way(moves, where, names, km, minutes, when, buyers, present, source, said, answer, also), None
+    unit = "mi" if _text(item.get("unit")).lower() in ("mi", "mile", "miles") else "km"
+    return Way(moves, where, names, km, minutes, unit, when, buyers, present, source, said, answer, also), None
 
 
 def _quoted(said: str, words: Mapping[str, str], named: str) -> str | None:

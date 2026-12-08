@@ -538,7 +538,13 @@ _BUSINESS_BUYERS = re.compile(
 
 
 def _sells_to_businesses(context: dict) -> bool:
-    """Whether the founder's customers are organisations, from the founder's own words."""
+    """Whether the founder's customers are organisations: the survey's record when it has
+    one (reach.py), else the founder's own words by the list above."""
+    from .. import reach
+
+    found = reach.of(context)
+    if found.known():
+        return reach.sells_to_firms(found)
     facts = base.intake_facts(context)
     # Who buys, not every answer: a channel ("flyers in offices") or a rival ("the shops on
     # the high street") names organisations that are not the customer.

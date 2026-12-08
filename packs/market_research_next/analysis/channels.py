@@ -37,7 +37,13 @@ LEADS = 6
 
 
 def venture_channel(context: dict) -> str | None:
-    """in_person, online or both, from the founder's delivery answer; None when unsaid."""
+    """in_person, online or both: from the survey's record when it has one (reach.py), else
+    from the founder's delivery answer by the word lists above; None when unsaid."""
+    from .. import reach
+
+    found = reach.of(context)
+    if found.known():
+        return found.channel()
     said = competitor_count._delivery_mode(context)
     if not said.strip():
         # Never said, but a local business in a named place with nothing online about it:

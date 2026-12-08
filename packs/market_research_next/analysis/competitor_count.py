@@ -110,6 +110,13 @@ def category_phrase(context: dict) -> str | None:
     follows name the business instead: "dog walkers". No model is asked, so the same
     brief always searches the same words.
     """
+    # What the business sells, as the survey's record has it, comes first: the rule below
+    # cut "made to measure curtains online store" to "made" (2026-12-08).
+    from .. import reach
+
+    sells = reach.of(context).sells
+    if sells:
+        return sells
     product = _text(context, "product")
     if not product:
         return None
@@ -129,8 +136,23 @@ def category_phrase(context: dict) -> str | None:
     return " ".join(words).replace("-", " ") or None
 
 
+def _near(context: dict) -> tuple:
+    """The ways in the survey's record whose rivals have to be near, when it has a record."""
+    from .. import reach
+
+    return reach.of(context).near()
+
+
 def location_phrase(context: dict) -> str | None:
-    """The first clause of the geography attribute, else of the survey's geography answer."""
+    """Where the business's customers are, as a place to search round: from the survey's
+    record when it has one. Without one, the first clause of the geography attribute, else
+    of the survey's geography answer: that put "One shop in Stroud and one in Cirencester"
+    into a map search (2026-12-08)."""
+    from .. import reach
+
+    found = reach.of(context)
+    if found.known():
+        return reach.place_text(found.near() or found.places())
     text = _text(context, "geography") or base.intake_facts(context).get("geography")
     if not text:
         return None
@@ -147,16 +169,27 @@ def stated_radius_m(context: dict) -> int | None:
 
     The search counted rivals within 1.6 km whatever the venture covered: a van serving
     north Leeds within 4 miles was measured as a cafe (2026-11-20 beta review)."""
-    said = service_area.radius_said(_geography(context))
+    said = _radius_said(context)
     if not said:
         return None
     low, high = STATED_RADIUS_BOUNDS
     return int(min(high, max(low, said[0])))
 
 
+def _radius_said(context: dict) -> tuple[float, str] | None:
+    """The stated distance in metres and its unit: the record's, when the survey has one."""
+    from .. import reach
+
+    found = reach.of(context)
+    if found.known():
+        far = reach.farthest(found.near() or found.places())
+        return (far.km * 1000, far.unit) if far else None
+    return service_area.radius_said(_geography(context))
+
+
 def stated_unit(context: dict) -> str:
     """"mi" when the founder gave the service area in miles, else "km"."""
-    said = service_area.radius_said(_geography(context))
+    said = _radius_said(context)
     return said[1] if said else "km"
 
 
@@ -198,7 +231,21 @@ def _delivery_mode(context: dict) -> str:
 
 
 def inapplicable(decided: dict) -> str | None:
-    """A reason when a local count means nothing: online only, or no place at all."""
+    """A reason when a count of sellers nearby means nothing: nobody travels for the sale,
+    or there is no place at all.
+
+    From the survey's record when it has one (reach.py). The lists of words below decide
+    only where there is none, a stored report or a brief given to a script: they read "no
+    physical shop" and "we never visit customers" as in person, and gave an online business
+    a map search (2026-12-08)."""
+    from .. import reach
+
+    found = reach.of(decided)
+    if found.known():
+        if found.near_rivals():
+            return None
+        return ("Nobody has to travel for this sale, so there is no count of sellers nearby: "
+                "its rivals are looked for where they can be found, not on a map.")
     mode = _delivery_mode(decided)
     if mode and _ONLINE.search(mode) and not _IN_PERSON.search(mode):
         return "The venture is delivered online only, so there is no local competitor count."

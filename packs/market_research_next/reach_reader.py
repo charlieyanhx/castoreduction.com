@@ -95,15 +95,21 @@ def _distance(item: Mapping[str, Any], words: Mapping[str, str]) -> dict[str, fl
     if not any(said.search(str(text)) for text in words.values()):
         return {}
     if unit in ("km", "miles"):
-        return {"km": float(amount) * _KM[unit]}
+        return {"km": float(amount) * _KM[unit], "unit": "mi" if unit == "miles" else "km"}
     return {"minutes": float(amount) * _MINUTES[unit]}
+
+
+def gemini_model(system: str, user: str) -> dict | None:
+    """One JSON answer from the free model, or None: never a paid one."""
+    from .quantity_reader import ask_gemini
+
+    return ask_gemini(system, user, "reach reader")
 
 
 def read(answers: Mapping[str, str], description: str,
          model: Callable[[str, str], dict | None] | None = None) -> Reading:
     """Read the founder's answers into the reach record. `model` takes (system, user) and
     returns the parsed JSON object or None; Gemini when not given."""
-    from .quantity_reader import gemini_model
 
     answers = {k: str(v) for k, v in (answers or {}).items()
                if isinstance(v, (str, int, float)) and str(v).strip()}

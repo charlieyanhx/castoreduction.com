@@ -1157,6 +1157,9 @@ def intake_record(session: dict) -> dict:
             "unanswered": sorted(set(session.get("unanswered_fields") or []) & set(unknowns)),
             "warnings_shown": warnings_shown,
             "quantities": _current_quantities(session),
+            # How the business reaches its customers, as a typed record (read_reach): there
+            # only while it is a reading of the answers as they stand.
+            **({"reach": found} if (found := _current_reach(session)) else {}),
             "confirmed": bool((session or {}).get("confirmed")),
             # The founder's choice of report shape. Always present, so the run and the
             # synthesis layer read one key and never guess: absent on the form means full.
@@ -1407,6 +1410,44 @@ def _current_quantities(session: dict) -> list:
     except Exception:                                        # noqa: BLE001
         current = False
     return list(session.get("quantities") or []) if current else []
+
+
+def _current_reach(session: dict) -> dict | None:
+    """The reach record, only while it is a reading of the answers as they stand and holds
+    a way to use; None otherwise, and the run then reads the words as it did before."""
+    from packs.market_research_next import reach_reader
+    reading = (session or {}).get("reach_reading")
+    if not isinstance(reading, dict) or not reading.get("available", True):
+        return None
+    try:
+        current = reading.get("read_from") == reach_reader.digest(
+            _founder_answers(session), _original_description(session))
+    except Exception:                                        # noqa: BLE001
+        current = False
+    record = reading.get("reach") if current else None
+    return record if isinstance(record, dict) and (record.get("ways") or record.get("unplaced")) else None
+
+
+def read_reach(session: dict, model=None, force: bool = False) -> dict | None:
+    """Read how the business reaches its customers into the typed record and keep it on
+    the session (packs/market_research_next/reach.py, reach_reader.py).
+
+    Free when nothing changed: the reading is stamped with a digest of the words it was
+    made from. A reader that cannot be reached leaves no record, and the run reads the
+    answers as it did before; nothing is guessed in its place."""
+    from packs.market_research_next import reach_reader
+    if session.get("survey_version") != SURVEY_VERSION:
+        return None
+    answers, description = _founder_answers(session), _original_description(session)
+    stamp = reach_reader.digest(answers, description)
+    last = session.get("reach_reading")
+    if not force and isinstance(last, dict) and last.get("read_from") == stamp and (
+            last.get("available", True) or time.time() - float(last.get("tried_at") or 0) < _RETRY_AFTER_S):
+        return last
+    reading = reach_reader.read(answers, description, model=model)
+    session["reach_reading"] = {**reading.as_dict(), "tried_at": time.time()}
+    save_session(session)
+    return session["reach_reading"]
 
 
 def _founder_answers(session: dict) -> dict[str, str]:
