@@ -228,6 +228,7 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
                           prep_model: Callable | None = None,
                           business_model: Callable | None = None,
                           compose_model: Callable | None = None,
+                          author_model: Callable | None = None,
                           audit_model: Callable | None = None,
                           research: Callable | None = None,
                           review: Callable | None = None,
@@ -270,6 +271,11 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
             # first steps or 90-day plan from 2026-11-20 to 2026-11-25.
             from .compose import _model as composing_model
             compose_model = composing_model()
+        if author_model is None and os.environ.get("TREADLE_AUTHOR", "").strip() == "1":
+            # One author for the body (author.py), on the composing model. Off unless
+            # asked for: it is a second paid pass, tried on one report before any more.
+            from .compose import _model as authoring_model
+            author_model = authoring_model()
         if audit_model is None:
             # The last check runs for every customer report, on the composing model: left
             # to be injected, it would be skipped as the composing pass once was.
@@ -278,7 +284,8 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
     key = "market_research_customer_" + uuid4().hex
     pack = build_report_type(
         key=key, prep_model=prep_model, business_model=business_model,
-        compose_model=compose_model, research=research, review=review, max_workers=4, max_correction_rounds=2,
+        compose_model=compose_model, author_model=author_model, research=research, review=review,
+        max_workers=4, max_correction_rounds=2,
         business_max_calls=6, business_max_depth=6, limits=limits,
         analysis=analysis, analysis_producers=analysis_producers,
     )

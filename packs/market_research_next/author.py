@@ -1,0 +1,262 @@
+"""One author for the report's body.
+
+Until 2026-12-08 the body was written by its sections: about sixteen writers, each with
+its own slice of the research, each restating the price, the costs and the rivals in its
+own words. One report in the stored set said its price in eleven places. The only part
+with one author was the verdict, some 220 words of 6,650. Read against a report one model
+writes whole, the difference was plain: one voice, each fact once, every part arguing the
+same conclusion (docs/treadle/ONE_AUTHOR_2026-12-08.md).
+
+So the sections stay what they are good at, finding things out, and their text becomes
+notes. This pass is given the founder's answers, the figures code worked out, the notes
+and the verdict already reached, and writes the body a reader is shown: one text for each
+part of the report, written back from the verdict.
+
+It is held to the rule the verdict is held to (compose.py): every number it writes is a
+number it was given, a rival's price is one that rival publishes, and the founder is never
+addressed as "you". What fails is asked for again and then left out, never shipped. With
+no usable answer the report reads as it did before, from its sections.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any, Callable
+
+from treadle import run_files
+
+from . import compose
+from .analysis import number_guard, rival_prices
+
+_log = logging.getLogger(__name__)
+
+KEY = "author"
+LABEL = "The report's body, by one author"
+#: The parts of the report (document.PARTS) the author writes, with what each is for. The
+#: open questions are a list code keeps, and the appendix is marked as simulated: neither
+#: is the author's.
+PARTS: dict[str, str] = {
+    "short_answer": "the case in brief: what the business is, the verdict, and the two or three facts it rests on",
+    "your_business": "what one sale earns, what a month costs, what breaks even, the goal set against capacity",
+    "customers": "who buys, what they do today, and what evidence there is that they would buy this",
+    "competition": "who the rivals are, what they charge, and where this business differs from them",
+    "size": "how large the market is and how that figure was reached, with what it rests on",
+    "win": "how the business should compete, and the pressures on it",
+    "launch": "what to do first, in the order that settles the verdict's open question soonest",
+}
+#: Sections whose text is not research: the plan's own record, the map data, the verdict
+#: (given on its own) and the simulated points of view.
+_NOT_NOTES = frozenset({"prep", "brief", "site_map", "composition", "multi_perspective", KEY})
+MAX_WORDS = 380
+MIN_WORDS = 40
+ATTEMPTS = 2
+
+_SYSTEM = """You are the one author of a venture research report. Researchers have gathered
+notes section by section, a calculator has worked out the figures, and a verdict has been
+reached. You write the body of the report the reader is shown.
+
+You are given, as data:
+- founder_answers: what the founder said about the business, in their own words.
+- worked_out_figures: the figures code worked out from those answers. These are the
+  report's figures for price, cost, margin, break-even, capacity and goals.
+- yearly_plan: the yearly revenue rows code worked out, or why there are none.
+- verdict: the verdict already reached, its reasons and the question that would change it.
+- notes: the researchers' notes by section. They repeat each other and sometimes disagree.
+- open_questions: what the research could not establish.
+- exhibits: for each part, the tables and charts the report prints after your text.
+
+Write one text for each part named in "parts_to_write". Rules:
+
+1. Write back from the verdict. Each part opens with its own conclusion in one sentence,
+   then gives the evidence for it, and says how it bears on the verdict.
+2. Say each fact once in the whole report, in the part where it matters most. A later part
+   may refer to it but does not state it again with its figure.
+3. Use only numbers that are in the data you were given. For price, cost, margin,
+   break-even, capacity and goals use worked_out_figures exactly as given: do not work a
+   figure out again, round it differently or give an illustration of your own. A figure
+   that has "as_percent" is a share: write it as that percent. Where the notes disagree
+   on a figure that code did not work out, say that they disagree.
+4. Keep three things apart in the wording: what the founder said, what the research
+   found (name the source where the notes do), and what is assumed. Start an assumption
+   with "Assumed:". Say something is the founder's only if founder_answers says it, and
+   only as far as it says it. Say something was found only if the notes record it. What
+   is in neither does not go in the report, however likely it seems.
+5. A rival's price is only a price the notes record that rival as publishing.
+6. Third person throughout: "the founder", "the business". Never "you" or "your".
+7. Plain words and short sentences. No headings, no lists, no tables. The exhibits named
+   for a part are printed after your text as they stand: refer to one by its name where
+   it helps, do not repeat its rows, and refer to no table or chart that is not named
+   there. Where your reading of the evidence differs from an exhibit, say so and why;
+   never contradict one in silence. No dash used as punctuation.
+8. Each part is one to three paragraphs, separated by a blank line, and no more than
+   350 words. Shorter is better where there is little to say; where the research found
+   nothing for a part, say so in one or two sentences and say what that leaves open.
+
+Return one JSON object and nothing else: {"parts": {"<part>": "<text>", ...}} with
+exactly the parts named in "parts_to_write"."""
+
+
+def _notes(section: dict) -> dict:
+    """A section as notes: everything its researcher recorded, and the data it gathered."""
+    keep = {k: section.get(k) for k in ("narrative", "findings", "assumptions", "cautions", "uncertainties")
+            if section.get(k)}
+    data = section.get("data")
+    return {**keep, **({"data": data} if isinstance(data, (dict, list)) and data else {})}
+
+
+def payload(context: dict) -> dict:
+    """What the author is given: everything the report rests on, and the verdict."""
+    from .analysis import economics, revenue_plan
+
+    prep = context.get("prep") or {}
+    verdict = ((context.get("composition") or {}).get("data") or {})
+    plan = None
+    try:
+        plan = revenue_plan.plan(context)
+    except Exception as exc:                                  # noqa: BLE001
+        run_files.note_exception("author: revenue plan", exc)
+    return {"founder_answers": (prep.get("venture") or {}).get("customer_inputs"),
+            "worked_out_figures": [_figure(f) for f in economics.figures(context).get("figures") or []],
+            "yearly_plan": plan,
+            "verdict": {k: verdict.get(k) for k in ("verdict", "headline", "rationale", "deciding_question",
+                                                    "short_answer", "estimate") if verdict.get(k)},
+            "notes": {key: _notes(value) for key, value in context.items()
+                      if key not in _NOT_NOTES and isinstance(value, dict)},
+            "open_questions": compose.open_questions(context),
+            "exhibits": _exhibits(context),
+            "parts_to_write": PARTS}
+
+
+def _exhibits(context: dict) -> dict[str, list[str]]:
+    """What the report prints after the author's text in each part, by the name a reader
+    sees: the sections that keep a table of their own (document._by_one_author), and the
+    figures. The first version pointed readers at a "market size table" no report had."""
+    from . import document
+    from .analysis import economics, registry
+
+    out: dict[str, list[str]] = {}
+    for part, _, keys in document.PARTS:
+        if part not in PARTS:
+            continue
+        names = [document._label(key) for key in keys if key in registry.ANALYSIS
+                 and isinstance((context.get(key) or {}).get("data"), dict) and context[key]["data"]]
+        if part == "your_business" and economics.figures(context).get("figures"):
+            names.insert(0, "The numbers")
+        out[part] = names
+    return out
+
+
+def _figure(figure: dict) -> dict:
+    """A figure as the author is given it. A share is held as a fraction (1.7647 of
+    capacity) and read as a percent: handed only the fraction, the first author wrote
+    "1.7647 times the yearly capacity"."""
+    out = {k: figure.get(k) for k in ("label", "value", "unit", "formula")}
+    if figure.get("unit") == "fraction" and isinstance(figure.get("value"), (int, float)):
+        out["as_percent"] = round(figure["value"] * 100, 1)
+    return out
+
+
+def _plain(text: str) -> str:
+    """The text with the marks the printed report refuses taken out of it."""
+    return " ".join(str(text).replace("—", ", ").replace("–", ", ").replace(" ,", ",").split(" ")).strip()
+
+
+def parse(raw: Any, ask: dict, allowed: number_guard.Allowed, rivals: "rival_prices.Check | None",
+          *, lenient: bool = False) -> dict:
+    """The author's parts, each held to the verdict's rules. Strict, a part that breaks one
+    raises ValueError naming what to fix; lenient, its failing sentences are left out and
+    a part with too little left is dropped (the report then shows that part's sections)."""
+    given = raw.get("parts") if isinstance(raw, dict) else None
+    if not isinstance(given, dict):
+        raise ValueError('the answer needs "parts", an object with a text for each part')
+    out: dict[str, str] = {}
+    left_out = 0
+    for part in PARTS:
+        paragraphs = [_plain(p) for p in str(given.get(part) or "").split("\n\n") if p.strip()]
+        text = "\n\n".join(paragraphs)
+        if not text:
+            if lenient:
+                continue
+            raise ValueError(f'the part "{part}" is missing')
+        if len(text.split()) > MAX_WORDS:
+            if not lenient:
+                raise ValueError(f'the part "{part}" is {len(text.split())} words; no more than 350')
+            paragraphs = paragraphs[:3]
+        if lenient:
+            kept = [compose._kept(p, allowed, rivals) for p in paragraphs]
+            before = sum(len(number_guard.sentences(p)) for p in paragraphs)
+            text = "\n\n".join(p for p in kept if p)
+            left_out += before - sum(len(number_guard.sentences(p)) for p in kept if p)
+            if len(text.split()) < MIN_WORDS:
+                continue
+        else:
+            for paragraph in paragraphs:
+                compose._checked(f'part "{part}"', paragraph, allowed, rivals)
+        out[part] = text
+    if not out:
+        raise ValueError("no part of the answer could be used")
+    return {"parts": out, **({"sentences_left_out": left_out} if left_out else {})}
+
+
+def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
+    """The body by one author, or an empty envelope saying why; never an exception."""
+    ask = payload(context)
+    shares = {f["value"] * 100 for f in ask["worked_out_figures"]
+              if isinstance(f.get("value"), (int, float)) and (0 < f["value"] < 1 or f.get("unit") == "fraction")}
+    founder = number_guard.values_in(ask["founder_answers"])
+    allowed = number_guard.Allowed(number_guard.given_by(ask) | shares, founder)
+    rivals = rival_prices.Check(context, founder | number_guard.given_by(ask["worked_out_figures"]) | shares)
+    writer = model or compose._model()
+    problem, last, rejections = None, None, []
+    for attempt in range(1, ATTEMPTS + 1):
+        body = ask if problem is None else {**ask, "previous_answer_rejected": problem}
+        try:
+            raw = writer(system=_SYSTEM, user=json.dumps(body, ensure_ascii=False, default=str))
+        except Exception as exc:                              # noqa: BLE001
+            run_files.note_exception("author call", exc)
+            rejections.append(f"attempt {attempt}: {type(exc).__name__}")
+            run_files.append("author.jsonl", {"attempt": attempt, "outcome": "failed", "reason": type(exc).__name__})
+            continue
+        last = raw if isinstance(raw, dict) else None
+        try:
+            data = parse(raw, ask, allowed, rivals)
+        except (ValueError, KeyError, TypeError) as exc:
+            problem = str(exc)
+            rejections.append(f"attempt {attempt}: {problem}"[:400])
+            run_files.append("author.jsonl", {"attempt": attempt, "outcome": "rejected", "reason": problem, "answer": raw})
+            continue
+        run_files.append("author.jsonl", {"attempt": attempt, "outcome": "accepted", "reason": "", "answer": raw})
+        return _envelope({"available": True, **data, "written_by": getattr(writer, "model_name", None),
+                          **({"rejections": rejections} if rejections else {})})
+    if last is not None:
+        try:
+            data = parse(last, ask, allowed, rivals, lenient=True)
+            run_files.append("author.jsonl", {"attempt": ATTEMPTS, "outcome": "salvaged", "reason": problem or ""})
+            return _envelope({"available": True, **data, "salvaged": problem, "rejections": rejections,
+                              "written_by": getattr(writer, "model_name", None)})
+        except (ValueError, KeyError, TypeError) as exc:
+            rejections.append(f"nothing to salvage: {exc}"[:400])
+    _log.warning("the author pass gave no usable answer: %s", rejections[-1:] or "no answer")
+    return _envelope({"available": False, "reason": "no usable answer", "rejections": rejections})
+
+
+def _envelope(data: dict) -> dict:
+    return {"title": LABEL, "narrative": "", "findings": [], "assumptions": [], "uncertainties": [],
+            "metrics": {}, "data": data}
+
+
+def validate(value: Any) -> None:
+    if not isinstance(value, dict) or not isinstance(value.get("data"), dict):
+        raise ValueError("the author's section needs its data")
+    data = value["data"]
+    if not isinstance(data.get("available"), bool):
+        raise ValueError("the author's section must say whether it is available")
+    if data["available"] and not (isinstance(data.get("parts"), dict) and data["parts"]):
+        raise ValueError("an available body needs its parts")
+
+
+def parts_of(result: dict) -> dict[str, str]:
+    """The author's text by part, for the report's layout; empty when there is none."""
+    data = ((result or {}).get(KEY) or {}).get("data") or {}
+    parts = data.get("parts") if data.get("available") else None
+    return {str(k): str(v) for k, v in parts.items() if k in PARTS and str(v).strip()} if isinstance(parts, dict) else {}

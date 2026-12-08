@@ -1,0 +1,109 @@
+# One author for the report's body (2026-12-08)
+
+## The question
+
+A report written whole by one model reads as one piece. Ours did not, and the owner asked
+whether the way it is built was wrong, or missing a step.
+
+## What was measured before building anything
+
+From the 16 stored test reports and 27 run receipts:
+
+| | |
+| --- | --- |
+| Separate section writers in one report | 16 |
+| Words a reader is given | about 6,650 of prose |
+| Words written by one author (verdict, headline, rationale) | about 220 |
+| Sections that restate the price | 11 to 12 |
+| Model that wrote every section | the free one |
+| Share of the paid cost spent on planning the research | about 90% |
+| Reports in which the reviewer, the same model as the writers, raised nothing | 21 of 27 |
+
+The facts side was not the problem. On 2026-12-01 a plain model writing alone got 9 of 25
+founder facts wrong, against 2 for the pipeline: code working the figures out is why, and
+it stays. The writing side had no author.
+
+## What was built
+
+`packs/market_research_next/author.py`. The sections keep finding things out, and their
+text becomes notes. One pass is given the founder's answers, the figures code worked out,
+the yearly plan, the notes with their data, the open questions, the verdict already
+reached, and the names of the exhibits each part prints. It writes one text for each of
+seven parts of the report, back from the verdict.
+
+It is held to the rule the verdict is held to: every number is one it was given, a
+rival's price is one that rival publishes, the founder is never "you". A part that breaks
+a rule is sent back once, then its failing sentences are left out, and a part with too
+little left is dropped so that part reads from its sections as before. With no usable
+answer the whole report reads as before.
+
+`document._by_one_author` sets the text at the head of its part. A part's sections keep
+what code made (tables, charts, money cautions) and lose their own prose and lists. The
+page and the PDF are one document, so both follow.
+
+It is off unless `TREADLE_AUTHOR=1`: a second paid pass, to be tried on one report first.
+
+## The free test
+
+No paid call. For three stored test reports (a mobile service, a subscription, a food
+maker with a wholesale channel) the exact message the model would be sent was written to
+a file, and a model in the working session answered it as the paid call would. The answer
+then went through the pass's own rules and the real layout.
+
+| Report | Number rule, first answer | Prints | Printed words | Price stated |
+| --- | --- | --- | --- | --- |
+| Mobile service | passed | yes | 13,423 to 10,327 | 34 to 19 times |
+| Subscription | passed | yes | 11,049 to 8,246 | 29 to 12 |
+| Food maker | passed | yes | 11,657 to 8,703 | 43 to 15 |
+
+Three readers were then each given both versions of one report, not told which was
+which, with the founder's answers and the code's figures as the truth to check against.
+
+| Across the three | Sections | One author |
+| --- | --- | --- |
+| Statements contradicting the founder or the figures | 23 | 16 |
+| Internal contradictions | 30 | 19 |
+| Paragraphs of filler | about 70 | about 24 |
+| Which they would hand the founder | 0 | 3 |
+
+What the readers said the author's version did: opened each part with its conclusion and
+closed on the verdict; admitted what was not known; gave a decision rule.
+
+## What the readers found wrong with it
+
+1. **Most remaining errors are in what the author does not write.** The 4 Ps table, the
+   positioning and five-forces tables, the appendix and the open-questions list are still
+   the sections' own, and both versions share their mistakes ("no stated price was
+   available" under a report whose price is stated).
+2. **The author can add a claim that is not a number.** In one report it gave a co-founder
+   a place of work the founder never named. The number rule does not see that. The last
+   check (audit.py) reads the author's text like any other and is the guard for it.
+3. **It pointed at a table that was not there**, and twice disagreed with a table printed
+   under it without saying so. The instructions now name the exhibits each part prints and
+   forbid both.
+4. **Detail was lost**: a second price, the lines of the fixed costs, a method caveat. The
+   author is asked to be short; some of this belongs in a table code makes.
+5. **A heading can be left with one line under it** where a section's table is small.
+
+## A second round, after the readers
+
+The instructions were tightened on three points the readers raised: the author is given
+the names of the exhibits each part prints and may point at no other; it may not
+contradict an exhibit in silence; and what is in neither the founder's answers nor the
+notes stays out. Two of the reports were written again.
+
+Both passed the number rule on the first answer and both print. Every table the author
+names is one the report prints. Where an exhibit and the evidence disagree the author now
+says so in the text: of one five-forces table, that a rating reads high while the reason
+given under it reads low. A share the author was handed as a fraction came out as "1.7647
+times capacity" in one answer; shares are now handed over as percents as well.
+
+## What this is not yet
+
+- Not run on a paid model. The in-session model stands in for it; the real call may
+  differ in length, in how often the first answer passes, and in cost.
+- Three reports, and the readers are models.
+- The workshop's rewrite recomposes the verdict and leaves the author's text as it was.
+
+Estimated cost of the pass: about 20,000 to 26,000 tokens read and about 1,750 words
+written, roughly $0.35 a report at the composing model's prices. Not measured.

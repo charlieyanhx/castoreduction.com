@@ -133,7 +133,7 @@ def open_questions(context: dict) -> list[str]:
     """Every section's open questions, once each, money cautions left with their figures."""
     seen: dict[str, str] = {}
     for key, section in context.items():
-        if key in ("prep", "brief") or not isinstance(section, dict):
+        if key in ("prep", "brief", "author") or not isinstance(section, dict):
             continue
         cautions = {str(c) for c in section.get("cautions") or []}
         for text in section.get("uncertainties") or []:
@@ -153,7 +153,7 @@ def payload(context: dict) -> dict:
 
     prep = context.get("prep") or {}
     sections = {key: _excerpt(value) for key, value in context.items()
-                if key not in ("prep", "brief") and isinstance(value, dict)}
+                if key not in ("prep", "brief", "author") and isinstance(value, dict)}
     return {"founder_answers": (prep.get("venture") or {}).get("customer_inputs"),
             "sections": sections,
             "worked_out_figures": [{k: f.get(k) for k in ("label", "value", "unit")}

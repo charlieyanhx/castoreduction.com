@@ -238,6 +238,8 @@ def build(report: Report) -> dict:
         parts.append({"id": part_id, "title": title,
                       "sections": [_section_block(k, report.result.get(k), verdicts.get(k, {}),
                                                   rivals) for k in wanted]})
+    from . import author
+    parts = _by_one_author(parts, author.parts_of(report.result or {}))
     composed = composition(report)
     steps = {k.casefold(): v for k, v in composed["how_to_find_out"].items()}
     found = merge_similar([{**g, "how": steps.get(g["what"].casefold(), "")} for g in gaps(report)])
@@ -245,6 +247,31 @@ def build(report: Report) -> dict:
             "gaps": found, "complete": bool(report.ok),
             "short_answer": composed["short_answer"], "estimate": composed["estimate"],
             "plan": composed["plan"]}
+
+
+#: The heading the author's text for a part is set under.
+AUTHOR_TITLES = {"short_answer": "In brief", "your_business": "How the numbers stand",
+                 "customers": "Who buys, and why", "competition": "Who else, and at what price",
+                 "size": "How big the market is", "win": "How to compete", "launch": "What to do first"}
+
+
+def _by_one_author(parts: list[dict], authored: dict[str, str]) -> list[dict]:
+    """The parts with the author's text in place of their sections' own (author.py). A part
+    the author wrote opens with that text; its sections keep what code made, their tables,
+    charts and money cautions, and lose their own prose and lists, which were the notes the
+    author wrote from. A section left with nothing is not shown. A part the author did not
+    write reads as it did before."""
+    out = []
+    for part in parts:
+        text = authored.get(part["id"])
+        if not text or not part["sections"]:
+            out.append(part)
+            continue
+        lead = {"key": f"author_{part['id']}", "title": AUTHOR_TITLES.get(part["id"], part["title"]),
+                "narrative": text, "data": None, "findings": [], "assumptions": [], "cautions": []}
+        kept = [{**s, "narrative": "", "findings": [], "assumptions": []} for s in part["sections"] if "missing" not in s]
+        out.append({**part, "sections": [lead] + [s for s in kept if s.get("data") or s.get("cautions")]})
+    return out
 
 
 def composition(report: Report) -> dict:
