@@ -407,6 +407,9 @@ _DEFAULT_SAMPLING_ONLY = _ADAPTIVE_THINKING_MODELS + (
 THINKING_ROOM = 12000
 #: The SDK refuses a non-streaming call whose max_tokens implies more than ten minutes.
 _NON_STREAMING_CAP = 20000
+#: The most room a second asking goes up to (analysis/base.py). Above about 21,000 the SDK
+#: refuses a call that has no deadline of its own, and a refused call is charged and retried.
+MOST_ROOM = _NON_STREAMING_CAP
 #: Effort for the short JSON slots: the level Opus 5.5 runs at when none is sent, stated
 #: so the setting does not move when the default does.
 JSON_EFFORT = "medium"

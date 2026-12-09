@@ -47,6 +47,12 @@ def test_every_part_of_the_wider_area_must_be_one_the_place_lies_in(find):
     assert find(LUDLOW, "Ludlow", within="Shropshire") is not None
     assert find(LUDLOW, "Ludlow", within="Massachusetts") is None
     assert find(LUDLOW, "Ludlow", within=", ") is not None                                  # nothing said is nothing to hold it to
+    # A name in another script is still a name: it is compared, not dropped.
+    assert find(LUDLOW, "Ludlow", within="Шропшир") is None
+    assert find(LUDLOW, "Ludlow", within="Shropshire, 東京") is None
+    assert service_area._lies_in("Ohio Ohio", [{"longText": "Ohio"}]) is True                # said twice is still only Ohio
+    assert service_area._lies_in("New York", [{"longText": "New"}, {"longText": "York Hill"}]) is False
+    assert service_area._lies_in("New York, New York", [{"longText": "New York", "shortText": "NY"}]) is True
 
 
 # --------------------------------------------------------------- an answer that ran out of room
@@ -144,3 +150,56 @@ def test_a_goal_counted_in_customers_is_said_in_the_plural():
         assert met["said"] == said and met["unit"] == revenue_plan.singular(noun)
     one = revenue_plan._from_customers({"amount": 1, "noun": "subscriber", "yearly": 1}, {}, SMALL)["goal"]
     assert one["said"] == "1 subscriber"
+
+
+def test_the_second_asking_never_wants_more_room_than_a_backend_gives():
+    # Twice 12,000 is more than one backend takes in a single call: it refused the call
+    # outright, so the second asking failed where it was meant to help (review, 2026-12-09).
+    calls = []
+
+    def model(system, user, *, max_tokens, tier):
+        calls.append(max_tokens)
+        return {"_parse_error": f"invalid after 1 attempt(s): {llm.TRUNCATED}: ends in an unterminated string"}
+
+    with pytest.raises(base.AnalysisError):
+        base.call_model("s", {}, model=model, max_tokens=12000)
+    assert calls == [12000, llm.MOST_ROOM] and llm.MOST_ROOM == 20000
+    calls.clear()
+    with pytest.raises(base.AnalysisError):
+        base.call_model("s", {}, model=model, max_tokens=llm.MOST_ROOM)
+    assert calls == [llm.MOST_ROOM]                                    # no more room to give: not asked again
+
+
+def test_an_amounts_own_words_are_its_clause_and_a_label_straight_before_it():
+    from packs.market_research_next.quantity import Quantity, _own_clause, _unnamed_total
+
+    def cost(amount, said):
+        return Quantity(kind="fixed_cost", amount=amount, currency="GBP", period="month", said=said)
+
+    parts = [cost(200, "£200 hosting"), cost(500, "£500 adverts")]
+    for said, total in (("£700 a month: £200 hosting and £500 adverts", True),
+                        ("Rent: £700 a month, hosting £200 and adverts £500", False),      # a label before a colon
+                        ("Rent £700 a month, hosting £200 and adverts £500", False),
+                        ("Hosting £200, adverts £500: £700 a month", True),                # the parts first
+                        ("£700 a month", True)):
+        whole = cost(700, said)
+        assert _unnamed_total(whole, [whole] + parts) is total, said
+    # An amount said with a suffix or in words is found too.
+    big = [cost(500, "£500 hosting"), cost(1000, "£1k adverts")]
+    said = "£1.5k a month: £500 hosting and £1k adverts"
+    assert _own_clause(cost(1500, said)).strip() == "£1.5k a month:"
+    whole = cost(1500, said)
+    assert _unnamed_total(whole, [whole] + big) is True
+    assert _own_clause(cost(900, "no such amount here")) == "no such amount here"
+
+
+def test_what_still_says_a_price_is_the_whole_of_what_is_paid():
+    from test_treadle_quantity import _one
+
+    price = {"kind": "price", "amount": 18, "currency": "GBP", "per": "box", "vat": "included", "said": "£18 a box"}
+    for said in ("£18 a box inclusive of all taxes", "£18 a box, everything is included",
+                 "£18 a box and that includes everything", "£18 a box fully inclusive"):
+        assert _one(price, said).vat == "included", said
+    before = {**price, "vat": "excluded"}
+    for said in ("£18 a box excluding VAT", "£18 a box plus tax", "£18 a box, no VAT"):
+        assert _one(before, said).vat == "excluded", said                  # the tax is named: the reader's mark stands

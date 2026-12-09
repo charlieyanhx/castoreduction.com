@@ -45,7 +45,7 @@ _AREAS = frozenset({"locality", "sublocality", "neighborhood", "postal_town", "p
 
 
 def _area_words(text: str) -> tuple[str, ...]:
-    return tuple(re.findall(r"[a-z0-9]+", text.casefold()))
+    return tuple(re.findall(r"[^\W_]+", text.casefold()))          # letters and digits of any script
 
 
 def _lies_in(within: str, parts: list) -> bool:

@@ -682,6 +682,27 @@
     return s;
   }
 
+  /* What is published about how far customers come from (reach_advice.py), as text with
+     its sources, under the distance of each way round a place. It is there to read: the
+     founder types the distance, and nothing here fills it in for them. Open while the
+     distance is still to be given. */
+  var reachAdviceBy = {};
+  function reachAdvice(advice, open) {
+    var box = el("details", "reach-advice");
+    box.open = !!open;
+    box.appendChild(el("summary", null, "What is a sensible distance?"));
+    advice.lines.forEach(function (line) { box.appendChild(el("p", null, line.text)); });
+    var from = el("small", "said", "Sources: ");
+    (advice.sources || []).forEach(function (s, i) {
+      if (i) from.appendChild(document.createTextNode("; "));
+      var a = el("a", null, s.name + " (" + s.year + ")");
+      a.href = s.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      from.appendChild(a);
+    });
+    box.appendChild(from);
+    return box;
+  }
+
   function reachRow(way, rows, holder) {
     var row = el("div", "reach-row");
     var moves = reachSelect(REACH_MOVES, way.moves || "customer");
@@ -698,6 +719,12 @@
     var buyers = reachSelect(REACH_BUYERS, way.buyers || "public");
     var later = el("input"); later.type = "checkbox"; later.checked = way.when === "planned";
     var farField = null;
+    var tips = el("div");
+    var advise = function () {
+      while (tips.firstChild) tips.removeChild(tips.firstChild);
+      var a = reachAdviceBy[moves.value];
+      if (where.value === "point" && a && a.lines && a.lines.length) tips.appendChild(reachAdvice(a, !far.value));
+    };
     var placed = function () {
       var w = where.value;
       names.style.display = within.style.display = (w === "world" || !w) ? "none" : "";
@@ -705,7 +732,8 @@
       names.placeholder = w === "point" ? "Which town, area or address? (commas between several)"
         : w === "region" ? "Which region?" : "Which country or countries?";
     };
-    where.onchange = placed;
+    where.onchange = function () { placed(); advise(); };
+    moves.onchange = advise;
     var field = function (label, nodes) {
       var f = el("label", "reach-field"); f.appendChild(el("span", null, label));
       nodes.forEach(function (n) { f.appendChild(n); });
@@ -715,7 +743,8 @@
     row.appendChild(field("Where those customers are", [where, names, within]));
     farField = field("How far (your best estimate)", [far, unit]);
     row.appendChild(farField);
-    placed();
+    row.appendChild(tips);
+    placed(); advise();
     row.appendChild(field("Who buys", [buyers]));
     var notYet = el("label", "not-known"); notYet.appendChild(later);
     notYet.appendChild(document.createTextNode(" Not yet: this is planned for later"));
@@ -810,6 +839,7 @@
       editor.appendChild(el("h3", null, "Please answer before the report starts"));
       reach.questions.forEach(function (q) { editor.appendChild(el("p", null, q.ask)); });
     }
+    reachAdviceBy = reach.advice || {};
     var holder = el("div"), rows = [];
     var ways = (reach.ways && reach.ways.length) ? reach.ways : [{}];
     ways.forEach(function (w) { reachRow(w, rows, holder); });

@@ -1582,7 +1582,7 @@ def reach_payload(session: dict) -> dict | None:
     all, because no reader could be reached or it read nothing, the founder is asked to
     tick: no tool reads their sentences for this any more, so a report with no record
     would look nowhere near them (2026-12-08). Ticks need no reader."""
-    from packs.market_research_next import reach, reach_reader
+    from packs.market_research_next import reach, reach_advice, reach_reader
     if (session or {}).get("survey_version") != SURVEY_VERSION:
         return None
     words = {"description": _original_description(session), **_founder_answers(session)}
@@ -1630,6 +1630,10 @@ def reach_payload(session: dict) -> dict | None:
             # What the map called each place it found, for the founder to check: a name can
             # come back as somewhere else that carries it, and only they can tell.
             "places": _places_found(session),
+            # What is published about how far customers come from, by what moves, for the
+            # page to show under a distance field. The founder gives the figure: none is
+            # supplied for them.
+            "advice": reach_advice.by_move(shown["country"]),
             "ways": [w.as_dict() for w in found.ways] + [
                 {**w.as_dict(), "where": None} for w in found.unplaced if w.when == "now"],
             "sells": found.sells, "questions": asked}

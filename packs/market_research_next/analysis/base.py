@@ -184,6 +184,12 @@ def _cut_off(raw: Any) -> bool:
     return isinstance(raw, dict) and TRUNCATED in str(raw.get("_parse_error") or "")
 
 
+def _more_room(max_tokens: int) -> int:
+    """Twice the room, up to the most a backend takes (above it one refuses the call)."""
+    from treadle.llm import MOST_ROOM
+    return min(max_tokens * 2, MOST_ROOM)
+
+
 def call_model(system: str, payload: Mapping[str, Any], *,
                model: Callable[..., dict] | None = None, max_tokens: int = 4000,
                tier: str = "reasoning") -> dict:
@@ -199,11 +205,11 @@ def call_model(system: str, payload: Mapping[str, Any], *,
     user = json.dumps(payload, ensure_ascii=False, allow_nan=False)
     try:
         raw = model(system + READER_RULE, user, max_tokens=max_tokens, tier=tier)
-        if _cut_off(raw):
+        if _cut_off(raw) and _more_room(max_tokens) > max_tokens:
             # The answer ran out of room, and asked the same way it ends the same way: on a
             # paid run (2026-12-09) a section was cut off three times in three attempts and
             # the report was partial. So it is asked once more with twice the room.
-            raw = model(system + READER_RULE, user, max_tokens=max_tokens * 2, tier=tier)
+            raw = model(system + READER_RULE, user, max_tokens=_more_room(max_tokens), tier=tier)
     except AnalysisError:
         raise
     except Exception as exc:

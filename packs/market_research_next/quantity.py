@@ -296,8 +296,9 @@ _PERIOD_FILLED = frozenset({"fixed_cost", "capacity", "goal_sales", "goal_pay"})
 #: basis to rest on. A price that includes something named says only that: "including
 #: postage" was shown back as "VAT included" (a paid run, 2026-12-09). So the tax is
 #: named, or the price is said to be inclusive with nothing named as what it includes.
-_VAT_SAID = re.compile(r"\bVAT\b|\btax\b|\ball[\s-]in\b|\b(?:all|everything|fully)[\s-]inclu\w*|"
-                       r"\binclusive\b(?!\s+of\b)|\b(?:what|price)\s+(?:[a-z']+\s+){0,3}?pays?\b", re.I)
+_VAT_SAID = re.compile(r"\bVAT\b|\btax(?:es)?\b|\ball[\s-]in\b|\b(?:all|everything|fully)(?:\s+is)?[\s-]inclu\w*|"
+                       r"\binclu\w*\s+everything\b|\binclusive\b(?!\s+of\b)|"
+                       r"\b(?:what|price)\s+(?:[a-z']+\s+){0,3}?pays?\b", re.I)
 #: Answers about other people: what customers use today and who the rivals are. A price or
 #: a cost found there is theirs, whatever kind the reader gave it; a count may still be the
 #: founder's ("the two B&Bs on Fore Street").
@@ -750,13 +751,19 @@ def _unnamed_total(q: Quantity, lines: list[Quantity]) -> bool:
 
 
 def _own_clause(q: Quantity) -> str:
-    """The words of a quote that are about its own amount. A reader may quote the whole
+    """The words of a quote that are about its own amount: the clause the amount is in,
+    and a label put straight before it ("Rent: £700 a month"). A reader may quote the whole
     sentence for a total ("£700 a month: £200 hosting and £500 adverts"), and the names of
     its parts are not its name (a paid run, 2026-12-09: the three were added)."""
     said = q.said or ""
-    for m in _NUMBER.finditer(said):
-        if q.amount in _numbers_in(m.group(0)):
-            return _clause(said, m.start(), m.end())
+    cuts = [0] + [m.end() for m in _CLAUSE_END.finditer(said)] + [len(said)]
+    parts = [said[a:b] for a, b in zip(cuts, cuts[1:]) if said[a:b].strip()]
+    for at, part in enumerate(parts):
+        if q.amount in _numbers_in(part):
+            first = at
+            while first and not _NUMBER.search(parts[first - 1]):
+                first -= 1
+            return " ".join(parts[first:at + 1])
     return said
 
 

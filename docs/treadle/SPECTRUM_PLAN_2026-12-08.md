@@ -564,6 +564,42 @@ country since changed; a name said twice with two reasons; "could not be placed 
 map" said of a place the map was never asked about; only one reason named when no count
 was made; and "the first six places" where the limit is on areas.
 
+## Two paid test reports, and advice on the distance (2026-12-09)
+
+The first paid reports on steps 1 to 6, both on made-up businesses, run on a local server
+set up as live is (the planner on the paid model, the free model writing). Recorded spend
+for the two: $2.96. The audit pass is not recorded and is roughly $0.60 a report.
+
+| | Local: a shop customers travel to, one town, a stated distance | Online: goods posted across one country |
+|---|---|---|
+| Time | 14.3 minutes | 11.4 minutes |
+| Result | Partial: pricing failed on a cut-off answer (since fixed) | Complete: 19 sections, the count of local sellers not applicable by design |
+| Customers | Households inside the stated distance, from the census | No count: nothing local to count |
+| Sellers | Counted on the map over the same area, and the even split called a yardstick | Two named rivals found; no count |
+| Verdict | Present | Present |
+
+What the runs showed is in the list below under "Paid run": five faults fixed the same day,
+six left open with what is recommended.
+
+**The distance stays the founder's to give.** Asked whether a founder may answer "I don't
+know", the user's decision was that the distance stays required and the survey advises on
+a sensible one. `reach_advice.py` holds what is shown under the distance field of each way round a place,
+open while no distance is given, following the row as the founder changes it:
+
+- the accepted method first: the distance that takes in about 8 in 10 of the business's
+  customers (how the UK competition authority usually draws a shop's catchment);
+- the published figures for the founder's country and for who travels: average trip
+  lengths by purpose from the English and US national travel surveys for a business its
+  customers come to, and the share of vans that stay within 15 miles of base for a British
+  business that travels;
+- that these are averages by road and the report measures a straight line; and
+- where nothing is published, that nothing is, and the method alone.
+
+Every figure sits in one table in that file with its source, table and year, and a test
+refuses a number in a sentence that the table does not hold. Nothing fills the distance
+in: the founder reads and types their own. No model labels the business: the founder reads
+off the line that fits (shopping, a service, a night out; town or country).
+
 ## Open items, every step (as of 2026-12-09)
 
 One list, so that nothing is carried only in a paragraph. "By design" means it is the rule
@@ -605,8 +641,24 @@ working and is not planned to change.
 | 6 | A reach wider than the call budget has no count | By design: it is not a local market |
 | 6 | A time ("ten minutes' walk") is not turned into a distance | By design: the founder is asked |
 | 6 | A sizing worked out again from figures stored before the areas were kept is not divided | By design |
-| 6 | A founder who cannot estimate a distance is held at the review page | The founder's call to change; held as the 2026-12-07 rule has it |
+| 6 | A founder who cannot estimate a distance is held at the review page | Closed 2026-12-09, the user's decision: the distance stays required, and the survey shows what is published about a sensible one beside the question (`reach_advice.py`) |
 | 6 | A name the map puts in the wrong town is counted round the wrong town | Open: see the first row |
 | 6 | The open-points table labels every market size point "No published figure", including one that says the survey gives no distance | Open: the label is older than this work |
-| 1 to 6 | No paid report has run on any of this | Open: needs a yes and a stated cost |
+| 1 to 6 | No paid report has run on any of this | Closed 2026-12-09: two paid test reports, one local and one online (the section above) |
+| 1 to 6 | The branch was only on this machine | Closed 2026-12-09: pushed through `26b7534`; later commits are local until a push is asked for |
+| Paid run | A pricing answer cut off at its length limit failed the section three times | Closed 2026-12-09: a cut-off answer is asked once more with twice the room, up to 20,000. Not yet seen working on a live run |
+| Paid run | A run with no deadline of its own (a command-line run) asks a cut-off answer again at the same room before the larger one | Open, small: a live run does not (its record shows one attempt each time) |
+| Paid run | "Halden, Ohio, USA" or a postcode after the state is refused as a wider area: every word must be an area the map lists | Open: the review page asks for the town and county |
+| Paid run | A street given with its town and state was refused by the survey | Closed 2026-12-09 |
+| Paid run | A total typed with its parts was added to them | Closed 2026-12-09 |
+| Paid run | "Including postage" was shown back as "VAT included" | Closed 2026-12-09 |
+| Paid run | A goal counted in customers was worded in the singular | Closed 2026-12-09 |
+| Paid run | For an online business the even split was made over rivals merely found (two found gave "at most 1 in 3") | Open. Recommended: an even split only where sellers were counted over an area, never over a list of names found |
+| Paid run | Pricing spent three of its five places on kinds of alternative with no website ("supermarket own brands") | Open: the same gap as the step 5 row on a group named as a rival |
+| Paid run | Two named rivals found for a country-wide online market | Open |
+| Paid run | A rival's page was said not to show its prices, so no price was confirmed | Open, not diagnosed: the page is cut at 6,000 characters before it is read |
+| Paid run | No count of customers for a country-wide online business | Open: step 11, sources |
+| Paid run | A share of households taken from a low-tier website | Open: source tiers are declared and not enforced |
+| Advice | No published figure for how far a US business travels to customers, or for local delivery in either country | Open: step 11, sources. The survey says none was found and gives the method |
+| Advice | Published travel figures are held for two countries | Open: step 11, sources. Elsewhere the survey gives the method alone |
 
