@@ -116,6 +116,9 @@ class Reach:
     #: Where the survey found each named place on the map, by name: (latitude, longitude).
     #: Looked up once, when the founder reviews their answers, and used by the run.
     spots: dict = field(default_factory=dict)
+    #: The map's own bounds of each named region, by name: (south, west, north, east).
+    #: Kept by the survey with the points, so that every count is made over the same ones.
+    boxes: dict = field(default_factory=dict)
     extra: dict = field(default_factory=dict, compare=False)
 
     def now(self) -> tuple[Way, ...]:
@@ -164,7 +167,8 @@ class Reach:
         out.update({k: v for k, v in (("unplaced", [w.as_dict() for w in self.unplaced]),
                                       ("sells", self.sells), ("currency", self.currency),
                                       ("country", self.country),
-                                      ("spots", {n: list(p) for n, p in self.spots.items()})) if v})
+                                      ("spots", {n: list(p) for n, p in self.spots.items()}),
+                                      ("boxes", {n: list(b) for n, b in self.boxes.items()})) if v})
         return out
 
 
@@ -400,7 +404,19 @@ def accepted(raw: Any, words: Mapping[str, str] | None = None) -> Reach:
         unplaced = [replace(w, when="now") for w in unplaced]
     return Reach(tuple(ways), tuple(refused), tuple(unplaced), _text(raw.get("sells")) or None,
                  (_text(raw.get("currency")) or None), (_text(raw.get("country")) or None),
-                 _spots(raw.get("spots")))
+                 _spots(raw.get("spots")), _boxes(raw.get("boxes")))
+
+
+def _boxes(raw: Any) -> dict:
+    """The bounds given for named regions, each a rectangle on the globe with its south
+    below its north and its west before its east."""
+    out = {}
+    for name, box in (raw.items() if isinstance(raw, Mapping) else ()):
+        if (isinstance(box, (list, tuple)) and len(box) == 4
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in box)
+                and -90 <= box[0] < box[2] <= 90 and -180 <= box[1] < box[3] <= 180):
+            out[str(name)] = tuple(float(v) for v in box)
+    return out
 
 
 def _spots(raw: Any) -> dict:

@@ -524,16 +524,89 @@ counted nothing; and the wording of an empty list of areas. It also asked whethe
 census can cut a wide circle's answer short: it gives up to 100,000 rows to one question,
 more than the tracts there are.
 
-**Still open.** A name the map does not find is left out of a count, and the count names
-only the places it covered: no sentence says a place was left out (the review page asks
-about such a name before a report starts). A name the map puts in the wrong town is
-counted round the wrong town. A region's bounds are looked up by each count for itself,
-twice a run, where the survey could keep them once. Firms are counted by district, so a business that sells to firms never gets
-customers for each seller: a finer count of firms is not wired in. A region wider than the
-budget, and any region sold to firms, has no customer count in code. A region's rectangle
-takes in the corners its outline leaves out. A time ("ten minutes' walk") is not turned
-into a distance: the founder is asked for one. A report started without the survey (a
-replay, a test rig) has no distance to use and gets no local count. A sizing worked out
-again from figures stored before this change is not divided. The review page was checked
-through its routes and its script parses; it was not walked in a browser. No paid report
-has run on this.
+**Still open.** Four of the items first listed here were closed the same day (next
+section): a place left out with no sentence, a region's bounds looked up twice a run, a
+report started without the survey getting no reason, and the review page not walked in a
+browser. What remains is in "Open items, every step" at the end of this document.
+
+## Step 6, four small items closed (2026-12-09): a count says what it left out, and why it was not made
+
+**The rule.** A count names the places it covered. A place it did not cover, and a count
+that was not made at all, are said in a sentence with the reason, never left to be read as
+counted.
+
+**What changed.**
+
+- **The survey keeps a region's bounds** with the points it already kept, so the count of
+  customers and the count of sellers are made over the same rectangle and the map is not
+  asked again at the run. Before, each count asked for itself, twice a run, and one answer
+  failing left the two apart. A region is asked for as an area whoever travels. What was
+  found for one country is dropped and asked again when the country is changed.
+- **What a count left out is said, each name once, by its reason**
+  (`service_area.covered`, `left_out_said`): the map could not be asked; the map has no
+  such place; the survey gives no distance for it; or it is past the six areas one count
+  may search. The count of sellers says so in its own sentences, the count of customers
+  among the market size's open points.
+- **A count of customers that was not made says why** (`trade_area.count`): no distance on
+  the survey; not on the map; a reach too wide to be a local market; a census that did not
+  answer for all of it; firms sold to across a region. It said nothing before, where the
+  count of sellers said why.
+- **The review page was walked in a browser** on a local test server with a made-up shop:
+  the question appears with the founder's ticks already filled in, a distance saved clears
+  it and unlocks the report, and a region saved comes back from the real map with its
+  bounds kept.
+
+**Checked, all free.** 23 stored reports identical on the web page and in print before and
+after. The new sentences put into three stored reports show on the page and in print, and
+print does not refuse them. An independent review found one serious fault and four lesser,
+each fixed with a test: bounds kept from a lookup that was not a region's, or for a
+country since changed; a name said twice with two reasons; "could not be placed on the
+map" said of a place the map was never asked about; only one reason named when no count
+was made; and "the first six places" where the limit is on areas.
+
+## Open items, every step (as of 2026-12-09)
+
+One list, so that nothing is carried only in a paragraph. "By design" means it is the rule
+working and is not planned to change.
+
+| From | Item | State |
+|---|---|---|
+| 2 | Nothing checks that the name the map returns is the name asked for | Open. The review page shows the founder what the map found for each name, and only they can tell |
+| 2, 4 | Distance is a straight line, not a journey time | Open: no source of journey times is wired in |
+| 2 | Each place has one search, not one per way | Closed in step 4 |
+| 3 | The older readers of an amount in a sentence know only $, £ and € | Open, rarely reached: typed figures are read first and the survey requires them |
+| 3 | Area data for two countries, tax rules for one | Open: step 11, sources |
+| 3 | The country comes from the reader or the founder's choice, never from where the map found the place | Open |
+| 4 | Which map results are the same trade was decided by the map's type words | Closed in step 5 |
+| 4 | A region's rectangle takes in the edges of its neighbours | Open: the map gives a rectangle, not an outline |
+| 4 | A place with no distance got a circle nobody stated | Closed 2026-12-09 |
+| 4 | Customers counted in one circle for all ways together | Closed 2026-12-09 |
+| 4 | Goods that travel across a region have no map search, only the web one | Open |
+| 4 | The web search is scoped by a country's name in the words searched | Open |
+| 5 | The answer set of rivals is not frozen in the repository | Open |
+| 5 | An in-person rival the map did not find is taken as within reach | Open |
+| 5 | Price position does not move a rival's label | By design: pricing picks whom to price from the label |
+| 5 | The grid does not print the words each rival's answers were read from | Open |
+| 5 | A group ("the local shops") named as a rival is not caught by code | Open |
+| 5 | The trade judge sees only a place's name and one type | Open |
+| 6 | Survival rates beside the forecast | Step 7 |
+| 6 | National turnover tables by trade are not wired in | Open: step 11, sources |
+| 6 | A published count of sellers is never used for the split | By design: it is for a country, the split for the business's reach |
+| 6 | No chart for the share figures | Open |
+| 6 | The landing page says "TAM, SAM and SOM" | Open: the product's file |
+| 6 | A goal's money is not checked to be in the market's currency | Open |
+| 6 | The answer set for the sizing is not frozen in the repository | Open |
+| 6 | A serviceable market built up from narrower buyer groups | Open: after step 7 |
+| 6 | A name the map does not find is left out with no sentence | Closed 2026-12-09 |
+| 6 | A region's bounds looked up twice a run | Closed 2026-12-09 |
+| 6 | A report started without the survey gets no local count and no reason | Closed 2026-12-09: no count, and the reason is said |
+| 6 | The review page not walked in a browser | Closed 2026-12-09 |
+| 6 | Firms are counted by district, so never divided among sellers; a region sold to firms has no count | Open: step 11, a finer count of firms |
+| 6 | A reach wider than the call budget has no count | By design: it is not a local market |
+| 6 | A time ("ten minutes' walk") is not turned into a distance | By design: the founder is asked |
+| 6 | A sizing worked out again from figures stored before the areas were kept is not divided | By design |
+| 6 | A founder who cannot estimate a distance is held at the review page | The founder's call to change; held as the 2026-12-07 rule has it |
+| 6 | A name the map puts in the wrong town is counted round the wrong town | Open: see the first row |
+| 6 | The open-points table labels every market size point "No published figure", including one that says the survey gives no distance | Open: the label is older than this work |
+| 1 to 6 | No paid report has run on any of this | Open: needs a yes and a stated cost |
+

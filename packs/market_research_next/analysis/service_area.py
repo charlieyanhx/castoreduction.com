@@ -119,29 +119,44 @@ def _bounds(viewport: Any) -> tuple[float, float, float, float] | None:
 
 
 def on_the_map(record: Any, ways: tuple, env=None, session=None) -> tuple[dict, dict]:
-    """Where the places of some ways are: a point for each name, and for a region the map's
-    own bounds of it. A place the survey already found (the record's spots) is not asked
-    for again. A name with neither a wider area nor a country to hold the map's answer to
-    is not looked up, as in the survey: the map offers its best guess for anything."""
-    spots, boxes, asked = dict(record.spots), {}, 0
+    """The points and the bounds of `located`, for a caller with no use for the names
+    the map was not asked about."""
+    found = located(record, ways, env, session)
+    return found["spots"], found["boxes"]
+
+
+def located(record: Any, ways: tuple, env=None, session=None) -> dict:
+    """{"spots", "boxes", "unlooked"}. Where the places of some ways are: a point for each name, and for a region the map's
+    own bounds of it. A place the survey already found (the record's spots, and its boxes
+    for a region) is not asked for again: each count asked for a region's bounds itself
+    until 2026-12-09, twice a run, and one answer failing left the two counts apart. A name with neither a wider area nor a country to hold the map's answer to
+    is not looked up, as in the survey: the map offers its best guess for anything.
+
+    `unlooked` names the places the map was never asked about or could not be: nothing to
+    hold its answer to, no more lookups left to this count, no key, or a call that failed.
+    That is not the answer "there is no such place", and a reader is not told it is."""
+    spots, boxes, asked = dict(record.spots), dict(getattr(record, "boxes", None) or {}), 0
+    unlooked: list[str] = []
     for way in ways:
         for name in way.names:
             region = way.where == "region"
-            if (name in spots and not region) or name in boxes or asked >= MAX_PLACES:
+            if (name in spots and not region) or name in boxes:
                 continue
-            if not (way.within or record.country):
+            if asked >= MAX_PLACES or not (way.within or record.country):
+                unlooked.append(name)
                 continue
             asked += 1
             try:
                 found = find(name, within=way.within or None, country=record.country,
                              area=region or way.moves != "customer", env=env, session=session)
             except base.AnalysisError:
+                unlooked.append(name)
                 continue
             if found:
                 spots.setdefault(name, (found["lat"], found["lng"]))
                 if region and found.get("box"):
                     boxes[name] = found["box"]
-    return spots, boxes
+    return {"spots": spots, "boxes": boxes, "unlooked": list(dict.fromkeys(unlooked))}
 
 
 def areas(ways: Any, spots: Any, boxes: Any = None) -> list[dict]:
@@ -182,6 +197,81 @@ def areas(ways: Any, spots: Any, boxes: Any = None) -> list[dict]:
                      "lat": sum(p[0] for _, p in group) / len(group),
                      "lng": sum(p[1] for _, p in group) / len(group),
                      "radius_m": round(way.km * 1000), "stated": True, "unit": way.unit})
+    return out
+
+
+def covered(ways: Any, spots: Any, boxes: Any = None, unlooked: Any = ()) -> dict:
+    """The areas one count is made over, and the places it leaves out, by why: `unlooked`
+    could not be asked of the map (`located`); `unfound` has a distance or is a region and
+    is not on the map; `beyond` is past the MAX_PLACES areas one count may search;
+    `unasked` is on the survey with no distance. A count names the places it covered, and
+    a place dropped without a word read as if it were counted.
+
+    A name is in one list only, the first of those that holds it, and never in any when
+    an area of the count covers it by another way."""
+    ways = [w for w in ways if w.where in ("point", "region")]
+    every = areas(ways, spots, boxes)
+    kept = every[:MAX_PLACES]
+    said = {n for a in kept for n in a["names"]}
+    counted = {n for a in every for n in a["names"]}
+    measured = [n for w in ways if w.where == "region" or w.km for n in w.names if n not in counted]
+
+    def names(of) -> list[str]:
+        new = list(dict.fromkeys(n for n in of if n not in said))
+        said.update(new)
+        return new
+
+    out = {"areas": kept}
+    out["unlooked"] = names(n for n in measured if n in set(unlooked))
+    out["unfound"] = names(measured)
+    out["beyond"] = names(n for a in every[MAX_PLACES:] for n in a["names"])
+    out["unasked"] = names(n for w in ways if w.where == "point" and not w.km for n in w.names)
+    return out
+
+
+_LEFT_OUT = ("unlooked", "unfound", "unasked", "beyond")
+
+
+def left_out(held: dict) -> list[str]:
+    return [n for key in _LEFT_OUT for n in held.get(key) or []]
+
+
+def none_made_said(held: dict, what: str) -> list[str]:
+    """Sentences for the reader on why no count of `what` ("customers nearby") was made
+    at all: every reason, each with the places it is the reason for."""
+    out = []
+    if held.get("unasked"):
+        out.append(f"The survey does not say how far customers are from {_listed(held['unasked'])}, so "
+                   f"no count of {what} was made.")
+    if held.get("unfound"):
+        out.append(f"{_listed(held['unfound'])} could not be placed on the map, so no count of {what} "
+                   "was made.")
+    if held.get("unlooked"):
+        out.append(f"{_listed(held['unlooked'])} could not be looked up on the map, so no count of "
+                   f"{what} was made.")
+    return out
+
+
+def left_out_said(held: dict, count: str) -> list[str]:
+    """Sentences for the reader on the places a count left out; `count` names the count
+    ("this count", "the count of households within 5 km of Stroud")."""
+    def are(names: list[str]) -> str:
+        return "is" if len(names) == 1 else "are"
+
+    out = []
+    if held.get("unlooked"):
+        out.append(f"{_listed(held['unlooked'])} could not be looked up on the map and "
+                   f"{are(held['unlooked'])} not in {count}.")
+    if held.get("unfound"):
+        out.append(f"{_listed(held['unfound'])} could not be placed on the map and "
+                   f"{are(held['unfound'])} not in {count}.")
+    if held.get("unasked"):
+        out.append(f"The survey does not say how far customers are from {_listed(held['unasked'])}, so "
+                   f"{'it is' if len(held['unasked']) == 1 else 'they are'} not in {count}.")
+    if held.get("beyond"):
+        # The limit is on areas: one distance round towns far apart is an area for each.
+        out.append(f"{count[:1].upper()}{count[1:]} covers {MAX_PLACES} areas at most: "
+                   f"{_listed(held['beyond'])} {are(held['beyond'])} not in it.")
     return out
 
 

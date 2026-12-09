@@ -479,8 +479,10 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     if not key:
         return _unavailable(category, location, "The Google Places key is not configured, "
                             "so no local search was made.")
-    spots, boxes = service_area.on_the_map(record, ways, env, session)
-    areas = service_area.areas(ways, spots, boxes)[:service_area.MAX_PLACES]
+    on_map = service_area.located(record, ways, env, session)
+    spots, boxes = on_map["spots"], on_map["boxes"]
+    held = service_area.covered(ways, spots, boxes, on_map["unlooked"])
+    areas = held["areas"]
     if not areas:
         known = any(n in spots for w in ways for n in w.names)
         unasked = [w for w in ways if w.where == "point" and not w.km]
@@ -519,6 +521,9 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
             # The same words and the same list the count of customers keeps
             # (trade_area.py), so the two can be seen to cover the same ground.
             "where": service_area.said(areas), "areas": service_area.shown(areas),
+            # The places named that this count does not cover, and the sentences that say so.
+            "left_out": service_area.left_out(held),
+            "left_out_said": service_area.left_out_said(held, "this count"),
             "competitors": competitors, "other_places": other, "beyond": farther,
             "screened": screened, "similar": sum(1 for p in competitors if p.get("offer") == SIMILAR),
             "count_is_floor": more, "beyond_is_floor": beyond_more, "farther_away": neither,
@@ -649,6 +654,8 @@ def _narrative(data: dict) -> str:
         text += f' Their median rating is {data["median_rating"]:.1f}.'
     if data["median_price_level"] is not None:
         text += f' The median price level is {data["median_price_level"]:g} on Google\'s 0 to 4 scale.'
+    for told in data.get("left_out_said") or []:
+        text += f" {told}"
     return text
 
 
@@ -700,7 +707,7 @@ def _uncertainties(data: dict) -> list[str]:
     if not data["competitors"]:
         notes.append("No open place matched; the category wording may not match how Google "
                      "labels these businesses.")
-    return notes
+    return notes + [s for s in data.get("left_out_said") or [] if isinstance(s, str)]
 
 
 # --------------------------------------------------------------------------- data

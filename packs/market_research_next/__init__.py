@@ -243,7 +243,7 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
     if type(business_max_depth) is not int or not 1 <= business_max_depth <= 12:
         raise ValueError("business_max_depth must be an integer between 1 and 12")
     researcher = research if research is not None else LocalResearchBackend(
-        market_facts=trade_area.figures, revenue_plan=revenue_plan.plan)
+        market_facts=trade_area.count, revenue_plan=revenue_plan.plan)
     extra = analysis_registry.ANALYSIS if analysis else ()
     producers = dict(analysis_producers or {})
     unknown = set(producers) - set(extra)

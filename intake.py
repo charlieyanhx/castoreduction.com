@@ -1420,10 +1420,15 @@ def _current_reach(session: dict) -> dict | None:
     if record is None:
         return None
     # Where each named place was found on the map (place_reach), for the run to use.
-    looked = (session or {}).get("reach_places") or {}
+    looked = _places_kept(session, "reach_places")
     spots = {name: looked[_place_key(name, way)] for way in record.get("ways") or []
              for name in way.get("names") or [] if looked.get(_place_key(name, way))}
-    return {**record, "spots": spots} if spots else record
+    # And the map's bounds of each region, so that every count is made over the same ones.
+    bounds = _places_kept(session, "reach_places_bounds")
+    boxes = {name: bounds[_place_key(name, way)] for way in record.get("ways") or []
+             if way.get("where") == "region"
+             for name in way.get("names") or [] if bounds.get(_place_key(name, way))}
+    return {**record, **({"spots": spots} if spots else {}), **({"boxes": boxes} if boxes else {})}
 
 
 def _reach_as_said(session: dict) -> dict | None:
@@ -1488,7 +1493,22 @@ def set_reach_money(session: dict, currency: str | None = None, country: str | N
 
 
 def _place_key(name: str, way: dict) -> str:
-    return f"{name}|{way.get('within') or ''}"
+    # A region is asked for as an area and gives bounds; a place round which a distance is
+    # drawn may be a venue. The same name is two questions, with two answers.
+    return f"{name}|{way.get('within') or ''}" + ("|region" if way.get("where") == "region" else "")
+
+
+def _places_country(session: dict, country: str | None) -> bool:
+    """Whether the places kept were looked up for this country. Every answer of the map is
+    held to the country, so one found for another country is not an answer for this one.
+    Places kept before the country was noted are taken as found for the present one."""
+    return (session or {}).get("reach_places_country", country) == country
+
+
+def _places_kept(session: dict, store: str) -> dict:
+    """What the map said of the places, while it was said for the country the business is in."""
+    country = (_reach_as_said(session) or {}).get("country") or None
+    return ((session or {}).get(store) or {}) if _places_country(session, country) else {}
 
 
 def place_reach(session: dict, find=None) -> None:
@@ -1509,7 +1529,11 @@ def place_reach(session: dict, find=None) -> None:
         find = service_area.find
     looked, changed = dict(session.get("reach_places") or {}), False
     called = dict(session.get("reach_places_found") or {})
+    bounds = dict(session.get("reach_places_bounds") or {})
     country = record.get("country") or None
+    if not _places_country(session, country):
+        # The country was changed after the places were found: each is asked for again.
+        looked, called, bounds, changed = {}, {}, {}, True
     for way in record.get("ways") or []:
         if way.get("where") not in ("point", "region") or way.get("when") == "planned":
             continue
@@ -1526,17 +1550,26 @@ def place_reach(session: dict, find=None) -> None:
                 continue
             try:
                 # Where the business or its goods go to the customer the place is an area;
-                # where the customer comes, it may be a venue.
-                spot = find(name, within=within, country=country, area=way.get("moves") != "customer")
+                # where the customer comes, it may be a venue. A region is always an area,
+                # as it is when a run asks for one (service_area.on_the_map).
+                region = way.get("where") == "region"
+                spot = find(name, within=within, country=country,
+                            area=region or way.get("moves") != "customer")
             except Exception:                                # noqa: BLE001
                 continue                                     # could not ask: try again later
             looked[key] = [spot["lat"], spot["lng"]] if spot else None
+            box = spot.get("box") if spot and region else None
+            if isinstance(box, (list, tuple)) and len(box) == 4 and all(
+                    isinstance(v, (int, float)) and not isinstance(v, bool) for v in box):
+                bounds[key] = [float(v) for v in box]
             if spot and isinstance(spot.get("found"), str) and spot["found"].strip():
                 called[key] = spot["found"].strip()[:160]
             changed = True
     if changed:
         session["reach_places"] = looked
         session["reach_places_found"] = called
+        session["reach_places_bounds"] = bounds
+        session["reach_places_country"] = country
         save_session(session)
 
 
@@ -1568,7 +1601,7 @@ def reach_payload(session: dict) -> dict | None:
         asked, available = reach.questions(found, words), True
     if not asked:
         # Every way has its place: is each one a place the map knows?
-        looked = session.get("reach_places") or {}
+        looked = _places_kept(session, "reach_places")
         lost = [name for way in (_reach_as_said(session) or {}).get("ways") or []
                 for name in way.get("names") or []
                 if _place_key(name, way) in looked and looked[_place_key(name, way)] is None]
@@ -1603,8 +1636,8 @@ def reach_payload(session: dict) -> dict | None:
 
 
 def _places_found(session: dict) -> list[dict]:
-    looked = (session or {}).get("reach_places") or {}
-    called = (session or {}).get("reach_places_found") or {}
+    looked = _places_kept(session, "reach_places")
+    called = _places_kept(session, "reach_places_found")
     shown = {}
     for way in (_reach_as_said(session) or {}).get("ways") or []:
         for name in way.get("names") or []:

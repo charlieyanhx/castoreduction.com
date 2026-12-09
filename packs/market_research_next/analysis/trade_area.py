@@ -54,21 +54,54 @@ def applies(context: dict) -> bool:
     return reach.of(context).has_place()
 
 
+class _NoCount(Exception):
+    """A count that could not be made whole, with the reason a reader is given."""
+
+
+_WIDE = "the area is too wide to be counted as a local market"
+_SILENT = "the census did not answer for all of it"
+_BY_DISTRICT = "counts of businesses are published by district and county, not for a region"
+
+
 def figures(context: dict, registry: Any = None, env=None, session=None) -> list[dict]:
-    """Households in the business's areas and their spend, or the firms of its districts.
-    Empty when the business has no area (no place, or a place with no distance), when the
-    country has no area data (coverage.py says so in the report), and when any part of the
-    count could not be made: a part counted as the whole would understate it in silence."""
+    """The figures of `count`, for a caller with no use for its notes."""
+    return count(context, registry, env, session)["figures"]
+
+
+def count(context: dict, registry: Any = None, env=None, session=None) -> dict:
+    """{"figures", "notes"}: households in the business's areas and their spend, or the
+    firms of its districts, and sentences for the reader on what the count left out or
+    why it was not made.
+
+    No figure when the business has no area (no place, or a place with no distance), when
+    the country has no area data (coverage.py says so in the report), and when any part of
+    the count could not be made: a part counted as the whole would understate it in
+    silence. A count not made said nothing until 2026-12-09, where the count of sellers
+    said why."""
     from .. import coverage, reach
 
     record = reach.of(context)
     ways = record.places()
     if not ways or coverage.has_area_data(context) is False:
-        return []
-    spots, boxes = service_area.on_the_map(record, ways, os.environ if env is None else env, session)
-    areas = service_area.areas(ways, spots, boxes)[:service_area.MAX_PLACES]
+        return {"figures": [], "notes": []}
+    on_map = service_area.located(record, ways, os.environ if env is None else env, session)
+    spots = on_map["spots"]
+    held = service_area.covered(ways, spots, on_map["boxes"], on_map["unlooked"])
+    areas = held["areas"]
     if not areas:
-        return []
+        return {"figures": [], "notes": service_area.none_made_said(held, "customers nearby")}
+    try:
+        found = _counted(context, areas, spots, registry, session)
+    except _NoCount as stop:
+        return {"figures": [], "notes": [
+            f"No count of customers {service_area.said(areas)} was made: {stop}."]}
+    made = next((f for f in found if f.get("kind") == "customer_count"), None)
+    return {"figures": found, "notes": service_area.left_out_said(
+        held, f"the count of {made['unit']} {made['geography']}"
+        if made and made.get("over") == REACH else "the count of business sites") if made else []}
+
+
+def _counted(context: dict, areas: list[dict], spots: dict, registry: Any, session) -> list[dict]:
     if registry is None:
         from ..open_tools import research_tools
         registry = research_tools()
@@ -125,19 +158,19 @@ def _uk(context: dict, areas: list[dict]) -> list[dict]:
     found, calls = [], 1                          # the call that said which country this is
     for area in areas:
         if calls + 2 > CALL_BUDGET:               # a page for this area and a batch to read it
-            return []
+            raise _NoCount(_WIDE)
         codes = uk_area.areas_in_box(area["box"], level) if area.get("box") \
             else uk_area.output_areas(area["lat"], area["lng"], area["radius_m"], level)
         if not codes:
-            return []
+            raise _NoCount(_SILENT)
         found.append(codes)
         calls += len(codes) // uk_area.PAGE + 1
     codes = service_area.union(found)
     if calls + -(-len(codes) // uk_area.BATCH) > CALL_BUDGET:
-        return []
+        raise _NoCount(_WIDE)
     total = uk_area.households(codes)
     if not total:
-        return []
+        raise _NoCount(_SILENT)
     out = [_homes(total, areas, year=uk_area.CENSUS_YEAR, source_url=uk_area.CENSUS_URL,
                   source_tool="nomis_census_2021_ts041", source_title=uk_area.CENSUS_TITLE)]
     line = uk_area.spend_line(competitor_count.category_phrase(context))
@@ -190,18 +223,18 @@ def _us(context: dict, areas: list[dict], call, session=None) -> list[dict]:
              else call("tracts_in_catchment", lat=a["lat"], lng=a["lng"],
                        radius_m=a["radius_m"]).get("geoids") for a in areas]
     if not all(found):
-        return []
+        raise _NoCount(_SILENT)
     counties: dict[str, list[str]] = {}
     for geoid in service_area.union(found):
         counties.setdefault(geoid[:5], []).append(geoid)
     if len(areas) + len(counties) + 1 > CALL_BUDGET:
-        return []
+        raise _NoCount(_WIDE)
     total = 0
     for county, tracts in counties.items():
         area = call("acs_income_distribution", state_fips=county[:2], county_fips=county[2:],
                     geoids=tracts)
         if not area.get("households"):
-            return []
+            raise _NoCount(_SILENT)
         total += area["households"]
     return [_homes(total, areas, year=None, source_url=CENSUS_URL,
                    source_tool="acs_income_distribution", source_title=CENSUS_TITLE)] \
@@ -214,7 +247,7 @@ def _firms(context: dict, areas: list[dict], spots: dict, uk: bool) -> list[dict
     business that sells across a region gets no count here: the research looks for a
     published one."""
     if any(a.get("box") for a in areas):
-        return []
+        raise _NoCount(_BY_DISTRICT)
     points = [spots[n] for a in areas for n in a["names"] if n in spots]
     words = _founder_words(context)
     if uk:

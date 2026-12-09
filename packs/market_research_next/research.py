@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 from treadle import run_files
@@ -678,6 +678,8 @@ class _Given(NamedTuple):
     costs_unknown: bool = False
     #: The context these were worked out from, for checks made after the write-up.
     context: Any = None
+    #: What the count of customers left out, or why it was not made, for the reader.
+    area_notes: tuple = ()
 
     def for_writer(self) -> dict:
         """The request fields these become; an empty one is left out."""
@@ -769,6 +771,9 @@ def _finish(section_key: str, section: dict, material: Any, given: _Given,
     if given.area or isinstance(metrics.get("figures"), list):
         # With or without figures from code: a writer's own never carry code's marks.
         section["metrics"] = {**metrics, "figures": _with_area(given.area, metrics.get("figures"))}
+    if given.area_notes:
+        held = section.get("uncertainties") if isinstance(section.get("uncertainties"), list) else []
+        section["uncertainties"] = [*held, *(n for n in given.area_notes if n not in held)]
     if section_key == "competitive_landscape" and given.context is not None:
         from .analysis import channels
 
@@ -843,9 +848,10 @@ class LocalResearchBackend:
         is_revenue = section_key == "revenue"
         if is_revenue:
             self._keep_figures(context)
+        area, area_notes = self._trade_area(context) if section_key == "market_size" else ([], ())
         return _Given(
             economics=economics.figures(context)["figures"],
-            area=self._trade_area(context) if section_key == "market_size" else [],
+            area=area, area_notes=area_notes,
             planned=self._planned(context) if is_revenue else None,
             told=founder_checks(context) + vat.checks(context) if is_revenue else [],
             fixed=fixed_lines(context) if is_revenue else [],
@@ -898,17 +904,22 @@ class LocalResearchBackend:
             run_files.note_exception("revenue plan", exc)
             return None
 
-    def _trade_area(self, context: dict) -> list[dict]:
-        """Code's figures for a local venture; the planner still works without them."""
+    def _trade_area(self, context: dict) -> tuple[list[dict], tuple]:
+        """Code's figures for a local venture, and its notes on what the count left out or
+        why it was not made; the planner still works without them."""
         from treadle.execution_limits import BudgetExceeded
 
         try:
-            return list(self.market_facts(context)) if self.market_facts else []
+            found = self.market_facts(context) if self.market_facts else []
         except BudgetExceeded:
             raise
         except Exception as exc:
             _log.warning("trade area figures failed: %s", type(exc).__name__)
-            return []
+            return [], ()
+        if isinstance(found, Mapping):
+            return list(found.get("figures") or []), tuple(
+                n for n in found.get("notes") or [] if isinstance(n, str) and n.strip())
+        return list(found), ()
 
     def _write_up(self, section_key: str, request: dict) -> dict:
         """The section from the writing model, asked for once more with the reason when
