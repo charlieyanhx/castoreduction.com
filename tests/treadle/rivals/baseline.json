@@ -1,0 +1,198 @@
+{
+ "rivals": {
+  "refill-shop": [
+   {
+    "listed": 6,
+    "quotes": 6,
+    "found": 6,
+    "labels": {
+     "Halden Refills": "right",
+     "Posted Refills Co": "right",
+     "Brightway": "right",
+     "what customers do now": "right",
+     "Tidy Bottle Supplies": "right"
+    }
+   },
+   {
+    "listed": 4,
+    "quotes": 4,
+    "found": 4,
+    "labels": {
+     "Halden Refills": "right",
+     "Posted Refills Co": "right",
+     "Brightway": "right",
+     "what customers do now": "right",
+     "Tidy Bottle Supplies": "right"
+    }
+   }
+  ],
+  "planner-online": [
+   {
+    "listed": 5,
+    "quotes": 5,
+    "found": 5,
+    "labels": {
+     "Inkwell & Oak": "right",
+     "Paperfold Stationers": "right",
+     "Dayloop": "right",
+     "what customers do now": "right",
+     "Bindery Tools": "right"
+    }
+   },
+   {
+    "listed": 4,
+    "quotes": 4,
+    "found": 4,
+    "labels": {
+     "Inkwell & Oak": "right",
+     "Paperfold Stationers": "right",
+     "Dayloop": "right",
+     "what customers do now": "right",
+     "Bindery Tools": "right"
+    }
+   }
+  ],
+  "mobile-bikes": [
+   {
+    "listed": 5,
+    "quotes": 5,
+    "found": 5,
+    "labels": {
+     "Spoke to Door": "right",
+     "Halden Cycles": "right",
+     "Farbank Bike Works": "right",
+     "what customers do now": "right",
+     "Easton Cycle Hire": "wrong"
+    }
+   },
+   {
+    "listed": 5,
+    "quotes": 5,
+    "found": 5,
+    "labels": {
+     "Spoke to Door": "right",
+     "Halden Cycles": "right",
+     "Farbank Bike Works": "right",
+     "what customers do now": "right",
+     "Easton Cycle Hire": "wrong"
+    }
+   }
+  ],
+  "clinic-software": [
+   {
+    "listed": 5,
+    "quotes": 5,
+    "found": 5,
+    "labels": {
+     "ClinicSlot": "right",
+     "RehabNotes": "right",
+     "OpenCal": "right",
+     "what customers do now": "right",
+     "Wardline": "right"
+    }
+   },
+   {
+    "listed": 5,
+    "quotes": 5,
+    "found": 5,
+    "labels": {
+     "ClinicSlot": "right",
+     "RehabNotes": "right",
+     "OpenCal": "right",
+     "what customers do now": "right",
+     "Wardline": "right"
+    }
+   }
+  ]
+ },
+ "places": {
+  "computer-repair": [
+   {
+    "Farbank Computer Repair": "right",
+    "Dunmere PC Clinic": "right",
+    "Halden Laptop and Phone Fix": "right",
+    "Orlick Electronics and Repairs": "right",
+    "Northmere Systems Group Head Office": "right",
+    "Farbank Borough Council Digital Services": "right",
+    "Quillfield App Studio": "right",
+    "Vantry and Pellow": "right"
+   },
+   {
+    "Farbank Computer Repair": "right",
+    "Dunmere PC Clinic": "right",
+    "Halden Laptop and Phone Fix": "right",
+    "Orlick Electronics and Repairs": "right",
+    "Northmere Systems Group Head Office": "right",
+    "Farbank Borough Council Digital Services": "right",
+    "Quillfield App Studio": "right",
+    "Vantry and Pellow": "right"
+   }
+  ],
+  "pet-grooming": [
+   {
+    "Dunmere Grooming Parlour": "right",
+    "Vantry Tidy Coat": "right",
+    "Farbank Mobile Groomers": "right",
+    "Halden Kennels and Cattery": "right",
+    "Orlick Pets and Grooming Room": "right",
+    "Orlick Meadow Dog Park": "right",
+    "Dunmere Wagging Tails Gift Shop": "right",
+    "Pellow Pet Group Head Office": "right"
+   },
+   {
+    "Dunmere Grooming Parlour": "right",
+    "Vantry Tidy Coat": "right",
+    "Farbank Mobile Groomers": "right",
+    "Halden Kennels and Cattery": "right",
+    "Orlick Pets and Grooming Room": "right",
+    "Orlick Meadow Dog Park": "right",
+    "Dunmere Wagging Tails Gift Shop": "right",
+    "Pellow Pet Group Head Office": "right"
+   }
+  ],
+  "music-lessons": [
+   {
+    "Dunmere School of Music": "right",
+    "Halden Piano Lessons": "right",
+    "Northmere Treble Clef Studio": "right",
+    "Orlick Music Shop and Lesson Rooms": "right",
+    "Farbank Primary School": "right",
+    "Vantry Public Library": "right",
+    "Northmere Timber and DIY": "right"
+   },
+   {
+    "Dunmere School of Music": "right",
+    "Halden Piano Lessons": "right",
+    "Northmere Treble Clef Studio": "right",
+    "Orlick Music Shop and Lesson Rooms": "right",
+    "Farbank Primary School": "right",
+    "Vantry Public Library": "right",
+    "Northmere Timber and DIY": "right"
+   }
+  ],
+  "locksmith": [
+   {
+    "Halden Locksmiths": "right",
+    "Farbank Lock and Key": "right",
+    "Pellow and Daughters": "right",
+    "Dunmere Hardware and Key Cutting": "right",
+    "Orlick Shoe Repairs and Keys": "right",
+    "Northmere Alarm Systems Regional Office": "right",
+    "Vantry Police Station": "right",
+    "Dunmere Lock Lane Car Park": "right",
+    "Quillfield Keyring Gifts": "right"
+   },
+   {
+    "Halden Locksmiths": "right",
+    "Farbank Lock and Key": "right",
+    "Pellow and Daughters": "right",
+    "Dunmere Hardware and Key Cutting": "right",
+    "Orlick Shoe Repairs and Keys": "right",
+    "Northmere Alarm Systems Regional Office": "right",
+    "Vantry Police Station": "right",
+    "Dunmere Lock Lane Car Park": "right",
+    "Quillfield Keyring Gifts": "right"
+   }
+  ]
+ }
+}

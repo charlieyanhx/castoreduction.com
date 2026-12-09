@@ -150,7 +150,7 @@ def test_places_request_parsing_ranking_and_price_levels():
     assert call["headers"]["X-Goog-FieldMask"] == (
         "places.id,places.displayName,places.formattedAddress,places.rating,"
         "places.userRatingCount,places.priceLevel,places.businessStatus,places.primaryType,"
-        "places.websiteUri,places.location,nextPageToken")
+        "places.types,places.websiteUri,places.location,nextPageToken")
     # The trade is searched for; the place is the rectangle the search is held to.
     held = call["json"].pop("locationRestriction")["rectangle"]
     assert held["low"]["latitude"] < CAFE_AT[0] < held["high"]["latitude"]
@@ -228,8 +228,9 @@ def test_only_places_a_customer_could_buy_the_trade_at_are_counted():
     assert "a chocolate shop" in section["narrative"] and "a restaurant" in section["narrative"]
     assert "2 other places" in section["narrative"]
     (asked,) = model.asked
-    assert {"n": 1, "name": "Barista", "type": "cafe"} in asked
-    assert all(set(p) == {"n", "name", "type"} for p in asked)      # the name and the type, no more
+    assert {"n": 1, "name": "Barista", "kinds": ["cafe"]} in asked
+    # The name, the map's kinds and the name of its website: never its address or its reviews.
+    assert all(set(p) <= {"n", "name", "kinds", "website"} for p in asked)
 
 
 def test_a_place_the_judge_says_nothing_of_is_the_trade():

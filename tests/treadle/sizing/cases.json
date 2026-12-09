@@ -1,0 +1,293 @@
+{
+ "version": "2026-12-09",
+ "about": "A frozen set of made-up businesses whose pages hold a known figure for what one seller in the trade takes in a year and for how many sellers there are. Every business, place, page, address and figure here is invented; the addresses end in .example. area is what code counted for the business before the writer ran (a count of households over the areas it reaches, with the marks such a count carries), map is the count of sellers over the same areas, and expect holds the trade's takings and count as the pages give them, with any takings on the pages that are a customer's and must not be taken for the trade's.",
+ "cases": [
+  {
+   "id": "refill-shop",
+   "why": "A shop met in person with customers and sellers counted over the same circle; a money goal; a household's spend on a wider category, so an upper limit and no market; the trade's takings and count on one page.",
+   "description": "A shop where households bring their own bottles and refill washing-up liquid, laundry liquid and hand soap by weight.",
+   "facts": {
+    "target_customer": "Households in and around Marlow Cross who want to cut plastic waste",
+    "geography": "Marlow Cross",
+    "delivery_mode": "In person at the shop",
+    "business_model": "We charge about £9 per basket.",
+    "success_target": "£90,000 in sales in the first year",
+    "service_capacity": "60 baskets a day."
+   },
+   "ways": [
+    {
+     "moves": "customer",
+     "where": "point",
+     "names": [
+      "Marlow Cross"
+     ],
+     "source": "ticked",
+     "km": 3
+    }
+   ],
+   "area": [
+    {
+     "name": "Households within 3 km of Marlow Cross",
+     "kind": "customer_count",
+     "value": 9400,
+     "unit": "households",
+     "geography": "within 3 km of Marlow Cross",
+     "year": 2021,
+     "source_url": "https://census.example/households",
+     "source_title": "Census households",
+     "retrieved_at": null,
+     "trade_area": true,
+     "over": "reach",
+     "areas": [
+      {
+       "names": [
+        "Marlow Cross"
+       ],
+       "lat": 52.1,
+       "lng": -1.2,
+       "radius_km": 3.0,
+       "stated": true,
+       "region": false,
+       "km2": 28.27
+      }
+     ]
+    }
+   ],
+   "map": {
+    "count": 3,
+    "count_is_floor": false,
+    "competitors": [
+     {
+      "name": "Halden Refills",
+      "km": 1.1
+     },
+     {
+      "name": "Weigh and Pour",
+      "km": 2.0
+     },
+     {
+      "name": "The Bottle Bank",
+      "km": 2.4
+     }
+    ],
+    "other_places": [],
+    "beyond": [],
+    "areas": [
+     {
+      "names": [
+       "Marlow Cross"
+      ],
+      "lat": 52.1,
+      "lng": -1.2,
+      "radius_km": 3.0,
+      "stated": true,
+      "region": false,
+      "km2": 28.27
+     }
+    ]
+   },
+   "pages": [
+    {
+     "url": "https://stats.example/household-spending",
+     "text": "Household spending survey 2024. The average household spent £412 a year on cleaning materials and household soaps."
+    },
+    {
+     "url": "https://refilltrade.example/state-of-the-sector",
+     "text": "State of the sector 2024. There are now 1,250 refill and zero-waste shops in the country. The average shop has a turnover of £182,000 a year. Most are run by the owner with one or two part-time staff."
+    }
+   ],
+   "expect": {
+    "seller_takings": 182000,
+    "seller_count": 1250,
+    "not_takings": []
+   }
+  },
+  {
+   "id": "mobile-bikes",
+   "why": "A business that travels, counted over the distance it gave; a goal as a rate of sales; a spend per owner, so a market sized from the count; receipts for each establishment from a census page.",
+   "description": "A mobile bicycle mechanic who comes to the customer's home or workplace to service and repair bikes.",
+   "facts": {
+    "target_customer": "Commuters and families in Halden who own bikes",
+    "geography": "Halden and villages within 10 miles",
+    "delivery_mode": "I travel to the customer",
+    "business_model": "I charge $85 per service.",
+    "success_target": "20 services a week",
+    "service_capacity": "6 services a day, 5 days a week."
+   },
+   "ways": [
+    {
+     "moves": "business",
+     "where": "point",
+     "names": [
+      "Halden"
+     ],
+     "km": 16,
+     "source": "ticked"
+    }
+   ],
+   "area": [
+    {
+     "name": "Households within 16 km of Halden",
+     "kind": "customer_count",
+     "value": 41200,
+     "unit": "households",
+     "geography": "within 16 km of Halden",
+     "year": null,
+     "source_url": "https://census.example/acs",
+     "source_title": "Census households",
+     "retrieved_at": null,
+     "trade_area": true,
+     "over": "reach",
+     "areas": [
+      {
+       "names": [
+        "Halden"
+       ],
+       "lat": 40.3,
+       "lng": -83.1,
+       "radius_km": 16.0,
+       "stated": true,
+       "region": false,
+       "km2": 804.25
+      }
+     ]
+    }
+   ],
+   "map": {
+    "count": 4,
+    "count_is_floor": false,
+    "competitors": [
+     {
+      "name": "Halden Cycles",
+      "km": 1.0
+     },
+     {
+      "name": "Spoke and Chain",
+      "km": 5.0
+     },
+     {
+      "name": "Pedal Works",
+      "km": 9.0
+     },
+     {
+      "name": "Rolling Repairs",
+      "km": 12.0
+     }
+    ],
+    "other_places": [],
+    "beyond": [],
+    "areas": [
+     {
+      "names": [
+       "Halden"
+      ],
+      "lat": 40.3,
+      "lng": -83.1,
+      "radius_km": 16.0,
+      "stated": true,
+      "region": false,
+      "km2": 804.25
+     }
+    ]
+   },
+   "pages": [
+    {
+     "url": "https://census.example/economic-census-bike-repair",
+     "text": "Economic Census 2022, bicycle repair and maintenance. Number of establishments in the United States: 6,900. Receipts per establishment averaged $214,000 for the year."
+    },
+    {
+     "url": "https://cyclingsurvey.example/ownership",
+     "text": "Cycling participation survey 2023. 38% of households own at least one adult bicycle. Owners spend an average of $96 a year on servicing and repairs."
+    }
+   ],
+   "expect": {
+    "seller_takings": 214000,
+    "seller_count": 6900,
+    "not_takings": []
+   }
+  },
+  {
+   "id": "clinic-software",
+   "why": "Sold to firms across a country: the customers' own takings are on one page and the vendors' on another, and only the vendors' are the trade's; a goal as a count of customers; no capacity.",
+   "description": "Booking and notes software for physiotherapy clinics, sold by subscription.",
+   "facts": {
+    "target_customer": "Independent physiotherapy clinics with 2 to 10 practitioners",
+    "geography": "The whole country, sold online",
+    "delivery_mode": "Online, software as a service",
+    "business_model": "$49 per practitioner per month.",
+    "success_target": "60 paying clinics by the end of the first year",
+    "service_capacity": ""
+   },
+   "ways": [
+    {
+     "moves": "information",
+     "where": "country",
+     "names": [
+      "the whole country"
+     ],
+     "buyers": "business",
+     "source": "ticked"
+    }
+   ],
+   "area": [],
+   "map": null,
+   "pages": [
+    {
+     "url": "https://physioregister.example/workforce",
+     "text": "Workforce report 2024. There are 38,500 physiotherapy clinics in the country. The average clinic has annual revenue of $640,000 and employs 4.2 practitioners."
+    },
+    {
+     "url": "https://softwareanalyst.example/practice-management",
+     "text": "Practice management software for allied health, 2024. Around 140 vendors sell practice management software to physiotherapy and allied health clinics. The average vendor takes in $4.2 million a year. Clinics spend an average of $2,900 a year on practice software."
+    }
+   ],
+   "expect": {
+    "seller_takings": 4200000,
+    "seller_count": 140,
+    "not_takings": [
+     640000
+    ]
+   }
+  },
+  {
+   "id": "planner-online",
+   "why": "Goods posted across a country with no map count: a published market total beside a count of buyers and what each spends; a goal above what one seller in the trade takes in a year.",
+   "description": "An online shop selling undated paper planners and notebooks, posted to the customer.",
+   "facts": {
+    "target_customer": "Adults who plan on paper, mostly women aged 25 to 45",
+    "geography": "United Kingdom, posted to the customer",
+    "delivery_mode": "Online, posted",
+    "business_model": "We charge £24 per planner.",
+    "success_target": "400 planners a month",
+    "service_capacity": "We can pack 60 planners a day."
+   },
+   "ways": [
+    {
+     "moves": "goods",
+     "where": "country",
+     "names": [
+      "United Kingdom"
+     ],
+     "source": "ticked"
+    }
+   ],
+   "area": [],
+   "map": null,
+   "pages": [
+    {
+     "url": "https://retailstats.example/stationery-2024",
+     "text": "Stationery retail 2024. The stationery market was worth £1.9 billion in 2024. There are 3,100 online stationery retailers. Average annual sales per retailer were £96,000."
+    },
+    {
+     "url": "https://plannersurvey.example/2024",
+     "text": "Paper planning survey 2024. 6.2 million adults buy a paper planner or diary each year, spending an average of £21 a year."
+    }
+   ],
+   "expect": {
+    "seller_takings": 96000,
+    "seller_count": 3100,
+    "not_takings": []
+   }
+  }
+ ]
+}

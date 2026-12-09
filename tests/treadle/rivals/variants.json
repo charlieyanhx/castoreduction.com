@@ -1,0 +1,59 @@
+{
+ "about": "Other answers a writer could give about the pages of a case in cases.json, written by hand: the rivals as it could list them, and the label each must then get. Nothing here came from a model. Every quote is copied from the case's pages, search results or founder's answers, except where the variant is there to hold what happens when it is not.",
+ "variants": [
+  {
+   "case": "mobile-bikes",
+   "why": "Judged the same on every count, and the map puts it beyond the business's reach: close, not direct.",
+   "answer": [{"name": "Farbank Bike Works", "url": "https://farbankbikeworks.example/", "channel": "in_person", "need": "same", "offer": "same", "buyers": "same", "why": "Farbank Bike Works services bicycles from a workshop in Farbank.", "quote": "Bicycle servicing and wheel building from our workshop in Farbank.", "quote_url": "https://farbankbikeworks.example/"}],
+   "expect": {"Farbank Bike Works": "close"}
+  },
+  {
+   "case": "refill-shop",
+   "why": "Judged the same on every count, and it sells by post where the business sells in a shop: close, not direct.",
+   "answer": [{"name": "Posted Refills Co", "url": "https://postedrefills.example/how-it-works", "channel": "online", "need": "same", "offer": "same", "buyers": "same", "why": "Posted Refills Co posts refill pouches to households.", "quote": "We post refill pouches of laundry liquid and washing-up liquid to households across the UK.", "quote_url": "https://postedrefills.example/how-it-works"}],
+   "expect": {"Posted Refills Co": "close"}
+  },
+  {
+   "case": "planner-online",
+   "why": "Judged the same on every count, and it sells only in a shop where the business sells only online: close, not direct.",
+   "answer": [{"name": "Paperfold Stationers", "url": "https://paperfold.example/visit", "channel": "in_person", "need": "same", "offer": "same", "buyers": "same", "why": "Paperfold Stationers sells weekly planners from a shop.", "quote": "Our shop on Castle Street stocks diaries, weekly planners and notebooks.", "quote_url": "https://paperfold.example/visit"}],
+   "expect": {"Paperfold Stationers": "close"}
+  },
+  {
+   "case": "refill-shop",
+   "why": "Judged to meet a different need, and the map lists it in the trade within reach: one judgement does not remove it, so it stays a close rival.",
+   "answer": [{"name": "Halden Refills", "url": "https://haldenrefills.example/", "channel": "in_person", "need": "different", "offer": "different", "buyers": "different", "why": "Halden Refills sells liquids by weight from a shop.", "quote": "We sell washing-up liquid, laundry liquid and hand soap by weight.", "quote_url": "https://haldenrefills.example/"}],
+   "expect": {"Halden Refills": "close"}
+  },
+  {
+   "case": "clinic-software",
+   "why": "The quote is the writer's own wording, written nowhere it was given: the rival stays listed and is not graded.",
+   "answer": [{"name": "ClinicSlot", "url": "https://clinicslot.example/", "channel": "online", "need": "same", "offer": "same", "buyers": "same", "why": "ClinicSlot sells scheduling software to clinics.", "quote": "ClinicSlot sells scheduling software to clinics of every kind.", "quote_url": "https://clinicslot.example/"}],
+   "expect": {"ClinicSlot": "ungraded"}
+  },
+  {
+   "case": "clinic-software",
+   "why": "The quote is the rival's name and one more word, which says nothing of what it sells: not graded.",
+   "answer": [{"name": "Wardline", "url": "https://wardline.example/", "channel": "online", "need": "different", "offer": "different", "buyers": "different", "why": "Wardline sells systems to hospital trusts.", "quote": "Wardline provides", "quote_url": "https://wardline.example/"}],
+   "expect": {"Wardline": "ungraded"}
+  },
+  {
+   "case": "mobile-bikes",
+   "why": "A quote with words left out, marked by an ellipsis, each stretch copied from the page: found, and graded direct with the map's count behind it.",
+   "answer": [{"name": "Halden Cycles", "url": "https://haldencycles.example/workshop", "channel": "in_person", "need": "same", "offer": "similar", "buyers": "same", "why": "Halden Cycles repairs bikes at a workshop in Easton.", "quote": "Our workshop at 12 Bridge Road, Easton ... all makes of bike.", "quote_url": "https://haldencycles.example/workshop"}],
+   "expect": {"Halden Cycles": "direct"}
+  },
+  {
+   "case": "refill-shop",
+   "why": "A quote found only in a search result, on no page that was read: found, and graded a substitute.",
+   "answer": [{"name": "Brightway Supermarkets Marlow Cross", "url": "https://brightway.example/stores/marlow-cross", "channel": "in_person", "need": "partly", "offer": "different", "buyers": "same", "why": "Brightway sells bottled washing-up liquid and detergent in its store.", "quote": "Brightway Marlow Cross stocks bottled washing-up liquid and laundry detergent from leading brands", "quote_url": null}],
+   "expect": {"Brightway": "substitute"}
+  },
+  {
+   "case": "planner-online",
+   "why": "What customers do without buying, quoted from the founder's own answer and from no page: found there, and graded as what customers do now.",
+   "answer": [{"name": "Lists on scrap paper", "url": null, "channel": null, "need": "same", "offer": "none", "buyers": "same", "why": "People write their lists on whatever paper is to hand.", "quote": "Many just scribble lists on scrap paper or the back of an envelope.", "quote_url": null}],
+   "expect": {"what customers do now": "status_quo"}
+  }
+ ]
+}

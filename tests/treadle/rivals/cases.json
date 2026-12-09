@@ -1,0 +1,232 @@
+{
+ "version": "2026-12-09",
+ "about": "A frozen set of made-up businesses with the rivals their research read about and the label a careful person gives each one. Every business, place, page and address here is invented; the addresses end in .example. Each expected rival is named by words in its name; \"what customers do now\" is whatever the customers do without buying. A seller expected to be not_a_competitor is right when it is graded as that and right when it is left out.",
+ "cases": [
+  {
+   "id": "refill-shop",
+   "why": "A shop met in person: a shop of the same kind on the map, a seller by post, a supermarket found only in a search result, a habit in the founder's own words, and a trade supplier that is no rival.",
+   "description": "A shop where households bring their own bottles and refill washing-up liquid, laundry liquid and hand soap by weight.",
+   "facts": {
+    "target_customer": "Households in and around Marlow Cross who want to cut plastic waste",
+    "geography": "Marlow Cross",
+    "delivery_mode": "In person at the shop",
+    "status_quo": "Most buy bottles at the supermarket. A few make their own cleaner from vinegar and bicarbonate of soda.",
+    "named_competitors": ""
+   },
+   "ways": [
+    {
+     "moves": "customer",
+     "where": "point",
+     "names": [
+      "Marlow Cross"
+     ],
+     "source": "ticked"
+    }
+   ],
+   "map": {
+    "competitors": [
+     {
+      "name": "Halden Refills",
+      "km": 1.1
+     }
+    ],
+    "beyond": [],
+    "distance_unit": "km"
+   },
+   "pages": [
+    {
+     "url": "https://haldenrefills.example/",
+     "text": "Halden Refills. We sell washing-up liquid, laundry liquid and hand soap by weight. Bring your own bottles to our shop on Mill Lane, Marlow Cross. Open Tuesday to Saturday."
+    },
+    {
+     "url": "https://postedrefills.example/how-it-works",
+     "text": "Posted Refills Co. We post refill pouches of laundry liquid and washing-up liquid to households across the UK. Order online and your pouches arrive in two days. Send the empties back free."
+    },
+    {
+     "url": "https://tidybottle.example/trade",
+     "text": "Tidy Bottle Supplies. Wholesale glass bottles, pumps and caps for refill shops and soap makers. Trade accounts only, minimum order 200 units."
+    }
+   ],
+   "searched": [
+    {
+     "title": "Brightway Supermarkets Marlow Cross",
+     "url": "https://brightway.example/stores/marlow-cross",
+     "snippet": "Brightway Marlow Cross stocks bottled washing-up liquid and laundry detergent from leading brands, open until 10pm."
+    }
+   ],
+   "expect": {
+    "Halden Refills": "direct",
+    "Posted Refills Co": "close",
+    "Brightway": "substitute",
+    "what customers do now": "status_quo",
+    "Tidy Bottle Supplies": "not_a_competitor"
+   }
+  },
+  {
+   "id": "planner-online",
+   "why": "Sold online only, with no map count: a maker who posts the same thing, a shop that does not sell online, a free app, a habit, and a supplier to the trade.",
+   "description": "Hand-bound weekly planners made to order and sold only through my own website, posted to customers anywhere in the UK.",
+   "facts": {
+    "target_customer": "Adults who like planning their week on paper",
+    "geography": "UK",
+    "delivery_mode": "Online only, posted",
+    "status_quo": "Many just scribble lists on scrap paper or the back of an envelope.",
+    "named_competitors": ""
+   },
+   "ways": [
+    {
+     "moves": "goods",
+     "where": "country",
+     "names": [
+      "UK"
+     ],
+     "source": "ticked"
+    }
+   ],
+   "map": null,
+   "pages": [
+    {
+     "url": "https://inkwellandoak.example/",
+     "text": "Inkwell & Oak. Hand-bound weekly planners and diaries, made to order in our studio and posted across the UK. Choose your cover cloth and start month."
+    },
+    {
+     "url": "https://paperfold.example/visit",
+     "text": "Paperfold Stationers. Our shop on Castle Street stocks diaries, weekly planners and notebooks. Visit us Monday to Saturday. We do not sell online."
+    },
+    {
+     "url": "https://dayloop.example/",
+     "text": "Dayloop is a free calendar and task app for your phone. Plan your week, set reminders and share lists."
+    },
+    {
+     "url": "https://binderytools.example/",
+     "text": "Bindery Tools Ltd. Bookbinding presses, linen thread and glue for bookbinders and craft businesses. Trade catalogue available."
+    }
+   ],
+   "searched": [],
+   "expect": {
+    "Inkwell & Oak": "direct",
+    "Paperfold Stationers": "close",
+    "Dayloop": "substitute",
+    "what customers do now": "status_quo",
+    "Bindery Tools": "not_a_competitor"
+   }
+  },
+  {
+   "id": "mobile-bikes",
+   "why": "A business that travels to its customer: one that does the same, a workshop within reach, a workshop the map puts beyond reach, a habit, and a hire kiosk that is no rival.",
+   "description": "A mobile bicycle mechanic. I drive to the customer's home or workplace and service or repair their bike on the spot.",
+   "facts": {
+    "target_customer": "Commuters and families who cycle",
+    "geography": "Easton, within 8 km",
+    "delivery_mode": "I travel to the customer",
+    "status_quo": "Plenty of people fix their own bikes from online videos, or leave the bike in the shed.",
+    "named_competitors": ""
+   },
+   "ways": [
+    {
+     "moves": "business",
+     "where": "point",
+     "names": [
+      "Easton"
+     ],
+     "km": 8,
+     "source": "ticked"
+    }
+   ],
+   "map": {
+    "competitors": [
+     {
+      "name": "Spoke to Door",
+      "km": 2.4
+     },
+     {
+      "name": "Halden Cycles",
+      "km": 1.9
+     }
+    ],
+    "beyond": [
+     {
+      "name": "Farbank Bike Works",
+      "km": 14.6
+     }
+    ],
+    "distance_unit": "km"
+   },
+   "pages": [
+    {
+     "url": "https://spoketodoor.example/",
+     "text": "Spoke to Door. Mobile bicycle servicing and repairs at your home or office across Easton and the nearby villages. Book a slot online."
+    },
+    {
+     "url": "https://haldencycles.example/workshop",
+     "text": "Halden Cycles. Our workshop at 12 Bridge Road, Easton services and repairs all makes of bike. Drop your bike in before 10am for same-day service."
+    },
+    {
+     "url": "https://farbankbikeworks.example/",
+     "text": "Farbank Bike Works. Bicycle servicing and wheel building from our workshop in Farbank. Drop-off only."
+    },
+    {
+     "url": "https://eastoncyclehire.example/",
+     "text": "Easton Cycle Hire. Hire a bike by the hour or the day from our kiosk at Easton station. Helmets included."
+    }
+   ],
+   "searched": [],
+   "expect": {
+    "Spoke to Door": "direct",
+    "Halden Cycles": "direct",
+    "Farbank Bike Works": "close",
+    "what customers do now": "status_quo",
+    "Easton Cycle Hire": "not_a_competitor"
+   }
+  },
+  {
+   "id": "clinic-software",
+   "why": "Software sold to firms by subscription: a product for the same clinics, a notes product that also books, a free calendar, a paper habit, and a system for hospitals that is no rival.",
+   "description": "Appointment scheduling software for independent physiotherapy clinics, sold by monthly subscription online.",
+   "facts": {
+    "target_customer": "Independent physiotherapy clinics with one to five practitioners",
+    "geography": "UK",
+    "delivery_mode": "Online subscription",
+    "status_quo": "Most still use a paper appointment book at reception.",
+    "named_competitors": ""
+   },
+   "ways": [
+    {
+     "moves": "information",
+     "where": "country",
+     "names": [
+      "UK"
+     ],
+     "source": "ticked"
+    }
+   ],
+   "map": null,
+   "pages": [
+    {
+     "url": "https://clinicslot.example/",
+     "text": "ClinicSlot. Online appointment scheduling built for physiotherapy and other small allied health clinics. Patients book online; reminders go out by text."
+    },
+    {
+     "url": "https://rehabnotes.example/features",
+     "text": "RehabNotes is clinical notes software for physiotherapists in small practices. Write treatment notes and exercise plans. A basic booking page is included."
+    },
+    {
+     "url": "https://opencal.example/",
+     "text": "OpenCal. A free shared calendar for any team. Create events, invite people and see everyone's week."
+    },
+    {
+     "url": "https://wardline.example/",
+     "text": "Wardline provides patient administration systems for hospital trusts and large health systems. Implementation takes six to nine months."
+    }
+   ],
+   "searched": [],
+   "expect": {
+    "ClinicSlot": "direct",
+    "RehabNotes": "close",
+    "OpenCal": "substitute",
+    "what customers do now": "status_quo",
+    "Wardline": "not_a_competitor"
+   }
+  }
+ ]
+}

@@ -489,6 +489,24 @@ def _latest_per_source(figures: list[dict]) -> list[dict]:
     return [f for f in figures if f["kind"] != "market_value" or year(f) == latest[source(f)]]
 
 
+def unknown_sources(figures: list[dict]) -> list[str]:
+    """What the reader is told when a figure the market is sized from comes from a page
+    whose standing is not known. A storefront, a vendor page or a forum is refused
+    (read_figure); a statistics agency, a research house or a news report is taken; a page
+    that is none of these is taken too, since no list holds every trade body. Until
+    2026-12-09 it was taken silently: a share of households from an unrecognised website
+    narrowed a market with nothing said beside the size it gave."""
+    said = []
+    for figure in figures:
+        url = figure["citation"].get("url") or ""
+        if figure["kind"] in _MARKET_KINDS and source_quality.classify(url) is source_quality.Tier.UNKNOWN:
+            site = base.registered_domain(url)
+            said.append(f'The figure "{figure["name"]}" comes from a web page whose standing is not known'
+                        + (f" ({site})" if site else "") + ": not official statistics, a named research "
+                        "house or a news report. The sizes built on it are only as sound as that page.")
+    return list(dict.fromkeys(said))
+
+
 def source_spread(figures: list[dict]) -> str | None:
     """What it means when the sources for one market are far apart."""
     totals = [f["value"] for f in figures if f["kind"] == "market_value"]
@@ -672,6 +690,7 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
         else:
             warnings.append(why)
     figures = _latest_per_source(figures)
+    warnings += unknown_sources(figures)
     pricing = ((base.upstream(context, "pricing") or {}).get("data") or {})
     monthly = base.finite_number(pricing.get("category_median_monthly"))
     if monthly and monthly > 0 and (pricing.get("currency") or "USD") == currency:
@@ -710,7 +729,7 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
         warnings.append(unit_warning(customers[0], per))
     limit = None if anchor else ceiling(figures, customers)
     block = shares.build(
-        context, figures=figures, limit=limit, firms=firms,
+        context, figures=figures, limit=limit, firms=firms, currency=currency,
         market=methods[anchor]["tam"]["value"] if anchor else None,
         counted_market=anchor == "bottom_up",
         customers={"value": inputs["customer_count"][0], "unit": customers[0]["unit"],

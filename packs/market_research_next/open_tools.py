@@ -185,7 +185,37 @@ def _site_links(page: str, url: str) -> list[str]:
 
     home = registered_domain(url)
     found = dict.fromkeys(urljoin(url, href) for href in HREF.findall(page))
-    return [link for link in found if registered_domain(link) == home][:_MAX_LINKS]
+    return [link for link in found if registered_domain(link) == home and _a_page(link)][:_MAX_LINKS]
+
+
+def _a_page(link: str) -> bool:
+    """Whether an address is a page to read and not a file the page loads. Every href was
+    taken: a stylesheet called "...menucart.min.css" was picked as a shop's price page
+    because its name holds "menu" (found 2026-12-09)."""
+    import mimetypes
+    from urllib.parse import urlparse
+
+    # The standard table of file kinds says what an ending is. One it does not know
+    # ("/pricing.v2", "/plans.php", "/dr.smith") is a page; one it knows as something this
+    # reader cannot read (a stylesheet, a script, a picture, a PDF) is not.
+    kind = mimetypes.guess_type(urlparse(link).path.rsplit("/", 1)[-1])[0]
+    return kind is None or kind.startswith(_TEXT_TYPES)
+
+
+def _landed(asked: str, response: Any) -> str | None:
+    """Where the address led, when that is another page: a different site, or a different
+    path on the same one. A rival's product address answered with its shop in another
+    country, and what was read was taken as the page asked for (found 2026-12-09)."""
+    from urllib.parse import urlparse
+
+    final = getattr(response, "url", None)
+    if not isinstance(final, str) or not final.startswith(("http://", "https://")):
+        return None
+
+    def place(address: str) -> tuple[str, str]:
+        parts = urlparse(address)
+        return parts.netloc.lower().removeprefix("www."), parts.path.rstrip("/").lower()
+    return final if place(final) != place(asked) else None
 
 
 def read_page(url: str, max_chars: int = PAGE_CHARS, **_: Any) -> Evidence:
@@ -211,9 +241,11 @@ def read_page(url: str, max_chars: int = PAGE_CHARS, **_: Any) -> Evidence:
     text = plain(response.text or "")
     if not text:
         return failed("page has no readable text")
+    landed = _landed(url, response)
     return Evidence(source="read_page", category="scrape", count=1, payload={
         "url": url, "content": text[:min(max_chars, MAX_PAGE_CHARS)],
-        "links": _site_links(response.text, url)})
+        "links": _site_links(response.text, landed or url),
+        **({"landed": landed} if landed else {})})
 
 
 def research_tools() -> Registry:

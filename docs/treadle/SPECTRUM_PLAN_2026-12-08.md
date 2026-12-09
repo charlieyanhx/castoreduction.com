@@ -607,31 +607,31 @@ working and is not planned to change.
 
 | From | Item | State |
 |---|---|---|
-| 2 | Nothing checks that the name the map returns is the name asked for | Open. The review page shows the founder what the map found for each name, and only they can tell |
+| 2 | Nothing checks that the name the map returns is the name asked for | Closed 2026-12-09. The map lookup says when its answer does not carry the words asked for, and the review page asks the founder before a report starts; leaving the place as it is answers yes, and it is not asked again |
 | 2, 4 | Distance is a straight line, not a journey time | Open: no source of journey times is wired in |
 | 2 | Each place has one search, not one per way | Closed in step 4 |
-| 3 | The older readers of an amount in a sentence know only $, £ and € | Open, rarely reached: typed figures are read first and the survey requires them |
+| 3 | The older readers of an amount in a sentence know only $, £ and € | Open, a step of its own, rarely reached: about sixty patterns in eleven files, readers and guards alike. Adding single signs to each would still miss the signs written as letters (kr, zł, CHF, R), so the fix is one recogniser of money built from the standard table that every reader and guard calls. Typed figures are read first and the survey requires them |
 | 3 | Area data for two countries, tax rules for one | Open: step 11, sources |
-| 3 | The country comes from the reader or the founder's choice, never from where the map found the place | Open |
+| 3 | The country comes from the reader or the founder's choice, never from where the map found the place | Closed 2026-12-09. With no country chosen and every named place found in one country, the review page fills that country and its currency in and says so; it is the record once the founder saves |
 | 4 | Which map results are the same trade was decided by the map's type words | Closed in step 5 |
 | 4 | A region's rectangle takes in the edges of its neighbours | Open: the map gives a rectangle, not an outline |
 | 4 | A place with no distance got a circle nobody stated | Closed 2026-12-09 |
 | 4 | Customers counted in one circle for all ways together | Closed 2026-12-09 |
-| 4 | Goods that travel across a region have no map search, only the web one | Open |
-| 4 | The web search is scoped by a country's name in the words searched | Open |
-| 5 | The answer set of rivals is not frozen in the repository | Open |
-| 5 | An in-person rival the map did not find is taken as within reach | Open |
+| 4 | Goods that travel across a region have no map search, only the web one | By design, measured: "mainland delivery" was read as a region in three runs running and an online shop was counted on a map (the test is in test_treadle_reach.py). A founder who delivers round a base ticks goods round a place with a distance, which has both searches |
+| 4 | The web search is scoped by a country's name in the words searched | Open: the product's file. The search tool takes no country (tools/scrape.py, scrape/search.py), and Treadle may not edit it |
+| 5 | The answer set of rivals is not frozen in the repository | Closed 2026-12-09. tests/treadle/rivals, scripts/treadle_rival_set.py: four made-up businesses for the writer (38 of 40 labels right, 39 of 39 quotes found) and 32 made-up places for the trade judge (64 of 64 over two passes). Replays with no network; `--record` asks the free model again |
+| 5 | An in-person rival the map did not find is taken as within reach | Closed 2026-12-09. How it is reached is "not measured", and the grid says so |
 | 5 | Price position does not move a rival's label | By design: pricing picks whom to price from the label |
-| 5 | The grid does not print the words each rival's answers were read from | Open |
+| 5 | The grid does not print the words each rival's answers were read from | Closed 2026-12-09. Printed under the grid, each with where it was read |
 | 5 | A group ("the local shops") named as a rival is not caught by code | Open |
-| 5 | The trade judge sees only a place's name and one type | Open |
+| 5 | The trade judge sees only a place's name and one type | Closed 2026-12-09. It is shown every kind the map gives the place and the name of its website |
 | 6 | Survival rates beside the forecast | Step 7 |
 | 6 | National turnover tables by trade are not wired in | Open: step 11, sources |
 | 6 | A published count of sellers is never used for the split | By design: it is for a country, the split for the business's reach |
 | 6 | No chart for the share figures | Open |
 | 6 | The landing page says "TAM, SAM and SOM" | Open: the product's file |
-| 6 | A goal's money is not checked to be in the market's currency | Open |
-| 6 | The answer set for the sizing is not frozen in the repository | Open |
+| 6 | A goal's money is not checked to be in the market's currency | Closed 2026-12-09. A goal in another currency keeps its count of sales, its money is set against nothing, and the report says why |
+| 6 | The answer set for the sizing is not frozen in the repository | Closed 2026-12-09. tests/treadle/sizing, scripts/treadle_size_set.py: four made-up businesses, 32 of 32 checks, the same figures on both passes |
 | 6 | A serviceable market built up from narrower buyer groups | Open: after step 7 |
 | 6 | A name the map does not find is left out with no sentence | Closed 2026-12-09 |
 | 6 | A region's bounds looked up twice a run | Closed 2026-12-09 |
@@ -642,23 +642,26 @@ working and is not planned to change.
 | 6 | A time ("ten minutes' walk") is not turned into a distance | By design: the founder is asked |
 | 6 | A sizing worked out again from figures stored before the areas were kept is not divided | By design |
 | 6 | A founder who cannot estimate a distance is held at the review page | Closed 2026-12-09, the user's decision: the distance stays required, and the survey shows what is published about a sensible one beside the question (`reach_advice.py`) |
-| 6 | A name the map puts in the wrong town is counted round the wrong town | Open: see the first row |
+| 6 | A name the map puts in the wrong town is counted round the wrong town | Closed as far as the map allows, 2026-12-09. The map gives one town for a name several towns share and never lists the others (asked 2026-12-09: one answer for a name several towns carry). So a town is now shown with the county and country the map puts it in, and a name held to nothing but a country is asked about once. A list of every town of a name needs a gazetteer: step 11 |
 | 6 | The open-points table labels every market size point "No published figure", including one that says the survey gives no distance | Open: the label is older than this work |
 | 1 to 6 | No paid report has run on any of this | Closed 2026-12-09: two paid test reports, one local and one online (the section above) |
 | 1 to 6 | The branch was only on this machine | Closed 2026-12-09: pushed through `26b7534`; later commits are local until a push is asked for |
 | Paid run | A pricing answer cut off at its length limit failed the section three times | Closed 2026-12-09: a cut-off answer is asked once more with twice the room, up to 20,000. Not yet seen working on a live run |
-| Paid run | A run with no deadline of its own (a command-line run) asks a cut-off answer again at the same room before the larger one | Open, small: a live run does not (its record shows one attempt each time) |
-| Paid run | "Halden, Ohio, USA" or a postcode after the state is refused as a wider area: every word must be an area the map lists | Open: the review page asks for the town and county |
+| Paid run | A run with no deadline of its own (a command-line run) asks a cut-off answer again at the same room before the larger one | Closed 2026-12-09. Asked once at each size |
+| Paid run | "Halden, Ohio, USA" or a postcode after the state is refused as a wider area: every word must be an area the map lists | Closed for the country 2026-12-09: a country is known by every name and code the standard locale data gives it. A postcode after the state is still refused, and the review page asks for the town and county |
 | Paid run | A street given with its town and state was refused by the survey | Closed 2026-12-09 |
 | Paid run | A total typed with its parts was added to them | Closed 2026-12-09 |
 | Paid run | "Including postage" was shown back as "VAT included" | Closed 2026-12-09 |
 | Paid run | A goal counted in customers was worded in the singular | Closed 2026-12-09 |
 | Paid run | For an online business the even split was made over rivals merely found (two found gave "at most 1 in 3") | Open. Recommended: an even split only where sellers were counted over an area, never over a list of names found |
 | Paid run | Pricing spent three of its five places on kinds of alternative with no website ("supermarket own brands") | Open: the same gap as the step 5 row on a group named as a rival |
-| Paid run | Two named rivals found for a country-wide online market | Open |
-| Paid run | A rival's page was said not to show its prices, so no price was confirmed | Open, not diagnosed: the page is cut at 6,000 characters before it is read |
+| Paid run | Two named rivals found for a country-wide online market | Closed in code 2026-12-09, not yet seen on a paid run. The search had found six sellers and the researcher, a model with eight steps, opened one. Code now opens every seller the search found and hands the pages to the writer |
+| Paid run | A rival's page was said not to show its prices, so no price was confirmed | Closed in code 2026-12-09, not yet seen on a paid run. Two causes found. A stylesheet whose name holds "menu" was taken for one shop's price page: only links to pages are followed now. The other shop's address answered with its shop in another country and a general listing: the page now records where its address led and the report says so |
 | Paid run | No count of customers for a country-wide online business | Open: step 11, sources |
-| Paid run | A share of households taken from a low-tier website | Open: source tiers are declared and not enforced |
+| Paid run | A share of households taken from a low-tier website | Closed 2026-12-09. The row was wrong about the cause: a storefront, a vendor page or a forum is already refused. This site was none of these and unrecognised, and was used with nothing said. The report now says, beside the sizes, that the figure comes from a page whose standing is not known. Refusing every unrecognised site would refuse trade bodies too: the user's call |
 | Advice | No published figure for how far a US business travels to customers, or for local delivery in either country | Open: step 11, sources. The survey says none was found and gives the method |
 | Advice | Published travel figures are held for two countries | Open: step 11, sources. Elsewhere the survey gives the method alone |
-
+| Open rows | "Newport, Shropshire" is refused: the map files that town under its council area, not the county people write | Open, found 2026-12-09. A wider area is matched against the areas the map lists for the place, and a ceremonial county is not always one of them. The founder is asked for the town and county, which they have just given |
+| Open rows | A page is cut at 5,500 characters before its prices are read, and a shop's page spends them on its menus | Open, found 2026-12-09, not measured |
+| Open rows | The six pages code now opens for the rivals have not been through a paid run | Open: needs a paid run, which needs a yes |
+| Open rows | An unrecognised website can still supply the share a market is narrowed by | Open, the user's decision: say so (now), or refuse it |

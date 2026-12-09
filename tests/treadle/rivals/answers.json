@@ -1,0 +1,619 @@
+{
+ "writer": "gemini-3.5-flash",
+ "note": "The landscape writer's answers as they came: for each case a list of passes, and for each pass the first answer and, when it was asked once more, the second.",
+ "answers": {
+  "refill-shop": [
+   [
+    {
+     "title": "Competitive Landscape",
+     "narrative": "Households in and around Marlow Cross looking to reduce plastic waste currently choose between local refilling, nationwide doorstep delivery, and standard supermarket retail. The options available to these consumers differ in purchasing channel, product format, and container handling.\n\nHalden Refills operates a retail shop on Mill Lane in Marlow Cross. Customers bring their own containers to purchase washing-up liquid, laundry liquid, and hand soap by weight, operating Tuesday through Saturday. This directly matches the in-person refill delivery mode and product category offered to local households.\n\nPosted Refills Co. provides nationwide online ordering, delivering refill pouches of laundry liquid and washing-up liquid across the UK within two days. Customers return empty pouches using a pre-paid return service. While serving households seeking plastic reduction, it operates purely through postal delivery rather than an in-person storefront.\n\nBrightway Supermarkets in Marlow Cross sells standard single-use bottled washing-up liquid and laundry detergent from national brands, operating daily until 10pm. It serves local households buying household cleaning products in person, though through single-use packaged goods rather than loose refilling by weight.\n\nWhen households purchase from nobody, the status quo primarily involves buying standard pre-packaged cleaning bottles during routine supermarket shopping. A smaller segment of households mixes cleaning solutions at home using basic ingredients such as vinegar and bicarbonate of soda. Wholesale suppliers like Tidy Bottle Supplies sell packaging hardware including bottles, pumps, and caps exclusively to trade accounts with minimum order requirements of 200 units, operating outside the retail consumer space.",
+     "findings": [
+      "Halden Refills operates an in-person refill shop on Mill Lane in Marlow Cross selling washing-up liquid, laundry liquid, and hand soap by weight from Tuesday to Saturday.",
+      "Posted Refills Co. delivers laundry liquid and washing-up liquid refill pouches online nationwide with free pouch returns.",
+      "Brightway Supermarkets supplies bottled household cleaning products in person in Marlow Cross until 10pm.",
+      "Households buying from nobody typically purchase single-use bottled cleaners from supermarkets or make cleaning formulas at home using vinegar and bicarbonate of soda.",
+      "Tidy Bottle Supplies supplies packaging hardware exclusively to trade accounts with a 200-unit minimum order threshold."
+     ],
+     "assumptions": [],
+     "uncertainties": [
+      "The market share split between local in-person refill shoppers and online pouch delivery buyers in Marlow Cross remains unquantified."
+     ],
+     "metrics": {
+      "competitors": [
+       {
+        "name": "Halden Refills",
+        "url": "https://haldenrefills.example/",
+        "channel": "in_person",
+        "need": "same",
+        "offer": "same",
+        "buyers": "same",
+        "why": "Halden Refills sells washing-up liquid, laundry liquid and hand soap by weight to customers bringing their own bottles to their shop on Mill Lane in Marlow Cross.",
+        "quote": "We sell washing-up liquid, laundry liquid and hand soap by weight. Bring your own bottles to our shop on Mill Lane, Marlow Cross. Open Tuesday to Saturday.",
+        "quote_url": "https://haldenrefills.example/"
+       },
+       {
+        "name": "Posted Refills Co.",
+        "url": "https://postedrefills.example/how-it-works",
+        "channel": "online",
+        "need": "same",
+        "offer": "similar",
+        "buyers": "some",
+        "why": "Posted Refills Co. posts refill pouches of laundry liquid and washing-up liquid to households across the UK with free return of empty pouches.",
+        "quote": "We post refill pouches of laundry liquid and washing-up liquid to households across the UK. Order online and your pouches arrive in two days. Send the empties back free.",
+        "quote_url": "https://postedrefills.example/how-it-works"
+       },
+       {
+        "name": "Brightway Supermarkets Marlow Cross",
+        "url": "https://brightway.example/stores/marlow-cross",
+        "channel": "in_person",
+        "need": "partly",
+        "offer": "different",
+        "buyers": "same",
+        "why": "Brightway Supermarkets stocks bottled washing-up liquid and laundry detergent from leading brands until 10pm in Marlow Cross.",
+        "quote": "Brightway Marlow Cross stocks bottled washing-up liquid and laundry detergent from leading brands, open until 10pm.",
+        "quote_url": "https://brightway.example/stores/marlow-cross"
+       },
+       {
+        "name": "Making home cleaner from vinegar and bicarbonate of soda",
+        "url": null,
+        "channel": null,
+        "need": "same",
+        "offer": "none",
+        "buyers": "some",
+        "why": "Households prepare their own household cleaning solutions at home rather than purchasing pre-made cleaning products.",
+        "quote": "A few make their own cleaner from vinegar and bicarbonate of soda.",
+        "quote_url": null
+       },
+       {
+        "name": "Buying single-use bottles at the supermarket",
+        "url": null,
+        "channel": null,
+        "need": "partly",
+        "offer": "none",
+        "buyers": "same",
+        "why": "Households buy standard plastic bottled cleaning liquids during conventional grocery shopping trips.",
+        "quote": "Most buy bottles at the supermarket.",
+        "quote_url": null
+       },
+       {
+        "name": "Tidy Bottle Supplies",
+        "url": "https://tidybottle.example/trade",
+        "channel": "online",
+        "need": "different",
+        "offer": "different",
+        "buyers": "different",
+        "why": "Tidy Bottle Supplies sells wholesale glass bottles, pumps, and caps exclusively to trade accounts and soap makers with a 200-unit minimum order.",
+        "quote": "Wholesale glass bottles, pumps and caps for refill shops and soap makers. Trade accounts only, minimum order 200 units.",
+        "quote_url": "https://tidybottle.example/trade"
+       }
+      ]
+     }
+    }
+   ],
+   [
+    {
+     "title": "Competitive Landscape",
+     "narrative": "Households in and around Marlow Cross seeking to reduce plastic waste currently choose between local retail options, online mail-order services, and conventional supermarket purchasing or home remedies.\n\nHalden Refills operates a retail shop on Mill Lane in Marlow Cross, selling washing-up liquid, laundry liquid, and hand soap by weight for customers who bring their own bottles. This service directly serves local residents seeking in-person bulk household refill products.\n\nPosted Refills Co. provides an online alternative, shipping refill pouches of laundry liquid and washing-up liquid directly to households across the UK with standard two-day delivery and free pouch returns. While it serves UK households online rather than through a local physical shopfront, it provides similar household refill liquids.\n\nBrightway Supermarkets operates a local store in Marlow Cross stocking conventional bottled washing-up liquid and laundry detergent. Additionally, local households seeking to cut plastic waste currently reliance on standard pre-filled supermarket plastic bottles or prepare home cleaning solutions using vinegar and bicarbonate of soda.",
+     "findings": [
+      "Halden Refills operates a physical shop on Mill Lane in Marlow Cross selling washing-up liquid, laundry liquid, and hand soap by weight to customers who bring their own bottles.",
+      "Posted Refills Co. supplies UK households online with mail-order refill pouches for laundry liquid and washing-up liquid with returnable empty pouches.",
+      "Brightway Supermarkets provides pre-packaged bottled cleaning brands directly within Marlow Cross.",
+      "Households currently avoiding new plastic purchases alternate between buying standard bottled cleaning supplies at supermarkets or making custom cleaning solutions using vinegar and bicarbonate of soda."
+     ],
+     "assumptions": [
+      "Local households in Marlow Cross are willing to transport their own containers to a physical retail shop rather than using mail-order delivery services."
+     ],
+     "uncertainties": [
+      "The precise volume of household cleaning supply spend diverted to home-made remedies versus store-bought refills in Marlow Cross."
+     ],
+     "metrics": {
+      "competitors": [
+       {
+        "name": "Halden Refills",
+        "url": "https://haldenrefills.example/",
+        "channel": "in_person",
+        "need": "same",
+        "offer": "same",
+        "buyers": "same",
+        "why": "Halden Refills sells washing-up liquid, laundry liquid and hand soap by weight to customers bringing their own bottles on Mill Lane, Marlow Cross.",
+        "quote": "Halden Refills. We sell washing-up liquid, laundry liquid and hand soap by weight. Bring your own bottles to our shop on Mill Lane, Marlow Cross. Open Tuesday to Saturday.",
+        "quote_url": "https://haldenrefills.example/"
+       },
+       {
+        "name": "Posted Refills Co.",
+        "url": "https://postedrefills.example/how-it-works",
+        "channel": "online",
+        "need": "same",
+        "offer": "similar",
+        "buyers": "some",
+        "why": "Posted Refills Co. posts refill pouches of laundry liquid and washing-up liquid to households across the UK via online ordering.",
+        "quote": "Posted Refills Co. We post refill pouches of laundry liquid and washing-up liquid to households across the UK. Order online and your pouches arrive in two days. Send the empties back free.",
+        "quote_url": "https://postedrefills.example/how-it-works"
+       },
+       {
+        "name": "Brightway Supermarkets Marlow Cross",
+        "url": "https://brightway.example/stores/marlow-cross",
+        "channel": "in_person",
+        "need": "partly",
+        "offer": "different",
+        "buyers": "same",
+        "why": "Brightway Marlow Cross stocks bottled washing-up liquid and laundry detergent from leading brands in store.",
+        "quote": "Brightway Marlow Cross stocks bottled washing-up liquid and laundry detergent from leading brands, open until 10pm.",
+        "quote_url": "https://brightway.example/stores/marlow-cross"
+       },
+       {
+        "name": "Home remedies using vinegar and bicarbonate of soda",
+        "url": null,
+        "channel": null,
+        "need": "same",
+        "offer": "none",
+        "buyers": "same",
+        "why": "Households make their own cleaner from vinegar and bicarbonate of soda to avoid buying new plastic bottles.",
+        "quote": "Most buy bottles at the supermarket. A few make their own cleaner from vinegar and bicarbonate of soda.",
+        "quote_url": null
+       }
+      ]
+     }
+    }
+   ]
+  ],
+  "planner-online": [
+   [
+    {
+     "title": "Competitive Landscape",
+     "narrative": "The venture offers hand-bound weekly planners made to order and sold exclusively through its own website, posted to customers anywhere in the UK. Target buyers are adults who prefer planning their week on paper.\n\nSellers and substitutes available to these buyers vary by purchase channel, product format, and business model:\n\n- Inkwell & Oak operates an online studio selling hand-bound weekly planners and diaries made to order and posted across the UK, allowing customers to select cover cloth and start months. This offering matches the venture's product type, direct-to-consumer online posted channel, UK geography, and target customer base.\n- Paperfold Stationers offers physical weekly planners, diaries, and notebooks from a shop on Castle Street. However, sales are strictly in-person Monday to Saturday, and the business explicitly does not sell online, serving a local foot-traffic demographic rather than online posted-delivery customers.\n- Dayloop presents a digital substitute, offering a free mobile application for weekly planning, task reminders, and list sharing. This addresses the functional need of weekly planning through digital software rather than paper stationery.\n- Bindery Tools Ltd supplies bookbinding presses, linen thread, and glue to trade businesses and craft makers. It is a B2B supplier of raw production materials rather than a seller of finished planners to retail consumers.\n\nWhen consumers choose not to purchase a dedicated planning product from any seller, the primary established habit is using informal materials, such as scribbling lists on scrap paper or the back of an envelope.",
+     "findings": [
+      "Inkwell & Oak sells hand-bound, made-to-order weekly planners online with nationwide UK posting, matching the venture's channel, product, and geographic model.",
+      "Paperfold Stationers sells physical planners and diaries in Castle Street but operates exclusively via in-person retail without an online store.",
+      "Dayloop provides a free digital substitute for weekly planning and task tracking on mobile devices.",
+      "Bindery Tools Ltd sells trade equipment and raw supplies to bookbinders rather than finished planners to retail consumers.",
+      "The primary non-purchase status quo consists of adults scribbling lists on scrap paper or the back of envelopes."
+     ],
+     "assumptions": [],
+     "uncertainties": [
+      "Specific pricing tiers for Inkwell & Oak were not disclosed in the retrieved source material.",
+      "The total market adoption rate of free digital apps versus physical paper planners among UK adults is not established in the available evidence."
+     ],
+     "metrics": {
+      "competitors": [
+       {
+        "name": "Inkwell & Oak",
+        "url": "https://inkwellandoak.example/",
+        "channel": "online",
+        "need": "same",
+        "offer": "same",
+        "buyers": "same",
+        "why": "Inkwell & Oak sells hand-bound weekly planners and diaries made to order online and posted across the UK.",
+        "quote": "Inkwell & Oak. Hand-bound weekly planners and diaries, made to order in our studio and posted across the UK. Choose your cover cloth and start month.",
+        "quote_url": "https://inkwellandoak.example/"
+       },
+       {
+        "name": "Paperfold Stationers",
+        "url": "https://paperfold.example/visit",
+        "channel": "in_person",
+        "need": "same",
+        "offer": "similar",
+        "buyers": "some",
+        "why": "Paperfold Stationers sells weekly planners and diaries in a physical Castle Street shop and does not sell online.",
+        "quote": "Paperfold Stationers. Our shop on Castle Street stocks diaries, weekly planners and notebooks. Visit us Monday to Saturday. We do not sell online.",
+        "quote_url": "https://paperfold.example/visit"
+       },
+       {
+        "name": "Dayloop",
+        "url": "https://dayloop.example/",
+        "channel": "online",
+        "need": "same",
+        "offer": "different",
+        "buyers": "some",
+        "why": "Dayloop offers a free mobile application for weekly calendar planning and task lists.",
+        "quote": "Dayloop is a free calendar and task app for your phone. Plan your week, set reminders and share lists.",
+        "quote_url": "https://dayloop.example/"
+       },
+       {
+        "name": "Scribbling lists on scrap paper or envelopes",
+        "url": null,
+        "channel": null,
+        "need": "partly",
+        "offer": "none",
+        "buyers": "same",
+        "why": "Adults who plan their week write task lists on scrap paper or the back of an envelope without purchasing a product.",
+        "quote": "Many just scribble lists on scrap paper or the back of an envelope.",
+        "quote_url": null
+       },
+       {
+        "name": "Bindery Tools Ltd",
+        "url": "https://binderytools.example/",
+        "channel": "online",
+        "need": "different",
+        "offer": "different",
+        "buyers": "different",
+        "why": "Bindery Tools Ltd sells trade supplies, presses, and glue to bookbinders and craft businesses.",
+        "quote": "Bindery Tools Ltd. Bookbinding presses, linen thread and glue for bookbinders and craft businesses. Trade catalogue available.",
+        "quote_url": "https://binderytools.example/"
+       }
+      ]
+     }
+    }
+   ],
+   [
+    {
+     "title": "Competitive Landscape",
+     "narrative": "The venture offers hand-bound weekly planners made to order and sold exclusively through its own website, posted to customers anywhere in the UK. The market includes direct online options, local physical stationers, digital alternatives, and the choice of buying nothing at all.\n\nInkwell & Oak presents the closest direct alternative found. It sells hand-bound weekly planners and diaries, made to order in its studio and posted across the UK, allowing buyers to select their cover cloth and start month. This mirrors the venture's online-only, made-to-order fulfillment model for UK paper planning enthusiasts.\n\nPaperfold Stationers operates as a physical retail option on Castle Street, stocking diaries, weekly planners, and notebooks. It sells exclusively in person Monday through Saturday and does not sell online, serving buyers who prefer inspecting physical stationery in a shop rather than ordering posted items over the internet.\n\nDayloop offers a non-paper alternative as a free calendar and task app for mobile phones, enabling users to plan their week, set reminders, and share lists. Bindery Tools Ltd is a B2B supplier providing bookbinding presses, linen thread, and glue to trade buyers, rather than a retailer of finished planners to consumers.\n\nWhen buying from no commercial provider, many prospective customers rely on simple manual status quo habits, such as scribbling lists on scrap paper or the back of an envelope.",
+     "findings": [
+      "Inkwell & Oak offers made-to-order, hand-bound weekly planners posted across the UK via online ordering.",
+      "Paperfold Stationers offers weekly planners and diaries in physical retail only, operating on Castle Street without online sales.",
+      "Dayloop provides a digital, non-paper substitute through a free mobile application for weekly planning and task management.",
+      "The primary non-purchase behavior consists of adults scribbling lists on scrap paper or envelopes."
+     ],
+     "assumptions": [
+      "Adults who prefer paper planning evaluate both online custom binderies and local physical stationers based on convenience and tactile preference.",
+      "Free digital task apps pull a subset of potential paper-planner buyers away from physical formats entirely."
+     ],
+     "uncertainties": [
+      "The exact proportion of UK paper-planning adults who prefer ordering custom planners online versus buying off-the-shelf options in physical stores."
+     ],
+     "metrics": {
+      "competitors": [
+       {
+        "name": "Inkwell & Oak",
+        "url": "https://inkwellandoak.example/",
+        "channel": "online",
+        "need": "same",
+        "offer": "same",
+        "buyers": "same",
+        "why": "It sells hand-bound weekly planners and diaries, made to order in its studio and posted across the UK, to customers who select cover cloth and start months.",
+        "quote": "Inkwell & Oak. Hand-bound weekly planners and diaries, made to order in our studio and posted across the UK. Choose your cover cloth and start month.",
+        "quote_url": "https://inkwellandoak.example/"
+       },
+       {
+        "name": "Paperfold Stationers",
+        "url": "https://paperfold.example/visit",
+        "channel": "in_person",
+        "need": "same",
+        "offer": "similar",
+        "buyers": "some",
+        "why": "It stocks diaries, weekly planners and notebooks in its Castle Street shop and does not sell online.",
+        "quote": "Paperfold Stationers. Our shop on Castle Street stocks diaries, weekly planners and notebooks. Visit us Monday to Saturday. We do not sell online.",
+        "quote_url": "https://paperfold.example/visit"
+       },
+       {
+        "name": "Dayloop",
+        "url": "https://dayloop.example/",
+        "channel": "online",
+        "need": "same",
+        "offer": "different",
+        "buyers": "some",
+        "why": "It provides a free calendar and task app for phones to plan weeks, set reminders, and share lists.",
+        "quote": "Dayloop is a free calendar and task app for your phone. Plan your week, set reminders and share lists.",
+        "quote_url": "https://dayloop.example/"
+       },
+       {
+        "name": "Scrap paper or the back of an envelope",
+        "url": null,
+        "channel": null,
+        "need": "same",
+        "offer": "none",
+        "buyers": "same",
+        "why": "Many prospective customers just scribble lists on scrap paper or the back of an envelope rather than buying a planner.",
+        "quote": "Many just scribble lists on scrap paper or the back of an envelope.",
+        "quote_url": null
+       }
+      ]
+     }
+    }
+   ]
+  ],
+  "mobile-bikes": [
+   [
+    {
+     "title": "Competitive Landscape",
+     "narrative": "Commuters and families who cycle within 8 km of Easton have choices ranging from a direct mobile service to fixed-location workshops, station-based hiring, and non-purchase alternatives.\n\nSpoke to Door offers mobile bicycle servicing and repairs directly at the customer's home or office across Easton and nearby villages, mirroring the mobile, on-site service format. Customers looking for drop-off repairs can turn to Halden Cycles, which operates a workshop at 12 Bridge Road in Easton offering same-day servicing for bikes dropped off before 10am. Outside the immediate 8 km radius, Farbank Bike Works provides bicycle servicing and wheel building from a workshop in Farbank on a drop-off only basis.\n\nFor short-term travel needs, Easton Cycle Hire operates a kiosk at Easton station offering bike hire by the hour or day with helmets included. Alternatively, when cycle owners choose not to buy professional services, they frequently resolve issues independently using online instructional videos or leave their bicycles unused in storage.",
+     "findings": [
+      "Spoke to Door provides mobile bicycle servicing and repairs at homes and offices across Easton and surrounding villages with online slot booking.",
+      "Halden Cycles provides fixed-location workshop bicycle servicing and repairs in Easton at 12 Bridge Road, offering same-day service for drop-offs before 10am.",
+      "Farbank Bike Works provides workshop-based bicycle servicing and wheel building in Farbank on a drop-off only basis.",
+      "Easton Cycle Hire offers hourly and daily bike hire including helmets from a kiosk at Easton station.",
+      "Non-purchase customer alternatives consist of self-repair using online videos or leaving the bicycle unused in a shed."
+     ],
+     "assumptions": [
+      "Customers within 8 km of Easton consider drop-off workshops within Easton as accessible alternatives to mobile on-site servicing."
+     ],
+     "uncertainties": [
+      "The exact pricing structures and service turnarounds for Spoke to Door and Farbank Bike Works are not established from the provided web pages."
+     ],
+     "metrics": {
+      "competitors": [
+       {
+        "name": "Spoke to Door",
+        "url": "https://spoketodoor.example/",
+        "channel": "both",
+        "need": "same",
+        "offer": "same",
+        "buyers": "same",
+        "why": "Spoke to Door provides mobile bicycle servicing and repairs at the customer's home or office across Easton and nearby villages.",
+        "quote": "Spoke to Door. Mobile bicycle servicing and repairs at your home or office across Easton and the nearby villages. Book a slot online.",
+        "quote_url": "https://spoketodoor.example/"
+       },
+       {
+        "name": "Halden Cycles",
+        "url": "https://haldencycles.example/workshop",
+        "channel": "in_person",
+        "need": "same",
+        "offer": "similar",
+        "buyers": "same",
+        "why": "Halden Cycles operates a workshop at 12 Bridge Road in Easton servicing and repairing all makes of bike dropped off before 10am.",
+        "quote": "Halden Cycles. Our workshop at 12 Bridge Road, Easton services and repairs all makes of bike. Drop your bike in before 10am for same-day service.",
+        "quote_url": "https://haldencycles.example/workshop"
+       },
+       {
+        "name": "Farbank Bike Works",
+        "url": "https://farbankbikeworks.example/",
+        "channel": "in_person",
+        "need": "same",
+        "offer": "similar",
+        "buyers": "some",
+        "why": "Farbank Bike Works offers bicycle servicing and wheel building from a drop-off workshop located in Farbank.",
+        "quote": "Farbank Bike Works. Bicycle servicing and wheel building from our workshop in Farbank. Drop-off only.",
+        "quote_url": "https://farbankbikeworks.example/"
+       },
+       {
+        "name": "Easton Cycle Hire",
+        "url": "https://eastoncyclehire.example/",
+        "channel": "in_person",
+        "need": "partly",
+        "offer": "different",
+        "buyers": "some",
+        "why": "Easton Cycle Hire provides hourly or daily bicycle hire with helmets included from a kiosk at Easton station.",
+        "quote": "Easton Cycle Hire. Hire a bike by the hour or the day from our kiosk at Easton station. Helmets included.",
+        "quote_url": "https://eastoncyclehire.example/"
+       },
+       {
+        "name": "Self-repair or leaving the bike unused",
+        "url": null,
+        "channel": null,
+        "need": "partly",
+        "offer": "none",
+        "buyers": "same",
+        "why": "Bicycle owners repair their own bikes using online videos or store the bike in a shed without purchasing repairs.",
+        "quote": "Plenty of people fix their own bikes from online videos, or leave the bike in the shed.",
+        "quote_url": null
+       }
+      ]
+     }
+    }
+   ],
+   [
+    {
+     "title": "Competitive Landscape",
+     "narrative": "Commuters and families who cycle within 8 km of Easton have choices ranging from a direct mobile service to fixed-location workshops, station-based hiring, and non-purchase alternatives.\n\nSpoke to Door offers mobile bicycle servicing and repairs directly at the customer's home or office across Easton and nearby villages, mirroring the mobile, on-site travel delivery model. For customers willing to transport their bicycles, Halden Cycles operates a physical workshop at 12 Bridge Road in Easton, offering same-day servicing and repairs for all bike makes when dropped off before 10:00 AM. Farbank Bike Works provides bicycle servicing and wheel building on a drop-off-only basis from its workshop in Farbank. For local travel needs where personal bike ownership or maintenance is avoided, Easton Cycle Hire supplies short-term bike rentals by the hour or day from a kiosk at Easton station.\n\nWhen choosing not to purchase repair services from any business, potential customers currently maintain their own bicycles using online video tutorials or elect not to maintain them, leaving their bicycles unused in storage.",
+     "findings": [
+      "Spoke to Door operates a mobile repair and servicing model visiting homes and offices across Easton and surrounding villages.",
+      "Halden Cycles and Farbank Bike Works require customers to bring their bicycles to fixed physical workshops in Easton and Farbank, respectively.",
+      "Easton Cycle Hire provides an alternative travel solution via hourly or daily bike rentals at Easton station.",
+      "The primary non-purchase behaviors involve self-repair via online videos or letting bicycles sit unused in sheds."
+     ],
+     "assumptions": [],
+     "uncertainties": [
+      "The complete range of pricing and specific service tier packages across local workshop options and mobile alternatives in Easton.",
+      "The total market share held by self-repair and non-maintenance behaviors compared to paid commercial repair services within the 8 km radius."
+     ],
+     "metrics": {
+      "competitors": [
+       {
+        "name": "Spoke to Door",
+        "url": "https://spoketodoor.example/",
+        "channel": "both",
+        "need": "same",
+        "offer": "same",
+        "buyers": "same",
+        "why": "Spoke to Door provides mobile bicycle servicing and repairs at the customer's home or office across Easton and nearby villages via online booking.",
+        "quote": "Spoke to Door. Mobile bicycle servicing and repairs at your home or office across Easton and the nearby villages. Book a slot online.",
+        "quote_url": "https://spoketodoor.example/"
+       },
+       {
+        "name": "Halden Cycles",
+        "url": "https://haldencycles.example/workshop",
+        "channel": "in_person",
+        "need": "same",
+        "offer": "similar",
+        "buyers": "same",
+        "why": "Halden Cycles operates a workshop at 12 Bridge Road, Easton, servicing and repairing all bike makes with drop-offs before 10am eligible for same-day service.",
+        "quote": "Halden Cycles. Our workshop at 12 Bridge Road, Easton services and repairs all makes of bike. Drop your bike in before 10am for same-day service.",
+        "quote_url": "https://haldencycles.example/workshop"
+       },
+       {
+        "name": "Farbank Bike Works",
+        "url": "https://farbankbikeworks.example/",
+        "channel": "in_person",
+        "need": "same",
+        "offer": "similar",
+        "buyers": "some",
+        "why": "Farbank Bike Works offers drop-off bicycle servicing and wheel building from its workshop in Farbank.",
+        "quote": "Farbank Bike Works. Bicycle servicing and wheel building from our workshop in Farbank. Drop-off only.",
+        "quote_url": "https://farbankbikeworks.example/"
+       },
+       {
+        "name": "Easton Cycle Hire",
+        "url": "https://eastoncyclehire.example/",
+        "channel": "in_person",
+        "need": "partly",
+        "offer": "different",
+        "buyers": "some",
+        "why": "Easton Cycle Hire provides hourly and daily bicycle rentals including helmets from a kiosk at Easton station.",
+        "quote": "Easton Cycle Hire. Hire a bike by the hour or the day from our kiosk at Easton station. Helmets included.",
+        "quote_url": "https://eastoncyclehire.example/"
+       },
+       {
+        "name": "Self-repair or leaving the bike unused",
+        "url": null,
+        "channel": null,
+        "need": "same",
+        "offer": "none",
+        "buyers": "same",
+        "why": "Bicycle owners fix their own bikes using online videos or leave their bikes unused in a shed.",
+        "quote": "Plenty of people fix their own bikes from online videos, or leave the bike in the shed.",
+        "quote_url": null
+       }
+      ]
+     }
+    }
+   ]
+  ],
+  "clinic-software": [
+   [
+    {
+     "title": "Competitive Landscape",
+     "narrative": "Independent physiotherapy practices seeking scheduling solutions evaluate options ranging from specialized allied health booking systems to clinical notes software, generic shared calendars, and non-digital status quo methods. \n\nClinicSlot serves small allied health clinics, including physiotherapy practices, by providing online booking and automated text reminders. RehabNotes approaches practice administration from a documentation standpoint, focusing primarily on clinical treatment notes and exercise plans while including a basic booking page as part of its feature set. \n\nOutside of health-specific applications, generic tools and manual processes remain common choices for practice management. OpenCal provides generic shared calendar functionality for general team scheduling without health-specific workflows. Wardline offers patient administration systems designed specifically for hospital trusts and large health systems, requiring six to nine months for implementation. When practices choose not to purchase software, receptionists typically rely on physical paper appointment books to manage patient visits.",
+     "findings": [
+      "ClinicSlot offers online booking and text reminders tailored to small allied health and physiotherapy practices.",
+      "RehabNotes focuses primarily on clinical notes and exercise plans, offering a basic booking page alongside documentation features.",
+      "Generic scheduling alternatives like OpenCal provide basic shared calendar functionality without healthcare-specific features.",
+      "Enterprise patient management systems like Wardline require extensive implementation times of six to nine months and target large hospital trusts.",
+      "Practices that do not adopt software currently manage appointments using manual paper appointment books at reception."
+     ],
+     "assumptions": [],
+     "uncertainties": [
+      "The baseline subscription pricing across specialized booking systems, clinical notes software, and general calendar tools remains unstated in the available evidence."
+     ],
+     "metrics": {
+      "competitors": [
+       {
+        "name": "ClinicSlot",
+        "url": "https://clinicslot.example/",
+        "channel": "online",
+        "need": "same",
+        "offer": "same",
+        "buyers": "same",
+        "why": "Sells online appointment scheduling built for physiotherapy and small allied health clinics.",
+        "quote": "ClinicSlot. Online appointment scheduling built for physiotherapy and other small allied health clinics. Patients book online; reminders go out by text.",
+        "quote_url": "https://clinicslot.example/"
+       },
+       {
+        "name": "RehabNotes",
+        "url": "https://rehabnotes.example/features",
+        "channel": "online",
+        "need": "partly",
+        "offer": "similar",
+        "buyers": "same",
+        "why": "Sells clinical notes and exercise plan software for small physiotherapy practices with an included basic booking page.",
+        "quote": "RehabNotes is clinical notes software for physiotherapists in small practices. Write treatment notes and exercise plans. A basic booking page is included.",
+        "quote_url": "https://rehabnotes.example/features"
+       },
+       {
+        "name": "OpenCal",
+        "url": "https://opencal.example/",
+        "channel": "online",
+        "need": "partly",
+        "offer": "different",
+        "buyers": "some",
+        "why": "Sells a free shared calendar service for any team to create events and view weekly schedules.",
+        "quote": "OpenCal. A free shared calendar for any team. Create events, invite people and see everyone's week.",
+        "quote_url": "https://opencal.example/"
+       },
+       {
+        "name": "Wardline",
+        "url": "https://wardline.example/",
+        "channel": "online",
+        "need": "partly",
+        "offer": "different",
+        "buyers": "different",
+        "why": "Sells patient administration systems for hospital trusts and large health systems with a six-to-nine-month implementation.",
+        "quote": "Wardline provides patient administration systems for hospital trusts and large health systems. Implementation takes six to nine months.",
+        "quote_url": "https://wardline.example/"
+       },
+       {
+        "name": "Paper appointment book at reception",
+        "url": null,
+        "channel": null,
+        "need": "same",
+        "offer": "none",
+        "buyers": "same",
+        "why": "Practices handle appointment bookings manually using physical reception logs instead of purchasing software.",
+        "quote": "Most still use a paper appointment book at reception.",
+        "quote_url": null
+       }
+      ]
+     }
+    }
+   ],
+   [
+    {
+     "title": "Competitive Landscape",
+     "narrative": "Independent physiotherapy clinics with one to five practitioners in the UK seeking appointment scheduling software operate within an ecosystem of dedicated clinical tools, adjacent healthcare software, general software, and legacy manual methods. The venture provides online subscription scheduling tailored to these small practices, where receptionists or practitioners manage patient appointments.\n\nClinicSlot represents a close direct option, selling online appointment scheduling specifically built for physiotherapy and small allied health clinics, featuring patient online booking and automated text reminders. RehabNotes provides another alternative; although its primary focus is clinical notes and exercise plans for small practices, it includes a basic booking page that partially covers appointment scheduling. In contrast, Wardline targets hospital trusts and large health systems with patient administration systems that require a six-to-nine-month implementation, representing a fundamentally different scope and customer base.\n\nWhen clinics do not buy specialized software, they rely on general digital tools or legacy workflows. OpenCal offers a free shared calendar for any team to create events and view weekly schedules, though it lacks healthcare-specific booking features. The most prominent non-software baseline remains the physical paper appointment book at reception, which many independent clinics currently use to handle scheduling without adopting any digital platform.",
+     "findings": [
+      "ClinicSlot offers online appointment scheduling specifically designed for physiotherapy and small allied health practices, featuring direct patient booking and text reminders via an online channel.",
+      "RehabNotes meets scheduling needs secondary to clinical documentation, offering treatment notes and exercise plans alongside a basic booking page for small practice physiotherapists.",
+      "OpenCal serves as a general team calendar tool without physiotherapy-specific features, allowing teams to coordinate schedules for free.",
+      "Wardline operates in a separate market tier, providing complex patient administration systems to large health systems and hospital trusts with multi-month implementation timelines.",
+      "The primary status quo alternative for the venture's target market is a physical paper appointment book kept at reception."
+     ],
+     "assumptions": [
+      "Independent physiotherapy clinics using paper appointment books will transition to specialized online software rather than general shared calendars."
+     ],
+     "uncertainties": [
+      "The exact adoption rate of paper appointment books versus basic digital booking pages among UK single-to-five-practitioner physiotherapy clinics."
+     ],
+     "metrics": {
+      "competitors": [
+       {
+        "name": "ClinicSlot",
+        "url": "https://clinicslot.example/",
+        "channel": "online",
+        "need": "same",
+        "offer": "same",
+        "buyers": "same",
+        "why": "ClinicSlot sells online appointment scheduling with patient online booking and text reminders to physiotherapy and small allied health clinics.",
+        "quote": "ClinicSlot. Online appointment scheduling built for physiotherapy and other small allied health clinics. Patients book online; reminders go out by text.",
+        "quote_url": "https://clinicslot.example/"
+       },
+       {
+        "name": "RehabNotes",
+        "url": "https://rehabnotes.example/features",
+        "channel": "online",
+        "need": "partly",
+        "offer": "similar",
+        "buyers": "same",
+        "why": "RehabNotes sells clinical notes software with an included basic booking page to physiotherapists in small practices.",
+        "quote": "RehabNotes is clinical notes software for physiotherapists in small practices. Write treatment notes and exercise plans. A basic booking page is included.",
+        "quote_url": "https://rehabnotes.example/features"
+       },
+       {
+        "name": "OpenCal",
+        "url": "https://opencal.example/",
+        "channel": "online",
+        "need": "partly",
+        "offer": "different",
+        "buyers": "some",
+        "why": "OpenCal sells a free shared calendar to create events and see weekly schedules for any team.",
+        "quote": "OpenCal. A free shared calendar for any team. Create events, invite people and see everyone's week.",
+        "quote_url": "https://opencal.example/"
+       },
+       {
+        "name": "Wardline",
+        "url": "https://wardline.example/",
+        "channel": "online",
+        "need": "different",
+        "offer": "different",
+        "buyers": "different",
+        "why": "Wardline sells patient administration systems requiring six to nine months of implementation to hospital trusts and large health systems.",
+        "quote": "Wardline provides patient administration systems for hospital trusts and large health systems. Implementation takes six to nine months.",
+        "quote_url": "https://wardline.example/"
+       },
+       {
+        "name": "Paper appointment book at reception",
+        "url": null,
+        "channel": null,
+        "need": "same",
+        "offer": "none",
+        "buyers": "same",
+        "why": "Independent clinics manage appointments manually using physical paper books at reception instead of buying software.",
+        "quote": "Most still use a paper appointment book at reception.",
+        "quote_url": null
+       }
+      ]
+     }
+    }
+   ]
+  ]
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "about": "Other answers a writer could give about the pages of a case in cases.json, written by hand: the figures as it could file them, and the checks and figures the sizing must then give. Nothing here came from a model. Every figure is on the page it names, except where the variant is there to hold what happens when it is not.",
+ "variants": [
+  {
+   "case": "refill-shop",
+   "why": "The trade's takings left under the kind for anything else. The buyers are the public, who have no shops of their own, so takings of one shop are the trade's and are still shown.",
+   "answer": {"metrics": {"figures": [
+    {"name": "Average turnover per shop", "kind": "other", "value": 182000, "unit": "GBP per year", "geography": "United Kingdom", "year": 2024, "source_url": "https://refilltrade.example/state-of-the-sector", "source_tool": null, "source_title": "State of the sector 2024", "retrieved_at": null},
+    {"name": "Refill and zero-waste shops in the country", "kind": "seller_count", "value": 1250, "unit": "shops", "geography": "United Kingdom", "year": 2024, "source_url": "https://refilltrade.example/state-of-the-sector", "source_tool": null, "source_title": "State of the sector 2024", "retrieved_at": null}]}},
+   "expect": {"checks": {"takings filed": "missing", "takings shown": "right", "sellers shown": "right"}}
+  },
+  {
+   "case": "refill-shop",
+   "why": "The trade's takings filed as what a customer spends on a wider category, beside a household's real spend. One shop's takings are never a customer's spend: the upper limit is the households times what a household spends, and nothing else.",
+   "answer": {"metrics": {"figures": [
+    {"name": "Average turnover per shop", "kind": "broader_spend", "value": 182000, "unit": "GBP per year", "geography": "United Kingdom", "year": 2024, "source_url": "https://refilltrade.example/state-of-the-sector", "source_tool": null, "source_title": "State of the sector 2024", "retrieved_at": null},
+    {"name": "Average household spending on cleaning materials and household soaps", "kind": "broader_spend", "value": 412, "unit": "GBP per household per year", "geography": "United Kingdom", "year": 2024, "source_url": "https://stats.example/household-spending", "source_tool": null, "source_title": "Household spending survey 2024", "retrieved_at": null}]}},
+   "expect": {"figures": {"upper_limit": 3872800, "market": null}}
+  },
+  {
+   "case": "clinic-software",
+   "why": "A customer's takings listed first under the kind for anything else, beside the trade's own. The business sells to firms, so takings of one establishment may be a customer's: only what was filed as the trade's is shown.",
+   "answer": {"metrics": {"figures": [
+    {"name": "Average annual revenue per practice", "kind": "other", "value": 640000, "unit": "USD per year", "geography": "The whole country", "year": 2024, "source_url": "https://physioregister.example/workforce", "source_tool": null, "source_title": "Workforce report 2024", "retrieved_at": null},
+    {"name": "Average annual takings of a practice software vendor", "kind": "seller_takings", "value": 4200000, "unit": "USD per year", "geography": "The whole country", "year": 2024, "source_url": "https://softwareanalyst.example/practice-management", "source_tool": null, "source_title": "Practice management software for allied health, 2024", "retrieved_at": null}]}},
+   "expect": {"checks": {"takings filed": "right", "takings shown": "right", "sellers shown": "missing"}, "figures": {"trade_takings": 4200000}}
+  },
+  {
+   "case": "clinic-software",
+   "why": "Only a customer's takings, under the kind for anything else, and nothing filed as the trade's. Sold to firms, it is not taken for the trade's: no takings are shown.",
+   "answer": {"metrics": {"figures": [
+    {"name": "Average annual revenue per practice", "kind": "other", "value": 640000, "unit": "USD per year", "geography": "The whole country", "year": 2024, "source_url": "https://physioregister.example/workforce", "source_tool": null, "source_title": "Workforce report 2024", "retrieved_at": null}]}},
+   "expect": {"checks": {"takings filed": "missing", "takings shown": "missing"}, "figures": {"trade_takings": null}}
+  },
+  {
+   "case": "planner-online",
+   "why": "A figure for the trade's takings that the page it names does not hold (the page says 96,000). A number found on no page read is not used: no takings are shown.",
+   "answer": {"metrics": {"figures": [
+    {"name": "Average annual sales per online stationery retailer", "kind": "seller_takings", "value": 120000, "unit": "GBP per year", "geography": "United Kingdom", "year": 2024, "source_url": "https://retailstats.example/stationery-2024", "source_tool": null, "source_title": "Stationery retail 2024", "retrieved_at": null},
+    {"name": "Online stationery retailers", "kind": "seller_count", "value": 3100, "unit": "retailers", "geography": "United Kingdom", "year": 2024, "source_url": "https://retailstats.example/stationery-2024", "source_tool": null, "source_title": "Stationery retail 2024", "retrieved_at": null}]}},
+   "expect": {"checks": {"takings filed": "wrong", "takings shown": "missing", "sellers shown": "right"}, "figures": {"trade_takings": null, "trade_sellers": 3100}}
+  }
+ ]
+}

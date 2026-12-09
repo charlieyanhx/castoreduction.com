@@ -124,6 +124,7 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
     result = AgentResult(goal=goal, answer="")
     calls, failure = 0, ""
     unread: dict[str, str] = {}
+    moved: dict[str, str] = {}
     priced: set[str] = set()
 
     def call(tool: str, **args: Any) -> Any:
@@ -151,6 +152,10 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
         if not isinstance(page, dict):
             unread[name] = failure or "no page came back"
             return []
+        if isinstance(page.get("landed"), str):
+            # Still read: a page that moved on its own site can hold the prices. But the
+            # reader is told that what was read is not the page first found.
+            moved.setdefault(name, page["landed"])
         if _PRICE.search(page["content"]):
             priced.add(name)
         result.evidence.append(Evidence(
@@ -186,6 +191,9 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
             read(name, link)
             if guess:  # A site with no such page was still read.
                 unread.pop(name, None)
+    for name, landed in moved.items():
+        missed(name, f"the address found for it led to another page ({landed}), so what was read "
+                     "may not be the page first found")
     for name in dict.fromkeys(name for name, _, _ in opened):
         if name in unread and name not in priced:
             missed(name, f"its website could not be read ({unread[name]})")

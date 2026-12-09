@@ -194,6 +194,17 @@ def charge_tool_call() -> None:
         scope.charge("tool_calls")
 
 
+def tool_calls_left() -> int | None:
+    """How many outside calls the task may still make; None with no limit in force. For
+    work that is worth doing only with room to spare: charging past the limit fails the
+    whole task, which optional reading must never do."""
+    scope = _active_budget
+    if scope is None:
+        return None
+    with scope.lock:
+        return max(0, scope.limits["tool_calls"] - scope.counts["tool_calls"])
+
+
 def check_budget() -> None:
     scope = _active_budget
     if scope is not None:

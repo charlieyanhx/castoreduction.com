@@ -93,13 +93,17 @@ def label(need: str | None, offer: str | None, buyers: str | None, access: str =
 def access(channel: str | None, sold_by: frozenset[str], reach: str | None) -> str:
     """Whether the business's buyers can get the rival's offer the way they get the
     business's own: it sells a way the business sells and, where that way is in person
-    only, the map does not put it beyond the business's reach."""
+    only, the map puts it within the business's reach. In person and not on the map at all
+    is not measured: it was taken as within reach until 2026-12-09, and the report said a
+    rival nobody had placed was "reached the way the business is"."""
     ways = _WAYS.get(channel) if isinstance(channel, str) else None
     if not ways or not sold_by:
         return UNKNOWN
     shared = ways & sold_by
     if not shared or (shared == {IN_PERSON} and reach == BEYOND):
         return DIFFERENT
+    if shared == {IN_PERSON} and reach != WITHIN:
+        return UNKNOWN
     return SAME
 
 

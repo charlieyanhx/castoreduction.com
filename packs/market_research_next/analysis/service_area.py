@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 import os
 import re
+from functools import lru_cache
 from typing import Any
 
 from . import base
@@ -48,6 +49,22 @@ def _area_words(text: str) -> tuple[str, ...]:
     return tuple(re.findall(r"[^\W_]+", text.casefold()))          # letters and digits of any script
 
 
+@lru_cache(maxsize=None)
+def _country_names(code: str) -> frozenset[str]:
+    """The other ways a country is written, from the standard locale data and from no list
+    kept here: its English name and the codes that stand for it ("UK", "GBR" and "826" for
+    GB; "USA" for US). The map gives a country as "United Kingdom" and "GB" only, so
+    "Shropshire, UK" and "Halden, Ohio, USA" were refused (2026-12-09)."""
+    from babel import Locale
+    from babel.core import get_global
+
+    code = code.strip().upper()
+    if len(code) != 2:
+        return frozenset()
+    names = {alias for alias, means in get_global("territory_aliases").items() if list(means) == [code]}
+    return frozenset(names | {Locale("en").territories.get(code, "")} - {""})
+
+
 def _lies_in(within: str, parts: list) -> bool:
     """Whether the wider area a founder named is made of areas the map says the place is
     in. "Halden, Ohio" is two of them, and so is "Halden Ohio": the words are taken in
@@ -55,7 +72,9 @@ def _lies_in(within: str, parts: list) -> bool:
     name is not the name. (A paid run, 2026-12-09: a street given with its town and state
     was compared whole with each single area, and refused.)"""
     said = _area_words(within)
-    named = {_area_words(str(c.get(k) or "")) for c in parts for k in ("longText", "shortText")} - {()}
+    named = {_area_words(str(c.get(k) or "")) for c in parts for k in ("longText", "shortText")}
+    named = (named | {_area_words(n) for c in parts if "country" in (c.get("types") or [])
+                      for n in _country_names(str(c.get("shortText") or ""))}) - {()}
     reached = {0}
     for start in range(len(said)):
         if start in reached:
@@ -78,9 +97,12 @@ def find(place: str, beside: str | None = None, *, within: str | None = None,
     travels to its customers, it must be somewhere and not a business that is somewhere.
     A venue (a market, a pool, a station) counts only inside a wider area: it is the map's
     guess at a name, where a town or a street is what it is.
-    Nothing checks that the name itself is the one asked for: a caller with neither a
-    country nor a wider area to hold it to has to ask the founder, and a made-up name
-    given with a real county can still be matched to a venue there."""
+    Whether the name itself is the one asked for is not decided here, it is reported:
+    `named` is False when what the map offers does not carry the words asked for (a
+    made-up name given with a real county is matched to something there), and `others`
+    lists the other places of that name the map offered that pass the same checks (a town
+    name shared by several towns of one country). The founder is asked about both on the
+    review page (intake.py); the first answer is still the one returned."""
     env = os.environ if env is None else env
     key = (env.get("GOOGLE_MAPS_API_KEY") or "").strip()
     if not key:
@@ -89,11 +111,70 @@ def find(place: str, beside: str | None = None, *, within: str | None = None,
     query = f"{place}, {near}" if near else place
     payload = base.http_json(
         "POST", URL, session=session,
-        json_body={"textQuery": query, "pageSize": 1, **({"regionCode": country} if country else {})},
+        json_body={"textQuery": query, "pageSize": _OFFERED, **({"regionCode": country} if country else {})},
         headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": FIND_MASK,
                  "Content-Type": "application/json"})
-    top = ((payload or {}).get("places") or [{}])[0] if isinstance(payload, dict) else {}
-    spot = top.get("location") if isinstance(top, dict) else None
+    offered = [p for p in ((payload or {}).get("places") or [] if isinstance(payload, dict) else [])
+               if isinstance(p, dict)]
+    first = _held(offered[0], place, country, within, area) if offered else None
+    if first is None:
+        return None
+    others = []
+    for more in offered[1:]:
+        other = _held(more, place, country, within, area)
+        if (other and other.get("named", True) and other.get("found")
+                and other["found"] != first.get("found") and not _inside(other, first.get("box"))
+                and other["found"] not in others):
+            others.append(other["found"])
+    return {**first, **({"others": others} if others and first.get("named", True) else {})}
+
+
+#: How many answers the map is asked for: the first is the place, the rest show whether the
+#: name is one several places carry. One request costs the same for one answer or three.
+_OFFERED = 3
+
+
+def _inside(spot: dict, box: Any) -> bool:
+    """Whether a point lies in a rectangle: the map lists a town and its own centre apart."""
+    if not box:
+        return False
+    south, west, north, east = box
+    return south <= spot["lat"] <= north and west <= spot["lng"] <= east
+
+
+def _carries(place: str, top: dict, parts: list) -> bool:
+    """Whether what the map offers has the words asked for in it, in its own name or in
+    the names of the areas it lies in."""
+    shown = top.get("displayName") if isinstance(top.get("displayName"), dict) else {}
+    said = set(_area_words(" ".join(
+        [str(shown.get("text") or ""), str(top.get("formattedAddress") or "")]
+        + [str(c.get(k) or "") for c in parts for k in ("longText", "shortText")])))
+    return set(_area_words(place)) <= said
+
+
+#: The areas a place lies in that tell one town from another of its name, widest last.
+_LIES_IN = ("administrative_area_level_2", "administrative_area_level_1", "country")
+
+
+def _called(top: dict, parts: list, somewhere: bool) -> str:
+    """What the map calls its answer, for the founder to check. A business or a venue has
+    an address that places it. A town does not: the map calls the Newport in Wales
+    "Newport" and nothing more (asked 2026-12-09), which tells a founder in another
+    Newport nothing. So a town is given with the county, the nation and the country the
+    map puts it in."""
+    shown = top.get("displayName") if isinstance(top.get("displayName"), dict) else {}
+    name = str(shown.get("text") or "").strip()
+    address = str(top.get("formattedAddress") or "").strip()
+    if not somewhere or not parts:
+        return address or name
+    lies = [str(c.get("longText") or "").strip() for kind in _LIES_IN for c in parts
+            if kind in (c.get("types") or [])]
+    return ", ".join(dict.fromkeys(t for t in [name or address, *lies] if t))
+
+
+def _held(top: dict, place: str, country: str | None, within: str | None, area: bool) -> dict | None:
+    """One of the map's answers, held to what is known; None when it cannot be the place."""
+    spot = top.get("location")
     if not (isinstance(spot, dict) and isinstance(spot.get("latitude"), (int, float))):
         return None
     parts = [c for c in top.get("addressComponents") or [] if isinstance(c, dict)]
@@ -110,12 +191,12 @@ def find(place: str, beside: str | None = None, *, within: str | None = None,
         # A venue with no wider area behind it: in the right country, a string of nonsense
         # still came back as a restaurant near the server.
         return None
-    shown = top.get("displayName") if isinstance(top.get("displayName"), dict) else {}
-    called = str(top.get("formattedAddress") or shown.get("text") or "").strip()
+    called = _called(top, parts, somewhere)
     return {"name": place, "lat": spot["latitude"], "lng": spot["longitude"],
             # What the map calls it, for the founder to check: nothing here can tell whether
             # it is the place they meant.
             **({"found": called} if called else {}),
+            **({} if _carries(place, top, parts) else {"named": False}),
             **({"country": lies_in} if lies_in else {}),
             **({"box": bounds} if (bounds := _bounds(top.get("viewport"))) else {})}
 

@@ -613,7 +613,7 @@ def goal_of(context: dict) -> dict | None:
         said = f"{q.sign}{q.amount:,.0f}" + (f" a {period}" if q.period else "")
         lineage.read("goal", q.amount * _PER_YEAR[period], q)
         return {"amount": q.amount, "sign": q.sign or "$", "period": period,
-                "yearly": q.amount * _PER_YEAR[period],
+                "currency": q.currency, "yearly": q.amount * _PER_YEAR[period],
                 "basis": "take_home" if q.kind == "goal_pay" else "revenue", "said": said}
     goal = read_target(answer_to(context, "success_target"))
     if goal:

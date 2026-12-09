@@ -104,7 +104,7 @@ def test_nothing_the_grid_says_is_in_the_second_person():
 # --------------------------------------------------------------------------- access
 @pytest.mark.parametrize("channel,sold,reach,access", [
     ("in_person", {"in_person"}, "within", "same"),
-    ("in_person", {"in_person"}, None, "same"),             # not on the map: not known to differ
+    ("in_person", {"in_person"}, None, "unknown"),          # not on the map: not measured (same until 2026-12-09)
     ("in_person", {"in_person"}, "beyond", "different"),
     ("online", {"in_person"}, None, "different"),
     ("in_person", {"online"}, "within", "different"),       # the partner's online business

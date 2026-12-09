@@ -1,0 +1,250 @@
+{
+ "refill-shop": [
+  {
+   "checks": {
+    "takings filed": "right",
+    "sellers filed": "right",
+    "takings shown": "right",
+    "sellers shown": "right"
+   },
+   "figures": {
+    "anchor": null,
+    "market": null,
+    "upper_limit": 3872800.0,
+    "customers": 9400.0,
+    "sellers": 3,
+    "customers_per_seller": 2350.0,
+    "even_share": 0.25,
+    "goal_units": 10000.0,
+    "goal_revenue": 90000.0,
+    "goal_of_customers": null,
+    "goal_per_customer": 1.0638297872340425,
+    "goal_of_market": null,
+    "goal_of_limit": 0.02323900020656889,
+    "goal_against_even": null,
+    "capacity": 21900.0,
+    "capacity_revenue": 197100.0,
+    "goal_uses_of_capacity": 0.45662100456621,
+    "trade_takings": 182000.0,
+    "trade_sellers": 1250.0,
+    "goal_against_takings": 0.4945054945054945
+   }
+  },
+  {
+   "checks": {
+    "takings filed": "right",
+    "sellers filed": "right",
+    "takings shown": "right",
+    "sellers shown": "right"
+   },
+   "figures": {
+    "anchor": null,
+    "market": null,
+    "upper_limit": 3872800.0,
+    "customers": 9400.0,
+    "sellers": 3,
+    "customers_per_seller": 2350.0,
+    "even_share": 0.25,
+    "goal_units": 10000.0,
+    "goal_revenue": 90000.0,
+    "goal_of_customers": null,
+    "goal_per_customer": 1.0638297872340425,
+    "goal_of_market": null,
+    "goal_of_limit": 0.02323900020656889,
+    "goal_against_even": null,
+    "capacity": 21900.0,
+    "capacity_revenue": 197100.0,
+    "goal_uses_of_capacity": 0.45662100456621,
+    "trade_takings": 182000.0,
+    "trade_sellers": 1250.0,
+    "goal_against_takings": 0.4945054945054945
+   }
+  }
+ ],
+ "mobile-bikes": [
+  {
+   "checks": {
+    "takings filed": "right",
+    "sellers filed": "right",
+    "takings shown": "right",
+    "sellers shown": "right"
+   },
+   "figures": {
+    "anchor": "bottom_up",
+    "market": 3955200.0,
+    "upper_limit": null,
+    "customers": 41200.0,
+    "sellers": 4,
+    "customers_per_seller": 8240.0,
+    "even_share": 0.2,
+    "goal_units": 1040.0,
+    "goal_revenue": 88400.0,
+    "goal_of_customers": null,
+    "goal_per_customer": 0.02524271844660194,
+    "goal_of_market": 0.02235032362459547,
+    "goal_of_limit": null,
+    "goal_against_even": 0.11175161812297735,
+    "capacity": 1560.0,
+    "capacity_revenue": 132600.0,
+    "goal_uses_of_capacity": 0.6666666666666666,
+    "trade_takings": 214000.0,
+    "trade_sellers": 6900.0,
+    "goal_against_takings": 0.4130841121495327
+   }
+  },
+  {
+   "checks": {
+    "takings filed": "right",
+    "sellers filed": "right",
+    "takings shown": "right",
+    "sellers shown": "right"
+   },
+   "figures": {
+    "anchor": "bottom_up",
+    "market": 3955200.0,
+    "upper_limit": null,
+    "customers": 41200.0,
+    "sellers": 4,
+    "customers_per_seller": 8240.0,
+    "even_share": 0.2,
+    "goal_units": 1040.0,
+    "goal_revenue": 88400.0,
+    "goal_of_customers": null,
+    "goal_per_customer": 0.02524271844660194,
+    "goal_of_market": 0.02235032362459547,
+    "goal_of_limit": null,
+    "goal_against_even": 0.11175161812297735,
+    "capacity": 1560.0,
+    "capacity_revenue": 132600.0,
+    "goal_uses_of_capacity": 0.6666666666666666,
+    "trade_takings": 214000.0,
+    "trade_sellers": 6900.0,
+    "goal_against_takings": 0.4130841121495327
+   }
+  }
+ ],
+ "clinic-software": [
+  {
+   "checks": {
+    "takings filed": "right",
+    "sellers filed": "right",
+    "takings shown": "right",
+    "sellers shown": "right"
+   },
+   "figures": {
+    "anchor": "bottom_up",
+    "market": 22638000.0,
+    "upper_limit": null,
+    "customers": 38500.0,
+    "sellers": null,
+    "customers_per_seller": null,
+    "even_share": null,
+    "goal_units": 60.0,
+    "goal_revenue": 35280.0,
+    "goal_of_customers": 0.0015584415584415584,
+    "goal_per_customer": null,
+    "goal_of_market": 0.0015584415584415584,
+    "goal_of_limit": null,
+    "goal_against_even": null,
+    "capacity": null,
+    "capacity_revenue": null,
+    "goal_uses_of_capacity": null,
+    "trade_takings": 4200000.0,
+    "trade_sellers": 140.0,
+    "goal_against_takings": 0.0084
+   }
+  },
+  {
+   "checks": {
+    "takings filed": "right",
+    "sellers filed": "right",
+    "takings shown": "right",
+    "sellers shown": "right"
+   },
+   "figures": {
+    "anchor": "bottom_up",
+    "market": 22638000.0,
+    "upper_limit": null,
+    "customers": 38500.0,
+    "sellers": null,
+    "customers_per_seller": null,
+    "even_share": null,
+    "goal_units": 60.0,
+    "goal_revenue": 35280.0,
+    "goal_of_customers": 0.0015584415584415584,
+    "goal_per_customer": null,
+    "goal_of_market": 0.0015584415584415584,
+    "goal_of_limit": null,
+    "goal_against_even": null,
+    "capacity": null,
+    "capacity_revenue": null,
+    "goal_uses_of_capacity": null,
+    "trade_takings": 4200000.0,
+    "trade_sellers": 140.0,
+    "goal_against_takings": 0.0084
+   }
+  }
+ ],
+ "planner-online": [
+  {
+   "checks": {
+    "takings filed": "right",
+    "sellers filed": "right",
+    "takings shown": "right",
+    "sellers shown": "right"
+   },
+   "figures": {
+    "anchor": "bottom_up",
+    "market": 130200000.0,
+    "upper_limit": null,
+    "customers": 6200000.0,
+    "sellers": null,
+    "customers_per_seller": null,
+    "even_share": null,
+    "goal_units": 4800.0,
+    "goal_revenue": 115200.0,
+    "goal_of_customers": null,
+    "goal_per_customer": 0.0007741935483870968,
+    "goal_of_market": 0.0008847926267281106,
+    "goal_of_limit": null,
+    "goal_against_even": null,
+    "capacity": 21900.0,
+    "capacity_revenue": 525600.0,
+    "goal_uses_of_capacity": 0.2191780821917808,
+    "trade_takings": 96000.0,
+    "trade_sellers": 3100.0,
+    "goal_against_takings": 1.2
+   }
+  },
+  {
+   "checks": {
+    "takings filed": "right",
+    "sellers filed": "right",
+    "takings shown": "right",
+    "sellers shown": "right"
+   },
+   "figures": {
+    "anchor": "bottom_up",
+    "market": 130200000.0,
+    "upper_limit": null,
+    "customers": 6200000.0,
+    "sellers": null,
+    "customers_per_seller": null,
+    "even_share": null,
+    "goal_units": 4800.0,
+    "goal_revenue": 115200.0,
+    "goal_of_customers": null,
+    "goal_per_customer": 0.0007741935483870968,
+    "goal_of_market": 0.0008847926267281106,
+    "goal_of_limit": null,
+    "goal_against_even": null,
+    "capacity": 21900.0,
+    "capacity_revenue": 525600.0,
+    "goal_uses_of_capacity": 0.2191780821917808,
+    "trade_takings": 96000.0,
+    "trade_sellers": 3100.0,
+    "goal_against_takings": 1.2
+   }
+  }
+ ]
+}

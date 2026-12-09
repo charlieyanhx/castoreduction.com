@@ -198,7 +198,7 @@ def call_model(system: str, payload: Mapping[str, Any], *,
         from treadle.llm import call_json
 
         def model(system: str, user: str, **kwargs: Any) -> dict:
-            return call_json(system, user, max_retries=0, **kwargs)
+            return call_json(system, user, max_retries=0, reask_cut_off=False, **kwargs)
     notes = _REPAIR_NOTES.get()
     if notes:
         payload, system = {**payload, "previous_attempt_review_issues": list(notes)}, system + _REPAIR_RULE

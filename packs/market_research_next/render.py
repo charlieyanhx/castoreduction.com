@@ -106,7 +106,27 @@ def _rival_grid(rows: list[dict]) -> str:
     return ("<p class='note'>Each rival is judged on three questions from what was read about "
             "it: whether it meets the same need, with the same kind of thing, for the same "
             "buyers. How it is reached is measured. How close it is follows from those four."
-            "</p><p>How close each rival is, and why:</p>" + table)
+            "</p><p>How close each rival is, and why:</p>" + table + _rival_words(rows))
+
+
+def _rival_words(rows: list[dict]) -> str:
+    """The words each rival's answers were read from, and where: a founder who disagrees
+    with an answer can see what it rests on. Only a quote code found where it was said to
+    be is kept (analysis/rivals.py `grounded`), so each line is a real passage."""
+    from .analysis.base import esc
+
+    lines = []
+    for r in rows:
+        if not r.get("said"):
+            continue
+        where = r.get("said_by") or ""
+        link = (f' (<a href="{esc(r["said_on"])}" rel="noopener noreferrer">{esc(where or "source")}</a>)'
+                if str(r.get("said_on") or "").startswith(("https://", "http://")) else
+                f" ({esc(where)})" if where else "")
+        lines.append(f"<li><strong>{esc(r['name'])}</strong>: \u201c{esc(r['said'])}\u201d{link}</li>")
+    if not lines:
+        return ""
+    return "<p>The words each judgement was read from:</p><ul>" + "".join(lines) + "</ul>"
 
 
 _MD_ITEM = re.compile(r"^\s*(?:[-*\u2022]|(\d+)[.)])\s+(.*)$")

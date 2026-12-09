@@ -1084,7 +1084,7 @@ def _parse_payload(text: str) -> tuple[Optional[object], Optional[str]]:
 
 def call_json(system: str, user: str, max_tokens: int = 2000,
               response_model: Optional[type] = None, max_retries: int = 2,
-              tier: Optional[str] = None, memory=None) -> dict:
+              tier: Optional[str] = None, memory=None, reask_cut_off: bool = True) -> dict:
     """
     Call the configured LLM backend with JSON mode, through the cross-provider chain.
 
@@ -1166,6 +1166,11 @@ def call_json(system: str, user: str, max_tokens: int = 2000,
         text = raw
         obj, error, repaired = _parse_payload_ex(text)
         if obj is None:
+            if not reask_cut_off and (error or "").startswith(TRUNCATED):
+                # The caller gives a cut-off answer more room itself (analysis/base.py):
+                # asked again here with the same room it ends the same way.
+                attempts = attempt + 1
+                break
             continue
         if response_model is not None:
             try:

@@ -1,0 +1,236 @@
+{
+ "judge": "gemini-3.5-flash",
+ "note": "The judge's answers as they came: for each trade, one for each pass.",
+ "answers": {
+  "computer-repair": [
+   {
+    "places": [
+     {
+      "n": 4,
+      "offer": "similar",
+      "why": "an electronics store selling devices alongside repair services"
+     },
+     {
+      "n": 5,
+      "offer": "different",
+      "why": "a corporate head office rather than a retail repair shop"
+     },
+     {
+      "n": 6,
+      "offer": "different",
+      "why": "a local government office"
+     },
+     {
+      "n": 7,
+      "offer": "different",
+      "why": "an application development studio"
+     }
+    ]
+   },
+   {
+    "places": [
+     {
+      "n": 4,
+      "offer": "similar",
+      "why": "an electronics store selling devices alongside repair services"
+     },
+     {
+      "n": 5,
+      "offer": "different",
+      "why": "a corporate head office rather than a retail repair shop"
+     },
+     {
+      "n": 6,
+      "offer": "different",
+      "why": "a local government office"
+     },
+     {
+      "n": 7,
+      "offer": "different",
+      "why": "an application development studio"
+     }
+    ]
+   }
+  ],
+  "pet-grooming": [
+   {
+    "places": [
+     {
+      "n": 4,
+      "offer": "similar",
+      "why": "a pet boarding facility offering kennel and cattery services"
+     },
+     {
+      "n": 5,
+      "offer": "similar",
+      "why": "a pet supply store that includes a grooming room"
+     },
+     {
+      "n": 6,
+      "offer": "different",
+      "why": "a public dog park"
+     },
+     {
+      "n": 7,
+      "offer": "different",
+      "why": "a retail gift shop"
+     },
+     {
+      "n": 8,
+      "offer": "different",
+      "why": "a corporate head office for a pet company"
+     }
+    ]
+   },
+   {
+    "places": [
+     {
+      "n": 4,
+      "offer": "similar",
+      "why": "a pet boarding kennel and cattery"
+     },
+     {
+      "n": 5,
+      "offer": "similar",
+      "why": "a pet store that also offers grooming"
+     },
+     {
+      "n": 6,
+      "offer": "different",
+      "why": "a public dog park"
+     },
+     {
+      "n": 7,
+      "offer": "different",
+      "why": "a novelty gift shop"
+     },
+     {
+      "n": 8,
+      "offer": "different",
+      "why": "a corporate head office"
+     }
+    ]
+   }
+  ],
+  "music-lessons": [
+   {
+    "places": [
+     {
+      "n": 4,
+      "offer": "similar",
+      "why": "a retail music store that also offers lesson rooms"
+     },
+     {
+      "n": 5,
+      "offer": "different",
+      "why": "a general primary school rather than a specialized music instruction service"
+     },
+     {
+      "n": 6,
+      "offer": "different",
+      "why": "a public library"
+     },
+     {
+      "n": 7,
+      "offer": "different",
+      "why": "a home improvement and hardware store"
+     }
+    ]
+   },
+   {
+    "places": [
+     {
+      "n": 4,
+      "offer": "similar",
+      "why": "a retail music store that also offers lesson rooms"
+     },
+     {
+      "n": 5,
+      "offer": "different",
+      "why": "a general primary school rather than a specialized music instruction service"
+     },
+     {
+      "n": 6,
+      "offer": "different",
+      "why": "a public library"
+     },
+     {
+      "n": 7,
+      "offer": "different",
+      "why": "a home improvement and hardware store"
+     }
+    ]
+   }
+  ],
+  "locksmith": [
+   {
+    "places": [
+     {
+      "n": 4,
+      "offer": "similar",
+      "why": "a hardware and key cutting shop"
+     },
+     {
+      "n": 5,
+      "offer": "similar",
+      "why": "a shoe repair and key cutting shop"
+     },
+     {
+      "n": 6,
+      "offer": "different",
+      "why": "a regional corporate office for alarm systems"
+     },
+     {
+      "n": 7,
+      "offer": "different",
+      "why": "a police station"
+     },
+     {
+      "n": 8,
+      "offer": "different",
+      "why": "a car park"
+     },
+     {
+      "n": 9,
+      "offer": "different",
+      "why": "a gift shop selling keyrings"
+     }
+    ]
+   },
+   {
+    "places": [
+     {
+      "n": 4,
+      "offer": "similar",
+      "why": "a hardware and key cutting shop"
+     },
+     {
+      "n": 5,
+      "offer": "similar",
+      "why": "a shoe repair and key cutting shop"
+     },
+     {
+      "n": 6,
+      "offer": "different",
+      "why": "a regional corporate office for alarm systems"
+     },
+     {
+      "n": 7,
+      "offer": "different",
+      "why": "a police station"
+     },
+     {
+      "n": 8,
+      "offer": "different",
+      "why": "a public car park"
+     },
+     {
+      "n": 9,
+      "offer": "different",
+      "why": "a gift shop selling keyrings"
+     }
+    ]
+   }
+  ]
+ }
+}

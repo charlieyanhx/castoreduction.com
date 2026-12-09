@@ -1530,10 +1530,12 @@ def place_reach(session: dict, find=None) -> None:
     looked, changed = dict(session.get("reach_places") or {}), False
     called = dict(session.get("reach_places_found") or {})
     bounds = dict(session.get("reach_places_bounds") or {})
+    doubts = dict(session.get("reach_places_doubts") or {})
+    lies = dict(session.get("reach_places_in") or {})
     country = record.get("country") or None
     if not _places_country(session, country):
         # The country was changed after the places were found: each is asked for again.
-        looked, called, bounds, changed = {}, {}, {}, True
+        looked, called, bounds, doubts, lies, changed = {}, {}, {}, {}, {}, True
     for way in record.get("ways") or []:
         if way.get("where") not in ("point", "region") or way.get("when") == "planned":
             continue
@@ -1564,13 +1566,74 @@ def place_reach(session: dict, find=None) -> None:
                 bounds[key] = [float(v) for v in box]
             if spot and isinstance(spot.get("found"), str) and spot["found"].strip():
                 called[key] = spot["found"].strip()[:160]
+                # What only the founder can settle: the map's answer does not carry the name
+                # asked for, or the map knows other places of that name.
+                others = [o.strip()[:160] for o in spot.get("others") or [] if isinstance(o, str) and o.strip()][:2]
+                # And a name held to nothing but a country: the map gives one town for a
+                # name several towns carry, and never says there were others (asked 2026-12-09).
+                doubt = {**({"unnamed": True} if spot.get("named") is False else {}),
+                         **({"others": others} if others else {}),
+                         **({} if within else {"unheld": True})}
+                if doubt:
+                    doubts[key] = doubt
+            if spot and isinstance(spot.get("country"), str):
+                lies[key] = spot["country"].strip().upper()[:2]
             changed = True
     if changed:
         session["reach_places"] = looked
         session["reach_places_found"] = called
         session["reach_places_bounds"] = bounds
+        session["reach_places_doubts"] = doubts
+        session["reach_places_in"] = lies
         session["reach_places_country"] = country
         save_session(session)
+
+
+def _place_doubts(session: dict) -> list[dict]:
+    """The places the map found that only the founder can confirm, each with the question:
+    its answer does not carry the name asked for, it knows other places of that name, or
+    the name was held to nothing but a country.
+    One the founder has been asked about and left as it was is not asked about again."""
+    looked = _places_kept(session, "reach_places")
+    called = _places_kept(session, "reach_places_found")
+    doubts = _places_kept(session, "reach_places_doubts")
+    seen = (session or {}).get("reach_places_seen") or {}
+    out, done = [], set()
+    for way in (_reach_as_said(session) or {}).get("ways") or []:
+        for name in way.get("names") or []:
+            key = _place_key(name, way)
+            doubt = doubts.get(key)
+            if (key in done or not isinstance(doubt, dict) or not looked.get(key)
+                    or not called.get(key) or seen.get(key) == called[key]):
+                continue
+            done.add(key)
+            if doubt.get("unnamed"):
+                ask = (f'The nearest the map has to "{name}" is "{called[key]}", which does not have that '
+                       "name. If that is the place, leave it as it is. If not, change the name, or add "
+                       "the town or county it is in.")
+            elif doubt.get("others"):
+                more = " and ".join(f'"{o}"' for o in doubt["others"])
+                ask = (f'The map knows more than one "{name}". The report will look round "{called[key]}"; '
+                       f"the map also has {more}. If the first is the place, leave it as it is. If not, "
+                       "add the town or county it is in.")
+            else:
+                ask = (f'The map puts "{name}" at "{called[key]}". If that is the place, leave it as it '
+                       "is. If not, add the town or county it is in.")
+            out.append({"key": key, "ask": ask})
+    return out
+
+
+def _map_country(session: dict) -> str | None:
+    """The one country the map found every named place in; None when it found none, or
+    places in more than one."""
+    from packs.market_research_next import money
+    looked = (session or {}).get("reach_places") or {}
+    lies = (session or {}).get("reach_places_in") or {}
+    found = {lies.get(_place_key(name, way))
+             for way in (_reach_as_said(session) or {}).get("ways") or []
+             for name in way.get("names") or [] if looked.get(_place_key(name, way))}
+    (only,) = found if len(found) == 1 else (None,)
+    return only if only and money.country_name(only) else None
 
 
 def reach_payload(session: dict) -> dict | None:
@@ -1610,6 +1673,12 @@ def reach_payload(session: dict) -> dict | None:
             asked = [{"key": reach.ASKED, "what": "how the business reaches its customers",
                       "ask": f"We could not find {named} on a map. Check the spelling, or give the "
                              "town and county it is in, so the report looks in the right place."}]
+    doubted = [] if asked else _place_doubts(session)
+    if doubted:
+        # Every place is on the map: is each one the place the founder meant? Pressing on
+        # with the page as it is answers yes (set_reach).
+        asked = [{"key": reach.ASKED, "what": "the places the map found",
+                  "ask": " ".join(d["ask"] for d in doubted), "places": [d["key"] for d in doubted]}]
     if not asked and reach.unmeasured(found):
         # Every place is on the map: how far do its customers come from? No distance is
         # supplied for the founder, and nothing is counted round a place without one.
@@ -1618,10 +1687,18 @@ def reach_payload(session: dict) -> dict | None:
     shown = _money_shown(_with_money(session, found.as_dict()))
     if available and not shown["currency"]:
         # Nothing said which currency the figures are in. A "$" is the dollar of some twenty
-        # countries, and the report does not pick one for the founder.
+        # countries, and the report does not pick one for the founder. Where the map found
+        # every place named in one country, that country is offered: the founder confirms it.
+        from packs.market_research_next import money as currencies
+        offered = None if shown["country"] else _map_country(session)
+        if offered:
+            shown = {**shown, "found": offered, "found_currency": currencies.of_country(offered)}
         asked = asked + [{"key": MONEY_ASKED, "what": "the country and currency of the business",
-                          "ask": "Which country is the business in, and which currency does it charge in? "
-                                 "Choose them below, so every figure in the report is in the right currency."}]
+                          "ask": (f"The map puts the places named in {currencies.country_name(offered)}, so that "
+                                  "country and its currency are filled in below. Check them, or choose others, "
+                                  "so every figure in the report is in the right currency." if offered else
+                                  "Which country is the business in, and which currency does it charge in? "
+                                  "Choose them below, so every figure in the report is in the right currency.")}]
     return {"available": available, "ticked": bool(isinstance(ticked, dict) and ticked.get("ways")),
             "money": shown,
             # The ways to fill the page's ticks with. A way named without a place comes too,
@@ -1659,6 +1736,10 @@ def set_reach(session: dict, ways: list, sells: str | None = None) -> dict | Non
     if not isinstance(ways, list) or not [w for w in ways if isinstance(w, dict)]:
         raise ValueError("Tick at least one way customers get this.")
     before = _current_reach(session) or {}
+    # A place the founder was asked about and has left as it was is the place they meant.
+    called = _places_kept(session, "reach_places_found")
+    confirmed = {key: called[key] for q in (reach_payload(session) or {}).get("questions") or []
+                 for key in q.get("places") or [] if key in called}
     if any(not w.get("where") for w in ways if isinstance(w, dict)):
         raise ValueError("Say where the customers of each way are, or remove that way.")
     found = reach.accepted({"ways": [{**w, "source": "ticked"} for w in ways if isinstance(w, dict)],
@@ -1669,6 +1750,13 @@ def set_reach(session: dict, ways: list, sells: str | None = None) -> dict | Non
     if not found.known():
         raise ValueError("Tick at least one way customers get this today.")
     session["reach_ticked"] = found.as_dict()
+    # Only a place still in what was saved: one whose name or county was changed is a new
+    # question for the map, and its answer a new one for the founder.
+    kept = {_place_key(name, way) for way in session["reach_ticked"].get("ways") or []
+            for name in way.get("names") or []}
+    confirmed = {key: text for key, text in confirmed.items() if key in kept}
+    if confirmed:
+        session["reach_places_seen"] = {**(session.get("reach_places_seen") or {}), **confirmed}
     save_session(session)
     return reach_payload(session)
 

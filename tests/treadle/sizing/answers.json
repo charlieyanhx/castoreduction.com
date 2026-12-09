@@ -1,0 +1,470 @@
+{
+ "writer": "gemini-3.5-flash",
+ "note": "The market-size writer's answers as they came: for each case, one for each pass. An answer kept as its figures alone (the first kept set, 2026-12-09) has no words of the writer's, so the write-up check is not scored on it.",
+ "answers": {
+  "refill-shop": [
+   {
+    "metrics": {
+     "figures": [
+      {
+       "name": "Average annual household spending on cleaning materials and household soaps",
+       "kind": "broader_spend",
+       "value": 412,
+       "unit": "GBP per year",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://stats.example/household-spending",
+       "source_tool": null,
+       "source_title": "Household spending survey 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Total national count of refill and zero-waste shops",
+       "kind": "seller_count",
+       "value": 1250,
+       "unit": "shops",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://refilltrade.example/state-of-the-sector",
+       "source_tool": null,
+       "source_title": "State of the sector 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average annual turnover of a refill and zero-waste shop",
+       "kind": "seller_takings",
+       "value": 182000,
+       "unit": "GBP per year",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://refilltrade.example/state-of-the-sector",
+       "source_tool": null,
+       "source_title": "State of the sector 2024",
+       "retrieved_at": null
+      }
+     ]
+    }
+   },
+   {
+    "metrics": {
+     "figures": [
+      {
+       "name": "Average annual household spending on cleaning materials and household soaps",
+       "kind": "broader_spend",
+       "value": 412,
+       "unit": "GBP per year",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://stats.example/household-spending",
+       "source_tool": null,
+       "source_title": "Household spending survey 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Total national count of refill and zero-waste shops",
+       "kind": "seller_count",
+       "value": 1250,
+       "unit": "shops",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://refilltrade.example/state-of-the-sector",
+       "source_tool": null,
+       "source_title": "State of the sector 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average annual turnover per refill and zero-waste shop",
+       "kind": "seller_takings",
+       "value": 182000,
+       "unit": "GBP per year",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://refilltrade.example/state-of-the-sector",
+       "source_tool": null,
+       "source_title": "State of the sector 2024",
+       "retrieved_at": null
+      }
+     ]
+    }
+   }
+  ],
+  "mobile-bikes": [
+   {
+    "metrics": {
+     "figures": [
+      {
+       "name": "Establishments in bicycle repair and maintenance trade",
+       "kind": "seller_count",
+       "value": 6900,
+       "unit": "establishments",
+       "geography": "United States",
+       "year": 2022,
+       "source_url": "https://census.example/economic-census-bike-repair",
+       "source_tool": null,
+       "source_title": "Economic Census 2022, bicycle repair and maintenance",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average annual receipts per bicycle repair establishment",
+       "kind": "seller_takings",
+       "value": 214000,
+       "unit": "USD per year",
+       "geography": "United States",
+       "year": 2022,
+       "source_url": "https://census.example/economic-census-bike-repair",
+       "source_tool": null,
+       "source_title": "Economic Census 2022, bicycle repair and maintenance",
+       "retrieved_at": null
+      },
+      {
+       "name": "Household adult bicycle ownership rate",
+       "kind": "other",
+       "value": 0.38,
+       "unit": "fraction of households",
+       "geography": "United States",
+       "year": 2023,
+       "source_url": "https://cyclingsurvey.example/ownership",
+       "source_tool": null,
+       "source_title": "Cycling participation survey 2023",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average annual customer spend on bicycle servicing and repairs",
+       "kind": "price",
+       "value": 96,
+       "unit": "USD per year",
+       "geography": "United States",
+       "year": 2023,
+       "source_url": "https://cyclingsurvey.example/ownership",
+       "source_tool": null,
+       "source_title": "Cycling participation survey 2023",
+       "retrieved_at": null
+      }
+     ]
+    }
+   },
+   {
+    "metrics": {
+     "figures": [
+      {
+       "name": "Household bicycle ownership rate",
+       "kind": "other",
+       "value": 0.38,
+       "unit": "fraction of households",
+       "geography": "United States",
+       "year": "2023",
+       "source_url": "https://cyclingsurvey.example/ownership",
+       "source_tool": null,
+       "source_title": "Cycling participation survey 2023",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average annual spend on bicycle servicing and repairs per owner household",
+       "kind": "price",
+       "value": 96,
+       "unit": "USD per year",
+       "geography": "United States",
+       "year": "2023",
+       "source_url": "https://cyclingsurvey.example/ownership",
+       "source_tool": null,
+       "source_title": "Cycling participation survey 2023",
+       "retrieved_at": null
+      },
+      {
+       "name": "Number of bicycle repair and maintenance establishments",
+       "kind": "seller_count",
+       "value": 6900,
+       "unit": "establishments",
+       "geography": "United States",
+       "year": "2022",
+       "source_url": "https://census.example/economic-census-bike-repair",
+       "source_tool": null,
+       "source_title": "Economic Census 2022",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average annual receipts per bicycle repair establishment",
+       "kind": "seller_takings",
+       "value": 214000,
+       "unit": "USD per year",
+       "geography": "United States",
+       "year": "2022",
+       "source_url": "https://census.example/economic-census-bike-repair",
+       "source_tool": null,
+       "source_title": "Economic Census 2022",
+       "retrieved_at": null
+      }
+     ]
+    }
+   }
+  ],
+  "clinic-software": [
+   {
+    "metrics": {
+     "figures": [
+      {
+       "name": "Physiotherapy clinics count",
+       "kind": "other",
+       "value": 38500,
+       "unit": "clinics",
+       "geography": "National",
+       "year": 2024,
+       "source_url": "https://physioregister.example/workforce",
+       "source_tool": null,
+       "source_title": "Workforce report 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average clinic annual revenue",
+       "kind": "other",
+       "value": 640000,
+       "unit": "USD per year",
+       "geography": "National",
+       "year": 2024,
+       "source_url": "https://physioregister.example/workforce",
+       "source_tool": null,
+       "source_title": "Workforce report 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average practitioners per clinic",
+       "kind": "other",
+       "value": 4.2,
+       "unit": "practitioners",
+       "geography": "National",
+       "year": 2024,
+       "source_url": "https://physioregister.example/workforce",
+       "source_tool": null,
+       "source_title": "Workforce report 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Practice software vendors count",
+       "kind": "seller_count",
+       "value": 140,
+       "unit": "vendors",
+       "geography": "National",
+       "year": 2024,
+       "source_url": "https://softwareanalyst.example/practice-management",
+       "source_tool": null,
+       "source_title": "Practice management software for allied health, 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average software vendor annual takings",
+       "kind": "seller_takings",
+       "value": 4200000,
+       "unit": "USD per year",
+       "geography": "National",
+       "year": 2024,
+       "source_url": "https://softwareanalyst.example/practice-management",
+       "source_tool": null,
+       "source_title": "Practice management software for allied health, 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average clinic annual spend on practice software",
+       "kind": "price",
+       "value": 2900,
+       "unit": "USD per year",
+       "geography": "National",
+       "year": 2024,
+       "source_url": "https://softwareanalyst.example/practice-management",
+       "source_tool": null,
+       "source_title": "Practice management software for allied health, 2024",
+       "retrieved_at": null
+      }
+     ]
+    }
+   },
+   {
+    "metrics": {
+     "figures": [
+      {
+       "name": "Physiotherapy clinic count",
+       "kind": "customer_count",
+       "value": 38500,
+       "unit": "clinics",
+       "geography": "The whole country",
+       "year": 2024,
+       "source_url": "https://physioregister.example/workforce",
+       "source_tool": null,
+       "source_title": "Workforce report 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average clinic annual software expenditure",
+       "kind": "price",
+       "value": 2900,
+       "unit": "USD per year",
+       "geography": "The whole country",
+       "year": 2024,
+       "source_url": "https://softwareanalyst.example/practice-management",
+       "source_tool": null,
+       "source_title": "Practice management software for allied health, 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Practice management software vendor count",
+       "kind": "seller_count",
+       "value": 140,
+       "unit": "vendors",
+       "geography": "The whole country",
+       "year": 2024,
+       "source_url": "https://softwareanalyst.example/practice-management",
+       "source_tool": null,
+       "source_title": "Practice management software for allied health, 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average practice software vendor annual revenue",
+       "kind": "seller_takings",
+       "value": 4200000,
+       "unit": "USD per year",
+       "geography": "The whole country",
+       "year": 2024,
+       "source_url": "https://softwareanalyst.example/practice-management",
+       "source_tool": null,
+       "source_title": "Practice management software for allied health, 2024",
+       "retrieved_at": null
+      }
+     ]
+    }
+   }
+  ],
+  "planner-online": [
+   {
+    "metrics": {
+     "figures": [
+      {
+       "name": "UK stationery market value",
+       "kind": "market_value",
+       "value": 1900000000,
+       "unit": "GBP per year",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://retailstats.example/stationery-2024",
+       "source_tool": null,
+       "source_title": "Stationery retail 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "UK online stationery retailer count",
+       "kind": "seller_count",
+       "value": 3100,
+       "unit": "businesses",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://retailstats.example/stationery-2024",
+       "source_tool": null,
+       "source_title": "Stationery retail 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average annual sales per online stationery retailer",
+       "kind": "seller_takings",
+       "value": 96000,
+       "unit": "GBP per year",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://retailstats.example/stationery-2024",
+       "source_tool": null,
+       "source_title": "Stationery retail 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "UK paper planner buyers count",
+       "kind": "customer_count",
+       "value": 6200000,
+       "unit": "adults",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://plannersurvey.example/2024",
+       "source_tool": null,
+       "source_title": "Paper planning survey 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average annual spend per customer on paper planners",
+       "kind": "price",
+       "value": 21,
+       "unit": "GBP per year",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://plannersurvey.example/2024",
+       "source_tool": null,
+       "source_title": "Paper planning survey 2024",
+       "retrieved_at": null
+      }
+     ]
+    }
+   },
+   {
+    "metrics": {
+     "figures": [
+      {
+       "name": "UK stationery retail market value",
+       "kind": "market_value",
+       "value": 1900000000,
+       "unit": "GBP per year",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://retailstats.example/stationery-2024",
+       "source_tool": null,
+       "source_title": "Stationery retail 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "UK online stationery retailer count",
+       "kind": "seller_count",
+       "value": 3100,
+       "unit": "retailers",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://retailstats.example/stationery-2024",
+       "source_tool": null,
+       "source_title": "Stationery retail 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average annual sales per online stationery retailer",
+       "kind": "seller_takings",
+       "value": 96000,
+       "unit": "GBP per year",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://retailstats.example/stationery-2024",
+       "source_tool": null,
+       "source_title": "Stationery retail 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Annual paper planner or diary buyers",
+       "kind": "customer_count",
+       "value": 6200000,
+       "unit": "adults",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://plannersurvey.example/2024",
+       "source_tool": null,
+       "source_title": "Paper planning survey 2024",
+       "retrieved_at": null
+      },
+      {
+       "name": "Average annual individual spend on paper planners or diaries",
+       "kind": "price",
+       "value": 21,
+       "unit": "GBP per year",
+       "geography": "United Kingdom",
+       "year": 2024,
+       "source_url": "https://plannersurvey.example/2024",
+       "source_tool": null,
+       "source_title": "Paper planning survey 2024",
+       "retrieved_at": null
+      }
+     ]
+    }
+   }
+  ]
+ }
+}

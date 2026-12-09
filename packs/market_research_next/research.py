@@ -648,7 +648,7 @@ def _community_hint(section_key: str, context: dict) -> str:
                      "'subreddit:<name> <problem words>' before searching broadly.")
 
 
-def _route_hint(section_key: str, context: dict, registry=None) -> str:
+def _route_hint(section_key: str, context: dict, registry=None, leads: list | None = None) -> str:
     """For the landscape: where the rivals of each way the business sells by are, and
     search results to start from.
 
@@ -663,9 +663,50 @@ def _route_hint(section_key: str, context: dict, registry=None) -> str:
     said = channels.routes_said(context)
     if not said:
         return ""
-    found = channels.leads(context, registry)
+    found = channels.leads(context, registry) if leads is None else leads
     named = "; ".join(f"{lead['title'] or lead['url']} ({lead['url']})" for lead in found)
     return " " + " ".join(said) + (f" Search results to start from: {named}." if named else "")
+
+
+#: Outside calls the lead reading leaves for whatever the task does after it.
+_CALLS_KEPT_BACK = 2
+
+
+def _read_leads(result: Any, leads: list, registry: Any) -> None:
+    """Open every lead the researcher did not, and put the pages with what it gathered.
+
+    The researcher is a model with eight steps, and was asked to open two pages. On a paid
+    run (2026-12-09) it was handed six sellers and opened one of them: a business selling
+    to a whole country was given two rivals. How many sellers are read is not left to it.
+    Each page is then judged as any other is, on what it says. A page that cannot be read
+    is left out. The reading stops while the task still has outside calls to spare: a
+    charge past the limit fails the whole task, and this reading is never worth that."""
+    from treadle.execution_limits import BudgetExceeded, charge_tool_call, tool_calls_left
+
+    from .analysis.base import norm_url
+
+    if not isinstance(result, AgentResult):
+        return
+    opened = {norm_url(item.payload.get("url")) for item in result.evidence
+              if item.source == "read_page" and not item.error and isinstance(item.payload, dict)
+              and isinstance(item.payload.get("url"), str)}
+    for lead in leads:
+        url = lead.get("url") if isinstance(lead, dict) else None
+        if not isinstance(url, str) or norm_url(url) in opened:
+            continue
+        opened.add(norm_url(url))
+        left = tool_calls_left()
+        if left is not None and left <= _CALLS_KEPT_BACK:
+            return
+        try:
+            charge_tool_call()
+            page = registry["read_page"].fn(url=url)
+        except BudgetExceeded:
+            return
+        except Exception:                                    # noqa: BLE001 - one page is never the section's problem
+            continue
+        if not getattr(page, "error", None) and getattr(page, "payload", None):
+            result.evidence.append(page)
 
 
 class _Given(NamedTuple):
@@ -861,9 +902,13 @@ class LocalResearchBackend:
     def _external(self, section_key: str, context: dict, agent_context: str,
                   has_area: bool) -> tuple[Any, str, str]:
         """The section's research run: its material, status and note."""
+        from .analysis import channels
+
+        registry = research_tools()
+        leads = channels.leads(context, registry) if section_key == "competitive_landscape" else []
         goal = (_RESEARCH_GOAL.format(section_key=section_key)
                 + _community_hint(section_key, context)
-                + _route_hint(section_key, context)
+                + _route_hint(section_key, context, registry, leads)
                 + (" The trade area's households and spend are already in "
                    "trade_area_figures: do not look up counts for other areas." if has_area else ""))
         try:
@@ -873,12 +918,13 @@ class LocalResearchBackend:
                 allowed_categories=list(EXTERNAL_CATEGORIES[section_key]),
                 max_steps=self.max_steps,
                 context=agent_context,
-                registry=research_tools(),
+                registry=registry,
                 observation_chars=OBSERVATION_CHARS,
                 before_done=reads_needed(section_key),
             )
         except Exception as exc:
             raise ResearchError(f"{section_key}: external research failed") from exc
+        _read_leads(result, leads, registry)
         return _research_material(section_key, result)
 
     def _keep_figures(self, context: dict) -> None:

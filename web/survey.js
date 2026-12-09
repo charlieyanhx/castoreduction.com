@@ -787,8 +787,11 @@
     var load = moneyChoices ? Promise.resolve(moneyChoices)
       : api("GET", "/intake/choices/money").then(function (c) { moneyChoices = c; return c; });
     load.then(function (c) {
-      fill(country, "Choose the country…", c.countries, money.country);
-      fill(currency, "Choose the currency…", c.currencies, money.currency);
+      // With none chosen, the country the map found the named places in is filled in for
+      // the founder to check: it is theirs once they save or run with it.
+      fill(country, "Choose the country…", c.countries, money.country || money.found);
+      fill(currency, "Choose the currency…", c.currencies,
+        money.currency || (money.country ? "" : money.found_currency));
       country.onchange = function () {
         var found = c.countries.filter(function (r) { return r[0] === country.value; })[0];
         if (found && !picked) currency.value = found[2];

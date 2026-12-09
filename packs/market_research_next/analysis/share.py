@@ -169,7 +169,7 @@ def _capacity(context: Mapping[str, Any], unit: str | None) -> dict | None:
 def build(context: Mapping[str, Any], *, customers: Mapping[str, Any] | None = None,
           market: float | None = None, limit: Mapping[str, Any] | None = None,
           figures: Sequence[Mapping[str, Any]] = (), firms: bool = False,
-          counted_market: bool = False) -> dict:
+          counted_market: bool = False, currency: str | None = None) -> dict:
     """Everything above for one run. `customers` is the count the sizing chose (value,
     unit, geography, citations, and for a count made in code what it was made `over` and
     the `areas` it covered), `market` the whole market when one was sized, `limit`
@@ -225,8 +225,13 @@ def build(context: Mapping[str, Any], *, customers: Mapping[str, Any] | None = N
                 and limit.get("value") else None}
 
     aim = goal(context)
+    other = _other_currency(context, currency) if aim and aim["revenue"] else None
     if aim:
-        aim = {**aim, **against(aim["units"], aim["a_year"], aim["revenue"], aim["unit"])}
+        # A goal in one currency is not a share of a market in another: $90,000 was called
+        # "about 30%" of £300,000 (found 2026-12-09). Its count of sales still stands, and
+        # its money is said as the founder said it and set against nothing.
+        aim = {**aim, **against(aim["units"], aim["a_year"], None if other else aim["revenue"], aim["unit"]),
+               **({"in": other} if other else {})}
         by_market = aim["of_customers"] is None and counted_market
         needed = aim["of_customers"] if aim["of_customers"] is not None else \
             aim["of_market"] if by_market else None
@@ -242,12 +247,47 @@ def build(context: Mapping[str, Any], *, customers: Mapping[str, Any] | None = N
         # times an intake of 5 a week.
         alike = bool(aim and aim["units"] and aim["unit"] == cap["unit"]
                      and aim["a_year"] == cap["a_year"])
-        price = aim["price"] if alike else None
+        price = aim["price"] if alike and not aim.get("in") else None
         revenue = round(cap["most"] * price, 2) if price and cap["a_year"] else None
         cap = {**cap, "revenue": revenue, **against(cap["most"], cap["a_year"], revenue, cap["unit"]),
                "goal_uses": aim["units"] / cap["most"] if alike and cap["most"] else None}
     return {"customers": counted, "sellers": found, "per_seller": per_seller, "even": split,
             "goal": aim, "capacity": cap, "outside": _outside(figures, aim, firms)}
+
+
+#: A goal in a currency that is not the market's and that its sign does not settle.
+OTHER = "another currency"
+
+
+def _currencies_differ(aim: Mapping[str, Any], currency: str) -> str:
+    from .. import money
+
+    stated = OTHER if aim["in"] == OTHER else money.named(aim["in"])
+    return (f"The goal is stated in {stated} and the market's figures are in {money.named(currency)}, "
+            "so the goal's money is not set against them.")
+
+
+def _other_currency(context: Mapping[str, Any], currency: str | None) -> str | None:
+    """The currency the founder's money goal is written in, when it is not the one the
+    market's figures are in. A sign several currencies share ("$") is the market's when
+    the market's currency is one of them."""
+    from .. import money
+    from ..quantity import founder_numbers
+    from . import revenue_plan
+
+    if not currency:
+        return None
+    typed = founder_numbers(dict(context)).goal()
+    if typed is not None and money.code(typed.currency):
+        return money.code(typed.currency) if money.code(typed.currency) != money.code(currency) else None
+    # Read here and not through goal_of, which would enter the goal in the run's record twice.
+    read = revenue_plan.read_target(revenue_plan.answer_to(dict(context), "success_target")) or {}
+    sign = str((typed.sign if typed is not None else None) or read.get("sign") or "")
+    could = money.could_be(sign)
+    if not could or money.code(currency) in could:
+        return None
+    # A sign of several currencies, none of them the market's: which one is not guessed.
+    return money.principal(sign) or OTHER
 
 
 def _outside(figures: Sequence[Mapping[str, Any]], aim: Mapping[str, Any] | None,
@@ -268,7 +308,7 @@ def _outside(figures: Sequence[Mapping[str, Any]], aim: Mapping[str, Any] | None
     count = latest([f for f in figures if f.get("kind") == "seller_count"])
     if not takings and not count:
         return None
-    revenue = (aim or {}).get("revenue")
+    revenue = None if (aim or {}).get("in") else (aim or {}).get("revenue")
     return {"takings": takings, "sellers": count,
             "goal_against": revenue / takings["value"] if takings and revenue else None}
 
@@ -402,8 +442,10 @@ def lines(block: Mapping[str, Any] | None, currency: str = "USD") -> list[str]:
                      "is preferred over another.")
     if aim and not aim["units"]:
         out.append(_money_goal_said(aim, counted))
+        out += [_currencies_differ(aim, currency)] if aim.get("in") else []
     elif aim:
         out.append(_goal_said(aim, counted, split, currency))
+        out += [_currencies_differ(aim, currency)] if aim.get("in") else []
         money = _goal_money(aim, counted, currency)
         if money and aim.get("even_of") == "market" and split:
             money = f"{money[:-1]}, {_against_even(aim, split)} an even split of it."
@@ -487,7 +529,7 @@ def _money_goal_said(aim: Mapping[str, Any], counted: Mapping[str, Any] | None) 
 
 
 def _goal_money(aim: Mapping[str, Any], counted: Mapping[str, Any] | None, currency: str) -> str | None:
-    if not aim.get("revenue"):
+    if not aim.get("revenue") or aim.get("in"):
         return None
     lead = (f"That is {_money(aim['revenue'], currency)} a year at the founder's price"
             if aim["kind"] != "money" else "That is")

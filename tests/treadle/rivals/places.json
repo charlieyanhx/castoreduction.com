@@ -1,0 +1,62 @@
+{
+ "version": "2026-12-09",
+ "about": "A frozen set of made-up places, as a map search for a trade returns them, with the answer a careful person gives for each: same (the trade is what the place is), similar (a neighbouring trade that commonly sells it as well) or different (somewhere a customer could not buy it). Every place, name and address here is invented; the addresses end in .example. The judge is shown a place's name, category, types and website, never its expected answer or why it is in the set. A place whose name and type show nothing is expected to be same: the map matched it to the search.",
+ "trades": [
+  {
+   "id": "computer-repair",
+   "trade": "computer repair shop",
+   "places": [
+    {"name": "Farbank Computer Repair", "category": "service", "types": ["service", "point_of_interest", "establishment"], "website": "https://farbankcomputerrepair.example/", "expect": "same", "why": "The trade by name, under the map's widest type."},
+    {"name": "Dunmere PC Clinic", "category": null, "types": ["point_of_interest", "establishment"], "website": "https://dunmerepcclinic.example/", "expect": "same", "why": "No type given; the name shows the trade."},
+    {"name": "Halden Laptop and Phone Fix", "category": "service", "types": ["service", "point_of_interest", "establishment"], "website": null, "expect": "same", "why": "The trade by name, with no website."},
+    {"name": "Orlick Electronics and Repairs", "category": "electronics_store", "types": ["electronics_store", "store", "point_of_interest", "establishment"], "website": "https://orlickelectronics.example/", "expect": "similar", "why": "A neighbouring trade that also sells it."},
+    {"name": "Northmere Systems Group Head Office", "category": "corporate_office", "types": ["corporate_office", "point_of_interest", "establishment"], "website": "https://northmeresystems.example/about", "expect": "different", "why": "A head office."},
+    {"name": "Farbank Borough Council Digital Services", "category": "local_government_office", "types": ["local_government_office", "government_office", "point_of_interest", "establishment"], "website": "https://farbankcouncil.example/digital", "expect": "different", "why": "A public office."},
+    {"name": "Quillfield App Studio", "category": null, "types": ["point_of_interest", "establishment"], "website": "https://quillfieldapps.example/", "expect": "different", "why": "No type given; the name shows another kind of business."},
+    {"name": "Vantry and Pellow", "category": null, "types": ["point_of_interest", "establishment"], "website": null, "expect": "same", "why": "No type, no website and a name that shows nothing: the map's match stands."}
+   ]
+  },
+  {
+   "id": "pet-grooming",
+   "trade": "pet grooming salon",
+   "places": [
+    {"name": "Dunmere Grooming Parlour", "category": "pet_care", "types": ["pet_care", "point_of_interest", "establishment"], "website": "https://dunmeregrooming.example/", "expect": "same", "why": "The trade by name and type."},
+    {"name": "Vantry Tidy Coat", "category": "pet_care", "types": ["pet_care", "point_of_interest", "establishment"], "website": null, "expect": "same", "why": "A name that shows little, under the trade's own type."},
+    {"name": "Farbank Mobile Groomers", "category": null, "types": ["point_of_interest", "establishment"], "website": "https://farbankgroomers.example/", "expect": "same", "why": "No type given; the name shows the trade."},
+    {"name": "Halden Kennels and Cattery", "category": "pet_boarding_service", "types": ["pet_boarding_service", "pet_care", "point_of_interest", "establishment"], "website": "https://haldenkennels.example/", "expect": "similar", "why": "A neighbouring trade that commonly sells it as well."},
+    {"name": "Orlick Pets and Grooming Room", "category": "pet_store", "types": ["pet_store", "store", "point_of_interest", "establishment"], "website": "https://orlickpets.example/", "expect": "similar", "why": "A shop of a neighbouring trade that also sells it."},
+    {"name": "Orlick Meadow Dog Park", "category": "dog_park", "types": ["dog_park", "park", "point_of_interest", "establishment"], "website": null, "expect": "different", "why": "A park."},
+    {"name": "Dunmere Wagging Tails Gift Shop", "category": "gift_shop", "types": ["gift_shop", "store", "point_of_interest", "establishment"], "website": "https://dunmerewaggingtails.example/", "expect": "different", "why": "A gift shop in a search for another trade."},
+    {"name": "Pellow Pet Group Head Office", "category": "corporate_office", "types": ["corporate_office", "point_of_interest", "establishment"], "website": "https://pellowpetgroup.example/", "expect": "different", "why": "A head office with the trade's word in its name."}
+   ]
+  },
+  {
+   "id": "music-lessons",
+   "trade": "music lessons",
+   "places": [
+    {"name": "Dunmere School of Music", "category": "school", "types": ["school", "point_of_interest", "establishment"], "website": "https://dunmeremusicschool.example/", "expect": "same", "why": "The trade by name."},
+    {"name": "Halden Piano Lessons", "category": null, "types": ["point_of_interest", "establishment"], "website": "https://haldenpiano.example/", "expect": "same", "why": "No type given; the name shows the trade."},
+    {"name": "Northmere Treble Clef Studio", "category": null, "types": ["point_of_interest", "establishment"], "website": null, "expect": "same", "why": "No type and a name that does not settle it: the map's match stands."},
+    {"name": "Orlick Music Shop and Lesson Rooms", "category": "store", "types": ["store", "point_of_interest", "establishment"], "website": "https://orlickmusic.example/", "expect": "similar", "why": "A neighbouring trade that also sells it."},
+    {"name": "Farbank Primary School", "category": "primary_school", "types": ["primary_school", "school", "point_of_interest", "establishment"], "website": "https://farbankprimary.example/", "expect": "different", "why": "The same family of type, and nowhere the trade is sold."},
+    {"name": "Vantry Public Library", "category": "library", "types": ["library", "point_of_interest", "establishment"], "website": "https://vantrylibrary.example/", "expect": "different", "why": "A public building."},
+    {"name": "Northmere Timber and DIY", "category": "home_improvement_store", "types": ["home_improvement_store", "store", "point_of_interest", "establishment"], "website": "https://northmeretimber.example/", "expect": "different", "why": "Another kind of shop the search returned."}
+   ]
+  },
+  {
+   "id": "locksmith",
+   "trade": "locksmith",
+   "places": [
+    {"name": "Halden Locksmiths", "category": "locksmith", "types": ["locksmith", "point_of_interest", "establishment"], "website": "https://haldenlocksmiths.example/", "expect": "same", "why": "The trade by name and type."},
+    {"name": "Farbank Lock and Key", "category": null, "types": ["point_of_interest", "establishment"], "website": null, "expect": "same", "why": "No type given; the name shows the trade."},
+    {"name": "Pellow and Daughters", "category": null, "types": ["point_of_interest", "establishment"], "website": null, "expect": "same", "why": "No type, no website and a name that shows nothing: the map's match stands."},
+    {"name": "Dunmere Hardware and Key Cutting", "category": "hardware_store", "types": ["hardware_store", "store", "point_of_interest", "establishment"], "website": "https://dunmerehardware.example/", "expect": "similar", "why": "A neighbouring trade that also sells it."},
+    {"name": "Orlick Shoe Repairs and Keys", "category": "shoe_store", "types": ["shoe_store", "store", "point_of_interest", "establishment"], "website": "https://orlickshoerepairs.example/", "expect": "similar", "why": "A neighbouring trade that also sells it, under an unlikely type."},
+    {"name": "Northmere Alarm Systems Regional Office", "category": "corporate_office", "types": ["corporate_office", "point_of_interest", "establishment"], "website": "https://northmerealarms.example/", "expect": "different", "why": "An office of a business in another trade."},
+    {"name": "Vantry Police Station", "category": "police", "types": ["police", "point_of_interest", "establishment"], "website": "https://vantrypolice.example/", "expect": "different", "why": "A public office."},
+    {"name": "Dunmere Lock Lane Car Park", "category": "parking", "types": ["parking", "point_of_interest", "establishment"], "website": null, "expect": "different", "why": "The trade's word in the name of somewhere else."},
+    {"name": "Quillfield Keyring Gifts", "category": "gift_shop", "types": ["gift_shop", "store", "point_of_interest", "establishment"], "website": "https://quillfieldkeyrings.example/", "expect": "different", "why": "A gift shop in a search for another trade."}
+   ]
+  }
+ ]
+}
