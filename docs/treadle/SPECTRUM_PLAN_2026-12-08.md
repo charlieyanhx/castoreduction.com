@@ -146,3 +146,49 @@ Still open, for step 4: nothing checks that the name the map returns is the name
 for, so a made-up name given with a real county can still match a venue there; distance
 is as the crow flies, not travel time; each place has one search, not one per way.
 
+
+## Step 3, done
+
+Money is an amount in the business's own currency, and the business is in a country. Both
+are said once, in the reach record, and nothing else decides them.
+
+A currency is known by its standard three-letter code, and everything about how it is
+written comes from the Unicode locale tables that Babel carries (`money.py`): which
+currencies exist, which one each country uses, how each is written. No list of currencies
+is kept in the engine. The report writes each currency in the one form that says whose it
+is, "CA$" and not "$" for a Canadian business.
+
+Measured before: the same made-up cafe priced sixteen ways gave a full answer only for US
+dollars and pounds. Nine gave no price and no break-even, Canadian and Australian dollars
+were worked out as US dollars, and euros were sized in US dollars. After: all sixteen give
+the price, the break-even and a market sized in the business's own currency.
+
+What the work showed, each settled in code:
+
+- **A sign is shared.** "$" is the dollar of some twenty countries and "kr" the crown of
+  three. The reader has to give every amount a currency, so it picks America's. A figure
+  is in the business's own currency unless the founder's words name another: "45", "$45"
+  and "45 dollars" are Canadian for a Canadian business; "£45" and "USD 45" stay as said.
+- **A bare number has no currency to read.** A founder who wrote "45 a service" was shown
+  "£45", the reader's guess. The same rule covers it, and where the survey knows neither
+  the country nor the currency the founder is asked to choose them, from two lists, before
+  a report starts.
+- **Thirty-six places print a sign straight before an amount.** A sign is whatever goes
+  directly before the amount, so one made of letters brings its space ("CHF 1,500") and
+  none of those places has to know which currency it has.
+- **Country was never known.** Any place outside the UK was looked up in the United States
+  census, the research was offered United States tables whatever the business, the UK's VAT
+  rules went to anyone who wrote a pound sign, and the page was Letter for any "$". Each now
+  follows the country on the record (`coverage.py`), and what is held for which country is
+  one table. Where nothing is held the report says so in its disclosures and gives no
+  figure in its place.
+
+Checked on what is stored: seven stored reports give the same figures, plans, signs and
+tax checks before and after, and the ten real sets of answers run with their records with
+nothing refused.
+
+Still open: the older readers that find an amount in the founder's sentence when no typed
+figure exists still know only "$", "£" and "€" (typed figures are read first, and the
+survey now requires them); area data and tax rules exist for two countries and one, so
+most countries get the plain statement and nothing more; the review page's country comes
+from the reader or the founder's choice, never from where the map found the place.

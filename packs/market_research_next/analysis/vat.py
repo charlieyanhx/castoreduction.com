@@ -5,7 +5,7 @@ with the VAT in it, so the margin and break-even were overstated; and a business
 all in, with a target above the registration threshold, was never told that a sixth of
 its takings would be VAT. Each finding goes to the revenue writer as a founder check.
 
-VAT is the UK's: the registration rule applies only to a venture pricing in pounds.
+VAT is the UK's: the registration rule applies only to a business in the UK (`applies`).
 """
 from __future__ import annotations
 
@@ -37,6 +37,21 @@ _PAID = re.compile(r"\bwhat\s+(?:the\s+|a\s+|my\s+|our\s+)?(?:customers?|clients
 _NOT_REGISTERED = re.compile(r"(?:\bnot|n't|\bnever)\s+(?:\w+\s+){0,2}?(?:VAT[\s-]registered|"
                              r"registered\s+for\s+VAT)", re.I)
 _REGISTERED = re.compile(r"\bVAT[\s-]registered\b|\bregistered\s+for\s+VAT\b", re.I)
+
+
+def applies(context: dict) -> bool:
+    """Whether the UK's rules are this business's: it is in the UK, by the survey's record.
+    With no country on record, its currency is the pound sterling; with neither, the
+    founder writes a pound sign, which was the only test until 2026-12-08 and gave the UK
+    threshold to a business pricing in another country's pounds."""
+    from .. import coverage
+    from ..quantity import currency_of_the_business
+
+    where = coverage.country(context)
+    if where is not None:
+        return where in coverage.TAX
+    own = currency_of_the_business(context)
+    return own == "GBP" if own else "£" in _said(context)
 
 
 def _said(context: dict) -> str:
@@ -109,8 +124,7 @@ def _basis_checks(context: dict) -> list[str]:
         told += [f"£{gross:,.0f} includes VAT: before VAT it is £{gross / (1 + VAT_RATE):,.0f}, "
                  "and that is the figure revenue, margin and break-even use." for gross in _gross_said(context)]
         return told
-    said = _said(context)
-    if "£" not in said:
+    if not applies(context):
         return []
     if kind is None:
         return _unsaid_basis(context)

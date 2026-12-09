@@ -72,7 +72,7 @@ def _figure(key: str, label: str, value: float, unit: str, formula: str,
     """One figure of the report. `uses` are the keys of the figures it was worked out from
     and `read` how the founder's words under it were read; both are noted for a diagnosis
     (lineage.py) and neither is part of the figure."""
-    figure = {"key": key, "label": label, "value": round(value, 4), "unit": unit,
+    figure = {"key": key, "label": label, "value": round(value, 4), "unit": " ".join(unit.split()),
               "formula": formula, "basis": basis}
     lineage.made(figure, uses, read)
     return figure
@@ -268,7 +268,7 @@ def _price(context: dict) -> tuple[float, str, str] | None:
     annual, _, _ = sizing.founder_price(context, sizing.venture_currency(context))
     if annual:
         lineage.read("price", annual / 12, text="the yearly price above", note="a twelfth of it")
-        return annual / 12, "month", founder_costs.symbol(*texts)
+        return annual / 12, "month", founder_costs.symbol(*texts, context=context)
     said = _BARE_CHARGE.search(texts[0] or texts[1])
     if said:
         lineage.read("price", _number(said.group(2)), said,
@@ -314,7 +314,7 @@ def figures(context: dict) -> dict[str, Any]:
     stated to compute from."""
     priced, unit_rows, margin, lines, fixed, client = _basics(context)
     cur = priced[2] if priced else founder_costs.symbol(
-        *(str(v) for v in base.intake_facts(context).values()))
+        *(str(v) for v in base.intake_facts(context).values()), context=context)
     # Whole sales: the one that covers the costs is the next whole one. Stored as 62.09,
     # writers rounded it to 62 and 63 in one report (2026-12-01; 139 and 140 on 11-25).
     break_even = math.ceil(fixed / margin - 1e-9) if fixed and margin and margin > 0 else None

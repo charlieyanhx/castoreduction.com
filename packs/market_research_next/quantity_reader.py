@@ -43,7 +43,7 @@ Return one JSON object {"quantities": [...]} where each item is a figure or a co
 
 - kind: one of price, unit_cost, fixed_cost, capacity, ceiling, goal_sales, goal_pay, goal_count, count. For a conversion between two units, give ratio: true instead of kind.
 - amount: the number exactly as the founder gave it. "£9.5k" is 9500, "65 cents" is 0.65, "five" is 5. Leave it out when the founder names a cost but gives no figure ("rates, I don't know yet"): the cost is still listed, with its label, and nothing is invented.
-- currency: USD, GBP or EUR, from the symbol or words. Required for any amount of money.
+- currency: the three-letter code of the currency (USD, GBP, EUR, CAD, INR, CHF and so on), from the symbol or words and from where the business is: a bare "$" is the dollar of the country the business is in. Required for any amount of money.
 - per: what one amount is for, as one or two words: "visit", "guest night", "seat". For a price per use, this is the thing used, never a time word. For a share of the price (see share), leave it out.
 - period: day, week, month or year, only when the figure is billed or counted by the calendar: "$39 per seat per month" has period month; "£30 a night per guest" does not (a night is the thing bought, so per is "guest night").
 - of: for capacity, ceiling, goal_count and count: what is counted, as one or two words ("tray", "guest night", "client").
@@ -168,10 +168,13 @@ def _typed_since(field: str) -> bool:
 
 
 # --------------------------------------------------------------------------- two readers
-def _context(answers: Mapping[str, str], description: str, quantities: list[dict] | None) -> dict:
+def _context(answers: Mapping[str, str], description: str, quantities: list[dict] | None,
+             reach: Mapping[str, Any] | None = None) -> dict:
     intake: dict[str, Any] = {"facts": dict(answers)}
     if quantities:
         intake["quantities"] = list(quantities)
+    if reach:
+        intake["reach"] = dict(reach)       # where the business is: its figures are in its currency
     return {"prep": {"venture": {"customer_inputs": {"description": description or "", "intake": intake}}}}
 
 
@@ -446,16 +449,18 @@ def _about_the_unit(asked: list[dict], answers: Mapping[str, str]) -> list[dict]
 # --------------------------------------------------------------------------- the payload
 def payload(answers: Mapping[str, str], description: str, reading: Reading | Mapping[str, Any] | None,
             corrections: list[str] = (), open_before: list[str] | None = None,
-            answered: Mapping[str, str] | None = None) -> dict[str, Any]:
+            answered: Mapping[str, str] | None = None, reach: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """What the review page shows: the read-back lines, the questions, and the state.
-    `open_before` is the figures asked about before any correction (see `_settled`)."""
+    `open_before` is the figures asked about before any correction (see `_settled`).
+    `reach` is the survey's record of the business, so a figure is read back in the
+    currency the report will show it in."""
     raw = reading.as_dict() if isinstance(reading, Reading) else dict(reading or {})
     later = correction_fields(corrections, answered)
     facts = {**answers, **later}
-    numbers = founder_numbers(_context(facts, description, raw.get("quantities") or []))
+    numbers = founder_numbers(_context(facts, description, raw.get("quantities") or [], reach))
     unknown = [{"what": _READ_AS[key], "read": "Not known yet, as you said. The report works nothing out from it.",
                 "said": ""} for key in _WHAT if says_not_known(facts.get(ANSWER_PREFIX + key))]
-    shown = _as_used(readback(numbers), numbers, _context(facts, description, raw.get("quantities") or []))
+    shown = _as_used(readback(numbers), numbers, _context(facts, description, raw.get("quantities") or [], reach))
     return {"available": bool(raw.get("available", True)),
             "lines": [l for l in shown if l["what"] not in {u["what"] for u in unknown}] + unknown,
             "questions": (questions(facts, description, numbers, open_before)

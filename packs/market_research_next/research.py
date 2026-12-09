@@ -67,6 +67,23 @@ EXTERNAL_TOOLS = {
     ),
 }
 
+#: Tools that hold the United States' own tables and nothing else: offered to a business
+#: in the United States, or to one whose country is not on record. A business in Germany
+#: was offered the American census and spent its tool calls finding nothing there.
+US_ONLY = frozenset({
+    "acs_demographics", "census_land_area", "census_business_counts", "acs_income_distribution",
+    "tracts_in_catchment", "census_receipts_per_establishment", "bls_cex_spend", "cex_income_quintile_curve",
+})
+
+
+def tools_for(section_key: str, context: dict) -> list[str]:
+    """The outside tools a section's research may call, for the country the business is in."""
+    from . import coverage
+
+    where = coverage.country(context)
+    return [t for t in EXTERNAL_TOOLS[section_key] if t not in US_ONLY or where in (None, "US")]
+
+
 # These tools only process supplied input, or may return untouched input records.
 # Their successful output alone cannot establish that external research happened.
 _DERIVED_TOOLS = frozenset({
@@ -741,7 +758,7 @@ class LocalResearchBackend:
         try:
             result = run_agent(
                 goal,
-                allowed_tools=list(EXTERNAL_TOOLS[section_key]),
+                allowed_tools=tools_for(section_key, context),
                 allowed_categories=list(EXTERNAL_CATEGORIES[section_key]),
                 max_steps=self.max_steps,
                 context=agent_context,

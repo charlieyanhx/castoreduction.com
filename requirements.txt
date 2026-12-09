@@ -18,6 +18,7 @@ json-repair>=0.25         # salvage truncated/malformed LLM JSON output
 
 # Reporting + headless browser fallback
 jinja2>=3.1               # HTML report templating
+babel>=2.14               # Unicode CLDR tables: currencies, their signs, each country's currency (treadle money.py)
 vaderSentiment>=3.3       # rule-based sentiment scoring on Reddit comments (no torch dep)
 
 # Iter 36 OSS upgrades

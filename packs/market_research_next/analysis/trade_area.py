@@ -51,8 +51,10 @@ def applies(context: dict) -> bool:
 
 def figures(context: dict, registry: Any = None) -> list[dict]:
     """Households in the area and their spend; empty when the venture is neither in the
-    US nor in England or Wales."""
-    if not applies(context):
+    US nor in England or Wales (coverage.py says so in the report)."""
+    from .. import coverage
+
+    if not applies(context) or coverage.has_area_data(context) is False:
         return []
     if registry is None:
         from ..open_tools import research_tools

@@ -297,19 +297,38 @@ def _reach_shown(session: dict) -> dict | None:
         return None
 
 
+@router.get("/intake/choices/money")
+def get_money_choices():
+    """Every country and currency the review page offers, from the standard table."""
+    from packs.market_research_next import money
+    return money.choices()
+
+
 @router.post("/intake/{session_id}/reach")
 def post_intake_reach(session_id: str, body: dict | None = None):
     """The founder ticks how customers get it. Their ticks are the record: nothing is read
     from them, so there is no reader to call and nothing to meter."""
-    from intake import set_reach
+    from intake import set_reach, set_reach_money
     s = _owned_session(session_id)
+    body = body or {}
     try:
-        set_reach(s, (body or {}).get("ways"), (body or {}).get("sells"))
+        if "ways" in body or not (body.get("currency") or body.get("country")):
+            set_reach(s, body.get("ways"), body.get("sells"))
+        if body.get("currency") or body.get("country"):
+            # The country the business is in and the currency it charges in: chosen from a
+            # list, so again nothing is read and nothing is metered.
+            set_reach_money(s, body.get("currency"), body.get("country"))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     # Shown again with each place it names looked up on the map: a name the map does not
-    # know is asked about now, on the page the founder is on.
-    return {"ok": True, "reach": _reach_shown(s)}
+    # know is asked about now, on the page the founder is on. And the figures with it, since
+    # they are read back in the currency just chosen.
+    from intake import numbers_payload
+    try:
+        numbers = numbers_payload(s)
+    except Exception:                                        # noqa: BLE001
+        numbers = None
+    return {"ok": True, "reach": _reach_shown(s), "numbers": numbers}
 
 
 @router.post("/intake/{session_id}/numbers")
@@ -436,8 +455,11 @@ def post_intake_confirm(session_id: str, body: dict | None = None):
         if figures:
             said.append("please answer the check on your " + ", ".join(q["what"] for q in figures)
                         + ". If you do not know a figure yet, say so and the report will leave it out.")
-        if ways:
+        from intake import MONEY_ASKED
+        if [q for q in ways if q["key"] != MONEY_ASKED]:
             said.append("please tick " + ways[0]["what"] + ", and where those customers are.")
+        if [q for q in ways if q["key"] == MONEY_ASKED]:
+            said.append("please choose the country the business is in and the currency it charges in.")
         message = "Before the report can start, " + " And ".join(said)
         raise HTTPException(status_code=409, detail={
             "message": message, "open": [q["key"] for q in still_open], "questions": still_open})

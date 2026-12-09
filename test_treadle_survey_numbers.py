@@ -281,7 +281,7 @@ def _surveyed(monkeypatch, model):
     # These tests are about the figures. How customers get it is a question of its own on
     # the same page (test_treadle_survey_reach.py), ticked here so that it is not the one
     # holding the report.
-    ticked = client.post(f"/intake/{sid}/reach", json={"ways": [
+    ticked = client.post(f"/intake/{sid}/reach", json={"country": "GB", "ways": [
         {"moves": "customer", "where": "point", "names": ["the harbour end of town"]}]})
     assert ticked.status_code == 200, ticked.text
     return client, sid, numbers

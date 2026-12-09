@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from treadle.print import (Card, Chart, Chip, Columns, Cover, Doc, Exhibit, Heading, Items, Lead, Meta, Notice,
                            Panel, Para, Part, Ranked, Rating, Rules, Section, Steps, Table, Tiles, text)
 
-from .. import document, render
+from .. import document, money, render
 from ..analysis.competitor_count import distance
 from .. import delivery_check
 from ..customer_pipeline import review_unfinished
@@ -60,7 +60,23 @@ class Figures:
 
     def unit(self, key: str) -> str:
         unit = str((self.by_key.get(key) or {}).get("unit") or "")
-        return re.sub(r"^[$£€]\s*(per\s+)?", "", unit).strip()
+        sign, rest = money.split(unit)
+        return re.sub(r"^per\s+", "", rest).strip() if sign else unit.strip()
+
+
+#: The countries whose everyday paper is US Letter; everywhere else it is A4. From the
+#: Unicode CLDR supplemental data (measurementData, paperSize "US-Letter"), the table
+#: operating systems use to pick a default page.
+_LETTER = frozenset("BZ CA CL CO CR GT MX NI PA PH PR SV US VE".split())
+
+
+def paper(country: str | None, currency: str | None = None) -> str:
+    """The paper the report is laid out for: the size used where the business is. With no
+    country on record, Letter only for US dollars. It was Letter for any "$", so an
+    Australian's report was laid out for American paper."""
+    if isinstance(country, str) and country.strip():
+        return "letter" if country.strip().upper() in _LETTER else "A4"
+    return "letter" if currency == "USD" else "A4"
 
 
 def _break_even_row(result: dict) -> dict:
@@ -462,7 +478,11 @@ class _Build:
         rating = self.verdict()
         headline = (rating.headline if rating else
                     re.split(r"(?<=[.!?])\s", self.doc.get("short_answer") or "")[0])
-        letter = self.sym == "$"
+        from .. import reach
+        from ..quantity import currency_of_the_business
+
+        letter = paper(reach.of(self.result).country, currency_of_the_business(self.result)
+                       or money.principal(self.sym.strip())) == "letter"
         cover = Cover(kicker="Market and feasibility research" + (" | Test brief" if self.test_brief else ""),
                       title=title, subtitle=sub, headline=headline, art_svg=art.cover_scene(self.place),
                       footer_left=f"Prepared by Castor Research | {self.date}", footer_right="castor-advisory.com",

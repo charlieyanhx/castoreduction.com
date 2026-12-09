@@ -286,7 +286,7 @@ def test_resubmitting_blank_group_preserves_explicit_unknown_authority():
         assert restored["submitted_groups"] == ["specific"]
         # The review page asks how customers get it once the survey is in; ticked, so the
         # record can be asked for (test_treadle_survey_reach.py has the question's own tests).
-        assert client.post(f"/intake/{sid}/reach", json={"ways": [
+        assert client.post(f"/intake/{sid}/reach", json={"country": "US", "ways": [
             {"moves": "information", "where": "world", "names": []}]}).status_code == 200
         record = client.post(f"/intake/{sid}/confirm", json={
             "commit": False,

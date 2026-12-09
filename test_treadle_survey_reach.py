@@ -67,7 +67,8 @@ def test_a_reader_that_cannot_be_reached_leaves_no_record_and_the_founder_is_ask
     session = _session()
     assert intake.read_reach(session, model=Model(None))["available"] is False
     assert "reach" not in intake.intake_record(session)
-    assert [q["key"] for q in intake.reach_payload(session)["questions"]] == ["reach"]
+    # Asked to tick how customers get it, and to choose the country and currency: neither needs a reader.
+    assert [q["key"] for q in intake.reach_payload(session)["questions"]] == ["reach", "money"]
 
 
 def test_a_survey_from_before_the_founders_own_words_were_kept_is_not_read():
@@ -78,7 +79,7 @@ def test_a_survey_from_before_the_founders_own_words_were_kept_is_not_read():
 # --- shown back, corrected by ticks, and held until an open question is answered
 UNPLACED = {"ways": [READ["ways"][0], {"moves": "goods", "where": None, "names": [], "when": "now", "buyers": "business",
                                       "present": "residents", "said": "£45 a class", "field": "business_model"}],
-            "sells": "woodturning classes"}
+            "sells": "woodturning classes", "currency": "GBP", "country": "GB"}
 TICKED = [{"moves": "customer", "where": "point", "names": ["Ludlow"], "km": 12.9, "unit": "mi"},
           {"moves": "goods", "where": "country", "names": ["UK"], "buyers": "business"}]
 
@@ -151,9 +152,9 @@ def test_a_clear_reading_holds_nothing_up_and_with_no_reading_the_founder_ticks(
     # report with no record would look nowhere near them: they are asked to tick, which
     # needs no reader.
     client, sid, shown = _surveyed(monkeypatch, None)
-    assert [q["key"] for q in shown["reach"]["questions"]] == ["reach"] and not shown["reach"]["lines"]
+    assert [q["key"] for q in shown["reach"]["questions"]] == ["reach", "money"] and not shown["reach"]["lines"]
     assert client.post(f"/intake/{sid}/confirm", json={"commit": False}).status_code == 409
-    assert client.post(f"/intake/{sid}/reach", json={"ways": TICKED}).status_code == 200
+    assert client.post(f"/intake/{sid}/reach", json={"ways": TICKED, "country": "GB"}).status_code == 200
     assert client.post(f"/intake/{sid}/confirm", json={"commit": False}).status_code == 200
 
 
@@ -210,7 +211,7 @@ def test_a_place_with_no_county_and_no_country_behind_it_is_asked_about_and_neve
     # The map gave a music hall in California for "the old town" of a town in England.
     # With nothing to hold its answer to, the answer is not asked for.
     session, finder = _session(), Finder()
-    intake.read_reach(session, model=Model({"ways": [READ["ways"][0]]}))          # no country was read
+    intake.read_reach(session, model=Model({"ways": [READ["ways"][0]], "currency": "GBP"}))   # no country was read
     intake.place_reach(session, find=finder)
     assert not finder.asked
     assert [q["key"] for q in intake.reach_payload(session)["questions"]] == ["reach"]
@@ -232,3 +233,69 @@ def test_with_no_map_to_ask_nothing_is_asked_and_a_lookup_that_fails_is_tried_ag
     intake.place_reach(session, find=broken)
     assert not session.get("reach_places")                    # not remembered as "not found"
     assert not intake.reach_payload(session)["questions"]
+
+
+# --- the currency and the country of the business
+NO_MONEY = {**READ, "currency": None, "country": None}
+
+
+def test_the_currency_and_country_read_are_shown_back_and_the_founders_own_choice_stands_over_them():
+    session = _session()
+    intake.read_reach(session, model=Model())
+    assert intake.reach_payload(session)["money"] == {
+        "currency": "GBP", "country": "GB", "read": "British pounds (£), United Kingdom"}
+    shown = intake.set_reach_money(session, currency="EUR", country="IE")
+    assert shown["money"]["read"] == "euros (€), Ireland"
+    record = intake.intake_record(session)["reach"]
+    assert (record["currency"], record["country"]) == ("EUR", "IE")
+    # Ticking the ways afterwards does not undo it, and neither does a changed answer.
+    intake.set_reach(session, TICKED)
+    intake.apply_form_answers(session, {**ANSWERS, "geography": "Workshop in Ludlow, near the castle."})
+    record = intake.intake_record(session)["reach"]
+    assert (record["currency"], record["country"]) == ("EUR", "IE")
+    for bad in ({"currency": "pounds", "country": "IE"}, {"currency": None, "country": "Narnia"},
+                {"currency": None, "country": None}):
+        with pytest.raises(ValueError):
+            intake.set_reach_money(session, **bad)
+
+
+def test_with_neither_read_the_founder_is_asked_and_a_country_alone_gives_its_currency():
+    session = _session()
+    intake.read_reach(session, model=Model(NO_MONEY))
+    shown = intake.reach_payload(session)
+    assert [q["key"] for q in shown["questions"]] == ["money"]
+    assert shown["money"] == {"currency": None, "country": None, "read": ""}
+    shown = intake.set_reach_money(session, currency=None, country="CA")
+    assert not shown["questions"]
+    assert shown["money"] == {"currency": "CAD", "country": "CA", "read": "Canadian dollars (CA$), Canada"}
+    # A currency with no country is enough for the figures, and is not asked about again.
+    other = _session()
+    intake.read_reach(other, model=Model(NO_MONEY))
+    assert not intake.set_reach_money(other, currency="CHF", country=None)["questions"]
+
+
+def test_the_page_can_save_them_with_the_ways_or_alone_and_a_report_waits_until_they_are_known(monkeypatch):
+    client, sid, shown = _surveyed(monkeypatch, NO_MONEY)
+    assert [q["key"] for q in shown["reach"]["questions"]] == ["money"]
+    refused = client.post(f"/intake/{sid}/confirm", json={"commit": False})
+    assert refused.status_code == 409 and refused.json()["detail"]["open"] == ["money"]
+    assert "country" in refused.json()["detail"]["message"] and "tick" not in refused.json()["detail"]["message"]
+    assert client.post(f"/intake/{sid}/reach", json={"country": "Atlantis"}).status_code == 400
+    saved = client.post(f"/intake/{sid}/reach", json={"country": "IN", "currency": "INR"})
+    assert saved.status_code == 200 and saved.json()["reach"]["money"]["read"] == "Indian rupees (₹), India"
+    assert "numbers" in saved.json()                    # the figures come back too, in the currency just chosen
+    assert client.post(f"/intake/{sid}/confirm", json={"commit": False}).status_code == 200
+    both = client.post(f"/intake/{sid}/reach", json={"ways": TICKED, "country": "GB", "currency": "GBP"})
+    assert both.status_code == 200 and both.json()["reach"]["ticked"] and both.json()["reach"]["money"]["country"] == "GB"
+
+
+def test_the_page_is_given_every_country_and_currency_to_choose_from():
+    from fastapi.testclient import TestClient
+    import api as api_mod
+
+    choices = TestClient(api_mod.app).get("/intake/choices/money").json()
+    countries = {code: (name, currency) for code, name, currency in choices["countries"]}
+    assert countries["CA"] == ("Canada", "CAD") and countries["IN"] == ("India", "INR") and len(countries) > 200
+    currencies = dict(choices["currencies"])
+    assert currencies["CHF"] == "Swiss francs (CHF)" and currencies["CAD"] == "Canadian dollars (CA$)"
+    assert set(c for _, c in countries.values()) <= set(currencies)

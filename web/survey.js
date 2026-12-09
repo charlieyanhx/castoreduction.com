@@ -738,6 +738,40 @@
     rows.push(entry); holder.appendChild(row);
   }
 
+  /* The country the business is in and the currency it charges in: two lists from the
+     standard table, the currency following the country unless the founder picks another. */
+  var moneyChoices = null;
+  function moneyRow(money) {
+    var row = el("div", "reach-money");
+    var country = el("select"), currency = el("select"), picked = false;
+    country.setAttribute("aria-label", "Country the business is in");
+    currency.setAttribute("aria-label", "Currency the business charges in");
+    function fill(select, first, rows, chosen) {
+      select.innerHTML = "";
+      var none = el("option", null, first); none.value = ""; select.appendChild(none);
+      rows.forEach(function (r) {
+        var o = el("option", null, r[1]); o.value = r[0]; select.appendChild(o);
+      });
+      select.value = chosen || "";
+    }
+    fill(country, "Choose the country…", [], ""); fill(currency, "Choose the currency…", [], "");
+    var load = moneyChoices ? Promise.resolve(moneyChoices)
+      : api("GET", "/intake/choices/money").then(function (c) { moneyChoices = c; return c; });
+    load.then(function (c) {
+      fill(country, "Choose the country…", c.countries, money.country);
+      fill(currency, "Choose the currency…", c.currencies, money.currency);
+      country.onchange = function () {
+        var found = c.countries.filter(function (r) { return r[0] === country.value; })[0];
+        if (found && !picked) currency.value = found[2];
+      };
+      currency.onchange = function () { picked = true; };
+    }).catch(function () { /* the lists could not be loaded: what was read stands */ });
+    var a = el("label", "reach-field"); a.appendChild(el("span", null, "Country the business is in")); a.appendChild(country);
+    var b = el("label", "reach-field"); b.appendChild(el("span", null, "Currency it charges in")); b.appendChild(currency);
+    row.appendChild(a); row.appendChild(b);
+    return { node: row, read: function () { return { country: country.value || null, currency: currency.value || null }; } };
+  }
+
   function renderReach(reach) {
     var box = el("div", "numbers reach");
     box.appendChild(el("h2", null, "How customers get it, as we read it"));
@@ -753,6 +787,10 @@
         if (line.said) dd.appendChild(el("small", "said", "From your words: " + line.said));
         list.appendChild(dd);
       });
+      if (reach.money && reach.money.read) {
+        list.appendChild(el("dt", null, "Country and currency"));
+        list.appendChild(el("dd", "answer-copy", reach.money.read));
+      }
       box.appendChild(list);
     }
     var asked = reach.questions && reach.questions.length;
@@ -768,6 +806,8 @@
     var add = el("button", "ghost", "Add another way"); add.type = "button";
     add.onclick = function () { reachRow({}, rows, holder); };
     editor.appendChild(add);
+    var money = moneyRow(reach.money || {});
+    editor.appendChild(money.node);
     var save = el("button", "ghost", "Save how customers get it"); save.type = "button";
     var send = async function () {
       var given = rows.map(function (r) { return r.read(); });
@@ -781,8 +821,13 @@
       }
       save.disabled = true; save.textContent = "Saving…";
       try {
-        var res = await api("POST", "/intake/" + session + "/reach", { ways: given });
+        var chosen = money.read();
+        var body = { ways: given };
+        if (chosen.country) body.country = chosen.country;
+        if (chosen.currency) body.currency = chosen.currency;
+        var res = await api("POST", "/intake/" + session + "/reach", body);
         if (res.reach) questionnaire.reach = res.reach;
+        if (res.numbers) questionnaire.numbers = res.numbers;   // read back in the currency just chosen
         renderReveal();
         return true;
       } catch (e) {
@@ -923,9 +968,9 @@
       try { await saveTypedReach(); } catch (e) { return; }
     }
     if (openChecks().length) {
-      var figures = openChecks().filter(function (q) { return q.key !== "reach"; });
+      var figures = openChecks().filter(function (q) { return q.key !== "reach" && q.key !== "money"; });
       err.textContent = "Before the report can start, please answer: " +
-        openChecks().map(function (q) { return q.key === "reach" ? q.what : "your " + q.what; }).join(", ") +
+        openChecks().map(function (q) { return q.key === "reach" || q.key === "money" ? q.what : "your " + q.what; }).join(", ") +
         "." + (figures.length ? " If you do not know a figure yet, tick the box under it." : "");
       var box = document.querySelector(".numbers-check");
       if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "center" });

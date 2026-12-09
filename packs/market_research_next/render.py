@@ -8,6 +8,7 @@ import re
 from treadle.run import Report
 
 from . import FULL_ORDER, REPORT_ORDER
+from . import money as currencies
 from .analysis import registry as analysis_registry
 from .prep import REPORT_SECTIONS
 
@@ -254,11 +255,11 @@ def _amount(value: float, unit: str) -> str:
     """A figure as a reader reads it: money with its sign, a share as a percent."""
     if unit == "fraction":
         return f"{value:.1%}"
-    money = unit[:1] in "$£€"
-    rest = unit[1:].strip() if money else unit
-    number = (f"{value:,.0f}" if abs(value) >= 100 else f"{value:,.2f}".rstrip("0").rstrip(".")
-              if money else f"{value:,.1f}".rstrip("0").rstrip("."))
-    return f"{unit[0]}{number} {rest}".strip() if money else f"{number} {rest}".strip()
+    sign, rest = currencies.split(unit)
+    if sign:
+        return f"{currencies.show(value, sign)} {rest}".strip()
+    number = f"{value:,.0f}" if abs(value) >= 100 else f"{value:,.1f}".rstrip("0").rstrip(".")
+    return f"{number} {unit}".strip()
 
 
 def key_figures(result: dict) -> str:
@@ -312,13 +313,15 @@ _Row = tuple[str, str, str]
 
 
 def _currency(result: dict, revenue: dict) -> str:
-    """The founder's currency: the sign on their price, else the first in their answers."""
+    """The sign that goes before the founder's amounts: the one on their price, else their
+    business's own, else the first in their answers."""
     from .analysis import base, founder_costs
 
     for figure in revenue.get("economics") or []:
-        if figure.get("key") == "price" and str(figure.get("unit"))[:1] in "$£€":
-            return str(figure["unit"])[0]
-    return founder_costs.symbol(*(str(v) for v in base.intake_facts(result).values()))
+        sign = currencies.split(str(figure.get("unit")))[0] if figure.get("key") == "price" else ""
+        if sign:
+            return currencies.before(sign)
+    return founder_costs.symbol(*(str(v) for v in base.intake_facts(result).values()), context=result)
 
 
 def _economics_rows(revenue: dict) -> list[_Row]:

@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from .. import money
 from . import base, lineage
 
 #: Costs that grow with each sale: in fixed_cost as well as the unit cost, they count twice.
@@ -253,7 +254,7 @@ def unknown_costs(context: dict) -> str | None:
     # hedged list of costs is still a list: only one named cost, or none, is unknown.
     if len(named) > 1 or (named and not _NAMED.search(named[0]["name"])) or _ALL_IN.search(said):
         return None
-    cur = symbol(said)
+    cur = symbol(said, context=context)
     only = (" Only " + " and ".join(f"{line['name']} ({cur}{line['amount']:,.0f} a month)"
                                     for line in named) + " is named so far."
             if named else "")
@@ -261,9 +262,15 @@ def unknown_costs(context: dict) -> str | None:
             "one cost is not covering them all." + only)
 
 
-def symbol(*texts: str) -> str:
-    """The first currency sign in the texts; "$" when none is written."""
-    return next((m.group(0) for t in texts if (m := _CURRENCY.search(t))), "$")
+def symbol(*texts: str, context: dict | None = None, default: str = "$") -> str:
+    """The sign that goes before the business's amounts: its own currency's when the survey
+    says which that is, else the first sign written in the texts, else `default`."""
+    from ..quantity import currency_of_the_business
+
+    own = currency_of_the_business(context) if context else None
+    if own:
+        return money.before(own)
+    return next((money.before(m.group(1)) for t in texts if (m := money.amounts().search(t))), default)
 
 
 def checks(context: dict) -> list[str]:
@@ -276,7 +283,7 @@ def checks(context: dict) -> list[str]:
     total, estimate, _ = _estimate(facts)
     listed = _lines(facts.get("fixed_costs", ""))
     items = estimate if len(estimate) >= 2 else listed if len(listed) >= 2 else []
-    cur = symbol(facts.get("monthly_cost_estimate", ""), facts.get("fixed_costs", ""))
+    cur = symbol(facts.get("monthly_cost_estimate", ""), facts.get("fixed_costs", ""), context=context)
     told = [unknown] if (unknown := unknown_costs(context)) else []
     added = sum(line["amount"] for line in items)
     if total and items and abs(added - total) > MISMATCH * max(total, added):
@@ -303,7 +310,7 @@ def checks(context: dict) -> list[str]:
                     "costs plus that pay, divided by what is kept from one sale.")
     # Read as the economics read it: "£1.2m" is 1.2 million, not £1 (2026-11-18).
     target = money_target_of(context)
-    sign = symbol(target_text, cur)
+    sign = symbol(target_text, context=context, default=cur)
     if fixed and target and not _RATE_TARGET.search(target_text) and target < 12 * fixed:
         told.append(f"The first-year revenue target of {sign}{target:,.0f} does "
                     f"not cover {sign}{12 * fixed:,.0f} of yearly fixed costs, before "

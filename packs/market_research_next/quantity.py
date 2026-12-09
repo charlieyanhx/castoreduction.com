@@ -25,6 +25,8 @@ import dataclasses
 import re
 from typing import Any, Iterable, Mapping
 
+from . import money
+
 #: What a figure is. A goal is sales coming in, pay the founder keeps, or a count of
 #: customers; a ceiling is the most customers the founder can serve, not a rate.
 KINDS = ("price", "unit_cost", "fixed_cost", "capacity", "ceiling", "goal_sales", "goal_pay",
@@ -32,7 +34,6 @@ KINDS = ("price", "unit_cost", "fixed_cost", "capacity", "ceiling", "goal_sales"
 PERIODS = ("day", "week", "month", "year")
 #: How many of each period a year holds, for a figure with no working days of its own.
 PER_YEAR = {"day": 365, "week": 52, "month": 12, "year": 1}
-CURRENCIES = {"USD": "$", "GBP": "£", "EUR": "€"}
 _MONEY_KINDS = frozenset({"price", "unit_cost", "fixed_cost", "goal_sales", "goal_pay"})
 _COUNT_KINDS = frozenset({"capacity", "ceiling", "goal_count", "count"})
 #: The survey field a founder's correction is kept under, as their own words. A quantity
@@ -125,7 +126,9 @@ class Quantity:
             raise ValueError(f"a {self.kind} needs its amount")
         if self.period is not None and self.period not in PERIODS:
             raise ValueError(f"unknown period {self.period!r}")
-        if self.currency is not None and self.currency not in CURRENCIES:
+        if self.currency is not None and not money.known(self.currency):
+            # Any currency there is, by its standard code (money.py). Three were known
+            # until 2026-12-08, and a price in rupees, yen or francs was no price at all.
             raise ValueError(f"unknown currency {self.currency!r}")
         if self.amount is not None and (self.amount != self.amount or self.amount < 0):
             raise ValueError("an amount is a number of zero or more")
@@ -168,7 +171,10 @@ class Quantity:
 
     @property
     def sign(self) -> str:
-        return CURRENCIES.get(self.currency or "", "")
+        """How the figure's currency is written before an amount in the report: the one
+        form that says whose currency it is, "CA$" and not "$" for a Canadian business
+        (money.before)."""
+        return money.before(self.currency)
 
     def as_dict(self) -> dict[str, Any]:
         return {k: v for k, v in dataclasses.asdict(self).items()
@@ -293,7 +299,12 @@ _VAT_SAID = re.compile(r"\bVAT\b|\btax\b|\ball[\s-]in\b|\binclu|\b(?:what|price)
 #: a cost found there is theirs, whatever kind the reader gave it; a count may still be the
 #: founder's ("the two B&Bs on Fore Street").
 _ABOUT_OTHERS = frozenset({"named_competitors", "status_quo"})
-_SIGNS = {sign: code for code, sign in CURRENCIES.items()}
+
+
+def _signs_in(text: str) -> set[str]:
+    """The currency signs a founder's words show: the signs that are not letters, which
+    cannot be a word of the sentence ("$", "£", "₹"; not "kr" or "R")."""
+    return {s for s in money.signs() if s in text and not any(c.isalnum() for c in s)}
 
 
 #: Words in a capacity's own clause that make it what the founder expects to begin with.
@@ -326,7 +337,7 @@ def _numbers_in(text: str) -> set[float]:
             continue
         value = float(word.replace(",", "").rstrip("."))
         tail = text[m.end():m.end() + 9].lower()
-        money = text[max(0, m.start() - 2):m.start()].rstrip()[-1:] in _SIGNS
+        money = bool(_signs_in(text[max(0, m.start() - 4):m.start()]))        # "£1.2m" is 1.2 million
         if re.match(r"\s?k\b", tail):
             value *= 1000
         elif re.match(r"\s?(?:million|mn)\b", tail) or (money and re.match(r"m\b", tail)):
@@ -471,8 +482,10 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     # counts instructors, the unit the price is per.
     of = "-".join(w for w in (q.of or "").split("-") if w not in ("paying", "active")) or q.of
     by = re.sub(r"^by\s+", "", q.by.strip(), flags=re.I) if q.by else q.by
-    signs = {_SIGNS[c] for c in quote if c in _SIGNS}
-    if q.currency and signs and q.currency not in signs:
+    signs = _signs_in(quote)
+    if q.currency and signs and not any(q.currency.upper() in money.could_be(s) for s in signs):
+        # The sign the founder wrote cannot be this currency. A "$" may be any dollar: which
+        # one is the business's to say (founder_numbers), not refused here.
         return f"{q.kind} in {q.currency}, but its quote is in {'/'.join(sorted(signs))}"
     # The period the figure's own words give it. Where they name one and the reader gave
     # another, the words stand ("£600 a year" tagged monthly); where they name none, the
@@ -1070,7 +1083,37 @@ def founder_numbers(context: Mapping[str, Any]) -> FounderNumbers:
     # Units the founder said are one sale, when asked: code reads the sentence they agreed
     # to, so it does not rest on the reader finding it again.
     ratios += [r for r in _said_same(words) if not any({r.unit, r.per} == {o.unit, o.per} for o in ratios)]
-    return FounderNumbers(tuple(quantities), tuple(ratios), tuple(refused), _stated_average(words))
+    average = _stated_average(words)
+    own = currency_of_the_business(context)
+    quantities = [_in_its_currency(q, own) for q in quantities]
+    return FounderNumbers(tuple(quantities), tuple(ratios), tuple(refused),
+                          _in_its_currency(average, own) if average else None)
+
+
+def currency_of_the_business(context: Mapping[str, Any]) -> str | None:
+    """The business's own currency, from the survey's record of how it reaches its
+    customers (reach.py): the currency it gives, else the one its country uses. None when
+    the survey says neither."""
+    from . import reach
+
+    found = reach.of(context)
+    return money.code(found.currency) or money.of_country(found.country)
+
+
+def _in_its_currency(q: Quantity, own: str | None) -> Quantity:
+    """A figure in the currency the founder's words mean for this business. The reader has
+    to give every amount a currency, so where the words name none it guesses, and where
+    they say "$" it picks America's. Neither is the reader's to pick: a figure is in the
+    business's own currency unless the founder's words name another. "45" and "$45" and
+    "45 dollars" are Canadian for a Canadian business; "£45" and "USD 45" stay as said."""
+    if q.currency is None:
+        return q
+    currency = q.currency.upper()
+    if own and currency != own:
+        named = money.written_as(q.said, currency)
+        if all(own in money.could_mean(way) for way in named):       # and so when it is not named at all
+            currency = own
+    return q if currency == q.currency else dataclasses.replace(q, currency=currency)
 
 
 #: What a sale comes to on average, in the founder's own words: "the average job comes out
@@ -1080,12 +1123,19 @@ _AVERAGE_SAID = re.compile(r"\baverage\s+([a-z]+)\s+(?:is|costs?|comes\s+(?:out\
                            r"([$£€])(\d[\d,]*(?:\.\d+)?)", re.I)
 
 
+def _code_of(written: str) -> str:
+    """The currency a sign in the founder's words stands for until the business's own is
+    known: the one the world at large means by it (founder_numbers then says which)."""
+    return money.principal(written) or sorted(money.could_be(written))[0]
+
+
 def _stated_average(words: Mapping[str, str]) -> Quantity | None:
     """The founder's own average for one sale, as a price; None when they give none."""
     for field in ("unit_economics", "business_model", "pricing"):
         found = _AVERAGE_SAID.search(str(words.get(field) or ""))
         if found:
-            return Quantity(kind="price", amount=float(found.group(3).replace(",", "")), currency=_SIGNS[found.group(2)],
+            return Quantity(kind="price", amount=float(found.group(3).replace(",", "")),
+                            currency=_code_of(found.group(2)),
                             per=_unit(found.group(1)), said=found.group(0), field=field)
     return None
 
@@ -1103,7 +1153,7 @@ SCHEMA = {
             "kind": {"type": "string", "enum": list(KINDS)},
             "ratio": {"type": "boolean"},
             "amount": {"type": ["number", "null"]},
-            "currency": {"type": ["string", "null"], "enum": [*CURRENCIES, None]},
+            "currency": {"type": ["string", "null"], "pattern": "^[A-Z]{3}$"},
             "per": {"type": ["string", "null"]},
             "period": {"type": ["string", "null"], "enum": [*PERIODS, None]},
             "of": {"type": ["string", "null"]},

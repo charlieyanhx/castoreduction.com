@@ -61,6 +61,10 @@ def sections(result: dict, *, has_map: bool, test_brief: bool,
         items.append(UNCHECKED)
     if unread:
         items.append((UNREAD, " ".join(unread)))
+    from .. import coverage
+    limits = coverage.limits(result)
+    if limits:
+        items.append((coverage.TITLE, " ".join(limits)))
     items += [
         ("Sources, method and errors", (
             (f"Data were obtained from {named}. " if named else "")

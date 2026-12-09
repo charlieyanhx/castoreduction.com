@@ -30,10 +30,9 @@ _log = logging.getLogger(__name__)
 
 KEY = "delivery_check"
 _NOT_SECTIONS = frozenset({"prep", "brief", "site_map"})
-_MONEY = re.compile(r"([$£€])\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b)?", re.I)
+_MONEY = re.compile(r"([$£€])\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b)?", re.I)     # the checks written for these three
 _A_NUMBER = re.compile(r"\d")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
-_SIGN_OF = {"$": "USD", "£": "GBP", "€": "EUR"}
 
 
 # --------------------------------------------------------------------------- reading
@@ -387,14 +386,35 @@ def restated(result: dict, figures: dict, sentences: list[tuple[str, str]]) -> l
     return out
 
 
-_CODE_OF = {"USD": "$", "GBP": "£", "EUR": "€"}
+def _ways(named: Any) -> set[str]:
+    """Every way the currency a record names may be written before an amount: a record
+    saying "USD" covers a sentence's "$40" and "US$40"."""
+    from . import money
+
+    text = named.strip() if isinstance(named, str) else ""
+    head = text.split()[0] if text else ""
+    # A code is the whole of what is named ("usd"), or opens a unit in capitals ("USD per
+    # month"): "cups per day" does not name the Cuban peso.
+    code = money.code(text) or (money.code(head) if head.isupper() else None) \
+        or money.code(money.principal(money.split(text)[0]) or "")
+    if not code:
+        sign = money.split(text)[0]
+        return {sign} if sign and not sign.isalpha() else set()
+    return {code, money.sign(code)} | {s for s in money.signs() if code in money.could_be(s)}
+
+
+def _in_text(text: str, own: str = "") -> list[tuple[str, float]]:
+    """Every amount a text gives with a sign: (sign, amount)."""
+    from . import money
+
+    return [(m.group(1), float(m.group(2).replace(",", "")) * (1000 if m.group(3) else 1))
+            for m in money.amounts(own).finditer(text)]
 
 
 #: What marks a record as something the research found somewhere, and the fields of such
 #: a record that hold a price.
 _FOUND_AT = frozenset({"source_url", "url", "citation", "website", "sources", "source_urls", "source_domains"})
 _PRICE_FIELD = re.compile(r"price|amount|fee|rate|cost|min|max|low|high|from|monthly|annual|value", re.I)
-_SIGN_SAID = {**_CODE_OF, "$": "$", "£": "£", "€": "€"}
 
 
 def _researched_money(result: dict) -> set[tuple[str, float]]:
@@ -407,15 +427,13 @@ def _researched_money(result: dict) -> set[tuple[str, float]]:
     def walk(value: Any, sourced: bool) -> None:
         if isinstance(value, dict):
             sourced = sourced or bool(_FOUND_AT & value.keys())
-            code = value.get("currency") or value.get("unit")
-            sign = _SIGN_SAID.get(str(code).strip().upper()[:3].rstrip()) if isinstance(code, str) else None
+            signs = _ways(value.get("currency") or value.get("unit"))
             for key, child in value.items():
-                if (sourced and sign and isinstance(child, (int, float)) and not isinstance(child, bool)
+                if (sourced and signs and isinstance(child, (int, float)) and not isinstance(child, bool)
                         and _PRICE_FIELD.search(str(key))):
-                    found.add((sign, float(child)))
+                    found.update((sign, float(child)) for sign in signs)
                 elif sourced and isinstance(child, str):
-                    for m in _MONEY.finditer(child):
-                        found.add((m.group(1), float(m.group(2).replace(",", "")) * (1000 if m.group(3) else 1)))
+                    found.update(_in_text(child))
                 else:
                     walk(child, sourced)
         elif isinstance(value, list):
@@ -432,22 +450,29 @@ def _researched_money(result: dict) -> set[tuple[str, float]]:
 def currency(result: dict, figures: dict, sentences: list[tuple[str, str]]) -> list[dict]:
     """A founder's own amount shown in another currency: "$24" for a £24 haircut. An
     amount the research found in that currency is someone else's and is left alone."""
-    price = figures.get("price") or {}
-    mine = next((sign for sign in _SIGN_OF if sign in str(price.get("unit") or "")), None)
+    from . import money
+    from .quantity import currency_of_the_business
+
+    mine = money.split(str((figures.get("price") or {}).get("unit") or ""))[0]
     if not mine:
         return []
-    own = {a for text in _facts(result).values() for a in _amounts(text)}
+    # Which currency the sign on the price is: the business's own, else what the world
+    # means by that sign.
+    code = currency_of_the_business(result) or money.principal(mine) or mine
+    own = {amount for text in _facts(result).values() for _, amount in _in_text(text, mine)}
     theirs = _researched_money(result)
     out, seen = [], set()
     for key, s in sentences:
-        for m in _MONEY.finditer(s):
-            sign, amount = m.group(1), float(m.group(2).replace(",", "")) * (1000 if m.group(3) else 1)
-            if sign != mine and amount in own and amount not in seen and (sign, amount) not in theirs:
+        for sign, amount in _in_text(s, mine):
+            # "$24" is the business's own for a Canadian one: only a sign that cannot be
+            # its currency is another currency.
+            other = sign != mine and code not in (money.could_be(sign) | {sign})
+            if other and amount in own and amount not in seen and (sign, amount) not in theirs:
                 seen.add(amount)
                 out.append(_finding(
                     "wrong_currency", "major",
-                    f"The figure {sign}{amount:,.2f}".rstrip("0").rstrip(".")
-                    + f" appears in one section; the founder's answers give it in {_SIGN_OF[mine]}.",
+                    f"The figure {money.show(amount, sign)} appears in one section; the founder's "
+                    f"answers give it in {code}.",
                     f"{key}: {_quote(s, 160)}"))
     return out
 

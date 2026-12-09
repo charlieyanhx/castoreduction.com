@@ -19,6 +19,7 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
+from .. import money as currencies       # this module has a money() of its own
 from . import base, lineage, source_quality
 
 KEY = "sizing"
@@ -43,14 +44,39 @@ STAGE_WORDS = (
 _PERIOD = ((12, r"month|\bmo\b|/mo"), (1, r"year|annual|\byr\b|/yr"), (52, r"week"))
 _SLOT_PERIOD = {"month": 12, "year": 1, "week": 52}
 _SCALE = {"thousand": 1e3, "million": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9, "trillion": 1e12}
-#: Sizing works in the founder's currency when it is one of these, else in US dollars, the
-#: currency every figure was assumed to be in before a UK trade area existed (2026-11-19).
-CURRENCIES = {"USD": "$", "GBP": "£"}
-_SIGNS = {"$": "USD", "£": "GBP", "€": "EUR", "¥": "JPY"}
-#: Any currency named in a text, sign or code.
-_MARKER = re.compile(r"\b(USD|EUR|GBP|CAD|AUD|JPY|CNY|INR|CHF|NZD|SEK|MXN|BRL)\b|[$€£¥]")
-_AMOUNTS = {"USD": re.compile(r"(?:\$|\bUSD\s?)\s?(\d[\d,]*(?:\.\d+)?)", re.I),
-            "GBP": re.compile(r"(?:£|\bGBP\s?)\s?(\d[\d,]*(?:\.\d+)?)", re.I)}
+#: Sizing works in the business's own currency, whatever that is (money.py). It was dollars
+#: or pounds until 2026-12-08: a euro business was sized in dollars and its own euro
+#: figures were dropped as "another currency".
+#: Any currency named in a text: a standard code, or a sign that is not a word.
+_CODE = re.compile(r"\b[A-Z]{3}\b")
+#: A code in a sentence: beside its amount, "CHF 39" or "39 CHF".
+_CODE_SAID = re.compile(r"(?<![A-Za-z])([A-Z]{3})\s?\d|\d\s?([A-Z]{3})(?![A-Za-z])")
+
+
+def _markers(text: str, prose: bool = False) -> list[str]:
+    """The currencies a text names, by code or by sign, in the order it names them. In a
+    figure's unit a code counts wherever it stands ("CHF per household"). In a sentence
+    (`prose`) it counts only beside a number and only for a currency in use: "ALL", "TRY"
+    and "TOP" are codes, and words a founder writes in capitals."""
+    from ..quantity import _signs_in
+
+    if prose:
+        found = [(m.start(), m.group(1) or m.group(2)) for m in _CODE_SAID.finditer(text)
+                 if (m.group(1) or m.group(2)) in currencies.in_use()]
+    else:
+        found = [(m.start(), m.group(0)) for m in _CODE.finditer(text) if currencies.known(m.group(0))]
+    found += [(at, currencies.principal(sign) or sorted(currencies.could_be(sign))[0])
+              for sign in _signs_in(text) for at in [text.find(sign)]]
+    return [code for _, code in sorted(found)]
+
+
+def _amounts(currency: str) -> re.Pattern:
+    """An amount of this currency written sign or code first: "$39", "CHF 39", "CA$39". A
+    bare "$" is this currency when it is a dollar."""
+    written = {currencies.sign(currency), currency} | {
+        s for s in ("$", "£", "€", "¥", "₹") if currency in currencies.could_be(s)}
+    signs = "|".join(sorted((re.escape(w) for w in written if w), key=len, reverse=True))
+    return re.compile(rf"(?:{signs})\s?(\d[\d,]*(?:\.\d+)?)", re.I)
 #: The billing period written right after a founder's amount: "$29/month", "$29 a month",
 #: "$29 per month", "$29 monthly". A period elsewhere in the sentence is not the price's:
 #: "$5 per latte, about 300 a week" is a per-item price and a volume, not $260 a year.
@@ -270,9 +296,9 @@ def _shown(figure: dict) -> str:
         return f'{figure["value"]:.1%}'
     if re.match(r"(?:percent|%)", unit, re.I):
         return f'{figure["value"]:g}%'
-    code = unit[:3].upper()
-    if code in CURRENCIES:
-        return f'{CURRENCIES[code]}{figure["value"]:,.0f}'
+    code = currencies.code(unit[:3])
+    if code:
+        return currencies.show(round(figure["value"]), currencies.sign(code))
     return f'{figure["value"]:,.0f}'
 
 
@@ -301,25 +327,29 @@ def _family(unit: str) -> str | None:
 def _currency_of(unit: str) -> str:
     """The currency a figure's unit names; one naming none is in US dollars, as every
     figure was read before, so an unmarked figure never counts as pounds."""
-    marker = _MARKER.search(unit)
-    if marker is None:
-        return "USD"
-    return (marker.group(1) or _SIGNS[marker.group(0)]).upper()
+    named = _markers(unit)
+    return named[0] if named else "USD"
 
 
 def venture_currency(context: dict) -> str:
-    """GBP when the founder writes pounds; when they write no currency at all, GBP when
-    the code's own trade-area spend is in pounds (a UK venture); else USD.
+    """The currency the business is in: what the survey's record says (reach.py), else
+    the currency the founder writes, else pounds when the code's own area spend is in
+    pounds, else US dollars when nothing says.
 
     Only the founder's words and code-owned figures decide, never a writer's figure, so a
     page in another currency the research happened to read cannot change it.
     """
+    from ..quantity import currency_of_the_business
+
+    own = currency_of_the_business(context)
+    if own:
+        return own
     said = " ".join([*base.intake_facts(context).values(),
                      *(str(base.attribute(context, n).get("value") or "")
                        for n in ("pricing", "business_model"))])
-    marker = _MARKER.search(said)
-    if marker:
-        return "GBP" if (marker.group(1) or _SIGNS[marker.group(0)]).upper() == "GBP" else "USD"
+    named = _markers(said, prose=True)
+    if named:
+        return named[0]
     raw = ((base.upstream(context, "market_size") or {}).get("metrics") or {}).get("figures")
     area = [f for f in raw if isinstance(f, dict) and f.get("trade_area") is True
             and f.get("kind") == "broader_spend"] if isinstance(raw, list) else []
@@ -350,7 +380,7 @@ def founder_price(context: dict, currency: str = "USD") -> tuple[float | None, d
     for label, value in _price_sources(context):
         annual, amount = _price_from(value, currency)
         if annual is not None:
-            lineage.read("price", annual, pattern=_AMOUNTS[currency], field=label, note="a year of the price",
+            lineage.read("price", annual, pattern=_amounts(currency), field=label, note="a year of the price",
                          text=str(value.get("value") if isinstance(value, dict) else value)[:200])
             cite = {"url": "", "title": f"Founder's answer ({label})", "retrieved_at": None,
                     "source_type": "founder"}
@@ -383,7 +413,7 @@ def priced_per(context: dict, currency: str = "USD") -> str | None:
             # The last word of the unit says what is bought: "per inspector seat" is a seat.
             # Read as "inspector", the price was taken for one item's and dropped from the
             # market size (2026-12-01).
-            amount = next(_AMOUNTS[currency].finditer(text), None)
+            amount = next(_amounts(currency).finditer(text), None)
             unit = _UNIT_THEN_PERIOD.match(text, amount.end()) if amount else None
             if unit:
                 return re.findall(r"[a-z]+", unit.group(0).lower())[-1]
@@ -399,9 +429,9 @@ def _price_from(value: Any, currency: str = "USD") -> tuple[float | None, float 
             return amount * mult, amount
         return None, None
     if not isinstance(value, str) or any(
-            _currency_of(m.group(0)) != currency for m in _MARKER.finditer(value)):
+            named != currency and not _same_sign(named, currency, value) for named in _markers(value, prose=True)):
         return None, None
-    matches = list(_AMOUNTS[currency].finditer(value))
+    matches = list(_amounts(currency).finditer(value))
     if not matches:
         return None, None
     said = [_annualised(value, m) for m in matches]
@@ -574,7 +604,8 @@ def estimate_base(context: dict, customers: list[dict], currency: str) -> dict |
     priced = economics.price(context)
     low, high, per, sign = ((priced[0], priced[0], priced[1], priced[2]) if priced
                             else stated_price_range(context) or (None, None, None, None))
-    if not customers or low is None or CURRENCIES.get(currency) != sign:
+    if not customers or low is None or str(sign).strip() not in (currencies.sign(currency), *(
+            s for s in ("$", "£", "€", "¥", "₹") if currency in currencies.could_be(s))):
         return None
     # A stated range is used at its middle: its two ends on top of two assumed ranges made
     # a 27-fold spread that told the founder nothing (2026-11-20).
@@ -793,11 +824,20 @@ def _no_surer(figure: dict, *inputs: str | None) -> dict:
 def money(value: float | None, currency: str = "USD") -> str:
     if value is None:
         return "n/a"
-    sign = CURRENCIES.get(currency, "$")
+    sign = currencies.before(currency) or "$"
     for floor, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M"), (1e3, "K")):
         if abs(value) >= floor:
             return f"{sign}{value / floor:.1f}".rstrip("0").rstrip(".") + suffix
     return f"{sign}{value:,.0f}"
+
+
+def _same_sign(named: str, currency: str, text: str) -> bool:
+    """Whether a currency a text seems to name is only the business's own, written with a
+    sign several currencies share: "$39" names US dollars to the world and Canadian
+    dollars to a Canadian."""
+    from ..quantity import _signs_in
+
+    return any({named, currency} <= currencies.could_be(s) for s in _signs_in(text))
 
 
 def ceiling_text(limit: dict, currency: str = "USD") -> str:

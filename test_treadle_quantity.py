@@ -268,7 +268,7 @@ def test_a_cost_paid_once_is_not_a_monthly_cost_and_another_currency_is_not_the_
         {"kind": "fixed_cost", "amount": 900, "currency": "GBP", "period": "month", "label": "rent", "said": "rent £900 a month"},
         {"kind": "price", "amount": 40, "currency": "GBP", "per": "visit", "said": "$40"}], said)
     assert [q.label for q in kept] == ["rent"] and len(refused) == 2
-    assert "paid once" in refused[0] and "USD" in refused[1]
+    assert "paid once" in refused[0] and "its quote is in $" in refused[1]
 
 
 def test_working_days_and_the_vat_basis_come_from_the_answer_not_the_tag():

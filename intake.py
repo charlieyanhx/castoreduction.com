@@ -1433,7 +1433,7 @@ def _reach_as_said(session: dict) -> dict | None:
     if isinstance(ticked, dict) and ticked.get("ways"):
         # What the founder ticked is their own answer: it stands over any reading of their
         # words, and a later change to the words does not undo it.
-        return ticked
+        return _with_money(session, ticked)
     reading = (session or {}).get("reach_reading")
     if not isinstance(reading, dict) or not reading.get("available", True):
         return None
@@ -1443,7 +1443,48 @@ def _reach_as_said(session: dict) -> dict | None:
     except Exception:                                        # noqa: BLE001
         current = False
     record = reading.get("reach") if current else None
-    return record if isinstance(record, dict) and (record.get("ways") or record.get("unplaced")) else None
+    return _with_money(session, record) if isinstance(record, dict) and (
+        record.get("ways") or record.get("unplaced")) else None
+
+
+def _with_money(session: dict, record: dict) -> dict:
+    """The record with the currency and country the founder chose themselves, which stand
+    over what was read and over a later change to the ways (set_reach_money)."""
+    chosen = (session or {}).get("reach_money")
+    if not isinstance(chosen, dict):
+        return record
+    return {**record, **{k: chosen.get(k) for k in ("currency", "country") if k in chosen}}
+
+
+def _money_shown(record: dict | None) -> dict:
+    """The business's currency and country as the review page shows them. A country alone
+    gives its currency; a currency alone leaves the country unsaid."""
+    from packs.market_research_next import money
+    record = record or {}
+    country = str(record.get("country") or "").strip().upper()
+    country = country if money.country_name(country) else None
+    currency = money.code(record.get("currency")) or money.of_country(country)
+    read = ", ".join(t for t in (money.named(currency), money.country_name(country)) if t)
+    return {"currency": currency, "country": country, "read": read}
+
+
+MONEY_ASKED = "money"
+
+
+def set_reach_money(session: dict, currency: str | None = None, country: str | None = None) -> dict | None:
+    """Keep the country the business is in and the currency it charges in, as the founder
+    chose them. Raises ValueError when what is given is not a currency or not a country."""
+    from packs.market_research_next import money
+    given_currency, given_country = (currency or "").strip(), (country or "").strip().upper()
+    if given_currency and not money.known(given_currency):
+        raise ValueError("Choose a currency from the list.")
+    if given_country and not money.country_name(given_country):
+        raise ValueError("Choose a country from the list.")
+    if not given_currency and not given_country:
+        raise ValueError("Choose the country the business is in, or the currency it charges in.")
+    session["reach_money"] = {"currency": money.code(given_currency), "country": given_country or None}
+    save_session(session)
+    return reach_payload(session)
 
 
 def _place_key(name: str, way: dict) -> str:
@@ -1532,7 +1573,15 @@ def reach_payload(session: dict) -> dict | None:
             asked = [{"key": reach.ASKED, "what": "how the business reaches its customers",
                       "ask": f"We could not find {named} on a map. Check the spelling, or give the "
                              "town and county it is in, so the report looks in the right place."}]
+    shown = _money_shown(_with_money(session, found.as_dict()))
+    if available and not shown["currency"]:
+        # Nothing said which currency the figures are in. A "$" is the dollar of some twenty
+        # countries, and the report does not pick one for the founder.
+        asked = asked + [{"key": MONEY_ASKED, "what": "the country and currency of the business",
+                          "ask": "Which country is the business in, and which currency does it charge in? "
+                                 "Choose them below, so every figure in the report is in the right currency."}]
     return {"available": available, "ticked": bool(isinstance(ticked, dict) and ticked.get("ways")),
+            "money": shown,
             # The ways to fill the page's ticks with. A way named without a place comes too,
             # with no "where": the founder places it, and it cannot be saved until they do.
             "lines": reach.said_back(found),
@@ -1602,9 +1651,14 @@ def numbers_payload(session: dict) -> dict | None:
     reading = (session or {}).get("quantities_reading")
     if not isinstance(reading, dict):
         return None
+    try:
+        record = _reach_as_said(session) or _with_money(session, {})
+    except Exception:                                        # noqa: BLE001
+        record = None
     return quantity_reader.payload(_founder_answers(session), _original_description(session), reading,
                                    list(session.get("number_corrections") or []),
-                                   session.get("numbers_asked"), session.get("number_answers"))
+                                   session.get("numbers_asked"), session.get("number_answers"),
+                                   reach=record)
 
 
 def read_quantities(session: dict, model=None, force: bool = False) -> dict | None:
