@@ -91,3 +91,56 @@ def test_an_answer_that_is_wrong_another_way_is_not_asked_again_here():
 def test_the_word_for_cut_off_is_the_one_the_reader_of_answers_uses():
     answer, problem, _ = llm._parse_payload_ex('{"plans": [{"name": "Full gro')
     assert answer is None and problem.startswith(llm.TRUNCATED)
+
+
+# ------------------------------------------- the survey of the second report, the same day
+def test_a_total_quoted_with_its_parts_is_still_the_total_and_is_not_added_to_them():
+    # Asked which of two readings was right, the founder typed the total and what makes it
+    # up. The reader quoted the whole sentence for the total, the parts were seen as its
+    # name, and the three were added: £1,400 where £700 was said.
+    from packs.market_research_next.quantity import correction_fields, founder_numbers
+    from test_treadle_quantity import words
+
+    first = "Hosting about £200 a month, adverts £500 a month. No premises or staff."
+    said = "£700 a month: £200 hosting and £500 adverts."
+    fields = correction_fields([], {"fixed_costs": said})
+    field = next(iter(fields))
+    cost = lambda amount, label, quote, **more: {"kind": "fixed_cost", "amount": amount, "currency": "GBP",  # noqa: E731
+                                                 "period": "month", "label": label, "said": quote, **more}
+    old = [cost(200, "hosting", "Hosting about £200 a month"), cost(500, "adverts", "adverts £500 a month")]
+    for quote in (said, "£700 a month"):
+        new = [cost(700, None, quote, field=field), cost(200, "hosting", "£200 hosting", field=field),
+               cost(500, "adverts", "£500 adverts", field=field)]
+        lines = founder_numbers(words(fixed_costs=first, **fields, quantities=old + new)).fixed_costs()[0]
+        assert sum(line["amount"] for line in lines) == 700, quote
+    # A cost with a name of its own in its own clause is a cost, whatever the others add up to.
+    named = "Rent £700 a month: then £200 hosting and £500 adverts."
+    fields = correction_fields([], {"fixed_costs": named})
+    new = [cost(700, None, named, field=field), cost(200, "hosting", "£200 hosting", field=field),
+           cost(500, "adverts", "£500 adverts", field=field)]
+    lines = founder_numbers(words(fixed_costs=first, **fields, quantities=old + new)).fixed_costs()[0]
+    assert sum(line["amount"] for line in lines) == 1400
+
+
+def test_a_price_that_includes_something_else_does_not_say_it_includes_vat():
+    from test_treadle_quantity import _one
+
+    price = {"kind": "price", "amount": 18, "currency": "GBP", "per": "box", "vat": "included", "said": "£18 a box"}
+    for said in ("£18 a box including postage", "£18 a box, postage included", "£18 a box and that includes delivery",
+                 "£18 a box inclusive of packing"):
+        assert _one(price, said).vat is None, said
+    for said in ("£18 a box including VAT", "£18 a box inclusive", "£18 a box, all inclusive",
+                 "£18 a box, tax included", "£18 a box all in"):
+        assert _one(price, said).vat == "included", said
+
+
+def test_a_goal_counted_in_customers_is_said_in_the_plural():
+    from packs.market_research_next.analysis import revenue_plan
+
+    SMALL = {"value": 0, "unit": "households", "geography": "nearby"}      # so that it stops at the goal
+    for noun, said in (("subscriber", "600 subscribers"), ("subscribers", "600 subscribers"),
+                       ("paying clinics", "600 paying clinics"), ("box", "600 boxes")):
+        met = revenue_plan._from_customers({"amount": 600, "noun": noun, "yearly": 600}, {}, SMALL)["goal"]
+        assert met["said"] == said and met["unit"] == revenue_plan.singular(noun)
+    one = revenue_plan._from_customers({"amount": 1, "noun": "subscriber", "yearly": 1}, {}, SMALL)["goal"]
+    assert one["said"] == "1 subscriber"

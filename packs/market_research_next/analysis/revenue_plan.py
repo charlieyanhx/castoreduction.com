@@ -494,7 +494,11 @@ def _from_rate(goal: dict, context: dict, money: str) -> dict | None:
 
 def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | None:
     """A target such as 100 paying clinics, at the founder's yearly price."""
-    met = {"kind": "count", "said": f"{goal['amount']:,.0f} {goal['noun']}", "units": goal["amount"],
+    from ..quantity import _plural
+
+    # The typed unit is kept in the singular: "600 subscriber" (a paid run, 2026-12-09).
+    met = {"kind": "count", "said": f"{goal['amount']:,.0f} {_plural(_singular(goal['noun']), goal['amount'])}",
+           "units": goal["amount"],
            "unit": _singular(goal["noun"]), "price": None, "a_year": False}
     if market and goal["amount"] > market["value"]:
         return {"years": [], "goal": met, "reason": (

@@ -292,9 +292,12 @@ _DAYS_SAID = re.compile(r"\b(?:mon|tues?|wed|weds|thur?s?|fri|sat|sun)(?:s|days?
 #: Kinds whose period, left out by the reader, is taken from the words when they name one:
 #: unread, a yearly premium is a monthly cost and a monthly goal is a year's.
 _PERIOD_FILLED = frozenset({"fixed_cost", "capacity", "goal_sales", "goal_pay"})
-#: Something in the answer that says what the price includes, for a VAT basis to rest on.
-_VAT_SAID = re.compile(r"\bVAT\b|\btax\b|\ball[\s-]in\b|\binclu|\b(?:what|price)\s+(?:[a-z']+\s+){0,3}?pays?\b",
-                       re.I)
+#: Something in the answer that says the price is the whole of what is paid, for a VAT
+#: basis to rest on. A price that includes something named says only that: "including
+#: postage" was shown back as "VAT included" (a paid run, 2026-12-09). So the tax is
+#: named, or the price is said to be inclusive with nothing named as what it includes.
+_VAT_SAID = re.compile(r"\bVAT\b|\btax\b|\ball[\s-]in\b|\b(?:all|everything|fully)[\s-]inclu\w*|"
+                       r"\binclusive\b(?!\s+of\b)|\b(?:what|price)\s+(?:[a-z']+\s+){0,3}?pays?\b", re.I)
 #: Answers about other people: what customers use today and who the rivals are. A price or
 #: a cost found there is theirs, whatever kind the reader gave it; a count may still be the
 #: founder's ("the two B&Bs on Fore Street").
@@ -742,8 +745,19 @@ def _unnamed_total(q: Quantity, lines: list[Quantity]) -> bool:
     a month: £55 for the till, £30 for the card reader, the phone £5" is £90; a live report
     summed such a total with its parts and doubled it (found 2026-12-06). A cost with a name of its own is a
     cost whatever the others add up to: arithmetic alone decides nothing."""
-    names = _content(q.label or q.said, q.per, q.of) - _OF_THE_FIGURE - _ROUGHLY
+    names = _content(q.label or _own_clause(q), q.per, q.of) - _OF_THE_FIGURE - _ROUGHLY
     return not names and not q.total and _sums(q, lines, least=2)
+
+
+def _own_clause(q: Quantity) -> str:
+    """The words of a quote that are about its own amount. A reader may quote the whole
+    sentence for a total ("£700 a month: £200 hosting and £500 adverts"), and the names of
+    its parts are not its name (a paid run, 2026-12-09: the three were added)."""
+    said = q.said or ""
+    for m in _NUMBER.finditer(said):
+        if q.amount in _numbers_in(m.group(0)):
+            return _clause(said, m.start(), m.end())
+    return said
 
 
 def _said_once(costs: list[Quantity]) -> list[Quantity]:
