@@ -167,6 +167,57 @@ answers of the same shape). The reader found more than the wording had:
 Every stored report was worked out before and after: only these two changed. The frozen
 answer set is unchanged (70 right, 1 asked, none wrong).
 
+### Built out of order, 2026-12-09: each fault with its layer, and a tally of outside calls
+
+Asked for by the owner: when a tool fails or the orchestrator fails, say which, so faults
+can be sorted and counted. It is a first piece of steps 5 and 7 for the two layers a report
+depends on before any sentence is written.
+
+A fault is entered where it is found, with five things:
+
+- **Layer.** `tool`: anything that fetches from outside (a search, the page reader, the
+  map, a data table, the model call). `orchestrator`: whatever decides what is called, how
+  many steps, on what budget, what is handed on and when to stop. `reader`: a model's
+  judgement of what it was given. `rule`: code working a figure out. `input`: what the
+  founder gave. `unsorted`: caught where nothing says which.
+- **How it showed.** `loud` (an error), `quiet` (nothing came back and the run went on),
+  `plausible` (an answer that looked right and was not what was asked for).
+- **The tool**, when one is to blame, **where** it was caught, and **the effect** on the
+  report.
+
+What a run now keeps in its folder, beside `errors.jsonl` and `figures.jsonl`:
+
+| File | One line for | Written by |
+|---|---|---|
+| `tools.jsonl` | each outside call: tool, outcome (ok, empty, failed), time, what was asked | `open_tools.recorded`, round every tool `research_tools` hands out; `analysis/base.http_json` and `uk_area._get`, by host and never by address |
+| `faults.jsonl` | each fault, with its layer | `run_files.fault`; a failed call enters one itself; `run_files.note_exception` enters one for an error that is caught and passed over |
+| `research.jsonl` | each researcher: steps taken of those it had, why it stopped, tools called, leads handed, pages opened by it and by code, notes folded, calls left | `research._keep_research` |
+
+Every line carries the section that wrote it (`TREADLE_RUN_TASK`, set for a section's
+process). An address is kept as its host and path, never with what follows a "?" or with a
+name and password before the host, since a key travels there under more names than a list
+can hold. A request a tool makes itself is marked `inside` that tool: it is part of the
+tool's call, it is not counted as a call more, and when it fails the fault is the tool's.
+An error caught and passed over is entered as quiet under the layer its catcher names; the
+error a section, a task or a run stopped on is entered as loud and unsorted. An empty answer is counted and not called a fault: nothing here can tell "none"
+from "none found", and the tally is where that shows.
+
+Read back with `scripts/treadle_faults.py <start of the run's id>`: the faults under each
+layer, the calls for each tool as ok / empty / failed with the time spent, and a line for
+each researcher (`treadle/run_faults.py`).
+
+Entered so far: a failed or raising tool call; a page whose address led elsewhere; a failed
+direct request; a model answer cut off and asked again; a budget that ran out, with what
+had been spent; a researcher that stopped before it finished; leads left unopened for want
+of calls; a lead search that broke; a rival pricing could not price, under the layer to
+blame.
+
+Not yet: model calls are not in the tally (the ledger counts them); a tool of the host's
+that makes several requests of its own is one call; nothing enters a `reader`, `rule` or
+`input` fault yet, since the delivery check, the guards and the audit keep their findings
+elsewhere (step 5 joins them); a run made before this date kept none of it, and the script
+says so and does not report "no faults".
+
 ### Step 3. The writer, the guards and the composer leave their evidence (links 4 to 6)
 
 1. Switch the run log on in each section process, with the job id and the section.

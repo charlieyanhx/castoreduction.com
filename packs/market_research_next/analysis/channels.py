@@ -133,7 +133,11 @@ def leads(context: dict, registry: Any = None) -> list[dict]:
             registry = research_tools()
         charge_tool_call()
         evidence = registry["web_search"].fn(query=query)
-    except Exception:  # noqa: BLE001 - a lead search must never stop the section
+    except Exception as exc:  # noqa: BLE001 - a lead search must never stop the section
+        from treadle import run_files
+        # Kept, because an empty list here reads downstream as "no sellers were found".
+        run_files.note_exception("lead search", exc, layer=run_files.TOOL, tool="web_search",
+                                 effect="no sellers were handed to the researcher")
         return []
     if getattr(evidence, "error", None):
         return []

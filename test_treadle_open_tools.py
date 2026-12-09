@@ -125,7 +125,8 @@ def test_only_the_named_tools_are_replaced():
 
     host, repaired = default_tool_registry(), open_tools.research_tools()
     assert set(repaired) - set(host) == {"read_page"} and set(host) <= set(repaired)
-    changed = {name for name in host if host[name].fn is not repaired[name].fn}
+    # Each is handed out with its calls entered in the run's record (open_tools.recorded).
+    changed = {name for name in host if host[name].fn is not repaired[name].fn.__wrapped__}
     assert changed == {"reddit_mentions", "osm_named_competitors", "poi_competition",
                        "bls_cex_spend"}
     assert repaired["reddit_mentions"].signature == host["reddit_mentions"].signature

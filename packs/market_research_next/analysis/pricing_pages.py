@@ -13,6 +13,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from treadle.core import Evidence
+from treadle import run_files
 from treadle.execution_limits import charge_tool_call
 from treadle.harness.agent import AgentResult, Step
 
@@ -111,6 +112,9 @@ def _searches(name: str, category: Any, local: bool = False) -> list[str]:
     return [*trade, f"{name} pricing", f"{name} menu" if local else f"{name} official website"]
 
 
+_RAN_OUT = "the calls for pricing ran out before it"
+
+
 def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentResult:
     """The pages for one pricing section, in the shape the agent loop returns.
 
@@ -122,7 +126,7 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
         from ..open_tools import research_tools
         registry = research_tools()
     result = AgentResult(goal=goal, answer="")
-    calls, failure = 0, ""
+    calls, failure, no_site = 0, "", ""
     unread: dict[str, str] = {}
     moved: dict[str, str] = {}
     priced: set[str] = set()
@@ -135,15 +139,25 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
         failure = evidence.error or ""
         return None if evidence.error else evidence.payload
 
-    def missed(name: str, why: str) -> None:
+    def missed(name: str, why: str, layer: str | None = None, cause: str = "") -> None:
         result.steps.append(Step(len(result.steps), "pricing_lookup", {"competitor": name},
                                  False, "", why))
+        if layer:
+            # A failed read or a redirect is entered where the page was read (open_tools.recorded).
+            run_files.fault(layer, f"{name}: {why}", tool="pricing_lookup", effect="no price for this rival",
+                            **({"cause": cause} if cause else {}))
 
     def site_of(name: str, venture: dict) -> str | None:
+        nonlocal no_site
+        no_site = "it was chosen to be priced and the search found no site of its own"
         for query in _searches(name, venture.get("product"), bool(venture.get("local"))):
             if calls + 2 > MAX_CALLS:
+                no_site = _RAN_OUT
                 return None
-            if url := best_hit(name, call("web_search", query=query), business):
+            hits = call("web_search", query=query)
+            if hits is None:
+                no_site = "the search for its site failed"
+            if url := best_hit(name, hits, business):
                 return url
         return None
 
@@ -175,7 +189,12 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
         if url and calls < MAX_CALLS:
             opened.append((name, url, read(name, url)))
         else:
-            missed(name, "no website of its own was found")
+            # Three things the reader is told in the same words, and the record tells apart:
+            # the search for its site broke (the tool); the calls for pricing ran out before
+            # it; or a place among the rivals to price went to one with no site to find.
+            cause = _RAN_OUT if url else no_site
+            missed(name, "no website of its own was found",
+                   run_files.TOOL if "failed" in cause else run_files.ORCHESTRATOR, cause)
     for name, url, links in opened:
         # A business buyer who landed on a consumer pricing page tries the plain one too.
         wrong_plan = business and consumer_page(url)
@@ -198,6 +217,6 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
         if name in unread and name not in priced:
             missed(name, f"its website could not be read ({unread[name]})")
         elif name not in priced:
-            missed(name, "its pages show no prices without a browser")
+            missed(name, "its pages show no prices without a browser", run_files.TOOL)
     result.completed, result.stop_reason = True, "done"
     return result

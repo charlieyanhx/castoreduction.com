@@ -85,6 +85,19 @@ class ProviderFatal(BudgetExceeded):
         self.code = code
 
 
+def _note_exhausted(kind: str, counts: dict, limits: dict) -> None:
+    """The run's record says a budget ran out and what had been spent: everything after it
+    in the task fails, and until 2026-12-09 nothing said how the calls had gone. Which
+    tool spent them is in the run's tally of calls (run_files.tool_call)."""
+    try:
+        from treadle import run_files
+        run_files.fault(run_files.ORCHESTRATOR, f"the task's {kind.replace('_', ' ')} ran out",
+                        showed=run_files.LOUD, effect="everything after it in the task fails",
+                        counts=counts, limits=limits)
+    except Exception:                                        # noqa: BLE001 - a note never costs the run
+        pass
+
+
 class _Budget:
     def __init__(self, model_calls: int, tool_calls: int, deadline: float) -> None:
         self.limits = {"model_calls": model_calls, "tool_calls": tool_calls}
@@ -118,6 +131,7 @@ class _Budget:
             self._check_locked()
             if self.counts[kind] >= self.limits[kind]:
                 self.failure = f"{kind} budget exhausted"
+                _note_exhausted(kind, dict(self.counts), dict(self.limits))
                 raise BudgetExceeded(self.failure)
             self.counts[kind] += 1
 

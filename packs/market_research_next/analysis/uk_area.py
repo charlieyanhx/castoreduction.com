@@ -342,14 +342,23 @@ def _nomis_rows(text: str) -> dict[str, int]:
 def _get(url: str, params: dict) -> Any:
     """One charged GET through the pack's guarded HTTP client; None on any failure."""
     charge_tool_call()
-    from scrape.http import request
+    from urllib.parse import urlparse
 
+    from scrape.http import request
+    from treadle import run_files
+
+    host = ""
     try:
+        host = urlparse(url).netloc
         response = request("GET", url, params=params, timeout=_TIMEOUT_S)
-    except Exception:
+    except Exception as exc:
+        # None reads downstream as "no figure for this area", so the run's record keeps why.
+        run_files.tool_call(host, run_files.FAILED, via="http", why=f"unreachable ({type(exc).__name__})")
         return None
-    return response if response is not None and getattr(response, "status_code", 0) == 200 \
-        else None
+    status = getattr(response, "status_code", 0) if response is not None else 0
+    run_files.tool_call(host, run_files.OK if status == 200 else run_files.FAILED, via="http",
+                        why="" if status == 200 else f"answered {status or 'nothing'}")
+    return response if status == 200 else None
 
 
 def _json(url: str, params: dict) -> Any:

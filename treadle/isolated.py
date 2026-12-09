@@ -90,6 +90,7 @@ class ManagedCall:
             env["PYTHONPATH"] = os.pathsep.join(filter(None,
                 (source_root, env.get("PYTHONPATH", ""))))
             env.update(run_files.worker_env())
+            env.update(run_files.task_env(label))
             kept = _open_log(label)
             if kept is not None:
                 call._log = kept.name

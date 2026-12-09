@@ -12,6 +12,7 @@ import html
 import json
 import math
 import re
+import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -209,6 +210,9 @@ def call_model(system: str, payload: Mapping[str, Any], *,
             # The answer ran out of room, and asked the same way it ends the same way: on a
             # paid run (2026-12-09) a section was cut off three times in three attempts and
             # the report was partial. So it is asked once more with twice the room.
+            from treadle import run_files
+            run_files.fault(run_files.TOOL, f"the model's answer was cut off at {max_tokens} tokens; asked "
+                            f"again with {_more_room(max_tokens)}", tool="model", showed=run_files.LOUD)
             raw = model(system + READER_RULE, user, max_tokens=_more_room(max_tokens), tier=tier)
     except AnalysisError:
         raise
@@ -267,18 +271,30 @@ def http_json(method: str, url: str, *, headers: Mapping[str, str] | None = None
     charge_tool_call()
     if session is None:
         import requests as session
+    host, started = urlparse(url).netloc, time.monotonic()
+
+    def keep(outcome: str, why: str = "") -> None:
+        # The run's tally of outside calls (treadle/run_files.py): the host, never the
+        # address, which can carry a key.
+        from treadle import run_files
+        run_files.tool_call(host, outcome, via="http", ms=(time.monotonic() - started) * 1000, why=why)
     try:
         extra = {k: v for k, v in (("data", form), ("auth", auth)) if v is not None}
         response = session.request(method, url, headers=dict(headers or {}), params=params,
                                    json=json_body, timeout=timeout, **extra)
     except Exception as exc:
-        raise AnalysisError(f"{urlparse(url).netloc} unreachable ({type(exc).__name__})") from None
+        keep("failed", f"unreachable ({type(exc).__name__})")
+        raise AnalysisError(f"{host} unreachable ({type(exc).__name__})") from None
     if not 200 <= response.status_code < 300:
-        raise AnalysisError(f"{urlparse(url).netloc} answered {response.status_code}")
+        keep("failed", f"answered {response.status_code}")
+        raise AnalysisError(f"{host} answered {response.status_code}")
     try:
-        return response.json()
+        body = response.json()
     except ValueError:
-        raise AnalysisError(f"{urlparse(url).netloc} returned no JSON") from None
+        keep("failed", "returned no JSON")
+        raise AnalysisError(f"{host} returned no JSON") from None
+    keep("empty" if body in (None, {}, []) else "ok")
+    return body
 
 
 # --------------------------------------------------------------------------- numbers

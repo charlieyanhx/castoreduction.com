@@ -248,6 +248,50 @@ def read_page(url: str, max_chars: int = PAGE_CHARS, **_: Any) -> Evidence:
         **({"landed": landed} if landed else {})})
 
 
+def recorded(name: str, fn: Any) -> Any:
+    """The tool, with each call of it entered in the run's record: which tool, what was
+    asked, how it ended and how long it took (treadle/run_files.py). Every tool a run can
+    call is handed out through `research_tools`, so the tally is kept in this one place
+    and not at each caller. What the tool returns or raises is untouched, and outside a
+    run nothing is kept."""
+    import functools
+
+    from treadle import run_files
+
+    @functools.wraps(fn)
+    def call(*args: Any, **kwargs: Any) -> Any:
+        started = time.monotonic()
+        asked = next((str(v) for v in (*kwargs.values(), *args) if isinstance(v, str) and v.strip()), "")
+
+        def keep(outcome: str, **more: Any) -> None:
+            try:
+                run_files.tool_call(name, outcome, ms=(time.monotonic() - started) * 1000, asked=asked, **more)
+            except Exception:                                # noqa: BLE001 - a note never costs the run
+                pass
+        try:
+            with run_files.inside(name):
+                evidence = fn(*args, **kwargs)
+        except Exception as exc:
+            keep(run_files.FAILED, why=f"raised {type(exc).__name__}")
+            raise
+        error, payload = getattr(evidence, "error", None), getattr(evidence, "payload", None)
+        if error:
+            keep(run_files.FAILED, why=error)
+        elif not payload or not getattr(evidence, "count", 1):
+            keep(run_files.EMPTY)
+        else:
+            landed = payload.get("landed") if isinstance(payload, dict) else None
+            content = payload.get("content") if isinstance(payload, dict) else None
+            keep(run_files.OK, **({"chars": len(content)} if isinstance(content, str) else {}),
+                 **({"landed": landed} if landed else {}))
+            if landed:
+                # An answer that looks right and is not the page asked for.
+                run_files.fault(run_files.TOOL, "the address led to another page", tool=name,
+                                showed=run_files.PLAUSIBLE, asked=asked, landed=str(landed)[:300])
+        return evidence
+    return call
+
+
 def research_tools() -> Registry:
     """The host's tools with the repairs above in place of the broken ones."""
     from treadle.defaults import default_tool_registry
@@ -255,15 +299,15 @@ def research_tools() -> Registry:
     host = default_tool_registry()
     registry: Registry = Registry("tool")
     for name, meta in host.items():
-        registry[name] = meta
+        registry[name] = dataclasses.replace(meta, fn=recorded(name, meta.fn))
     repairs = {"reddit_mentions": reddit_mentions,
                "osm_named_competitors": _with_bounded_overpass(host["osm_named_competitors"].fn),
                "poi_competition": _with_bounded_overpass(host["poi_competition"].fn),
                "bls_cex_spend": _with_series_coverage(host["bls_cex_spend"].fn)}
     for name, fn in repairs.items():
-        registry[name] = dataclasses.replace(host[name], fn=fn)
+        registry[name] = dataclasses.replace(host[name], fn=recorded(name, fn))
     registry["read_page"] = dataclasses.replace(
-        host["fetch_via_wayback"], name="read_page", fn=read_page,
+        host["fetch_via_wayback"], name="read_page", fn=recorded("read_page", read_page),
         signature="(url: str, max_chars: int = 6000) -> Evidence",
         docstring=read_page.__doc__, returns="{url, content, links}", args_model=None)
     return registry

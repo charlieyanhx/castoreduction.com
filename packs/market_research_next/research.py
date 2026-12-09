@@ -668,6 +668,42 @@ def _route_hint(section_key: str, context: dict, registry=None, leads: list | No
     return " " + " ".join(said) + (f" Search results to start from: {named}." if named else "")
 
 
+def _pages_opened(result: Any) -> int:
+    return sum(item.source == "read_page" and not item.error for item in getattr(result, "evidence", None) or [])
+
+
+def _keep_research(section_key: str, result: Any, leads: list, by_researcher: int, max_steps: int) -> None:
+    """What the researcher did, as the run's record keeps it: the steps it took of those
+    it had, why it stopped, which tools it called, what it was handed and what was opened,
+    by it and by code. The researcher is a model deciding what to call, so its choices are
+    where an orchestrator's fault shows, and none of them was kept: a paid run's log read
+    "steps=5 evidence=5 stop=done" for a researcher handed six sellers that opened one
+    (2026-12-09). Never the run's problem."""
+    from treadle.execution_limits import tool_calls_left
+
+    if not isinstance(result, AgentResult):
+        return
+    try:
+        steps = list(getattr(result, "steps", None) or [])
+        called: dict[str, int] = {}
+        for step in steps:
+            called[step.tool] = called.get(step.tool, 0) + 1
+        opened = _pages_opened(result)
+        run_files.append("research.jsonl", {
+            "section": section_key, "steps": len(steps), "max_steps": max_steps,
+            "stop": getattr(result, "stop_reason", ""), "completed": bool(getattr(result, "completed", False)),
+            "called": called, "failed_steps": sum(not s.ok for s in steps),
+            "folded": getattr(result, "compactions", 0), "leads": len(leads),
+            "pages_by_researcher": by_researcher, "pages_by_code": opened - by_researcher,
+            "calls_left": tool_calls_left()})
+        if not getattr(result, "completed", False):
+            run_files.fault(run_files.ORCHESTRATOR, f"the researcher stopped before it finished "
+                            f"({getattr(result, 'stop_reason', '') or 'no reason given'}) after {len(steps)} "
+                            f"of {max_steps} steps", where=section_key, effect="the section is written from less")
+    except Exception as exc:                                 # noqa: BLE001
+        run_files.note_exception("keeping the research", exc, layer=run_files.RULE)
+
+
 #: Outside calls the lead reading leaves for whatever the task does after it.
 _CALLS_KEPT_BACK = 2
 
@@ -697,13 +733,17 @@ def _read_leads(result: Any, leads: list, registry: Any) -> None:
         opened.add(norm_url(url))
         left = tool_calls_left()
         if left is not None and left <= _CALLS_KEPT_BACK:
+            run_files.fault(run_files.ORCHESTRATOR, "sellers the search found were left unopened: the task "
+                            f"had {left} outside call(s) left", where="reading the leads",
+                            effect="fewer rivals read")
             return
         try:
             charge_tool_call()
             page = registry["read_page"].fn(url=url)
         except BudgetExceeded:
             return
-        except Exception:                                    # noqa: BLE001 - one page is never the section's problem
+        except Exception as exc:                             # noqa: BLE001 - one page is never the section's problem
+            run_files.note_exception("reading a lead", exc, layer=run_files.TOOL, tool="read_page")
             continue
         if not getattr(page, "error", None) and getattr(page, "payload", None):
             result.evidence.append(page)
@@ -924,7 +964,9 @@ class LocalResearchBackend:
             )
         except Exception as exc:
             raise ResearchError(f"{section_key}: external research failed") from exc
+        by_researcher = _pages_opened(result)
         _read_leads(result, leads, registry)
+        _keep_research(section_key, result, leads, by_researcher, self.max_steps)
         return _research_material(section_key, result)
 
     def _keep_figures(self, context: dict) -> None:
