@@ -90,3 +90,14 @@ def test_with_no_record_the_survey_is_read_as_it_was():
     old = context({"delivery_mode": "Online.", "geography": "Leeds"})
     assert "online only" in cc.inapplicable(old)
     assert cc.inapplicable(context({"delivery_mode": "In person.", "geography": "Leeds"})) is None
+
+
+def test_the_places_reach_the_area_tools_as_names_and_are_not_split_out_of_a_phrase_again(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(trade_area.service_area, "locate",
+                        lambda names, region, **kwargs: seen.update(names=list(names), region=region) or [])
+    towns = context({"delivery_mode": "I go to them."}, way(B, "point", ["Tavistock", "Okehampton"], within="Devon", km=24),
+                    product="mobile bicycle repair")
+    assert trade_area._served(towns, "ignored", "ignored", call=None) is None
+    assert seen == {"names": ["Tavistock", "Okehampton"], "region": "Devon"}
+    assert cc.location_phrase(towns) == "Tavistock and Okehampton, Devon"

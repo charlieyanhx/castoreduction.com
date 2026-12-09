@@ -60,6 +60,9 @@ class Way:
     moves: str
     where: str
     names: tuple[str, ...] = ()
+    #: The wider area the named places sit in (a county, a state, a country), when the
+    #: founder gives one. It says which Ludlow; it is not a place to search round.
+    within: str = ""
     km: float | None = None
     minutes: float | None = None
     #: The unit the founder gave the distance in, for saying it back: "mi" or "km".
@@ -80,6 +83,7 @@ class Way:
                                "source": self.source}
         out.update({k: v for k, v in (("km", self.km), ("minutes", self.minutes),
                                       ("unit", self.unit if self.km and self.unit != "km" else None),
+                                      ("within", self.within),
                                       ("said", self.said),
                                       ("field", self.field), ("also", list(self.also)))
                     if v not in (None, "", [])})
@@ -182,7 +186,12 @@ def _rivals(way: Way) -> str:
     rival can be anywhere it can be found."""
     if way.where in ("country", "world") or way.moves == "information":
         return "web"
-    return "map" if way.moves in _IN_PERSON else "map and web"
+    if way.moves in _IN_PERSON:
+        return "map"
+    # Goods: round a place there is a local round to compete with as well as whoever posts
+    # there. Across a region only the second: "mainland delivery" is a region to one reader
+    # and a country to the next, and neither has its sellers on a map.
+    return "map and web" if way.where == "point" else "web"
 
 
 def place_text(ways: tuple[Way, ...]) -> str | None:
@@ -191,7 +200,15 @@ def place_text(ways: tuple[Way, ...]) -> str | None:
     names = list(dict.fromkeys(n for w in ways for n in w.names))
     if not names:
         return None
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    said = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    within = wider(ways)
+    return f"{said}, {within}" if within else said
+
+
+def wider(ways: tuple[Way, ...]) -> str | None:
+    """The wider area the ways' places sit in, when they all give the same one."""
+    given = {w.within for w in ways if w.names}
+    return next(iter(given)) if len(given) == 1 and "" not in given else None
 
 
 def farthest(ways: tuple[Way, ...]) -> Way | None:
@@ -271,7 +288,10 @@ def _way(item: Any, words: Mapping[str, str] | None) -> tuple[Way | None, str | 
     also = item.get("also")
     also = tuple(a for a in (_text(x) for x in (also if isinstance(also, (list, tuple)) else [])) if a)
     unit = "mi" if _text(item.get("unit")).lower() in ("mi", "mile", "miles") else "km"
-    return Way(moves, where, names, km, minutes, unit, when, buyers, present, source, said, answer, also), None
+    within = _text(item.get("within"))
+    within = "" if within.casefold() in {n.casefold() for n in names} else within
+    return Way(moves, where, names, within, km, minutes, unit, when, buyers, present, source, said, answer,
+               also), None
 
 
 def _quoted(said: str, words: Mapping[str, str], named: str) -> str | None:
@@ -330,10 +350,12 @@ def _said_in(way: Way, answer: str) -> Way:
 
 
 def _add(ways: list[Way], made: Way) -> None:
-    """Add a way, or fold it into the one it repeats. Round a place, each place is a way of
-    its own (two shops are two catchments). Across a region, a country or the world, the
-    same thing said twice is one way with both names: "customers are across the country"
-    and "we send to every county" were two markets."""
+    """Add a way, or fold it into the one it repeats. Where customers come to the business,
+    each place is a way of its own (two shops are two catchments). Where the business or
+    its goods go to them, and across a region, a country or the world, the places are one
+    area served: the same thing said twice is one way with both names. "Customers are
+    across the country" and "we send to every county" were two markets, and a groomer who
+    drives to four towns was four businesses."""
     from dataclasses import replace
 
     same = lambda w: (w.moves, w.where, w.when, w.buyers, w.present) == (    # noqa: E731
@@ -345,7 +367,7 @@ def _add(ways: list[Way], made: Way) -> None:
         if names(held) == names(made):
             ways[at] = _said_in(held, made.field)
             return
-        if made.where != "point":
+        if made.where != "point" or made.moves != "customer":
             ways[at] = _said_in(replace(held, names=held.names + tuple(
                 n for n in made.names if n.casefold() not in names(held))), made.field)
             return

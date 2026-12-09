@@ -34,10 +34,11 @@ Give one record for each way the business sells today or says it plans to:
   "country": anywhere in one or more named countries.
   "world": anywhere.
   null: the founder names this way of selling and no answer says where its customers are.
-- names: the places, regions or countries, as the founder wrote them, one in each item. Empty for "world".
+- names: the places, regions or countries, as the founder wrote them, one place in each item and never two joined in one. Where the customer comes to the business ("customer"), give where the business is, as exactly as the founder says it; where the business or its goods go to the customer, give where those customers are. Empty for "world".
+- within: the county, state or country the founder says those places are in, when they give one, else null. It is not one of the names.
 - distance: {"amount": a number the founder gives, "unit": "miles" | "km" | "minutes" | "hours"} when they state how far or how long for this way, else null. Copy their number; do not convert it.
 - when: "now" for a way the business sells by today, or will sell by from the day it opens. "planned" only when the founder says that way comes later than their others, or is a maybe. A business that has not opened yet still has its ways marked "now".
-- buyers: "public", "business" (sold to firms or other organisations), or "both".
+- buyers: "public" when people buy it for themselves or their household; "business" when it is bought for their work or organisation, whether by a firm, someone self-employed, a school or a charity; "both" only when the founder says both buy.
 - present: "residents" when the customers live or are based there, "visitors" when the founder says they are passing through, "both" when they say both.
 - said: the founder's exact words that show this way, copied character for character from ONE answer, as short as shows it.
 - field: the name of the answer the quote is copied from. When the answer named "delivery_mode" states a way, quote that answer for it; quote another answer only for a way that answer does not state.
@@ -46,7 +47,8 @@ Rules:
 - What the business does not do is not a way. A sentence that says there is no place, that nobody comes, or that it does not sell to some group, gives no record for that.
 - One record for each way. A business that sells three ways has three records, and one with two sites has one for each site.
 - Where the founder lives or works is not where the customers are, unless they say customers come there.
-- If the answers do not say where the customers of a way are, give the way with where null. Do not guess a place, and do not leave the way out.
+- Read all the answers together before placing a way: how it is sold is often said in one answer and where the customers are in another, and the place then belongs to the way.
+- Only if no answer says where the customers of a way are, give the way with where null. Do not guess a place, and do not leave the way out.
 
 Also give:
 - sells: what the business sells, in the few plain words a customer would search for, taken from the founder's own description, with no place and no praise.
@@ -127,7 +129,8 @@ def read(answers: Mapping[str, str], description: str,
     for item in items:
         if not isinstance(item, Mapping):
             continue
-        way = {k: item.get(k) for k in ("moves", "where", "names", "when", "buyers", "present", "said", "field")}
+        way = {k: item.get(k) for k in ("moves", "where", "names", "within", "when", "buyers", "present",
+                                        "said", "field")}
         given.append({**way, **_distance(item, words), "source": "read"})
     found = reach.accepted({"ways": given, "sells": raw.get("sells"), "currency": raw.get("currency"),
                             "country": raw.get("country")}, words)

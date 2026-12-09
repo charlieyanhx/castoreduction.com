@@ -135,7 +135,16 @@ def _served(context: dict, location: str, geography: str | None, call) -> list[d
     sells to businesses: households in every circle, or business sites in the council
     areas the places are in. None when the places cannot be found, so the single circle
     is tried as before (2026-11-20)."""
-    names, region = service_area.named_places(location)
+    from .. import reach
+
+    found = reach.of(context)
+    if found.known() and found.places():
+        # The record's own names and the area they sit in: not a phrase split out again,
+        # which read "two towns, and their state" as three places (2026-12-08).
+        names = list(dict.fromkeys(n for w in found.places() for n in w.names))[:service_area.MAX_PLACES]
+        region = reach.wider(found.places())
+    else:
+        names, region = service_area.named_places(location)
     spots = service_area.locate(names, region)
     if not spots:
         return None

@@ -70,3 +70,13 @@ def test_the_same_words_give_the_same_stamp_and_changed_words_another():
     again = reach_reader.read(dict(ANSWERS), "d", model=Model({"ways": []}))
     other = reach_reader.read({**ANSWERS, "geography": "Leeds."}, "d", model=Model({"ways": []}))
     assert first.read_from == again.read_from != other.read_from
+
+
+def test_the_reader_is_told_the_three_things_real_answers_showed_it_needed():
+    # A salon's street was lost to the districts its customers come from; a state was read
+    # as a third town; software for sole traders came back as sold to "both".
+    rules = reach_reader.SYSTEM
+    assert "where the business is" in rules and "within" in rules and "for their work" in rules
+    model = Model({"ways": [_way(names=["Tavistock", "Okehampton"], within="Devon")]})
+    kept = reach_reader.read(ANSWERS, "", model=model).reach["ways"][0]
+    assert kept["within"] == "Devon" and kept["names"] == ["Tavistock", "Okehampton"]

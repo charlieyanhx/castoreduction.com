@@ -273,3 +273,39 @@ def test_a_distance_round_a_named_place_is_a_catchment_whatever_it_was_called():
     called_region = reach.accepted(record(way(B, "region", ["Reading"], km=16)))
     assert [(w.where, r.method) for w, r in zip(called_region.ways, called_region.routes())] == [("point", "catchment")]
     assert reach.accepted(record(way(B, "region", ["Devon", "Cornwall"]))).routes()[0].method == "regional"
+
+
+# --- found by comparing the tools on stored answers, with and without the record, 2026-12-08
+def test_the_wider_area_places_sit_in_is_not_another_place():
+    # "Two towns, and their state" was read as three places: the state's own centre would
+    # have been searched round as if it were a third town.
+    found = reach.accepted(record(way(B, "point", ["Tavistock", "Okehampton"], within="Devon", km=24)))
+    assert found.ways[0].names == ("Tavistock", "Okehampton") and found.ways[0].within == "Devon"
+    assert reach.place_text(found.ways) == "Tavistock and Okehampton, Devon"
+    assert reach.area_text(found.ways) == "Tavistock and Okehampton, Devon within 24 km"
+    assert reach.accepted(found.as_dict()).as_dict() == found.as_dict()
+    assert reach.place_text(reach.accepted(record(way(C, "point", ["Ludlow"]))).ways) == "Ludlow"
+
+
+def test_the_towns_a_business_travels_to_are_one_way_and_two_shops_are_two():
+    # A groomer who drives to four towns was read as four ways, each to be researched alone.
+    # Where the business or its goods go to the customer, the places are one area served.
+    said = {"geography": "Tavistock, Okehampton and Lydford, about 15 miles."}
+    rounds = reach.accepted(record(
+        _read(B, "point", ["Tavistock"], "Tavistock", "geography", km=24),
+        _read(B, "point", ["Okehampton"], "Okehampton", "geography", km=24),
+        _read(B, "point", ["Lydford"], "Lydford", "geography", km=24)), said)
+    assert len(rounds.ways) == 1 and rounds.ways[0].names == ("Tavistock", "Okehampton", "Lydford")
+    shops = reach.accepted(record(way(C, "point", ["Stroud"]), way(C, "point", ["Cirencester"])))
+    assert len(shops.ways) == 2
+
+
+def test_goods_sent_across_a_region_have_their_rivals_on_the_web_not_on_a_map():
+    # "Mainland delivery" was read as a region in three runs running, and a region had a map
+    # search: an online shop again counted on a map. Where a region ends and a country
+    # begins is a matter of degree; whoever posts there competes, and they are not on a map.
+    find = lambda *w: [r.rivals for r in reach.accepted(record(*w)).routes()]      # noqa: E731
+    assert find(way(G, "region", ["the mainland"])) == ["web"]
+    assert find(way(G, "point", ["Bath"], km=13)) == ["map and web"]         # a local round still has local rivals
+    assert find(way(B, "region", ["Devon"])) == ["map"] and find(way(C, "region", ["Devon"])) == ["map"]
+    assert not reach.accepted(record(way(G, "region", ["the mainland"]))).near_rivals()
