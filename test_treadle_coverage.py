@@ -11,8 +11,10 @@ from test_treadle_trade_area import Tools
 
 
 def business(country=None, currency=None, where="point", moves="customer", **facts):
-    record = {"ways": [{"moves": moves, "where": where, "names": ["Mill Lane, a town"], "source": "ticked"}],
-              "currency": currency, "country": country}
+    # A place comes with how far its customers are and where the survey found it on the map.
+    record = {"ways": [{"moves": moves, "where": where, "names": ["Mill Lane, a town"], "source": "ticked",
+                        **({"km": 2} if where == "point" else {})}],
+              "currency": currency, "country": country, "spots": {"Mill Lane, a town": [45.5, -122.7]}}
     return {"prep": {"venture": {"attributes": {"product": {"value": "Coffee shop", "basis": "customer_stated"}},
                                  "customer_inputs": {"description": "A coffee shop.",
                                                      "intake": {"facts": facts, "reach": record}}}}}

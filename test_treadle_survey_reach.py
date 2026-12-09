@@ -144,6 +144,23 @@ def test_the_review_page_is_sent_the_reading_and_a_report_waits_for_an_open_ques
     assert bad.status_code == 400 and "names no place" in bad.json()["detail"]
 
 
+def test_a_report_waits_until_a_place_has_its_distance_and_none_is_supplied(monkeypatch):
+    # A place with no distance was given 1.5 km by the code, and the counts of customers
+    # and of sellers were made over it (until 2026-12-09). The founder is asked instead.
+    client, sid, shown = _surveyed(monkeypatch, READ)
+    shop = {"moves": "customer", "where": "point", "names": ["Ludlow"], "within": "Shropshire"}
+    saved = client.post(f"/intake/{sid}/reach", json={"ways": [shop], "country": "GB"})
+    asked = saved.json()["reach"]["questions"]
+    assert saved.status_code == 200 and [q["key"] for q in asked] == ["reach"]
+    assert "how far do customers come from to get to Ludlow" in asked[0]["ask"]
+    refused = client.post(f"/intake/{sid}/confirm", json={"commit": False})
+    assert refused.status_code == 409 and refused.json()["detail"]["open"] == ["reach"]
+    assert "how far the business reaches" in refused.json()["detail"]["message"]
+    saved = client.post(f"/intake/{sid}/reach", json={"ways": [{**shop, "km": 4.8, "unit": "mi"}], "country": "GB"})
+    assert saved.status_code == 200 and not saved.json()["reach"]["questions"]
+    assert client.post(f"/intake/{sid}/confirm", json={"commit": False}).status_code == 200
+
+
 def test_a_clear_reading_holds_nothing_up_and_with_no_reading_the_founder_ticks(monkeypatch):
     client, sid, shown = _surveyed(monkeypatch, READ)
     assert shown["reach"]["available"] and not shown["reach"]["questions"]
@@ -201,10 +218,16 @@ def test_a_place_that_cannot_be_found_on_the_map_is_asked_about_and_one_that_can
     asked = intake.reach_payload(lost)["questions"]
     assert [q["key"] for q in asked] == ["reach"] and '"Ludlow"' in asked[0]["ask"] and "map" in asked[0]["ask"]
     # Ticked again with a name the map knows, the question goes.
-    intake.set_reach(lost, [{"moves": "business", "where": "point", "names": ["Ludlow Castle"], "within": "Shropshire"}])
+    place = {"moves": "business", "where": "point", "names": ["Ludlow Castle"], "within": "Shropshire"}
+    intake.set_reach(lost, [{**place, "km": 15}])
     intake.place_reach(lost, find=nowhere)
     assert nowhere.asked[-1] == ("Ludlow Castle", "Shropshire", "GB", True)       # the business travels: an area
     assert not intake.reach_payload(lost)["questions"]
+    # Found on the map, with no distance: how far is asked, and no distance is supplied.
+    intake.set_reach(lost, [place])
+    intake.place_reach(lost, find=nowhere)
+    asked = intake.reach_payload(lost)["questions"]
+    assert [q["key"] for q in asked] == ["reach"] and "how far from Ludlow Castle" in asked[0]["ask"]
 
 
 def test_a_place_with_no_county_and_no_country_behind_it_is_asked_about_and_never_looked_up():

@@ -16,7 +16,7 @@ import pytest
 from packs.market_research_next import contracts, prep, research
 from packs.market_research_next.analysis import (analog_markets, five_forces, generic_strategy,
                                                  positioning, revenue_plan, rivals, share, sizing)
-from test_treadle_analysis_market import NOW, checked, context, fig, market, places
+from test_treadle_analysis_market import NOW, REACH_AREA, checked, context, fig, market, places
 
 PAGE = "https://haldenrefills.example/about"
 HOUSEHOLDS = fig("customer_count", 9_400, "https://census.example/h", unit="households",
@@ -38,7 +38,7 @@ def landscape(*listed):
 
 
 def counted(*names, floor=False):
-    return {"data": {"available": True, "count": len(names), "count_is_floor": floor,
+    return {"data": {"available": True, "count": len(names), "count_is_floor": floor, "areas": REACH_AREA,
                      "competitors": [{"name": n, "km": 1.0} for n in names],
                      "other_places": [], "beyond": []}}
 

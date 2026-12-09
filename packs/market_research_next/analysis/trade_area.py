@@ -1,43 +1,48 @@
-"""The customers and spend of a local venture's trade area, worked out in code.
+"""The customers within a local venture's reach, counted in code over the same areas its
+sellers are counted in.
 
 Left to a planner, one cafe got its county in one run, a 1.5 km circle in the next and a
 single census tract in the one after, so its market size moved with the planner's choice.
-The area is a fixed circle around the venture, and the census counts every tract it
-touches, because a single tract swings with how the address happens to be written.
+The areas are the ones the founder gave (service_area.areas): each way's own distance
+round its own places, and a region's own bounds. The count of sellers is made over the
+same list, and each figure here keeps the areas it covers so that the two can be told to
+match before one is divided by the other (share.py).
+
+Until 2026-12-09 this module drew circles of its own: one round the middle of every place
+the business named, whatever the ways; 1.5 km or 3 km where no distance was given; and a
+small circle round the middle of a region. A place with no distance now has no count, and
+the survey asks how far (reach.unmeasured).
+
+Households are counted over the areas themselves. Firms are published by district and
+county, so they are counted in the districts the places are in, and the figure says so
+(`over`): it is never divided among sellers counted in a circle.
 """
 from __future__ import annotations
 
-import re
+import os
 from typing import Any
 
 from treadle.execution_limits import charge_tool_call
 
 from . import base, competitor_count, service_area, uk_area, us_business
 
-#: One place with no distance given: the circle the rival count uses too.
-RADIUS_M = service_area.PLACE_RADIUS_M
-_POSSESSIVE = re.compile(r"^([A-Z][\w .-]*?)'s\s+(.+)$")
-_WITHIN = re.compile(r"^(?:the\s+)?(.+?)\s+(?:neighbou?rhoods?|district|area)\s+(?:of|in)\s+(.+)$", re.I)
-_AREA_WORD = re.compile(r"\s+(?:neighbou?rhoods?|district|area)\b", re.I)
-_ARTICLE = re.compile(r"^the\s+", re.I)
 CENSUS_URL, CENSUS_TITLE = ("https://data.census.gov/",
                             "US Census Bureau, American Community Survey")
 BLS_URL, BLS_TITLE = ("https://www.bls.gov/cex/",
                       "US Bureau of Labor Statistics, Consumer Expenditure Survey")
-
-
-def address(location: str) -> str:
-    """A founder's way of naming a place, as the geocoder needs it: "Lincoln Park, Chicago"."""
-    place = location.strip()
-    possessive = _POSSESSIVE.match(place)
-    if possessive:
-        return _plain_place(f"{possessive.group(2)}, {possessive.group(1)}")
-    within = _WITHIN.match(place)
-    return _plain_place(f"{within.group(1)}, {within.group(2)}") if within else place
-
-
-def _plain_place(text: str) -> str:
-    return _AREA_WORD.sub("", _ARTICLE.sub("", text)).strip()
+TIGER_URL = ("https://tigerweb.geo.census.gov/arcgis/rest/services/"
+             "TIGERweb/Tracts_Blocks/MapServer/0/query")
+#: Outside calls one count may make once its places are on the map. A task may make
+#: twenty (treadle/execution_limits.py), and the same task then researches the market: a
+#: count that took ten calls once left the research too few, and the report stopped
+#: (2026-11-23). In the United States the calls are one for each area's tracts, one for
+#: each county they lie in and one for the spend; in England and Wales one for the
+#: country, one for each page that lists an area's census areas and one for each batch
+#: of them the census is asked about. A reach wider than that (about ten counties, or
+#: some 2,800 census areas at the widest level) is not a local market, and is not counted.
+CALL_BUDGET = 12
+#: What a count was made over: the business's own areas, or the districts its places are in.
+REACH, DISTRICTS = "reach", "districts"
 
 
 def applies(context: dict) -> bool:
@@ -49,12 +54,20 @@ def applies(context: dict) -> bool:
     return reach.of(context).has_place()
 
 
-def figures(context: dict, registry: Any = None) -> list[dict]:
-    """Households in the area and their spend; empty when the venture is neither in the
-    US nor in England or Wales (coverage.py says so in the report)."""
-    from .. import coverage
+def figures(context: dict, registry: Any = None, env=None, session=None) -> list[dict]:
+    """Households in the business's areas and their spend, or the firms of its districts.
+    Empty when the business has no area (no place, or a place with no distance), when the
+    country has no area data (coverage.py says so in the report), and when any part of the
+    count could not be made: a part counted as the whole would understate it in silence."""
+    from .. import coverage, reach
 
-    if not applies(context) or coverage.has_area_data(context) is False:
+    record = reach.of(context)
+    ways = record.places()
+    if not ways or coverage.has_area_data(context) is False:
+        return []
+    spots, boxes = service_area.on_the_map(record, ways, os.environ if env is None else env, session)
+    areas = service_area.areas(ways, spots, boxes)[:service_area.MAX_PLACES]
+    if not areas:
         return []
     if registry is None:
         from ..open_tools import research_tools
@@ -65,39 +78,11 @@ def figures(context: dict, registry: Any = None) -> list[dict]:
         evidence = registry[tool].fn(**args)
         return evidence.payload if not evidence.error and isinstance(evidence.payload, dict) else {}
 
-    from .. import reach
-
-    places = reach.of(context).places()
-    location, radius = reach.place_text(places), _stated_radius_m(places)
-    if len(_names(places)) > 1 or radius is not None or _business_buyers(context):
-        served = _served(context, location, radius, call)
-        if served is not None:
-            return served
-    spot = call("geocode_address", address=address(location))
-    place = f"{RADIUS_M / 1000:g} km around {location}"
-    if not spot.get("state_fips") or not spot.get("county_fips"):
-        # No US county: the UK's own census and spending survey, else the planner looks
-        # elsewhere (2026-11-19, a refill shop in Cardiff priced in pounds).
-        return uk_area.figures(spot, place, competitor_count.category_phrase(context), RADIUS_M)
-    tracts = call("tracts_in_catchment", lat=spot["lat"], lng=spot["lng"], radius_m=RADIUS_M)
-    geoids = sorted(tracts.get("geoids") or [])
-    if not geoids:
-        return []
-    area = call("acs_income_distribution", state_fips=spot["state_fips"],
-                county_fips=spot["county_fips"], geoids=geoids)
-    if not area.get("households"):
-        return []
-    found = [{"name": f"Households within {RADIUS_M / 1000:g} km", "kind": "customer_count",
-              "value": area["households"], "unit": "households", "geography": place,
-              "year": None, "source_url": CENSUS_URL, "source_tool": "acs_income_distribution",
-              "source_title": CENSUS_TITLE, "retrieved_at": None, "trade_area": True}]
-    return found + _us_spend(context, call)
-
-
-# --------------------------------------------------------------------------- served area
-#: Where a customer description's head noun phrase ends: "Offices of 20 to 150 people in
-#: central Manchester" -> "Offices of 20 to 150 people".
-_HEAD_END = re.compile(r",|\.|;|\b(?:who|that|which|in|while|at|near|across)\b", re.I)
+    lat, lng = areas[0]["lat"], areas[0]["lng"]
+    uk = uk_area._in_uk_box(lat, lng) and uk_area.country(lat, lng) in uk_area.COVERED
+    if _business_buyers(context):
+        return _firms(context, areas, spots, uk)
+    return _uk(context, areas) if uk else _us(context, areas, call, session)
 
 
 def _founder_words(context: dict) -> str:
@@ -116,128 +101,138 @@ def _business_buyers(context: dict) -> bool:
     return reach.sells_to_firms(reach.of(context))
 
 
-def _names(places: tuple) -> list[str]:
-    return list(dict.fromkeys(n for w in places for n in w.names))
+def _span_m(area: dict) -> float:
+    """How far an area reaches from its middle, in metres: its distance, or half of a
+    region's bounds from corner to corner."""
+    if area.get("radius_m"):
+        return area["radius_m"]
+    south, west, north, east = area["box"]
+    return service_area.km_between(south, west, north, east) * 500
 
 
-def _stated_radius_m(places: tuple) -> int | None:
-    """The distance the survey's record states for these places, in metres: the same
-    number the rival count reads (competitor_count.stated_radius_m), so the market is never
-    sized over one area while its sellers are counted over another (2026-12-01). The limits
-    are service_area's own."""
-    from .. import reach
-
-    far = reach.farthest(places)
-    metres = round(far.km * 1000) if far else None
-    return metres if metres is not None and 500 <= metres <= 50_000 else None
+def _homes(total: int, areas: list[dict], **source: Any) -> dict:
+    where = service_area.said(areas)
+    return {"name": f"Households {where}", "kind": "customer_count", "value": total,
+            "unit": "households", "geography": where, "retrieved_at": None, "trade_area": True,
+            "over": REACH, "areas": service_area.shown(areas), **source}
 
 
-def _served(context: dict, location: str, radius: int | None, call) -> list[dict] | None:
-    """The count for an area of several places or a stated radius, and for a venture that
-    sells to businesses: households in every circle, or business sites in the council
-    areas the places are in. None when the places cannot be found, so the single circle
-    is tried as before (2026-11-20)."""
-    from .. import reach
-
-    places = reach.of(context).places()
-    # The record's own names and the area they sit in: not a phrase split out again, which
-    # read "two towns, and their state" as three places (2026-12-08).
-    names = _names(places)[:service_area.MAX_PLACES]
-    region = reach.wider(places)
-    known = reach.of(context).spots
-    if names and all(n in known for n in names):
-        # Found when the founder reviewed their answers: the map is not asked twice.
-        spots = service_area.together([{"name": n, "lat": known[n][0], "lng": known[n][1]} for n in names])
-    else:
-        spots = service_area.locate(names, region)
-    if not spots:
-        return None
-    if len(names) > 1 or radius is not None:
-        circles, place = service_area.circles(spots, radius), service_area.describe(spots, radius)
-    else:  # one place, reached for a business buyer: the shop's circle
-        circles = [{"lat": spots[0]["lat"], "lng": spots[0]["lng"], "radius_m": RADIUS_M}]
-        place = f"{RADIUS_M / 1000:g} km around {location}"
-    first = spots[0]
-    if uk_area._in_uk_box(first["lat"], first["lng"]) and \
-            uk_area.country(first["lat"], first["lng"]) in uk_area.COVERED:
-        return _uk(context, spots, circles, place)
-    return _us(context, spots, circles, place, call)
-
-
-def _uk(context: dict, spots: list[dict], circles: list[dict], place: str) -> list[dict]:
-    if _business_buyers(context):
-        districts = {d for s in spots if (d := uk_area.district(s["lat"], s["lng"]))}
-        bands, staff = uk_area.staff_bands(_founder_words(context))
-        total = uk_area.business_sites(sorted(code for _, code in districts), bands) \
-            if districts else None
-        if not total:
-            return []
-        return [_business_count(total, sorted(name for name, _ in districts), staff,
-                                "Business sites (local units)", uk_area.BUSINESS_SOURCE,
-                                "nomis_uk_business_counts")]
-    # One level for every circle, the coarsest any of them needs, so no area is counted
+def _uk(context: dict, areas: list[dict]) -> list[dict]:
+    # One level for every area, the coarsest any of them needs, so no area is counted
     # once as an output area and again inside a larger one.
-    level = max((uk_area.level_for(c["radius_m"]) for c in circles),
+    level = max((uk_area.level_for(_span_m(a)) for a in areas),
                 key=[lvl for _, lvl in uk_area.LEVELS].index)
-    codes = service_area.union(uk_area.output_areas(c["lat"], c["lng"], c["radius_m"], level)
-                               for c in circles)
-    total = uk_area.households(codes) if codes else None
+    found, calls = [], 1                          # the call that said which country this is
+    for area in areas:
+        if calls + 2 > CALL_BUDGET:               # a page for this area and a batch to read it
+            return []
+        codes = uk_area.areas_in_box(area["box"], level) if area.get("box") \
+            else uk_area.output_areas(area["lat"], area["lng"], area["radius_m"], level)
+        if not codes:
+            return []
+        found.append(codes)
+        calls += len(codes) // uk_area.PAGE + 1
+    codes = service_area.union(found)
+    if calls + -(-len(codes) // uk_area.BATCH) > CALL_BUDGET:
+        return []
+    total = uk_area.households(codes)
     if not total:
         return []
-    found = [{"name": f"Households within {place}", "kind": "customer_count",
-              "value": total, "unit": "households", "geography": place,
-              "year": uk_area.CENSUS_YEAR, "source_url": uk_area.CENSUS_URL,
-              "source_tool": "nomis_census_2021_ts041", "source_title": uk_area.CENSUS_TITLE,
-              "retrieved_at": None, "trade_area": True}]
+    out = [_homes(total, areas, year=uk_area.CENSUS_YEAR, source_url=uk_area.CENSUS_URL,
+                  source_tool="nomis_census_2021_ts041", source_title=uk_area.CENSUS_TITLE)]
     line = uk_area.spend_line(competitor_count.category_phrase(context))
     if line:
-        found.append({"name": f"Household spend on {line['covers']}", "kind": "broader_spend",
-                      "value": line["annual"], "unit": "GBP per household per year",
-                      "geography": "United Kingdom", "year": uk_area.SPEND_YEAR,
-                      "source_url": uk_area.SPEND_URL, "source_tool": "ons_family_spending",
-                      "source_title": f"{uk_area.SPEND_TITLE}, line {line['code']}",
-                      "retrieved_at": None, "trade_area": True})
-    return found
+        out.append({"name": f"Household spend on {line['covers']}", "kind": "broader_spend",
+                    "value": line["annual"], "unit": "GBP per household per year",
+                    "geography": "United Kingdom", "year": uk_area.SPEND_YEAR,
+                    "source_url": uk_area.SPEND_URL, "source_tool": "ons_family_spending",
+                    "source_title": f"{uk_area.SPEND_TITLE}, line {line['code']}",
+                    "retrieved_at": None, "trade_area": True})
+    return out
 
 
-def _us(context: dict, spots: list[dict], circles: list[dict], place: str,
-        call) -> list[dict] | None:
-    """Households over every circle's census tracts, one ACS call per county; for a
-    business buyer, establishments in the counties the places are in."""
-    if _business_buyers(context):
-        return _us_businesses(context, spots)
-    geoids = service_area.union(call("tracts_in_catchment", lat=c["lat"], lng=c["lng"],
-                                     radius_m=c["radius_m"]).get("geoids") for c in circles)
-    if not geoids:
+def tracts_in_box(box: tuple, session=None) -> list[str] | None:
+    """The census tracts a rectangle (south, west, north, east) touches: how a region is
+    counted, over the same bounds its sellers are counted in. None when the census could
+    not be asked or gave only part of its answer."""
+    south, west, north, east = box
+    try:                                          # http_json charges the call to the task
+        data = base.http_json("GET", TIGER_URL, session=session, timeout=25, params={
+            "geometry": f"{west},{south},{east},{north}", "geometryType": "esriGeometryEnvelope",
+            "inSR": "4326", "spatialRel": "esriSpatialRelIntersects", "outFields": "GEOID,AREALAND",
+            "returnGeometry": "false", "f": "json", "where": "1=1"})
+    except base.AnalysisError:
         return None
+    if not isinstance(data, dict) or "error" in data or data.get("exceededTransferLimit") \
+            or not isinstance(data.get("features"), list):
+        return None
+    geoids = []
+    for feature in data["features"]:
+        held = (feature.get("attributes") or {}) if isinstance(feature, dict) else {}
+        geoid = str(held.get("GEOID") or "").strip()
+        if len(geoid) == 11 and (base.finite_number(_number(held.get("AREALAND"))) or 0) > 0:
+            geoids.append(geoid)                  # a tract with no land holds no household
+    return sorted(set(geoids))
+
+
+def _number(value: Any) -> float | None:
+    try:
+        return float(value)                       # the census gives a land area as text or a number
+    except (TypeError, ValueError):
+        return None
+
+
+def _us(context: dict, areas: list[dict], call, session=None) -> list[dict]:
+    """Households over the census tracts every area touches, one call for each county. A
+    circle's tracts come whole or not at all: the census gives up to 100,000 rows to one
+    question, more than the tracts there are."""
+    found = [tracts_in_box(a["box"], session) if a.get("box")
+             else call("tracts_in_catchment", lat=a["lat"], lng=a["lng"],
+                       radius_m=a["radius_m"]).get("geoids") for a in areas]
+    if not all(found):
+        return []
     counties: dict[str, list[str]] = {}
-    for geoid in geoids:
+    for geoid in service_area.union(found):
         counties.setdefault(geoid[:5], []).append(geoid)
+    if len(areas) + len(counties) + 1 > CALL_BUDGET:
+        return []
     total = 0
     for county, tracts in counties.items():
         area = call("acs_income_distribution", state_fips=county[:2], county_fips=county[2:],
                     geoids=tracts)
         if not area.get("households"):
-            return None
+            return []
         total += area["households"]
-    found = [{"name": f"Households within {place}", "kind": "customer_count", "value": total,
-              "unit": "households", "geography": place, "year": None, "source_url": CENSUS_URL,
-              "source_tool": "acs_income_distribution", "source_title": CENSUS_TITLE,
-              "retrieved_at": None, "trade_area": True}]
-    return found + _us_spend(context, call)
+    return [_homes(total, areas, year=None, source_url=CENSUS_URL,
+                   source_tool="acs_income_distribution", source_title=CENSUS_TITLE)] \
+        + _us_spend(context, call)
 
 
-def _us_businesses(context: dict, spots: list[dict]) -> list[dict]:
-    counties = {c for s in spots if (c := us_business.county(s["lat"], s["lng"]))}
-    bands, staff = uk_area.bands_for(uk_area.staff_range(_founder_words(context)),
-                                     us_business.BANDS, every=us_business.ALL_SIZES)
+def _firms(context: dict, areas: list[dict], spots: dict, uk: bool) -> list[dict]:
+    """Business sites in the districts or counties the places are in, which is how they are
+    published. A region's firms are not those of the one district at its middle, so a
+    business that sells across a region gets no count here: the research looks for a
+    published one."""
+    if any(a.get("box") for a in areas):
+        return []
+    points = [spots[n] for a in areas for n in a["names"] if n in spots]
+    words = _founder_words(context)
+    if uk:
+        districts = {d for lat, lng in points if (d := uk_area.district(lat, lng))}
+        bands, staff = uk_area.staff_bands(words)
+        total = uk_area.business_sites(sorted(code for _, code in districts), bands) \
+            if districts else None
+        return [_business_count(total, sorted(name for name, _ in districts), staff,
+                                "Business sites (local units)", uk_area.BUSINESS_SOURCE,
+                                "nomis_uk_business_counts")] if total else []
+    counties = {c for lat, lng in points if (c := us_business.county(lat, lng))}
+    bands, staff = uk_area.bands_for(uk_area.staff_range(words), us_business.BANDS,
+                                     every=us_business.ALL_SIZES)
     total = us_business.establishments(sorted((st, co) for st, co, _ in counties), bands) \
         if counties else None
-    if not total:
-        return []
     return [_business_count(total, sorted(name for _, _, name in counties), staff,
                             "Business sites (establishments)", us_business.SOURCE,
-                            "census_county_business_patterns")]
+                            "census_county_business_patterns")] if total else []
 
 
 def _business_count(total: int, names: list[str], staff: str | None, label: str,
@@ -246,7 +241,8 @@ def _business_count(total: int, names: list[str], staff: str | None, label: str,
     return {"name": label + (f" with {staff}" if staff else "") + f" in {where}",
             "kind": "customer_count", "value": total, "unit": "businesses", "geography": where,
             "year": None, "source_url": source[0], "source_tool": tool,
-            "source_title": source[1], "retrieved_at": None, "trade_area": True}
+            "source_title": source[1], "retrieved_at": None, "trade_area": True,
+            "over": DISTRICTS}
 
 
 def _us_spend(context: dict, call) -> list[dict]:

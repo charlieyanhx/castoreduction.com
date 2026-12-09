@@ -221,6 +221,26 @@ def farthest(ways: tuple[Way, ...]) -> Way | None:
     return max(stated, key=lambda w: w.km) if stated else None
 
 
+def unmeasured(found: "Reach") -> tuple[Way, ...]:
+    """The ways the business sells by today that have a place and no distance: nothing can
+    be counted round a place without knowing how far its customers are, and no distance is
+    supplied for the founder (1.5 km stood in for the answer until 2026-12-09)."""
+    return tuple(w for w in found.now() if w.where == "point" and not w.km)
+
+
+_HOW_FAR = {"customer": "About how far do customers come from to get to {place}?",
+            "business": "About how far from {place} do you travel to customers?",
+            "goods": "About how far from {place} do you deliver?",
+            "information": "About how far from {place} are these customers?"}
+
+
+def how_far(ways: tuple[Way, ...]) -> str:
+    """The question for the places with no distance, in the words of what moves."""
+    asked = list(dict.fromkeys(_HOW_FAR[w.moves].format(place=place_text((w,))) for w in ways))
+    return " ".join(asked) + (" Give your best estimate as a distance, so the report counts the "
+                              "customers and the competitors within it.")
+
+
 _SAID = {"customer": "Customers come to you", "business": "You go to the customer",
          "goods": "It is sent or delivered", "information": "It is delivered online"}
 _MILE_KM = 1.609344

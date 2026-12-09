@@ -36,12 +36,15 @@ def test_a_stated_distance_is_the_founders_and_is_not_pulled_inside_bounds():
 def test_the_rival_count_and_the_market_size_read_the_same_distance():
     # 2026-12-01: rivals were counted over the founder's 15 miles while the market was
     # sized on 3 km circles, because the two sections read the area two ways. Both now
-    # read the one number in the survey's record.
+    # count over the one list of areas (service_area.areas), made from the survey's record.
     from packs.market_research_next import reach
-    from packs.market_research_next.analysis import trade_area
+    from packs.market_research_next.analysis import service_area
     for km in (19.312128, 8.0, 9.656064):
         context = ctx(km=km)
-        assert cc.stated_radius_m(context) == trade_area._stated_radius_m(reach.of(context).places())
+        areas = service_area.areas(reach.of(context).places(), {"the studio": (53.8, -1.5)})
+        assert [a["radius_m"] for a in areas] == [cc.stated_radius_m(context)]
+    # With no distance there is no area for either count, and no circle is supplied.
+    assert service_area.areas(reach.of(ctx()).places(), {"the studio": (53.8, -1.5)}) == []
 
 
 def test_named_rivals_are_split_into_names():

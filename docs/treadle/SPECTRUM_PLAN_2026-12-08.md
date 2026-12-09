@@ -434,14 +434,10 @@ than 0.1%"; a noun that followed the unrounded number; "one for every 1"; one cu
 "were" counted; a block the sentences could not read passing its check; a negative count
 from the map.
 
-**Still open.** Two things step 4 left for this step were not done. The count of customers
-(`analysis/trade_area.py`) still draws its own circles, one set for all ways together,
-while the sellers are counted in each way's own area (`service_area.areas`): the two are
-near each other and not the same shape, so "customers for each seller" divides two counts
-of slightly different areas. And a place with no stated distance still gets a circle of a
-size nobody stated (1.5 km for one place, 3 km each for several) instead of the founder
-being asked how far customers come. A serviceable market built up from narrower buyer
-groups was also in this step's first outline and is not built.
+**Still open.** Two things step 4 left for this step were not done in it: the customers
+and the sellers were counted over different areas, and a place with no stated distance got
+a circle nobody stated. Both are closed in the next section. A serviceable market built up
+from narrower buyer groups was also in this step's first outline and is not built.
 
 Survival rates belong beside the forecast and go with step 7. National
 turnover tables by trade are not wired in: the outside view shows a figure only when the
@@ -451,3 +447,93 @@ for the share figures. The landing page still says "TAM, SAM and SOM"; it is the
 product's file. A goal's money is not checked to be in the market's currency. The answer
 set for this step lives in `out/spectrum-1208/size-set`, not in the repository. No paid
 report has run on any of steps 1 to 6.
+
+## Step 6, the two leftovers closed (2026-12-09): one area for both counts, and no distance nobody gave
+
+**The rule.** Where a business's customers are is one list of areas, made in one place
+(`service_area.areas`) from the survey's record: each way's own distance round its own
+places, and a region's own bounds from the map. The count of customers
+(`analysis/trade_area.py`) and the count of sellers (`analysis/competitor_count.py`) are
+both made over that list, each keeps the list it covered, and customers are divided among
+sellers only when the two lists are the same (`service_area.same`). A place with no
+distance has no area: nothing is counted round it, and the review page asks how far.
+
+**Before.** Measured on 26 records (16 made up, 10 from stored reports), 22 with a place:
+
+| Measure | Before | After |
+|---|---|---|
+| Customers and sellers counted over the same areas | 12 | every count that is divided |
+| Counted over different areas, and divided all the same | 7 | 0 |
+| A place given a circle nobody stated (1.5 km, or 3 km each for several) | 10 | 0: the founder is asked how far |
+| A region counted as a small circle at its middle | 7 | 0: counted over its bounds, or not at all |
+
+The causes, each now gone: a region's customers were those of a circle at its middle while
+its sellers were those of the whole of it; firms were counted by district and divided among
+sellers counted in a circle; ways with different distances shared one circle of the longest;
+a stated distance outside 0.5 to 50 km was dropped by one count and kept by the other; one
+count looked the address up again and the other used the map's point; an area the census
+did not answer for was left out of a total in silence.
+
+**What changed.**
+
+- **Deleted:** the 1.5 km and 3 km circles and every reader of a distance or a list of
+  places out of a sentence that the customer count still had (`trade_area.address`,
+  `_served`, `_stated_radius_m`; `service_area.locate`, `circles`, `describe`,
+  `named_places`, `radius_said`; `uk_area.figures`). A stated distance is used as said,
+  with no bounds.
+- **A region is counted over its own bounds**: the census tracts its rectangle touches in
+  the United States, the census areas inside it in England and Wales. A reach too wide for
+  the twelve outside calls one count may make (about ten counties, or some 2,800 census
+  areas) is not a local market and is not counted: the same task still has the market to
+  research with what is left of its twenty.
+- **One distance for several places goes round the middle of them only when that circle
+  holds the places.** Two towns an hour apart, "within 5 miles", are a circle round each.
+- **The cover's city, town or rural** is read from how thickly the counted area is
+  settled, now that a count is no longer always within 1.5 km.
+- **Each figure says what it covers.** The households figure carries `over: "reach"` and
+  its areas; the business-sites figure carries `over: "districts"`, because firms are
+  published by district and county. The share divides only a count over the business's
+  reach whose areas match the sellers'. A districts count is shown and set against the
+  goal, never divided. Where the areas differ, each count is shown with its own place.
+- **Only code can say so.** A figure a writer found has `trade_area`, `over` and `areas`
+  taken off it before the sizing reads it.
+- **Any part unanswered is no count**, for a circle, a region or a county: a part given as
+  the whole would understate the market without saying so.
+- **The review page asks how far** for every way the business sells by today that has a
+  place and no distance, in the words of what moves ("how far do customers come from",
+  "how far do you travel", "how far do you deliver"). A report does not start until it is
+  answered. A report made with no survey record of a distance says that no count was made
+  and why.
+
+**Checked, all free.**
+
+| Check | Result |
+|---|---|
+| 23 stored reports, web page and printed text, before and after | identical |
+| The 26 records through the new code | 8 divided, all over the same areas; 8 wait for the distance; 1 firms by district, shown and not divided; 1 customers counted with sellers on the web; 4 regions sold to firms, no customer count in code; 4 with no place |
+| The stored reports' sizing worked out again | none divided: figures stored before the change carry no areas, so nothing is claimed for them |
+| The two new census lookups, asked for a neutral public rectangle | both answer in the shape the code reads (tracts across two counties; census areas and their households) |
+| The distance question through the survey's own routes | refused with the question until a distance is saved, then accepted |
+
+An independent review found no case where customers are divided among sellers counted
+somewhere else. It found five faults, each fixed with a test: a region's census call
+charged to the task twice, so that five regions would have stopped the report; one
+distance for towns far apart drawn as a circle over the ground between them; the cover's
+rule still assuming 1.5 km; a writer's figure able to keep code's marks when code had
+counted nothing; and the wording of an empty list of areas. It also asked whether the
+census can cut a wide circle's answer short: it gives up to 100,000 rows to one question,
+more than the tracts there are.
+
+**Still open.** A name the map does not find is left out of a count, and the count names
+only the places it covered: no sentence says a place was left out (the review page asks
+about such a name before a report starts). A name the map puts in the wrong town is
+counted round the wrong town. A region's bounds are looked up by each count for itself,
+twice a run, where the survey could keep them once. Firms are counted by district, so a business that sells to firms never gets
+customers for each seller: a finer count of firms is not wired in. A region wider than the
+budget, and any region sold to firms, has no customer count in code. A region's rectangle
+takes in the corners its outline leaves out. A time ("ten minutes' walk") is not turned
+into a distance: the founder is asked for one. A report started without the survey (a
+replay, a test rig) has no distance to use and gets no local count. A sizing worked out
+again from figures stored before this change is not divided. The review page was checked
+through its routes and its script parses; it was not walked in a browser. No paid report
+has run on this.

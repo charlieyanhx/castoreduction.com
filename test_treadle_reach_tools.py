@@ -103,25 +103,27 @@ def test_with_no_record_nothing_is_guessed_from_the_founders_sentences():
 
 
 def test_the_places_reach_the_area_tools_as_names_and_are_not_split_out_of_a_phrase_again(monkeypatch):
-    seen = {}
-    monkeypatch.setattr(trade_area.service_area, "locate",
-                        lambda names, region, **kwargs: seen.update(names=list(names), region=region) or [])
+    seen = []
+    monkeypatch.setattr(trade_area.service_area, "find",
+                        lambda name, within=None, **kwargs: seen.append((name, within)))
     towns = context({"delivery_mode": "I go to them."}, way(B, "point", ["Tavistock", "Okehampton"], within="Devon", km=24),
                     product="mobile bicycle repair")
-    assert trade_area._served(towns, "ignored", 24000, call=None) is None
-    assert seen == {"names": ["Tavistock", "Okehampton"], "region": "Devon"}
+    assert trade_area.figures(towns, registry={}) == []
+    assert seen == [("Tavistock", "Devon"), ("Okehampton", "Devon")]
     assert cc.location_phrase(towns) == "Tavistock and Okehampton, Devon"
 
 
 def test_where_the_survey_found_a_place_is_what_the_run_uses_and_the_map_is_not_asked_twice(monkeypatch):
-    def never(names, region, **kwargs):
+    def never(name, **kwargs):
         raise AssertionError("the run looked the places up again")
 
-    monkeypatch.setattr(trade_area.service_area, "locate", never)
+    monkeypatch.setattr(trade_area.service_area, "find", never)
     seen = {}
-    monkeypatch.setattr(trade_area, "_uk", lambda context, spots, circles, place: seen.update(spots=spots) or [])
+    monkeypatch.setattr(trade_area, "_uk", lambda context, areas: seen.update(areas=areas) or [])
     monkeypatch.setattr(trade_area.uk_area, "country", lambda lat, lng: "England")
     towns = context({"delivery_mode": "I go to them."}, way(B, "point", ["Tavistock", "Okehampton"], within="Devon", km=24),
                     product="mobile bicycle repair", spots={"Tavistock": [50.55, -4.14], "Okehampton": [50.74, -4.0]})
-    trade_area._served(towns, "ignored", 24000, call=None)
-    assert [(s["name"], s["lat"]) for s in seen["spots"]] == [("Tavistock", 50.55), ("Okehampton", 50.74)]
+    trade_area.figures(towns, registry={})
+    # One distance round the middle of the places it was given for.
+    assert [(a["names"], round(a["lat"], 3), a["radius_m"]) for a in seen["areas"]] == [
+        (["Tavistock", "Okehampton"], 50.645, 24000)]

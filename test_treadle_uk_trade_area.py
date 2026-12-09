@@ -19,21 +19,24 @@ CANTON = {"lat": 51.4825593, "lng": -3.210932, "state_fips": None, "county_fips"
           "matched_address": "Cowbridge Road East, Canton, Cardiff, Wales, CF5 1NH, United Kingdom"}
 
 
-def venture(product, place="Cowbridge Road East, Canton, Cardiff"):
+def venture(product, place="Cowbridge Road East, Canton, Cardiff", at=None):
+    at = at or CANTON
     return {"prep": {"venture": {"attributes": {
         "product": {"value": product, "basis": "customer_stated"},
         "geography": {"value": place, "basis": "customer_stated"},
         "delivery_mode": {"value": "In person.", "basis": "customer_stated"}},
-        # How it reaches customers is the survey's typed record (reach.py).
+        # How it reaches customers is the survey's typed record (reach.py): the place, how
+        # far its customers come from, and where the survey found the place on the map.
         "customer_inputs": {"description": product, "intake": {"facts": {}, "reach": {"ways": [
-            {"moves": "customer", "where": "point", "names": [place], "source": "ticked"}]}}}}}}
+            {"moves": "customer", "where": "point", "names": [place], "km": 1.5, "source": "ticked"}],
+            "country": "GB", "spots": {place: [at["lat"], at["lng"]]}}}}}}}
 
 
 REFILL = venture("A refill grocer on Cowbridge Road East")
 
 
 class Registry(dict):
-    """The host tools: only the geocoder is asked on the UK path."""
+    """The host tools: none is asked on the UK path."""
 
     def __init__(self, spot=CANTON):
         super().__init__()
@@ -126,7 +129,8 @@ def test_a_welsh_venture_gets_census_households_and_ons_spend_in_pounds(web, cha
     homes, spend = trade_area.figures(REFILL, registry=Registry())
     assert homes["kind"] == "customer_count" and homes["value"] == 174 + 119 + 125
     assert homes["unit"] == "households" and homes["trade_area"] is True
-    assert homes["geography"] == "1.5 km around Cowbridge Road East, Canton, Cardiff"
+    assert homes["geography"] == "within 1.5 km of Cowbridge Road East, Canton, Cardiff"
+    assert homes["over"] == "reach" and homes["areas"][0]["radius_km"] == 1.5
     assert "Census 2021" in homes["source_title"] and homes["source_url"].startswith("https://")
     assert spend["kind"] == "broader_spend" and spend["trade_area"] is True
     assert spend["unit"] == "GBP per household per year"
@@ -135,16 +139,17 @@ def test_a_welsh_venture_gets_census_households_and_ons_spend_in_pounds(web, cha
     line = uk_area.spend_line("refill grocer")
     assert spend["value"] == pytest.approx(line["weekly"] * 52)
     assert line["covers"] in spend["name"]
-    # Each HTTP call is a tool call: geocoder, postcode, centroids, Nomis.
-    assert charged["n"] == 1 + len(fake.calls) == 4
+    # Each HTTP call is a tool call: postcode, centroids, Nomis. The place was found on
+    # the map when the founder reviewed their answers, and is not looked up again.
+    assert charged["n"] == len(fake.calls) == 3
 
 
-def test_the_circle_is_the_same_radius_as_the_us_one(web):
+def test_the_circle_is_the_distance_the_founder_gave_round_where_the_map_found_the_place(web):
     fake = web()
     trade_area.figures(REFILL, registry=Registry())
     centroids = next(p for u, p in fake.calls
                      if u.startswith(uk_area.CENTROIDS_URL.format(level="OA")))
-    assert float(centroids["distance"]) == trade_area.RADIUS_M
+    assert float(centroids["distance"]) == 1500
     assert centroids["units"] == "esriSRUnit_Meter"
     assert centroids["geometry"] == f"{CANTON['lng']},{CANTON['lat']}"
 
@@ -153,7 +158,7 @@ def test_the_us_census_tools_are_not_asked_for_a_uk_place(web):
     web()
     registry = Registry()
     trade_area.figures(REFILL, registry=registry)
-    assert registry.asked == ["geocode_address"]
+    assert registry.asked == []
 
 
 def test_the_same_brief_always_asks_the_same_questions(web):
@@ -179,7 +184,7 @@ def test_a_place_with_no_uk_postcode_nearby_has_no_area(web):
 def test_a_place_far_outside_the_uk_makes_no_uk_call(web):
     fake = web()
     toronto = {"lat": 43.6, "lng": -79.4}
-    assert trade_area.figures(REFILL, registry=Registry(spot=toronto)) == []
+    assert trade_area.figures(venture("A refill grocer", at=toronto), registry=Registry()) == []
     assert fake.calls == []
 
 

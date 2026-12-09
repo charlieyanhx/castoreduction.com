@@ -279,6 +279,11 @@ def read_figure(raw: Any, currency: str = "USD") -> tuple[dict | None, str | Non
     return {"kind": kind, "name": name, "value": value, "unit": unit,
             "geography": str(raw.get("geography") or ""), "citation": citation,
             "year": _numeric(raw.get("year")), "trade_area": raw.get("trade_area") is True,
+            # What a count made in code was made over, and the areas it covered
+            # (trade_area.py). Only code says so: research.py strips both from a writer's.
+            "over": raw.get("over") if raw.get("trade_area") is True
+            and raw.get("over") in ("reach", "districts") else None,
+            "areas": raw.get("areas") if isinstance(raw.get("areas"), list) else None,
             "takings": takings, "yearly": yearly}, None
 
 
@@ -710,9 +715,11 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
         counted_market=anchor == "bottom_up",
         customers={"value": inputs["customer_count"][0], "unit": customers[0]["unit"],
                    "geography": customers[0]["geography"],
-                   # Counted by code round the business's own reach (trade_area.py); any
-                   # other count is for whatever place its source chose.
-                   "within_reach": all(f["trade_area"] for f in customers),
+                   # Counted by code over the business's own areas or its districts
+                   # (trade_area.py); any other count is for whatever place its source chose.
+                   "over": customers[0]["over"]
+                   if all(f["over"] == customers[0]["over"] for f in customers) else None,
+                   "areas": customers[0]["areas"],
                    "citations": inputs["customer_count"][1]} if customers else None)
     everyone = ([f"The count is every {_FAMILY_NOUN.get(_family(customers[0]['unit']), 'customer')} "
                  "in the area, not only likely buyers."] if counted or block["customers"] else [])

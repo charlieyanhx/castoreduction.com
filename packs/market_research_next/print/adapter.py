@@ -104,12 +104,26 @@ def _figures(result: dict) -> Figures:
 
 #: Households within 1.5 km that make a place read as a city, or as a town, on the cover.
 CITY_HOUSEHOLDS, TOWN_HOUSEHOLDS = 15_000, 4_000
+_NEARBY_KM2 = math.pi * 1.5 ** 2
 
 
 def _nearby_households(result: dict) -> float | None:
+    """The households figure as so many within 1.5 km. A count is made over the distance
+    the founder gave or over a region (since 2026-12-09), so it is brought to the ground a
+    1.5 km circle covers by how thickly its own areas are settled; where circles overlap
+    the ground is counted twice, and the place reads a little less built up than it is."""
     for f in ((result.get("market_size") or {}).get("metrics") or {}).get("figures") or []:
         name = str((f or {}).get("name") or "").lower()
-        if "households within" in name and isinstance(f.get("value"), (int, float)):
+        if not isinstance((f or {}).get("value"), (int, float)):
+            continue
+        areas = f.get("areas") if f.get("over") == "reach" and name.startswith("households ") else None
+        if isinstance(areas, list) and areas:
+            try:
+                ground = sum(float(a["km2"]) for a in areas)
+            except (KeyError, TypeError, ValueError):
+                return None
+            return float(f["value"]) * _NEARBY_KM2 / ground if ground > 0 else None
+        if "households within" in name:           # a count stored before then: 1.5 km as it was
             return float(f["value"])
     return None
 

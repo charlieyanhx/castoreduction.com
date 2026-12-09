@@ -282,7 +282,7 @@ def _surveyed(monkeypatch, model):
     # the same page (test_treadle_survey_reach.py), ticked here so that it is not the one
     # holding the report.
     ticked = client.post(f"/intake/{sid}/reach", json={"country": "GB", "ways": [
-        {"moves": "customer", "where": "point", "names": ["the harbour end of town"]}]})
+        {"moves": "customer", "where": "point", "names": ["the harbour end of town"], "km": 2}]})
     assert ticked.status_code == 200, ticked.text
     return client, sid, numbers
 

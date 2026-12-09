@@ -1,112 +1,32 @@
-"""The area a venture serves when the founder names several places or a radius.
+"""Where the customers of each way a business sells are, as areas on the map.
 
-The trade area was one 1.5 km circle around one geocoded point. A founder who serves
-"Mesa and Chandler, east valley Phoenix" or "North Leeds: Chapel Allerton, Headingley,
-Roundhay, Horsforth. About a 4 mile radius" got no point at all (the census geocoder
-matched neither phrase, and "North Leeds" alone matched a town in Wisconsin), so the
-report had no customer count and no market size (2026-11-20, three of six reports).
+One function says it (`areas`), and both the count of customers (trade_area.py) and the
+count of sellers (competitor_count.py) are made over what it returns. Until 2026-12-09
+the count of customers drew circles of its own: one for all the ways together, round the
+middle of every place named, and for a region a small circle round its middle while the
+sellers were counted across the whole of it. Of 22 businesses with a place, the two counts
+covered the same area for 12.
 
-Each named place is found with Google Places, which read every one of those names
-correctly, and places far from the rest are dropped. A stated radius is drawn around the
-middle of the named places; without one, each place gets its own circle of
-SERVICE_RADIUS_M and the counts are joined without counting an area twice.
+An area is what the founder said and nothing else. A distance goes round the middle of
+the places it was given for, as far as they said. A region is as wide as the map says it
+is. A place with no distance has no area: the survey asks how far (reach.unmeasured), and
+the 1.5 km and 3 km circles that stood in for an answer nobody gave are gone.
+
+Each named place is found with Google Places, and what the map offers is held to what is
+known about the business (`find`).
 """
 from __future__ import annotations
 
 import math
 import os
 import re
-from statistics import median
 from typing import Any
 
 from . import base
 
 URL = "https://places.googleapis.com/v1/places:searchText"
-FIELD_MASK = "places.location,places.formattedAddress"
-#: A van or a visiting service reaches a few kilometres around each place it names.
-SERVICE_RADIUS_M = 3000
-#: One place with no distance given: about a 20-minute walk round it.
-PLACE_RADIUS_M = 1500
-#: A place this far from the middle of the others is a geocoding mistake, not the area.
-MAX_SPREAD_KM = 60
 #: The most places looked up: each is one charged search.
 MAX_PLACES = 6
-_MILE_M = 1609.344
-_UNIT = r"(miles?|mi\b|km\b|kilomet(?:re|er)s?)"
-#: A radius the founder states as the area served: "a 4 mile radius", "within 5 km", "up to
-#: 10 miles", "keep it to about 15 miles", "15 miles from my house". How far a customer
-#: travels ("drive about 2 miles") is not one. The last two forms were missed until
-#: 2026-12-01, so a report sized its market on 3 km circles while its rivals were counted
-#: over the founder's 15 miles.
-_RADIUS = re.compile(
-    rf"(\d+(?:\.\d+)?)\s*-?\s*{_UNIT}\s*radius|"
-    rf"radius of\s*(?:about\s*|around\s*)?(\d+(?:\.\d+)?)\s*{_UNIT}|"
-    rf"\b(?:within|up to|cover(?:s|ing)?)\s*(?:about\s*|around\s*|roughly\s*)?"
-    rf"(\d+(?:\.\d+)?)\s*{_UNIT}|"
-    rf"\b(?:keep|kept|keeping|stay|staying|stick|limit)\w*\s+(?:it\s+|myself\s+|things\s+)?"
-    rf"(?:to|within|under)\s*(?:about\s*|around\s*|roughly\s*)?(\d+(?:\.\d+)?)\s*{_UNIT}|"
-    rf"(\d+(?:\.\d+)?)\s*-?\s*{_UNIT}\s+(?:from|of|around)\s+(?:my|our|the|home|base|here|where)\b",
-    re.I)
-#: Words that make an item the region the places sit in, not a place itself.
-_REGION = re.compile(r"\b(?:valley|region|county|greater|metro|area|suburbs?|"
-                     r"(?:north|south|east|west)(?:ern)?)\b", re.I)
-_JOINED = re.compile(r"\s(?:and|&)\s", re.I)
-#: An item that is part of an address, not a place of its own.
-_ADDRESS_PART = re.compile(
-    r"\d|\b(?i:street|st|road|rd|avenue|ave|lane|ln|boulevard|blvd|drive|way|square|"
-    r"usa|us|united states|uk|united kingdom|england|wales|scotland|"
-    r"alabama|alaska|arizona|arkansas|california|colorado|connecticut|delaware|florida|"
-    r"georgia|hawaii|idaho|illinois|indiana|iowa|kansas|kentucky|louisiana|maine|maryland|"
-    r"massachusetts|michigan|minnesota|mississippi|missouri|montana|nebraska|nevada|"
-    r"new hampshire|new jersey|new mexico|new york|north carolina|north dakota|ohio|"
-    r"oklahoma|oregon|pennsylvania|rhode island|south carolina|south dakota|tennessee|"
-    r"texas|utah|vermont|virginia|washington|west virginia|wisconsin|wyoming)\b|\b[A-Z]{2}\b")
-_ITEMS = re.compile(r"\s*(?:,|;|/|\band\b|&)\s*", re.I)
-
-
-def radius_said(text: str | None) -> tuple[float, str] | None:
-    """The radius the founder states as the area served, in metres, and "mi" or "km" as
-    they said it; None when none is stated. Every section reads the area this one way."""
-    match = _RADIUS.search(text or "")
-    if not match:
-        return None
-    groups = [g for g in match.groups() if g]
-    number, unit = float(groups[0]), groups[1].lower()
-    miles = unit.startswith("mi")
-    return number * (_MILE_M if miles else 1000), "mi" if miles else "km"
-
-
-def stated_radius_m(text: str | None) -> int | None:
-    """A radius the founder states, in metres: "About a 4 mile radius" -> 6437."""
-    said = radius_said(text)
-    return int(said[0]) if said and 500 <= said[0] <= 50_000 else None
-
-
-def named_places(location: str) -> tuple[list[str], str | None]:
-    """The places a location names and the region they sit in, if it names one.
-
-    "North Leeds: Chapel Allerton, Headingley" -> (["Chapel Allerton", "Headingley"],
-    "North Leeds"); "Mesa and Chandler, east valley Phoenix" -> (["Mesa", "Chandler"],
-    "east valley Phoenix"); "Manchester city centre, Spinningfields" -> both, no region.
-    """
-    head, colon, rest = location.partition(":")
-    if not colon and not _JOINED.search(location) and not _comma_list(location):
-        return [location.strip()], None
-    items = [i.strip(" .") for i in _ITEMS.split(rest if colon else location) if i.strip(" .")]
-    region = head.strip() if colon else None
-    if not colon and len(items) > 1:
-        regions = [i for i in items if _REGION.search(i)]
-        if regions and len(regions) < len(items):
-            region = regions[-1]
-            items = [i for i in items if i not in regions]
-    return items[:MAX_PLACES], region
-
-
-def _comma_list(location: str) -> bool:
-    """Commas alone list places only with three or more items, none a street, a state or a
-    country: "NW 23rd Avenue, Portland, Oregon" and "Canton, Cardiff" are one place each."""
-    items = [i.strip(" .") for i in location.split(",") if i.strip(" .")]
-    return len(items) >= 3 and not any(_ADDRESS_PART.search(i) for i in items)
 
 
 def can_locate(env=None) -> bool:
@@ -198,55 +118,30 @@ def _bounds(viewport: Any) -> tuple[float, float, float, float] | None:
     return box if box[0] < box[2] and all(math.isfinite(v) for v in box) else None
 
 
-def locate(places: list[str], region: str | None, *, env=None, session=None) -> list[dict]:
-    """Each place's point, found with Google Places in the region named (or beside the
-    first place); places far from the others are dropped. Empty without a key."""
-    if not can_locate(env) or not places:
-        return []
-    found = []
-    for at, place in enumerate(places):
-        try:
-            spot = find(place, region or (places[0] if at else None), env=env, session=session)
-        except base.AnalysisError:
-            continue
-        if spot:
-            found.append(spot)
-    return _together(found)
-
-
-def together(spots: list[dict]) -> list[dict]:
-    """Points already found, without any far from the rest: what locate does to its own."""
-    return _together(spots)
-
-
-def _together(spots: list[dict]) -> list[dict]:
-    if len(spots) < 2:
-        return spots
-    lat, lng = median(s["lat"] for s in spots), median(s["lng"] for s in spots)
-    return [s for s in spots if km_between(s["lat"], s["lng"], lat, lng) <= MAX_SPREAD_KM]
-
-
-def km_between(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
-    rise = math.radians(lat2 - lat1)
-    run = math.radians(lng2 - lng1) * math.cos(math.radians((lat1 + lat2) / 2))
-    return 6371 * math.hypot(rise, run)
-
-
-def circles(spots: list[dict], radius_m: int | None) -> list[dict]:
-    """The circles to count: one stated radius around the middle of the places, or a
-    service circle around each place."""
-    if radius_m:
-        return [{"lat": sum(s["lat"] for s in spots) / len(spots),
-                 "lng": sum(s["lng"] for s in spots) / len(spots), "radius_m": radius_m}]
-    return [{"lat": s["lat"], "lng": s["lng"], "radius_m": SERVICE_RADIUS_M} for s in spots]
-
-
-def rectangle(lat: float, lng: float, radius_m: float) -> tuple[float, float, float, float]:
-    """The rectangle that just holds a circle, as (south, west, north, east): the shape the
-    map can be held to."""
-    rise = math.degrees(radius_m / 6_371_000)
-    run = rise / max(0.01, math.cos(math.radians(lat)))
-    return (max(-90.0, lat - rise), max(-180.0, lng - run), min(90.0, lat + rise), min(180.0, lng + run))
+def on_the_map(record: Any, ways: tuple, env=None, session=None) -> tuple[dict, dict]:
+    """Where the places of some ways are: a point for each name, and for a region the map's
+    own bounds of it. A place the survey already found (the record's spots) is not asked
+    for again. A name with neither a wider area nor a country to hold the map's answer to
+    is not looked up, as in the survey: the map offers its best guess for anything."""
+    spots, boxes, asked = dict(record.spots), {}, 0
+    for way in ways:
+        for name in way.names:
+            region = way.where == "region"
+            if (name in spots and not region) or name in boxes or asked >= MAX_PLACES:
+                continue
+            if not (way.within or record.country):
+                continue
+            asked += 1
+            try:
+                found = find(name, within=way.within or None, country=record.country,
+                             area=region or way.moves != "customer", env=env, session=session)
+            except base.AnalysisError:
+                continue
+            if found:
+                spots.setdefault(name, (found["lat"], found["lng"]))
+                if region and found.get("box"):
+                    boxes[name] = found["box"]
+    return spots, boxes
 
 
 def areas(ways: Any, spots: Any, boxes: Any = None) -> list[dict]:
@@ -254,15 +149,14 @@ def areas(ways: Any, spots: Any, boxes: Any = None) -> list[dict]:
     "radius_m", "stated", "unit"}, and "box" for a region.
 
     Each way has its own. A distance the founder gave goes round the middle of the places
-    it was given for, and is used as they said it. A way with places and no distance gets a
-    circle round each place, of a size nobody stated (PLACE_RADIUS_M for a business with one
-    place, SERVICE_RADIUS_M for one with several: what the count of customers uses), marked
-    as not stated so that whoever reads it can say so. A region is as wide as the map says
-    it is (`boxes`, by name) and has no distance. A place with no point, and a region with
-    no bounds, is left out: nothing is searched round a name. The same area given by two
-    ways is one area."""
+    it was given for, and is used as they said it. Where that circle would not hold the
+    places themselves (two towns an hour apart, "within 5 miles"; or one name the map put
+    somewhere else), the distance is round each place: a circle over the empty ground
+    between them is nobody's area. A region is as wide as the map says it
+    is (`boxes`, by name) and has no distance. A place with no distance, a place with no
+    point and a region with no bounds are left out: nothing is counted round a name, or
+    within a distance nobody gave. The same area given by two ways is one area."""
     ways = [w for w in ways if w.where in ("point", "region")]
-    several = len({n for w in ways if w.where == "point" for n in w.names}) > 1
     out, seen = [], set()
 
     def add(area: dict) -> None:
@@ -280,30 +174,86 @@ def areas(ways: Any, spots: Any, boxes: Any = None) -> list[dict]:
                     add({"names": [name], "lat": (box[0] + box[2]) / 2, "lng": (box[1] + box[3]) / 2,
                          "radius_m": None, "stated": True, "unit": way.unit, "box": tuple(box)})
         elif found and way.km:
-            add({"names": [n for n, _ in found], "lat": sum(p[0] for _, p in found) / len(found),
-                 "lng": sum(p[1] for _, p in found) / len(found), "radius_m": round(way.km * 1000),
-                 "stated": True, "unit": way.unit})
-        else:
-            for name, point in found:
-                add({"names": [name], "lat": point[0], "lng": point[1], "stated": False, "unit": way.unit,
-                     "radius_m": SERVICE_RADIUS_M if several else PLACE_RADIUS_M})
+            lat = sum(p[0] for _, p in found) / len(found)
+            lng = sum(p[1] for _, p in found) / len(found)
+            held = all(km_between(lat, lng, p[0], p[1]) <= way.km for _, p in found)
+            for group in ([found] if held else [[one] for one in found]):
+                add({"names": [n for n, _ in group],
+                     "lat": sum(p[0] for _, p in group) / len(group),
+                     "lng": sum(p[1] for _, p in group) / len(group),
+                     "radius_m": round(way.km * 1000), "stated": True, "unit": way.unit})
     return out
 
 
-def describe(spots: list[dict], radius_m: int | None) -> str:
-    """The area in the reader's words, for the count's geography."""
-    names = [s["name"] for s in spots]
-    listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-    if radius_m:
-        miles = radius_m / _MILE_M
-        return f"{radius_m / 1000:.1f} km ({miles:.0f} miles) around {listed}"
-    return f"{SERVICE_RADIUS_M / 1000:g} km around each of {listed}"
+def distance(km: float, unit: str = "km") -> str:
+    """A distance in the founder's own unit: "15 miles" read back as "24.1 km" in a report
+    for an Austin firm (2026-11-25)."""
+    if unit == "mi":
+        miles = round(km / 1.60934, 1)
+        return f"{miles:g} mile{'' if miles == 1 else 's'}"
+    return f"{round(km, 1):g} km"
 
 
-def applies(location: str, geography_text: str | None) -> bool:
-    """Whether the founder names several places or a radius: one place keeps the shop's
-    1.5 km circle."""
-    return len(named_places(location)[0]) > 1 or stated_radius_m(geography_text) is not None
+def _listed(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def said(areas: list[dict]) -> str:
+    """Where a count was made, to finish "businesses of this kind ..." or "households
+    ...": "within 5 miles of Stroud", "across Devon". Each distance in the unit its way
+    was given in."""
+    circles = [f"within {distance(a['radius_m'] / 1000, a.get('unit') or 'km')} of {_listed(a['names'])}"
+               for a in areas if a.get("radius_m")]
+    regions = [n for a in areas if not a.get("radius_m") for n in a["names"]]
+    parts = circles + ([f"across {_listed(regions)}"] if regions else [])
+    return _listed(parts) if parts else ""
+
+
+def shown(areas: list[dict]) -> list[dict]:
+    """The areas as a count keeps them with its result, so that two counts can be told to
+    cover the same ground (`same`)."""
+    return [{"names": list(a["names"]), "lat": round(a["lat"], 6), "lng": round(a["lng"], 6),
+             "radius_km": a["radius_m"] / 1000 if a.get("radius_m") else None,
+             "stated": bool(a["stated"]), "region": bool(a.get("box")),
+             "km2": round(ground_km2(a), 2)} for a in areas]
+
+
+def ground_km2(area: dict) -> float:
+    """The ground an area covers: a circle's, or a region's rectangle."""
+    if area.get("radius_m"):
+        return math.pi * (area["radius_m"] / 1000) ** 2
+    south, west, north, east = area["box"]
+    return km_between(south, west, north, west) * km_between((south + north) / 2, west,
+                                                             (south + north) / 2, east)
+
+
+def same(one: Any, other: Any) -> bool:
+    """Whether two counts were made over the same areas, by what each kept (`shown`). A
+    count that kept none covered nobody knows what, and is the same as nothing."""
+    def keys(listed: Any) -> set | None:
+        try:
+            return {(round(float(a["lat"]), 4), round(float(a["lng"]), 4),
+                     round(float(a["radius_km"]), 3) if a.get("radius_km") else None,
+                     tuple(a["names"]) if a.get("region") else None) for a in listed}
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    first, second = keys(one) if one else None, keys(other) if other else None
+    return bool(first) and first == second
+
+
+def km_between(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    rise = math.radians(lat2 - lat1)
+    run = math.radians(lng2 - lng1) * math.cos(math.radians((lat1 + lat2) / 2))
+    return 6371 * math.hypot(rise, run)
+
+
+def rectangle(lat: float, lng: float, radius_m: float) -> tuple[float, float, float, float]:
+    """The rectangle that just holds a circle, as (south, west, north, east): the shape the
+    map can be held to."""
+    rise = math.degrees(radius_m / 6_371_000)
+    run = rise / max(0.01, math.cos(math.radians(lat)))
+    return (max(-90.0, lat - rise), max(-180.0, lng - run), min(90.0, lat + rise), min(180.0, lng + run))
 
 
 def union(lists: Any) -> list[str]:

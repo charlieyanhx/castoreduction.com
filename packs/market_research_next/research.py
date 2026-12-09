@@ -287,7 +287,10 @@ def _handmade_market_size(section: dict) -> str | None:
 def _with_area(area: list[dict], figures: Any) -> list[dict]:
     """Code's area figures first; a writer's copy of one would be counted twice."""
     held = [(f["kind"], f["value"]) for f in area]
-    return area + [f for f in figures or []
+    # Only code says a count is its own, or what it covers: a writer shown the area's
+    # figures could copy those marks onto a figure it found somewhere else.
+    return area + [{k: v for k, v in f.items() if k not in ("trade_area", "over", "areas")}
+                   if isinstance(f, dict) else f for f in figures or []
                    if not isinstance(f, dict)
                    or (str(f.get("kind")).split(" ")[0], f.get("value")) not in held]
 
@@ -762,8 +765,9 @@ def _finish(section_key: str, section: dict, material: Any, given: _Given,
                                              given.context)
     if sources := _number_sources(section, material):
         section["number_sources"] = sources
-    if given.area:
-        metrics = section.get("metrics") if isinstance(section.get("metrics"), dict) else {}
+    metrics = section.get("metrics") if isinstance(section.get("metrics"), dict) else {}
+    if given.area or isinstance(metrics.get("figures"), list):
+        # With or without figures from code: a writer's own never carry code's marks.
         section["metrics"] = {**metrics, "figures": _with_area(given.area, metrics.get("figures"))}
     if section_key == "competitive_landscape" and given.context is not None:
         from .analysis import channels

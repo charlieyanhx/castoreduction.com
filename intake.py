@@ -1577,6 +1577,11 @@ def reach_payload(session: dict) -> dict | None:
             asked = [{"key": reach.ASKED, "what": "how the business reaches its customers",
                       "ask": f"We could not find {named} on a map. Check the spelling, or give the "
                              "town and county it is in, so the report looks in the right place."}]
+    if not asked and reach.unmeasured(found):
+        # Every place is on the map: how far do its customers come from? No distance is
+        # supplied for the founder, and nothing is counted round a place without one.
+        asked = [{"key": reach.ASKED, "what": "how far the business reaches",
+                  "ask": reach.how_far(reach.unmeasured(found))}]
     shown = _money_shown(_with_money(session, found.as_dict()))
     if available and not shown["currency"]:
         # Nothing said which currency the figures are in. A "$" is the dollar of some twenty

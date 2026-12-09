@@ -14,7 +14,11 @@ CONTEXT = {"prep": {"venture": {"attributes": {
     # How it reaches customers is the survey's typed record (reach.py): the area answer
     # above is a sentence, and no tool reads a place out of it any more.
     "customer_inputs": {"description": "A coffee shop on NW 23rd Avenue in Portland.",
-                        "intake": {"facts": {}, "reach": {"ways": [{"moves": "customer", "where": "point", "names": ["NW 23rd Avenue, Portland, Oregon"], "source": "ticked"}]}}}}}}
+                        "intake": {"facts": {}, "reach": {
+                            "ways": [{"moves": "customer", "where": "point", "km": 1.5, "source": "ticked",
+                                      "names": ["NW 23rd Avenue, Portland, Oregon"]}],
+                            # Found on the map when the founder reviewed their answers.
+                            "country": "US", "spots": {"NW 23rd Avenue, Portland, Oregon": [45.5, -122.7]}}}}}}}
 
 
 class Tools(dict):
@@ -22,7 +26,6 @@ class Tools(dict):
         super().__init__()
         self.asked = {}
         defaults = {
-            "geocode_address": {"lat": 45.5, "lng": -122.7, "state_fips": "41", "county_fips": "051"},
             "tracts_in_catchment": {"geoids": ["41051004700", "41051004800"], "land_km2": 7.0},
             "acs_income_distribution": {"households": 15062, "aggregate_income": 1.9e9},
             "bls_cex_spend": {"annual_usd": 4142.0, "covers": "all food away from home"}}
@@ -41,12 +44,16 @@ class Tools(dict):
 def test_a_local_us_venture_gets_a_fixed_area_of_households_and_spend():
     tools = Tools()
     figures = trade_area.figures(CONTEXT, registry=tools)
-    assert tools.asked["tracts_in_catchment"]["radius_m"] == trade_area.RADIUS_M
+    # The founder's own distance round the place the map found: no address is looked up
+    # again, and no circle is drawn that they did not give.
+    assert tools.asked["tracts_in_catchment"] == {"lat": 45.5, "lng": -122.7, "radius_m": 1500}
+    assert "geocode_address" not in tools.asked
     assert tools.asked["acs_income_distribution"]["geoids"] == ["41051004700", "41051004800"]
     homes, spend = figures
     assert homes["kind"] == "customer_count" and homes["value"] == 15062
     assert homes["unit"] == "households" and homes["trade_area"] is True
-    assert "1.5 km" in homes["geography"] and homes["source_tool"] == "acs_income_distribution"
+    assert homes["geography"] == "within 1.5 km of NW 23rd Avenue, Portland, Oregon"
+    assert homes["over"] == "reach" and homes["source_tool"] == "acs_income_distribution"
     assert spend["kind"] == "broader_spend" and spend["value"] == 4142.0
     assert spend["unit"] == "USD per household per year" and spend["trade_area"] is True
     assert "all food away from home" in spend["name"]
@@ -59,16 +66,10 @@ def test_the_same_brief_always_asks_the_same_questions():
     assert first.asked == second.asked
 
 
-def test_a_place_written_as_a_possessive_is_turned_into_an_address():
-    assert trade_area.address("Chicago's Lincoln Park neighbourhood") == "Lincoln Park, Chicago"
-    assert trade_area.address("NW 23rd Avenue, Portland, Oregon") == "NW 23rd Avenue, Portland, Oregon"
-    assert trade_area.address("the Mission district of San Francisco") == "Mission, San Francisco"
-
-
-def test_a_place_outside_the_us_has_no_area():
-    tools = Tools(geocode_address={"lat": 43.6, "lng": -79.4})
+def test_a_place_the_census_has_no_tracts_for_has_no_area():
+    tools = Tools(tracts_in_catchment={"geoids": []})
     assert trade_area.figures(CONTEXT, registry=tools) == []
-    assert "tracts_in_catchment" not in tools.asked
+    assert "acs_income_distribution" not in tools.asked
 
 
 def test_an_online_venture_has_no_area():

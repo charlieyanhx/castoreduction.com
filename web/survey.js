@@ -713,7 +713,7 @@
     };
     row.appendChild(field("How customers get it", [moves]));
     row.appendChild(field("Where those customers are", [where, names, within]));
-    farField = field("How far, if you know", [far, unit]);
+    farField = field("How far (your best estimate)", [far, unit]);
     row.appendChild(farField);
     placed();
     row.appendChild(field("Who buys", [buyers]));

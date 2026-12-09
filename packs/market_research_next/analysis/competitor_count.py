@@ -175,13 +175,8 @@ def stated_unit(context: dict) -> str:
     return said[1] if said else "km"
 
 
-def distance(km: float, unit: str = "km") -> str:
-    """A distance in the founder's own unit: "15 miles" read back as "24.1 km" in a report
-    for an Austin firm (2026-11-25)."""
-    if unit == "mi":
-        miles = round(km / 1.60934, 1)
-        return f"{miles:g} mile{'' if miles == 1 else 's'}"
-    return f"{round(km, 1):g} km"
+#: A distance in the founder's own unit: said one way wherever an area is said.
+distance = service_area.distance
 
 
 def named_rivals(context: dict) -> list[str]:
@@ -422,32 +417,6 @@ def _search(category: str, box: tuple, country: str | None, key: str, session,
     return places, more, used
 
 
-def _on_the_map(record, ways: tuple, env, session) -> tuple[dict, dict]:
-    """Where the places of some ways are: a point for each name, and for a region the map's
-    own bounds of it. A place the survey already found (the record's spots) is not asked
-    for again. A name with neither a wider area nor a country to hold the map's answer to
-    is not looked up, as in the survey: the map offers its best guess for anything."""
-    spots, boxes, asked = dict(record.spots), {}, 0
-    for way in ways:
-        for name in way.names:
-            region = way.where == "region"
-            if (name in spots and not region) or name in boxes or asked >= service_area.MAX_PLACES:
-                continue
-            if not (way.within or record.country):
-                continue
-            asked += 1
-            try:
-                found = service_area.find(name, within=way.within or None, country=record.country,
-                                          area=region or way.moves != "customer", env=env, session=session)
-            except base.AnalysisError:
-                continue
-            if found:
-                spots.setdefault(name, (found["lat"], found["lng"]))
-                if region and found.get("box"):
-                    boxes[name] = found["box"]
-    return spots, boxes
-
-
 def _listed(category: str, areas: list[dict], country: str | None, key: str,
             session) -> tuple[list[dict], bool, bool, str | None]:
     """Every place the map lists for the trade in and around the areas: the places, whether
@@ -489,20 +458,6 @@ def _listed(category: str, areas: list[dict], country: str | None, key: str,
     return places, floor, beyond_floor, (failed if not read else None)
 
 
-def _where(areas: list[dict], unit: str) -> str:
-    """Where the count was made, to finish "businesses of this kind ...": "within 5 miles
-    of Stroud", "across Devon"."""
-    def listed(names: list[str]) -> str:
-        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-
-    said = [f"within {distance(a['radius_m'] / 1000, unit)} of {listed(a['names'])}"
-            for a in areas if a.get("radius_m")]
-    regions = [n for a in areas if not a.get("radius_m") for n in a["names"]]
-    if regions:
-        said.append(f"across {listed(regions)}")
-    return listed(said)
-
-
 def _ranked(places: list[dict]) -> list[dict]:
     return [{**p, "rank": n} for n, p in enumerate(places, start=1)]
 
@@ -524,11 +479,15 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     if not key:
         return _unavailable(category, location, "The Google Places key is not configured, "
                             "so no local search was made.")
-    spots, boxes = _on_the_map(record, ways, env, session)
+    spots, boxes = service_area.on_the_map(record, ways, env, session)
     areas = service_area.areas(ways, spots, boxes)[:service_area.MAX_PLACES]
     if not areas:
         known = any(n in spots for w in ways for n in w.names)
+        unasked = [w for w in ways if w.where == "point" and not w.km]
         return _unavailable(category, location, (
+            # No circle is drawn that nobody stated (1.5 km stood in until 2026-12-09).
+            f"The survey does not say how far customers are from {location}, so no count of "
+            "sellers nearby was made." if known and unasked else
             f"The map gives no bounds for {location}, so no count of sellers across it was made."
             if known else
             f"{location} could not be found on the map, so no count of sellers nearby was made."))
@@ -557,10 +516,9 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     points = [n for w in ways if w.where == "point" for n in w.names]
     one = areas[0] if len(areas) == 1 and circles else None
     data = {"available": True, "query": category, "location": location,
-            "where": _where(areas, stated_unit(context)),
-            "areas": [{"names": a["names"], "lat": round(a["lat"], 6), "lng": round(a["lng"], 6),
-                       "radius_km": a["radius_m"] / 1000 if a.get("radius_m") else None,
-                       "stated": a["stated"], "region": bool(a.get("box"))} for a in areas],
+            # The same words and the same list the count of customers keeps
+            # (trade_area.py), so the two can be seen to cover the same ground.
+            "where": service_area.said(areas), "areas": service_area.shown(areas),
             "competitors": competitors, "other_places": other, "beyond": farther,
             "screened": screened, "similar": sum(1 for p in competitors if p.get("offer") == SIMILAR),
             "count_is_floor": more, "beyond_is_floor": beyond_more, "farther_away": neither,
@@ -657,6 +615,7 @@ def _narrative(data: dict) -> str:
     kind = "business" if data["count"] == 1 and not data["count_is_floor"] else "businesses"
     text = f'Google Places lists {count} open {kind} of this kind {_where_of(data)}.'
     circles = [a for a in data.get("areas") or [] if a.get("radius_km")]
+    # Only a count stored before 2026-12-09 has a circle nobody stated: none is drawn now.
     unstated = [a for a in circles if not a["stated"]]
     if circles and not unstated:
         text += " That is the distance the founder gave."

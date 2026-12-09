@@ -82,7 +82,9 @@ def sellers(context: Mapping[str, Any]) -> dict | None:
         if graded else []
     return {"count": mapped + len(elsewhere), "on_map": mapped, "elsewhere": len(elsewhere),
             "basis": COUNTED, "at_least": bool(data.get("count_is_floor")) or bool(elsewhere),
-            "where": data.get("where") if isinstance(data.get("where"), str) else None}
+            "where": data.get("where") if isinstance(data.get("where"), str) else None,
+            # The areas the map was searched over, as the count kept them.
+            "areas": data.get("areas") if isinstance(data.get("areas"), list) else None}
 
 
 def even(found: Mapping[str, Any] | None) -> dict | None:
@@ -169,21 +171,30 @@ def build(context: Mapping[str, Any], *, customers: Mapping[str, Any] | None = N
           figures: Sequence[Mapping[str, Any]] = (), firms: bool = False,
           counted_market: bool = False) -> dict:
     """Everything above for one run. `customers` is the count the sizing chose (value,
-    unit, geography, citations), `market` the whole market when one was sized, `limit`
+    unit, geography, citations, and for a count made in code what it was made `over` and
+    the `areas` it covered), `market` the whole market when one was sized, `limit`
     what the customers spend on a wider category when it was not, and `firms` whether the
     business sells only to firms.
 
-    A count of customers is the business's own market when code counted it round the
-    business's reach, or when the business sells to a whole country or wider (reach.py)
-    and the count is a published one. A published count for a country says nothing of
-    what one shop's goal asks of its neighbourhood, so it is shown and not divided.
+    A count of customers is the business's own market when code counted it over the
+    business's own areas or the districts its places are in (trade_area.py), or when the
+    business sells to a whole country or wider (reach.py) and the count is a published
+    one. A published count for a country says nothing of what one shop's goal asks of its
+    neighbourhood, so it is shown and not divided.
+
+    Customers are divided among sellers only when both counts kept the same list of areas
+    (service_area.same). Each used to draw its own: a region's customers were those of a
+    small circle at its middle, and its sellers those of the whole of it.
     `counted_market` says the market was sized from that same count: only then is a share
     of the market a share of the same customers the sellers split."""
     from .. import reach
+    from . import service_area, trade_area
     count = base.finite_number((customers or {}).get("value"))
+    over = (customers or {}).get("over")
+    over = over if over in (trade_area.REACH, trade_area.DISTRICTS) else None
     counted = {"value": count, "unit": str(customers.get("unit") or "customers"),
                "geography": str(customers.get("geography") or ""),
-               "within_reach": bool(customers.get("within_reach")),
+               "within_reach": over == trade_area.REACH, "over": over,
                "citations": list(customers.get("citations") or [])} if count else None
     found = sellers(context)
     split = even(found)
@@ -191,9 +202,10 @@ def build(context: Mapping[str, Any], *, customers: Mapping[str, Any] | None = N
     # the map counts sellers within reach, so the customers must be those within reach too.
     # A national count of customers over the four sellers on one high street is nothing.
     wide = any(route.method == "market" for route in reach.of(context).routes())
-    fits = bool(counted) and (counted["within_reach"] or wide)
+    fits = bool(counted) and (over is not None or wide)
     same_place = bool(counted and found and found["count"] and found["basis"] == COUNTED
-                      and counted["within_reach"])
+                      and counted["within_reach"]
+                      and service_area.same(customers.get("areas"), found.get("areas")))
     same_market = same_place or bool(fits and found and found["count"] and found["basis"] == FOUND)
     per_seller = count / (found["count"] + 1) if same_place else None
     stock = fits and not _FLOW.search(counted["unit"])
@@ -333,8 +345,9 @@ def _sellers_said(found: Mapping[str, Any], there: bool = True) -> str:
         return f"{some(found['count'], 'direct or close rival')} {were(found['count'])} found"
     on_map, more = found["on_map"], found["elsewhere"]
     floor = "at least " if found["at_least"] and not more else ""
+    place = "there" if there else found.get("where") or "within reach of the business"
     said = (f"{floor}{some(on_map, 'other seller')} of the same kind of thing {were(on_map)} "
-            f"counted on the map {'there' if there else 'within reach of the business'}")
+            f"counted on the map {place}")
     return said + (f", and {more} more {were(more)} found that reach the same buyers another way"
                    if more else "")
 
@@ -350,10 +363,14 @@ def lines(block: Mapping[str, Any] | None, currency: str = "USD") -> list[str]:
     unit = counted["unit"] if counted else "customers"
     if counted:
         near = counted["within_reach"]
-        where = f" ({counted['geography']})" if counted["geography"] else ""
+        place = counted["geography"]
+        # A count made over the business's own areas says where in its own words ("within
+        # 3 km of the shop"); any other place is given in brackets.
+        where = (f" {place}" if near and place.startswith(("within ", "across "))
+                 else f"{' within reach' if near else ''}{f' ({place})' if place else ''}")
         one = round(counted["value"]) == 1
         first = (f"{counted['value']:,.0f} {_one(unit) if one else unit} {'was' if one else 'were'} "
-                 f"counted{' within reach' if near else ''}{where}")
+                 f"counted{where}")
         if found is None:
             out.append(f"{first}. No count of the sellers they could buy from was available, "
                        "so no split among sellers is shown.")
@@ -370,7 +387,7 @@ def lines(block: Mapping[str, Any] | None, currency: str = "USD") -> list[str]:
         else:
             # Counted for different markets, or the sellers are only those found: both are
             # said, and neither is divided by the other.
-            said = _sellers_said(found, there=near)
+            said = _sellers_said(found, there=False)
             out.append(f"{first}. {said[0].upper()}{said[1:]}.")
     elif found and found["count"]:
         said = _sellers_said(found)

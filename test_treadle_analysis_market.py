@@ -74,7 +74,10 @@ def context(attrs=None, facts=None, description="A place.", place=None, reach=No
                             "source_fields": [f"intake.facts.{name}"]}
     where = place or (attrs or {}).get("geography")
     if reach is None and where:
-        reach = {"ways": [{"moves": "customer", "where": "point", "names": [where], "source": "ticked"}]}
+        # With how far its customers come from: a place with no distance has no area, and
+        # nothing is counted round it (service_area.areas).
+        reach = {"ways": [{"moves": "customer", "where": "point", "names": [where], "km": 3,
+                           "source": "ticked"}]}
     intake = {"facts": facts or {}, "unknowns": [], **({"reach": reach} if reach else {})}
     prep = {"venture": {"attributes": attributes, "customer_inputs": {
         "description": description, "intake": intake}}}
@@ -102,7 +105,7 @@ CAFE_AT = (45.5289, -122.6985)                              # NW 23rd and Glisan
 CAFE_FOUND = context({"product": "A specialty coffee shop on NW 23rd Avenue in Portland"},
                      {"delivery_mode": "In person."},
                      reach={"ways": [{"moves": "customer", "where": "point", "source": "ticked",
-                                      "names": ["NW 23rd Avenue, Portland, Oregon"]}],
+                                      "names": ["NW 23rd Avenue, Portland, Oregon"], "km": 1.5}],
                             "country": "US", "spots": {"NW 23rd Avenue, Portland, Oregon": list(CAFE_AT)}})
 
 
@@ -283,7 +286,7 @@ def test_places_are_told_apart_by_how_far_they_are_from_the_business():
 
 def test_when_no_type_matches_the_category_every_place_counts():
     ctx = context({"product": "A dog grooming salon"}, reach={
-        "ways": [{"moves": "customer", "where": "point", "names": ["Austin, Texas"], "source": "ticked"}],
+        "ways": [{"moves": "customer", "where": "point", "names": ["Austin, Texas"], "km": 1.5, "source": "ticked"}],
         "country": "US", "spots": {"Austin, Texas": [30.2672, -97.7431]}})
     payload = {"places": [place("Wags", primaryType="pet_care"),
                           place("Muddy Paws", primaryType="pet_store")]}
@@ -608,7 +611,15 @@ def test_community_render_escapes_and_validate_rejects():
 
 
 # --------------------------------------------------------------------------- sizing
+#: The area a made-up count of customers and a made-up count of sellers both cover.
+REACH_AREA = [{"names": ["Marlow Cross"], "lat": 51.5, "lng": -0.7, "radius_km": 3.0,
+               "stated": True, "region": False}]
+
+
 def fig(kind, value, url, unit="USD", retrieved=FRESH, **extra):
+    if extra.get("trade_area") and "over" not in extra:
+        # A count made in code says what it was made over (trade_area.py).
+        extra = {"over": "reach", "areas": REACH_AREA, **extra}
     return {"name": f"{kind} from {url}", "kind": kind, "value": value, "unit": unit,
             "geography": "US", "year": 2025, "source_url": url, "source_title": url,
             "retrieved_at": retrieved, **extra}
@@ -620,8 +631,8 @@ def market(*figures):
             "metrics": {"figures": list(figures)}}
 
 
-def places(count):
-    return {"data": {"available": True, "count": count}}
+def places(count, **more):
+    return {"data": {"available": True, "count": count, "areas": REACH_AREA, **more}}
 
 
 FIGURES = (fig("market_value", 4e9, "https://www.statista.com/a"),

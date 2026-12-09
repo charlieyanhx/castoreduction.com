@@ -169,31 +169,6 @@ WORDS: dict[str, str] = {
 _SEPARATORS = re.compile(r"[_\-/&]+")
 
 
-def figures(spot: dict, place: str, category: str | None, radius_m: int) -> list[dict]:
-    """Households in the circle and their spend; empty outside England and Wales or when
-    any call fails, which is what a non-US venture got before."""
-    lat, lng = spot.get("lat"), spot.get("lng")
-    if not _in_uk_box(lat, lng) or country(lat, lng) not in COVERED:
-        return []
-    codes = output_areas(lat, lng, radius_m)
-    total = households(codes) if codes else None
-    if not total:
-        return []
-    found = [{"name": f"Households within {radius_m / 1000:g} km", "kind": "customer_count",
-              "value": total, "unit": "households", "geography": place, "year": CENSUS_YEAR,
-              "source_url": CENSUS_URL, "source_tool": "nomis_census_2021_ts041",
-              "source_title": CENSUS_TITLE, "retrieved_at": None, "trade_area": True}]
-    line = spend_line(category)
-    if line:
-        found.append({"name": f"Household spend on {line['covers']}", "kind": "broader_spend",
-                      "value": line["annual"], "unit": "GBP per household per year",
-                      "geography": "United Kingdom", "year": SPEND_YEAR,
-                      "source_url": SPEND_URL, "source_tool": "ons_family_spending",
-                      "source_title": f"{SPEND_TITLE}, line {line['code']}",
-                      "retrieved_at": None, "trade_area": True})
-    return found
-
-
 def spend_line(category: str | None) -> dict | None:
     """The Family Spending line for a category, a year of it, or None when no line means it.
 
@@ -307,12 +282,25 @@ def output_areas(lat: float, lng: float, radius_m: int,
     edge moves the count by a few areas, where the US tracts it touches can add thousands.
     None when a page fails or the circle is larger than MAX_PAGES pages.
     """
+    return _centroids({"geometry": f"{lng},{lat}", "geometryType": "esriGeometryPoint",
+                       "distance": radius_m, "units": "esriSRUnit_Meter"}, level)
+
+
+def areas_in_box(box: tuple, level: str = "MSOA") -> list[str] | None:
+    """Census 2021 areas whose centroid is in a rectangle (south, west, north, east): how
+    a region is counted, over the same bounds its sellers are counted in. None when a page
+    fails or the rectangle holds more than MAX_PAGES pages."""
+    south, west, north, east = box
+    return _centroids({"geometry": f"{west},{south},{east},{north}",
+                       "geometryType": "esriGeometryEnvelope"}, level)
+
+
+def _centroids(shape: dict, level: str) -> list[str] | None:
     codes: list[str] = []
     for page in range(MAX_PAGES):
         data = _json(CENTROIDS_URL.format(level=level), {
-            "where": "1=1", "geometry": f"{lng},{lat}", "geometryType": "esriGeometryPoint",
-            "inSR": "4326", "spatialRel": "esriSpatialRelIntersects", "distance": radius_m,
-            "units": "esriSRUnit_Meter", "outFields": "CODE", "returnGeometry": "false",
+            "where": "1=1", **shape, "inSR": "4326", "spatialRel": "esriSpatialRelIntersects",
+            "outFields": "CODE", "returnGeometry": "false",
             "orderByFields": "OBJECTID", "resultOffset": page * PAGE,
             "resultRecordCount": PAGE, "f": "json"})
         if not isinstance(data, dict) or "error" in data or not isinstance(

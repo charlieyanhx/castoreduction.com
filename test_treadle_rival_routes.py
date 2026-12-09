@@ -124,7 +124,7 @@ def test_several_places_are_never_put_into_one_sentence():
     # The map's own advice: the names of several places in one query are not understood.
     spots = {"Marlow Cross": TOWN, "Easton": at(40)}
     the_map = Map([shop("By Marlow", 1), shop("By Easton", 41)])
-    data = count(ctx(way(names=("Marlow Cross",)), way(names=("Easton",)), spots=spots), the_map)
+    data = count(ctx(way(names=("Marlow Cross",), km=3), way(names=("Easton",), km=3), spots=spots), the_map)
     assert all(b["textQuery"] == "bicycle repair" for b in the_map.searches)
     assert {c["name"] for c in data["competitors"]} == {"By Marlow", "By Easton"}
     assert len(data["areas"]) == 2 and data["centre"] is None
@@ -134,11 +134,13 @@ def test_each_way_is_searched_over_its_own_places_and_its_own_distance():
     # One circle of the longest distance was drawn round the middle of every place named:
     # for a site in one town and rounds from another it covered neither.
     spots = {"Marlow Cross": TOWN, "Easton": at(40)}
-    context = ctx(way(names=("Marlow Cross",)), way("business", names=("Easton",), km=8), spots=spots)
+    context = ctx(way(names=("Marlow Cross",), km=2), way("business", names=("Easton",), km=8), spots=spots)
     areas = {tuple(a["names"]): a for a in count(context, Map([shop("X", 1)]))["areas"]}
-    assert areas[("Easton",)]["radius_km"] == 8 and areas[("Easton",)]["stated"] is True
-    assert areas[("Marlow Cross",)]["stated"] is False
-    assert areas[("Marlow Cross",)]["radius_km"] < 8
+    assert areas[("Easton",)]["radius_km"] == 8 and areas[("Marlow Cross",)]["radius_km"] == 2
+    # A way with no distance has no area: the other way is counted, and no circle is
+    # supplied for the one the founder gave no distance for.
+    context = ctx(way(names=("Marlow Cross",)), way("business", names=("Easton",), km=8), spots=spots)
+    assert [a["names"] for a in count(context, Map([shop("X", 41)]))["areas"]] == [["Easton"]]
 
 
 def test_a_rival_just_beyond_the_reach_is_kept_and_told_apart():
@@ -213,9 +215,11 @@ def test_the_count_says_where_it_was_made_and_what_was_assumed():
     the_map = Map([shop("Inside", 3), shop("Overlapping", 8)])
     section = cc.produce(ctx(way(km=8.04672, unit="mi"), spots=SPOT), session=the_map, env=KEY_ENV)
     assert "within 5 miles of Marlow Cross" in section["narrative"]
-    section = cc.produce(ctx(way(), spots=SPOT), session=the_map, env=KEY_ENV)
-    assert "no distance" in section["narrative"]
     assert any("straight line" in a for a in section["assumptions"])
+    # No distance, no count: the report says what was not said, and draws no circle.
+    section = cc.produce(ctx(way(), spots=SPOT), session=the_map, env=KEY_ENV)
+    assert section["data"]["available"] is False and section["data"]["areas"] == []
+    assert "how far customers are from Marlow Cross" in section["narrative"]
 
 
 def test_the_search_stays_inside_what_one_task_may_ask():
@@ -225,7 +229,7 @@ def test_the_search_stays_inside_what_one_task_may_ask():
     known = {n: at(i * 60) for i, n in enumerate(names)}
     crowd = [shop(f"S{i}-{j}", i * 60 + 1, j * 0.01) for i in range(6) for j in range(70)]
     the_map = Map(crowd, known=known)
-    context = ctx(*(way(names=(n,), within="Westshire") for n in names), named="A1, B2, C3, D4")
+    context = ctx(*(way(names=(n,), within="Westshire", km=3) for n in names), named="A1, B2, C3, D4")
     data = count(context, the_map)
     assert len(the_map.bodies) <= 18 and data["count_is_floor"] is True
 
@@ -249,7 +253,7 @@ class Failing(Map):
 
 def test_an_area_that_could_not_be_read_does_not_make_an_empty_one_a_failure():
     spots = {"Marlow Cross": TOWN, "Easton": at(40)}
-    context = ctx(way(names=("Marlow Cross",)), way(names=("Easton",)), spots=spots)
+    context = ctx(way(names=("Marlow Cross",), km=3), way(names=("Easton",), km=3), spots=spots)
     data = count(context, Failing([], broken=TOWN))
     assert data["available"] is True and data["count"] == 0 and data["count_is_floor"] is True
     # With nothing read anywhere there is no count to give.
