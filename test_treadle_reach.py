@@ -282,7 +282,6 @@ def test_the_wider_area_places_sit_in_is_not_another_place():
     found = reach.accepted(record(way(B, "point", ["Tavistock", "Okehampton"], within="Devon", km=24)))
     assert found.ways[0].names == ("Tavistock", "Okehampton") and found.ways[0].within == "Devon"
     assert reach.place_text(found.ways) == "Tavistock and Okehampton, Devon"
-    assert reach.area_text(found.ways) == "Tavistock and Okehampton, Devon within 24 km"
     assert reach.accepted(found.as_dict()).as_dict() == found.as_dict()
     assert reach.place_text(reach.accepted(record(way(C, "point", ["Ludlow"]))).ways) == "Ludlow"
 

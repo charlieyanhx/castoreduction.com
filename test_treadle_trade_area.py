@@ -11,8 +11,10 @@ CONTEXT = {"prep": {"venture": {"attributes": {
     "geography": {"value": "NW 23rd Avenue, Portland, Oregon. People walk here.",
                   "basis": "customer_stated"},
     "delivery_mode": {"value": "In person.", "basis": "customer_stated"}},
+    # How it reaches customers is the survey's typed record (reach.py): the area answer
+    # above is a sentence, and no tool reads a place out of it any more.
     "customer_inputs": {"description": "A coffee shop on NW 23rd Avenue in Portland.",
-                        "intake": {"facts": {}}}}}}
+                        "intake": {"facts": {}, "reach": {"ways": [{"moves": "customer", "where": "point", "names": ["NW 23rd Avenue, Portland, Oregon"], "source": "ticked"}]}}}}}}
 
 
 class Tools(dict):
@@ -74,7 +76,8 @@ def test_an_online_venture_has_no_area():
         "product": {"value": "App", "basis": "customer_stated"},
         "geography": {"value": "United States", "basis": "customer_stated"},
         "delivery_mode": {"value": "Online", "basis": "customer_stated"}},
-        "customer_inputs": {"description": "An app.", "intake": {"facts": {}}}}}}
+        "customer_inputs": {"description": "An app.", "intake": {"facts": {}, "reach": {"ways": [
+            {"moves": "information", "where": "country", "names": ["United States"], "source": "ticked"}]}}}}}}
     tools = Tools()
     assert trade_area.figures(online, registry=tools) == [] and not tools.asked
 

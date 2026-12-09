@@ -7,32 +7,40 @@ from __future__ import annotations
 from packs.market_research_next.analysis import competitor_count as cc
 
 
-def ctx(geography="", named=""):
+def ctx(geography="", named="", km=None, unit="km"):
+    """A venture customers come to. The place and the distance are the survey's typed
+    record (reach.py): a distance was read out of the area answer by a pattern until
+    2026-12-08, and the answer is kept here only to show it is no longer what is read."""
     attrs = {"geography": {"value": geography, "basis": "stated"}}
     if named:
         attrs["named_competitors"] = {"value": named, "basis": "stated"}
-    return {"prep": {"venture": {"attributes": attrs, "customer_inputs": {}}}}
+    way = {"moves": "customer", "where": "point", "names": ["the studio"], "source": "ticked",
+           **({"km": km, "unit": unit} if km else {})}
+    return {"prep": {"venture": {"attributes": attrs, "customer_inputs": {"intake": {"reach": {"ways": [way]}}}}}}
 
 
-def test_a_stated_radius_replaces_the_default():
-    assert cc.stated_radius_m(ctx("North Leeds, roughly a 4-mile radius")) == 6437
-    assert cc.stated_radius_m(ctx("within 10 km of the studio")) == 10000
+def test_a_stated_distance_replaces_the_default():
+    assert cc.stated_radius_m(ctx("North Leeds, roughly a 4-mile radius", km=6.437376, unit="mi")) == 6437
+    assert cc.stated_radius_m(ctx("within 10 km of the studio", km=10)) == 10000
     assert cc.stated_radius_m(ctx("NW 23rd Avenue, Portland")) is None
+    # A distance only the sentence gives is not read out of it.
+    assert cc.stated_radius_m(ctx("within 10 km of the studio")) is None
 
 
-def test_a_stated_radius_stays_within_bounds():
-    assert cc.stated_radius_m(ctx("a 200 mile radius")) == cc.STATED_RADIUS_BOUNDS[1]
-    assert cc.stated_radius_m(ctx("within 0.1 km")) == cc.STATED_RADIUS_BOUNDS[0]
+def test_a_stated_distance_stays_within_bounds():
+    assert cc.stated_radius_m(ctx(km=321.8)) == cc.STATED_RADIUS_BOUNDS[1]
+    assert cc.stated_radius_m(ctx(km=0.1)) == cc.STATED_RADIUS_BOUNDS[0]
 
 
-def test_the_rival_count_and_the_market_size_read_the_same_radius():
+def test_the_rival_count_and_the_market_size_read_the_same_distance():
     # 2026-12-01: rivals were counted over the founder's 15 miles while the market was
-    # sized on 3 km circles, because the two sections read the area two ways.
-    from packs.market_research_next.analysis import service_area
-    for said in ("Two towns. I'd keep it to about 12 miles from my house so I'm not driving all day",
-                 "Within 8 km of the depot", "Ridgeway and Marsh, a 6 mile radius"):
-        assert cc.stated_radius_m(ctx(said)) == service_area.stated_radius_m(said)
-    assert cc.stated_radius_m(ctx("People will drive about 2 miles to us")) is None
+    # sized on 3 km circles, because the two sections read the area two ways. Both now
+    # read the one number in the survey's record.
+    from packs.market_research_next import reach
+    from packs.market_research_next.analysis import trade_area
+    for km in (19.312128, 8.0, 9.656064):
+        context = ctx(km=km)
+        assert cc.stated_radius_m(context) == trade_area._stated_radius_m(reach.of(context).places())
 
 
 def test_named_rivals_are_split_into_names():
@@ -50,8 +58,8 @@ def test_a_named_rival_is_kept_whatever_its_distance():
 
 def test_a_distance_is_told_in_the_founders_own_unit():
     # 2026-11-25: "within about 15 miles of downtown Austin" was read back as "24.1 km"
-    assert cc.stated_unit(ctx("within about 15 miles of downtown Austin")) == "mi"
-    assert cc.stated_unit(ctx("within 10 km of the studio")) == "km"
+    assert cc.stated_unit(ctx("within about 15 miles of downtown Austin", km=24.14, unit="mi")) == "mi"
+    assert cc.stated_unit(ctx("within 10 km of the studio", km=10)) == "km"
     assert cc.stated_unit(ctx("NW 23rd Avenue, Portland")) == "km"
     assert cc.distance(24.14, "mi") == "15 miles"
     assert cc.distance(1.6093, "mi") == "1 mile"

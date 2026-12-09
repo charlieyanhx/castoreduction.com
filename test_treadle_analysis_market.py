@@ -62,14 +62,22 @@ def signed(*responses):
     return Session(Resp({"access_token": "tok"}), *responses)
 
 
-def context(attrs=None, facts=None, description="A place.", **upstream):
+def context(attrs=None, facts=None, description="A place.", place=None, reach=None, **upstream):
+    """A venture as a section is given it. How it reaches customers is the survey's typed
+    record (reach.py), as in a real run: `reach` gives it whole; `place`, or else the
+    geography attribute, makes it a business customers come to at that place. A venture
+    given neither has no record, and the tools then do nothing local."""
     attributes = {name: {"value": None, "basis": "unknown", "source_fields": []}
                   for name in VENTURE_FIELDS}
     for name, value in (attrs or {}).items():
         attributes[name] = {"value": value, "basis": "customer_stated",
                             "source_fields": [f"intake.facts.{name}"]}
+    where = place or (attrs or {}).get("geography")
+    if reach is None and where:
+        reach = {"ways": [{"moves": "customer", "where": "point", "names": [where], "source": "ticked"}]}
+    intake = {"facts": facts or {}, "unknowns": [], **({"reach": reach} if reach else {})}
     prep = {"venture": {"attributes": attributes, "customer_inputs": {
-        "description": description, "intake": {"facts": facts or {}, "unknowns": []}}}}
+        "description": description, "intake": intake}}}
     return {"prep": prep, **upstream}
 
 
@@ -81,7 +89,7 @@ def checked(module, section):
 
 CAFE = context({"product": "A specialty coffee shop on NW 23rd Avenue in Portland",
                 "geography": "NW 23rd Avenue, Portland, Oregon. People walk 10 minutes."},
-               {"delivery_mode": "In person."})
+               {"delivery_mode": "In person."}, place="NW 23rd Avenue, Portland, Oregon")
 
 
 def place(name, **extra):
@@ -106,7 +114,8 @@ def test_category_rule_on_prep_shaped_products(product, category):
 
 def test_reddit_terms_split_hyphens_and_possessives():
     ctx = context({"product": "A meal-planning service for busy parents.",
-                   "geography": "Only Chicago's Lincoln Park neighbourhood"})
+                   "geography": "Only Chicago's Lincoln Park neighbourhood"},
+                  place="Chicago's Lincoln Park neighbourhood")
     assert cd.build_queries(ctx) == ["meal planning", "meal planning chicago lincoln"]
 
 
@@ -233,16 +242,19 @@ def test_a_failed_places_call_is_partial_not_a_failure():
     assert "403" in section["uncertainties"][0] and "secret" not in str(section)
 
 
-@pytest.mark.parametrize("mode,applies", [
-    ("Online.", False), ("Delivered online through our web app", False),
-    ("A mix: booked online, walked in person.", True), ("In person.", True)])
-def test_inapplicable_online_only(mode, applies):
-    decided = context({"geography": "Toronto"}, {"delivery_mode": mode})
+@pytest.mark.parametrize("moves,where,applies", [
+    ("goods", "country", False), ("information", "world", False), ("information", "point", False),
+    ("customer", "point", True), ("business", "point", True), ("goods", "point", True)])
+def test_sellers_nearby_are_counted_only_where_somebody_or_something_local_travels(moves, where, applies):
+    # The survey's record decides (reach.py). A list of words read the delivery answer
+    # until 2026-12-08, and "no physical shop" was in person.
+    way = {"moves": moves, "where": where, "names": [] if where == "world" else ["Toronto"], "source": "ticked"}
+    decided = context({"product": "Bakery"}, reach={"ways": [way]})
     assert (cc.inapplicable(decided) is None) is applies
 
 
-def test_inapplicable_without_any_geography():
-    assert "no location" in cc.inapplicable(context({"product": "Bakery"}))
+def test_with_no_record_of_how_it_sells_nothing_is_counted():
+    assert "does not say how customers get this" in cc.inapplicable(context({"product": "Bakery"}))
 
 
 def test_competitor_render_escapes_and_validate_rejects():
@@ -692,15 +704,15 @@ def test_the_search_names_the_trade_not_the_app(product, category):
     assert cc.category_phrase(context({"product": product})) == category
 
 
-@pytest.mark.parametrize("text,place", [
-    ("Launching in the Annex and Little Italy neighbourhoods of Toronto",
-     "the Annex and Little Italy neighbourhoods of Toronto"),
-    ("Only Chicago's Lincoln Park neighbourhood.", "Chicago's Lincoln Park neighbourhood"),
-    ("Based in Portland, Oregon", "Portland, Oregon"),
-    ("Initially serving Austin; later Dallas", "Austin"),
-    ("Portland, Oregon", "Portland, Oregon")])
-def test_the_search_names_the_place_not_the_sentence(text, place):
-    assert cc.location_phrase(context({"geography": text})) == place
+def test_the_search_names_the_place_the_record_gives_and_never_a_sentence():
+    # The place was the first clause of the area answer with its opening words trimmed
+    # ("Launching in", "Only", "Based in"): a rule for each way a founder might begin. The
+    # record names the place, and the sentence is not read.
+    said = {"geography": "Launching in the Annex and Little Italy neighbourhoods of Toronto; later Dallas"}
+    ways = [{"moves": "customer", "where": "point", "names": ["the Annex"], "within": "Toronto", "source": "ticked"},
+            {"moves": "customer", "where": "point", "names": ["Little Italy"], "within": "Toronto", "source": "ticked"}]
+    assert cc.location_phrase(context(said, reach={"ways": ways})) == "the Annex and Little Italy, Toronto"
+    assert cc.location_phrase(context({"product": "Bakery"})) is None
 
 
 def test_a_park_or_the_place_itself_is_not_a_competitor():

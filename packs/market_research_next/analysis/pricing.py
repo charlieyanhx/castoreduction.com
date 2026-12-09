@@ -530,27 +530,13 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None,
     return section
 
 
-#: Buyers that are organisations, by the words a founder uses for them.
-_BUSINESS_BUYERS = re.compile(
-    r"\b(?:b2b|businesses|companies|brands|firms|agencies|clinics|practices|restaurants|"
-    r"retailers|shops|stores|venues|teams|offices|schools|landlords|employers|manufacturers|"
-    r"producers|organi[sz]ations|startups|saas)\b", re.I)
-
-
 def _sells_to_businesses(context: dict) -> bool:
-    """Whether the founder's customers are organisations: the survey's record when it has
-    one (reach.py), else the founder's own words by the list above."""
+    """Whether the founder's customers are organisations, from the survey's record
+    (reach.py): every way it sells today is to firms. A list of words over the description
+    decided this until 2026-12-08, and "tutoring near offices" was a business buyer."""
     from .. import reach
 
-    found = reach.of(context)
-    if found.known():
-        return reach.sells_to_firms(found)
-    facts = base.intake_facts(context)
-    # Who buys, not every answer: a channel ("flyers in offices") or a rival ("the shops on
-    # the high street") names organisations that are not the customer.
-    said = " ".join(str(facts.get(k) or "") for k in ("description", "business_model"))
-    said += " " + " ".join(str(base.stated(context, k) or "") for k in ("target_customer", "buyer"))
-    return bool(_BUSINESS_BUYERS.search(said))
+    return reach.sells_to_firms(reach.of(context))
 
 
 def _business_plans(competitors: list[dict], *, business: bool) -> list[dict]:

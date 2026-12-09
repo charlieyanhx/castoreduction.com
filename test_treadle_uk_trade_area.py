@@ -24,7 +24,9 @@ def venture(product, place="Cowbridge Road East, Canton, Cardiff"):
         "product": {"value": product, "basis": "customer_stated"},
         "geography": {"value": place, "basis": "customer_stated"},
         "delivery_mode": {"value": "In person.", "basis": "customer_stated"}},
-        "customer_inputs": {"description": product, "intake": {"facts": {}}}}}}
+        # How it reaches customers is the survey's typed record (reach.py).
+        "customer_inputs": {"description": product, "intake": {"facts": {}, "reach": {"ways": [
+            {"moves": "customer", "where": "point", "names": [place], "source": "ticked"}]}}}}}}
 
 
 REFILL = venture("A refill grocer on Cowbridge Road East")

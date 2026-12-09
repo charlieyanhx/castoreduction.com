@@ -51,11 +51,6 @@ PRICE_LEVELS = {"PRICE_LEVEL_FREE": 0, "PRICE_LEVEL_INEXPENSIVE": 1, "PRICE_LEVE
 CATEGORY_WORDS = 6
 LOCATION_CHARS = 80
 
-# "Online shop" names a channel, not a counter, so shop and store prove nothing either way.
-_ONLINE = re.compile(r"\b(online|remote(ly)?|virtual(ly)?|web(site)?|internet|digital|app|saas|"
-                     r"software|download|ship(s|ped|ping)?|mail(ed)?)\b", re.I)
-_IN_PERSON = re.compile(r"\b(in[- ]person|on[- ]?site|face[- ]to[- ]face|walk(ed|ing)?|visit(s|ed)?|"
-                        r"mix(ed)?|hybrid|both|physical(ly)?|venue|door)\b", re.I)
 # The product phrase stops where it starts describing place, audience or mechanism.
 _CLAUSE_END = re.compile(r"\s(?:on|in|at|near|for|where|that|which|who|with|to|serving|"
                          r"offering|located|based|connecting|matching|linking|helping|"
@@ -64,10 +59,6 @@ _CLAUSE_END = re.compile(r"\s(?:on|in|at|near|for|where|that|which|who|with|to|s
 #: Where a sentence about the business stops describing who it serves.
 _TAIL_END = re.compile(r"\s(?:featuring|including|offering|providing|plus)\s", re.I)
 _LAST_PARTY = re.compile(r"\s(?:with|to)\s", re.I)
-#: How founders open a geography answer: "Launching in", "Only", "Based in".
-_PLACE_LEAD = re.compile(r"^(?:(?:launching|starting|based|operating|located|opening|serving|"
-                         r"initially|only|just|primarily|mainly)\s+(?:(?:in|on|at|around)\s+)?)+",
-                         re.I)
 #: Google types that are places, never businesses that could compete.
 _NOT_A_BUSINESS = frozenset({"park", "city_park", "national_park", "neighborhood", "locality",
                              "sublocality", "political", "route"})
@@ -144,24 +135,14 @@ def _near(context: dict) -> tuple:
 
 
 def location_phrase(context: dict) -> str | None:
-    """Where the business's customers are, as a place to search round: from the survey's
-    record when it has one. Without one, the first clause of the geography attribute, else
-    of the survey's geography answer: that put "One shop in Stroud and one in Cirencester"
-    into a map search (2026-12-08)."""
+    """Where the business's customers are, as a place to search round, from the survey's
+    record (reach.py); None when it has none. It was once the first clause of the area
+    answer: "One shop in Stroud and one in Cirencester" went into a map search, and so did
+    "The business is online only" (2026-12-08)."""
     from .. import reach
 
     found = reach.of(context)
-    if found.known():
-        return reach.place_text(found.near() or found.places())
-    text = _text(context, "geography") or base.intake_facts(context).get("geography")
-    if not text:
-        return None
-    # A planner's remark in brackets is not the place: "Clifton, Bristol (hotel pool venue;
-    # the catchment area is not defined)" was cut at its semicolon and could not be
-    # geocoded (2026-11-19).
-    text = re.sub(r"\s*\([^)]*\)?", "", text.strip())
-    first = re.split(r"[.;\n]", text, maxsplit=1)[0].strip(" ,")
-    return _PLACE_LEAD.sub("", first)[:LOCATION_CHARS].strip() or None
+    return reach.place_text(found.near() or found.places()) if found.known() else None
 
 
 def stated_radius_m(context: dict) -> int | None:
@@ -177,25 +158,18 @@ def stated_radius_m(context: dict) -> int | None:
 
 
 def _radius_said(context: dict) -> tuple[float, str] | None:
-    """The stated distance in metres and its unit: the record's, when the survey has one."""
+    """The stated distance in metres and its unit, from the survey's record."""
     from .. import reach
 
     found = reach.of(context)
-    if found.known():
-        far = reach.farthest(found.near() or found.places())
-        return (far.km * 1000, far.unit) if far else None
-    return service_area.radius_said(_geography(context))
+    far = reach.farthest(found.near() or found.places()) if found.known() else None
+    return (round(far.km * 1000), far.unit) if far else None
 
 
 def stated_unit(context: dict) -> str:
     """"mi" when the founder gave the service area in miles, else "km"."""
     said = _radius_said(context)
     return said[1] if said else "km"
-
-
-def _geography(context: dict) -> str:
-    """The founder's own area answer first, then the planner's reading of it."""
-    return " ".join(filter(None, (base.intake_facts(context).get("geography"), _text(context, "geography"))))
 
 
 def distance(km: float, unit: str = "km") -> str:
@@ -225,33 +199,23 @@ def businesses(places: list[dict], location: str) -> list[dict]:
             and p["name"].casefold() not in area]
 
 
-def _delivery_mode(context: dict) -> str:
-    return " ".join(filter(None, (base.intake_facts(context).get("delivery_mode"),
-                                  _text(context, "delivery_mode"))))
-
-
 def inapplicable(decided: dict) -> str | None:
     """A reason when a count of sellers nearby means nothing: nobody travels for the sale,
-    or there is no place at all.
+    or the survey does not say how customers get it.
 
-    From the survey's record when it has one (reach.py). The lists of words below decide
-    only where there is none, a stored report or a brief given to a script: they read "no
-    physical shop" and "we never visit customers" as in person, and gave an online business
-    a map search (2026-12-08)."""
+    Only the survey's record decides (reach.py). Two lists of words did, until 2026-12-08:
+    they read "no physical shop" and "we never visit customers" as in person, and gave an
+    online business a map search round a sentence. With no record nothing is guessed."""
     from .. import reach
 
     found = reach.of(decided)
-    if found.known():
-        if found.near_rivals():
-            return None
-        return ("Nobody has to travel for this sale, so there is no count of sellers nearby: "
-                "its rivals are looked for where they can be found, not on a map.")
-    mode = _delivery_mode(decided)
-    if mode and _ONLINE.search(mode) and not _IN_PERSON.search(mode):
-        return "The venture is delivered online only, so there is no local competitor count."
-    if not location_phrase(decided):
-        return "The venture names no location, so there is no local area to count."
-    return None
+    if not found.known():
+        return ("The survey does not say how customers get this, so no count of sellers "
+                "nearby was made.")
+    if found.near_rivals():
+        return None
+    return ("Nobody has to travel for this sale, so there is no count of sellers nearby: "
+            "its rivals are looked for where they can be found, not on a map.")
 
 
 # --------------------------------------------------------------------------- parsing

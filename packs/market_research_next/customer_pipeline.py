@@ -269,7 +269,11 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
         raise ValueError("The customer workflow requires finite execution limits")
     brief = {"description": description}
     if intake is not None:
-        brief["intake"] = intake
+        # How the business reaches its customers rides in the survey record. A run from the
+        # survey's review page has it; any other is read here once (reach_reader.py), since
+        # nothing downstream reads the founder's sentences for it any more.
+        from .reach_reader import with_record
+        brief["intake"] = with_record(intake, description)
     if report_style is not None:
         brief["report_style"] = report_style
     if geo is not None:

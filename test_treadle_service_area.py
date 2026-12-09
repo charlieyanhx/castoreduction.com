@@ -17,15 +17,24 @@ from packs.market_research_next.analysis import (service_area, sizing, trade_are
 from treadle.core import Evidence
 
 
-def venture(place, *, description="A mobile repair van", target=None, model=None):
+def venture(place, *, description="A mobile repair van", target=None, model=None, buyers="public"):
+    """A venture that goes to its customers in the places named. How it reaches them is
+    the survey's typed record (reach.py), which is what the area tools read: the places,
+    the area they sit in and the distance are set out here from the place given, and who
+    buys is said outright, where a list of words once read it from the description."""
     attrs = {"product": {"value": description, "basis": "customer_stated"},
              "geography": {"value": place, "basis": "customer_stated"},
              "delivery_mode": {"value": "In person.", "basis": "customer_stated"}}
     if target:
         attrs["target_customer"] = {"value": target, "basis": "inferred"}
     facts = {"geography": place, **({"business_model": model} if model else {})}
+    names, region = service_area.named_places(place.split(". ")[0])
+    said = service_area.radius_said(place)
+    way = {"moves": "business", "where": "point", "names": names, "buyers": buyers, "source": "ticked",
+           **({"within": region} if region else {}),
+           **({"km": said[0] / 1000, "unit": said[1]} if said else {})}
     return {"prep": {"venture": {"attributes": attrs, "customer_inputs": {
-        "description": description, "intake": {"facts": facts}}}}}
+        "description": description, "intake": {"facts": facts, "reach": {"ways": [way]}}}}}}
 
 
 # --------------------------------------------------------------------------- parsing
@@ -119,7 +128,7 @@ def test_households_over_every_circle_count_each_area_once(uk):
 def test_a_venture_selling_to_offices_counts_business_sites_of_the_size_said(uk):
     context = venture("Riverside, Old Town, the Docks",
                       description="Plants for offices of 20 to 150 people in the centre",
-                      target="Offices of 20 to 150 people in the centre")
+                      target="Offices of 20 to 150 people in the centre", buyers="business")
     found = trade_area.figures(context, registry={})
     assert uk["sites"] == (["E08000099"], (4, 5, 6))
     assert found == [{
@@ -133,18 +142,21 @@ def test_a_venture_selling_to_offices_counts_business_sites_of_the_size_said(uk)
 
 def test_a_staff_range_only_the_planner_wrote_does_not_filter_the_count(uk):
     context = venture("Riverside, Old Town, the Docks", description="Office greenery service",
-                      target="Offices of 20 to 150 people")
+                      target="Offices of 20 to 150 people", buyers="business")
     trade_area.figures(context, registry={})
     assert uk["sites"][1] == (0,)
 
 
-def test_a_hedge_about_who_might_pay_does_not_make_the_buyer_a_business():
+def test_who_buys_is_what_the_survey_recorded_and_no_word_in_a_description_changes_it():
+    # A list of words read the customer description: "whether employers ever pay" had to be
+    # excepted so that a hedge did not make a bike service a business seller (2026-11-20).
     people = venture("Elm Park", target="Commuters and families who need the van, while a "
                      "shop has their bike")
     people["prep"]["venture"]["attributes"]["buyer"] = {
         "value": "Owners themselves. Whether employers ever pay is not known.", "basis": "inferred"}
     assert trade_area._business_buyers(people) is False
-    assert trade_area._business_buyers(venture("Elm Park", target="Law firms and agencies"))
+    assert trade_area._business_buyers(venture("Elm Park", target="Law firms and agencies")) is False
+    assert trade_area._business_buyers(venture("Elm Park", target="Families", buyers="business"))
 
 
 def test_us_households_sum_every_county_the_circles_touch(monkeypatch):
@@ -230,7 +242,7 @@ def test_a_us_venture_selling_to_businesses_counts_establishments_by_size(monkey
                         lambda counties, bands: seen.update(args=(counties, bands)) or 16617)
     context = venture("Ashby and Brook, east valley Carlton",
                       description="Bookkeeping for clinics of 20 to 150 staff",
-                      target="Clinics of 20 to 150 staff")
+                      target="Clinics of 20 to 150 staff", buyers="business")
     found = trade_area.figures(context, registry={})
     assert seen["args"] == ([("04", "013")], ("241", "242", "251"))
     assert found[0]["name"] == ("Business sites (establishments) with 20 to 249 staff (the "

@@ -278,6 +278,12 @@ def _surveyed(monkeypatch, model):
     client = TestClient(api_mod.app)
     sid = intake.start_session(owner_id=client.get("/auth/me").json()["owner"])["session_id"]
     numbers = client.post(f"/intake/{sid}/form", json={"answers": UNSETTLED, "survey_version": "2026-10"}).json()["numbers"]
+    # These tests are about the figures. How customers get it is a question of its own on
+    # the same page (test_treadle_survey_reach.py), ticked here so that it is not the one
+    # holding the report.
+    ticked = client.post(f"/intake/{sid}/reach", json={"ways": [
+        {"moves": "customer", "where": "point", "names": ["the harbour end of town"]}]})
+    assert ticked.status_code == 200, ticked.text
     return client, sid, numbers
 
 

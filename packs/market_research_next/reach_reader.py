@@ -135,3 +135,19 @@ def read(answers: Mapping[str, str], description: str,
     found = reach.accepted({"ways": given, "sells": raw.get("sells"), "currency": raw.get("currency"),
                             "country": raw.get("country")}, words)
     return Reading(found.as_dict(), found.refused, stamp)
+
+
+def with_record(intake: Mapping[str, Any] | None, description: str) -> Any:
+    """The survey record with the reach record in it, for a run that did not come through
+    the survey's review page (a script, a stored brief): read here, once. The record as it
+    came when it already has one, has no answers, or nothing usable could be read. Never
+    changed in place."""
+    if not isinstance(intake, Mapping) or intake.get("reach"):
+        return intake
+    facts = intake.get("facts")
+    if not isinstance(facts, Mapping) or not facts:
+        return intake
+    reading = read(facts, description)
+    if not (reading.reach.get("ways") or reading.reach.get("unplaced")):
+        return intake
+    return {**intake, "reach": reading.reach}

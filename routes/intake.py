@@ -415,6 +415,14 @@ def post_intake_confirm(session_id: str, body: dict | None = None):
     figures = (numbers_payload(s) or {}).get("questions") or []
     # And the same for how the business reaches its customers: a way with no place, or two
     # answers at odds, is ticked by the founder before anything is researched (2026-12-08).
+    if isinstance(s.get("reach_reading"), dict):
+        # Read again if an answer changed since the review page last read it: free when
+        # nothing did.
+        try:
+            from intake import read_reach
+            read_reach(s)
+        except Exception:                                    # noqa: BLE001
+            pass
     ways = (_reach_shown(s) or {}).get("questions") or []
     still_open = figures + ways
     if still_open:

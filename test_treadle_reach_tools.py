@@ -84,12 +84,22 @@ def test_who_buys_is_the_record_and_not_a_list_of_words():
     assert not pricing._sells_to_businesses(homes) and not trade_area._business_buyers(homes)
 
 
-def test_with_no_record_the_survey_is_read_as_it_was():
-    # A stored report and a brief given to a script have no record. Nothing is taken from
-    # them: they are read as before, until every run carries a record.
-    old = context({"delivery_mode": "Online.", "geography": "Leeds"})
-    assert "online only" in cc.inapplicable(old)
-    assert cc.inapplicable(context({"delivery_mode": "In person.", "geography": "Leeds"})) is None
+def test_with_no_record_nothing_is_guessed_from_the_founders_sentences():
+    # The lists of words that read "no physical shop" and "we never visit customers" as in
+    # person are gone, and nothing reads a sentence in their place: with no record a tool
+    # says the survey does not say, and does nothing local.
+    for words in ({"delivery_mode": "In person.", "geography": "Leeds"}, {"delivery_mode": "Online.", "geography": "Leeds"},
+                  NO_SHOP, NEVER_VISIT):
+        bare = context(words)
+        assert "does not say how customers get this" in cc.inapplicable(bare)
+        assert channels.venture_channel(bare) is None and cc.location_phrase(bare) is None
+        assert not trade_area.applies(bare) and not pricing._sells_to_businesses(bare)
+        assert cc.stated_radius_m(bare) is None
+    for module, names in ((cc, ("_ONLINE", "_IN_PERSON", "_delivery_mode", "_PLACE_LEAD", "_geography")),
+                          (channels, ("_ONLINE", "_IN_PERSON", "_BOTH", "_SOFTWARE", "_what_it_is")),
+                          (pricing, ("_BUSINESS_BUYERS",))):
+        for name in names:
+            assert not hasattr(module, name), f"{module.__name__}.{name} is still there"
 
 
 def test_the_places_reach_the_area_tools_as_names_and_are_not_split_out_of_a_phrase_again(monkeypatch):
@@ -98,6 +108,6 @@ def test_the_places_reach_the_area_tools_as_names_and_are_not_split_out_of_a_phr
                         lambda names, region, **kwargs: seen.update(names=list(names), region=region) or [])
     towns = context({"delivery_mode": "I go to them."}, way(B, "point", ["Tavistock", "Okehampton"], within="Devon", km=24),
                     product="mobile bicycle repair")
-    assert trade_area._served(towns, "ignored", "ignored", call=None) is None
+    assert trade_area._served(towns, "ignored", 24000, call=None) is None
     assert seen == {"names": ["Tavistock", "Okehampton"], "region": "Devon"}
     assert cc.location_phrase(towns) == "Tavistock and Okehampton, Devon"

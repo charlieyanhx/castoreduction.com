@@ -688,8 +688,14 @@ def _rival(name, *tiers):
         for t, p, b in tiers]}
 
 
-def _founder(**facts):
-    return {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+def _founder(buyers=None, **facts):
+    """A founder's answers. Who buys is the survey's typed record (reach.py), given here as
+    `buyers`; with none, the survey does not say, and nobody is supposed to be a firm."""
+    intake = {"facts": facts}
+    if buyers:
+        intake["reach"] = {"ways": [{"moves": "information", "where": "country", "names": ["US"],
+                                     "buyers": buyers, "source": "ticked"}]}
+    return {"prep": {"venture": {"customer_inputs": {"intake": intake}}}}
 
 
 def test_the_founders_entry_plan_is_compared_with_each_rivals_lowest_monthly_plan():
@@ -711,11 +717,15 @@ def test_no_comparison_across_currencies_or_without_a_founder_price():
                                     median=59, currency="USD") == []
 
 
-def test_a_venture_selling_to_businesses_is_known():
+def test_a_venture_selling_to_businesses_is_known_from_the_surveys_record():
+    # "brands" in a description made a business buyer, by a list of words, until 2026-12-08.
     assert pricing._sells_to_businesses(_founder(
-        description="Label software for small food brands and sauce makers."))
+        "business", description="Label software for small food brands and sauce makers."))
     assert not pricing._sells_to_businesses(_founder(
-        description="A pottery studio for families and adults after work."))
+        "public", description="A pottery studio for families and adults after work."))
+    # Sold to both, households are what is counted, as a floor; and words alone decide nothing.
+    assert not pricing._sells_to_businesses(_founder("both", description="Software for brands."))
+    assert not pricing._sells_to_businesses(_founder(description="Software for small food brands."))
 
 
 def test_a_price_per_seat_per_month_is_compared_and_channels_do_not_make_a_business_buyer():
@@ -734,7 +744,7 @@ def test_a_business_buyer_is_compared_with_the_business_plan_billed_monthly():
                    ("Business (billed monthly)", 59, "monthly"),
                    ("Business (billed annually)", 49, "monthly"))
     told = " ".join(pricing._against_founder(
-        _founder(description="Software for small food brands.",
+        _founder("business", description="Software for small food brands.",
                  business_model="Starter $39 a month, Pro $99 a month."), [rival],
         median=None, currency="USD"))
     assert "$20 a month cheaper than Acme" in told and "Business (billed monthly)" in told

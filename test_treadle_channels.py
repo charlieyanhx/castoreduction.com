@@ -13,17 +13,30 @@ from packs.market_research_next import prep, research
 from packs.market_research_next.analysis import channels, pricing
 
 
+#: How each made-up venture reaches customers, as the survey's typed record has it
+#: (reach.py). The channel was read from the delivery answer by lists of words until
+#: 2026-12-08; the answers are kept in the fixtures to show they are no longer what decides.
+SHOP = [{"moves": "customer", "where": "point", "names": ["Canton, Cardiff"], "source": "ticked"}]
+POSTED = [{"moves": "goods", "where": "country", "names": ["UK"], "source": "ticked"}]
+REACH = {"In person.": SHOP, "Online.": POSTED, "Both.": SHOP + POSTED}
+
+
 def context(**facts):
-    return {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+    ways = REACH.get(facts.get("delivery_mode"))
+    intake = {"facts": facts, **({"reach": {"ways": ways}} if ways else {})}
+    return {"prep": {"venture": {"customer_inputs": {"intake": intake}}}}
 
 
-@pytest.mark.parametrize("said,channel", [
-    ("In person.", "in_person"), ("in person only, at the customer's door", "in_person"),
-    ("Online.", "online"), ("All online, we ship nationwide", "online"),
-    ("Both. Booking online, pick-up in person.", "both"), ("A mix of both", "both"),
-    ("", None)])
-def test_the_venture_channel_is_read_from_the_founders_answer(said, channel):
-    assert channels.venture_channel(context(delivery_mode=said)) == channel
+@pytest.mark.parametrize("ways,channel", [(SHOP, "in_person"), (POSTED, "online"), (SHOP + POSTED, "both")])
+def test_the_venture_channel_is_the_surveys_record(ways, channel):
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": {}, "reach": {"ways": ways}}}}}}
+    assert channels.venture_channel(ctx) == channel
+
+
+def test_the_delivery_answer_alone_decides_nothing():
+    # "at the customer's door" and "we ship nationwide" each matched a list of words.
+    for said in ("in person only, at the customer's door", "All online, we ship nationwide", "A mix of both", ""):
+        assert channels.venture_channel(context(delivery_mode=said)) is None
 
 
 def test_an_in_person_venture_with_no_online_rival_is_sent_back():
@@ -88,7 +101,7 @@ _HITS = [{"url": f"https://seller{i}.example/", "title": f"Seller {i}", "snippet
 def _venture(mode, price="£12 a basket"):
     return {"prep": {"venture": {"attributes": {"product": {"value": "refill shop",
                                                             "basis": "customer_stated"}},
-                                 "customer_inputs": {"intake": {"facts": {
+                                 "customer_inputs": {"intake": {"reach": {"ways": REACH[mode]}, "facts": {
                                      "delivery_mode": mode, "business_model": price}}}}}}
 
 
@@ -108,28 +121,13 @@ def test_an_online_venture_and_a_failed_search_give_no_leads(monkeypatch):
     assert channels.leads(_venture("In person."), registry=_Search(error="blocked")) == []
 
 
-# --- 2026-11-19 end-to-end check: a skipped channel question and a bracketed location
-def test_a_local_venture_that_never_said_how_it_sells_is_in_person():
-    ctx = {"prep": {"venture": {"attributes": {"geography": {
-        "value": "Clifton, Bristol (hotel pool venue; the catchment area is not defined)",
-        "basis": "inferred"}}}}}
-    assert channels.venture_channel(ctx) == channels.IN_PERSON
-
-
-def test_a_venture_with_no_place_and_no_channel_stays_unknown():
+# --- 2026-12-08: with no record, nothing is supposed
+def test_a_venture_whose_survey_does_not_say_how_it_sells_is_not_supposed_to_be_local():
+    # A place named and nothing "online" about it was called in person, and software with a
+    # region named was excepted by a second list of words. Neither is guessed now: the
+    # survey asks (reach.questions), and until it is answered the channel is not known.
+    for attributes in ({"geography": {"value": "Clifton, Bristol", "basis": "inferred"}},
+                       {"geography": {"value": "Ontario", "basis": "inferred"},
+                        "product": {"value": "AI dental receptionist", "basis": "inferred"}}):
+        assert channels.venture_channel({"prep": {"venture": {"attributes": attributes}}}) is None
     assert channels.venture_channel(context()) is None
-
-
-def test_the_planners_bracketed_remark_is_not_part_of_the_place():
-    from packs.market_research_next.analysis import competitor_count
-    ctx = {"prep": {"venture": {"attributes": {"geography": {
-        "value": "Clifton, Bristol (hotel pool venue; the catchment area is not defined)",
-        "basis": "inferred"}}}}}
-    assert competitor_count.location_phrase(ctx) == "Clifton, Bristol"
-
-
-def test_software_with_a_region_and_no_channel_answer_is_not_called_local():
-    ctx = {"prep": {"venture": {"attributes": {
-        "geography": {"value": "Ontario", "basis": "inferred"},
-        "product": {"value": "AI dental receptionist", "basis": "inferred"}}}}}
-    assert channels.venture_channel(ctx) is None

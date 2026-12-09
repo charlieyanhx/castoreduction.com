@@ -1438,8 +1438,10 @@ def reach_payload(session: dict) -> dict | None:
     way, and the question to answer before a report starts when the reading left one. None
     for a session from before the survey kept the founder's own words.
 
-    Nothing is asked when the founder has ticked the ways themselves, or when no reader
-    could be reached: a question is about a reading, and there is none to ask about."""
+    Nothing is asked when the founder has ticked the ways themselves. With no record at
+    all, because no reader could be reached or it read nothing, the founder is asked to
+    tick: no tool reads their sentences for this any more, so a report with no record
+    would look nowhere near them (2026-12-08). Ticks need no reader."""
     from packs.market_research_next import reach, reach_reader
     if (session or {}).get("survey_version") != SURVEY_VERSION:
         return None
@@ -1448,11 +1450,15 @@ def reach_payload(session: dict) -> dict | None:
     reading = session.get("reach_reading")
     if isinstance(ticked, dict) and ticked.get("ways"):
         found, asked, available = reach.accepted(ticked, words), [], True
+    elif not isinstance(reading, dict):
+        # Never read: the founder has not reached the review page, where it is read and
+        # asked about. Nothing is asked of a survey still being filled in.
+        found, asked, available = reach.Reach(), [], False
     else:
         current = isinstance(reading, dict) and reading.get("available", True) and \
             reading.get("read_from") == reach_reader.digest(_founder_answers(session), _original_description(session))
         found = reach.accepted(reading.get("reach") if current else {}, words)
-        asked, available = (reach.questions(found, words) if current else []), bool(current)
+        asked, available = reach.questions(found, words), True
     return {"available": available, "ticked": bool(isinstance(ticked, dict) and ticked.get("ways")),
             # The ways to fill the page's ticks with. A way named without a place comes too,
             # with no "where": the founder places it, and it cannot be saved until they do.

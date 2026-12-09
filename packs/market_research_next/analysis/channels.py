@@ -15,48 +15,17 @@ from typing import Any
 from . import base, competitor_count
 
 IN_PERSON, ONLINE, BOTH = "in_person", "online", "both"
-_IN_PERSON = re.compile(r"\bin[\s-]person\b|\bon[\s-]site\b|\bface[\s-]to[\s-]face\b|\bwalk[\s-]in\b|"
-                        r"\bat\s+(?:the\s+|our\s+|my\s+|their\s+)?(?:customer'?s?|door|home|"
-                        r"shop|store|studio|kitchen|premises|venue|markets?)\b", re.I)
-_ONLINE = re.compile(r"\bonline\b|\bship(?:s|ping)?\b|\bdeliver(?:y|ed|s)?\b|\bpost(?:ed)?\b|"
-                     r"\bweb(?:site)?\b|\bapp\b|\bremote(?:ly)?\b|\bvirtual(?:ly)?\b|\bsaas\b", re.I)
-_BOTH = re.compile(r"\bboth\b|\bmix(?:ed)?\b|\bhybrid\b", re.I)
-#: Words that make a venture with no channel answer something other than a local business.
-_SOFTWARE = re.compile(r"\b(?:online|app|apps|software|platform|saas|website|web|ai|digital|"
-                       r"subscription box|e-?commerce|marketplace)\b", re.I)
-
-
-def _what_it_is(context: dict) -> str:
-    facts = base.intake_facts(context)
-    stated = " ".join(str(base.stated(context, k) or "") for k in ("product", "business_model"))
-    return " ".join([stated, str(facts.get("description") or ""), str(facts.get("business_model") or "")])
-
-
 #: How many search results reach the researcher as leads.
 LEADS = 6
 
 
 def venture_channel(context: dict) -> str | None:
-    """in_person, online or both: from the survey's record when it has one (reach.py), else
-    from the founder's delivery answer by the word lists above; None when unsaid."""
+    """in_person, online or both, from the survey's record (reach.py); None when it has
+    none. Lists of words read the delivery answer until 2026-12-08, and a second list
+    guessed "local unless it sounds like software" when that answer was empty."""
     from .. import reach
 
-    found = reach.of(context)
-    if found.known():
-        return found.channel()
-    said = competitor_count._delivery_mode(context)
-    if not said.strip():
-        # Never said, but a local business in a named place with nothing online about it:
-        # in person. The channel question is optional, and skipping it lost the
-        # online-rival search (2026-11-19). Software with a region named is not local.
-        local = competitor_count.inapplicable(context) is None
-        return IN_PERSON if local and not _SOFTWARE.search(_what_it_is(context)) else None
-    person, online = bool(_IN_PERSON.search(said)), bool(_ONLINE.search(said))
-    if _BOTH.search(said) or (person and online):
-        return BOTH
-    if online:
-        return ONLINE
-    return IN_PERSON if person else None
+    return reach.of(context).channel()
 
 
 def missing(context: dict, rivals: Any) -> str | None:

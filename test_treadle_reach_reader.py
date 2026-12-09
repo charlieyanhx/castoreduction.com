@@ -80,3 +80,20 @@ def test_the_reader_is_told_the_three_things_real_answers_showed_it_needed():
     model = Model({"ways": [_way(names=["Tavistock", "Okehampton"], within="Devon")]})
     kept = reach_reader.read(ANSWERS, "", model=model).reach["ways"][0]
     assert kept["within"] == "Devon" and kept["names"] == ["Tavistock", "Okehampton"]
+
+
+# --- a run that did not come through the survey
+def test_a_brief_with_no_record_is_read_once_before_the_run_and_one_with_a_record_is_left_alone(monkeypatch):
+    # A script or a test brief hands over answers as sentences. Nothing downstream reads a
+    # sentence any more, so the record is made here, once, or the run does nothing local.
+    model = Model({"ways": [_way()], "sells": "mobile bicycle repair"})
+    monkeypatch.setattr(reach_reader, "gemini_model", model)
+    intake = {"facts": dict(ANSWERS)}
+    made = reach_reader.with_record(intake, "A van that fixes bikes where they are.")
+    assert made["reach"]["ways"][0]["moves"] == "business" and "reach" not in intake      # a copy: the caller's is untouched
+    assert reach_reader.with_record(made, "A van.") is made and len(model.asked) == 1
+    # No reader, no answers, or nothing usable read: the brief goes on as it came.
+    monkeypatch.setattr(reach_reader, "gemini_model", Model(None))
+    assert reach_reader.with_record(intake, "A van.") is intake
+    assert reach_reader.with_record({"facts": {}}, "") == {"facts": {}}
+    assert reach_reader.with_record(None, "A van.") is None

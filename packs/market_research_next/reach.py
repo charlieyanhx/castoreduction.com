@@ -217,14 +217,6 @@ def farthest(ways: tuple[Way, ...]) -> Way | None:
     return max(stated, key=lambda w: w.km) if stated else None
 
 
-def area_text(ways: tuple[Way, ...]) -> str | None:
-    """The places with the stated distance, "Reading within 16.1 km", as the area tools read it."""
-    place, far = place_text(ways), farthest(ways)
-    if place is None:
-        return None
-    return f"{place} within {far.km:.4g} km" if far else place
-
-
 _SAID = {"customer": "Customers come to you", "business": "You go to the customer",
          "goods": "It is sent or delivered", "information": "It is delivered online"}
 _MILE_KM = 1.609344

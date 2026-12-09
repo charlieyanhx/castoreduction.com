@@ -46,8 +46,7 @@ def applies(context: dict) -> bool:
     city has people to count there and rivals anywhere (reach.py)."""
     from .. import reach
 
-    found = reach.of(context)
-    return found.has_place() if found.known() else not competitor_count.inapplicable(context)
+    return reach.of(context).has_place()
 
 
 def figures(context: dict, registry: Any = None) -> list[dict]:
@@ -66,17 +65,10 @@ def figures(context: dict, registry: Any = None) -> list[dict]:
 
     from .. import reach
 
-    found = reach.of(context)
-    if found.known():
-        # The places and the distance of the record, said as the area tools read them.
-        location, geography = reach.place_text(found.places()), reach.area_text(found.places())
-    else:
-        location = competitor_count.location_phrase(context)
-        # The founder's own words decide a radius, never a planner's paraphrase of them.
-        geography = (base.intake_facts(context).get("geography")
-                     or competitor_count._text(context, "geography"))
-    if service_area.applies(location, geography) or _business_buyers(context):
-        served = _served(context, location, geography, call)
+    places = reach.of(context).places()
+    location, radius = reach.place_text(places), _stated_radius_m(places)
+    if len(_names(places)) > 1 or radius is not None or _business_buyers(context):
+        served = _served(context, location, radius, call)
         if served is not None:
             return served
     spot = call("geocode_address", address=address(location))
@@ -115,41 +107,45 @@ def _founder_words(context: dict) -> str:
 
 
 def _business_buyers(context: dict) -> bool:
-    """Whether the customers counted should be businesses: the head of the customer
-    description names organisations ("Offices of 20 to 150 people"). Its hedges do not
-    count: "whether employers ever pay" is not who buys (2026-11-20, a bike service)."""
+    """Whether the customers counted should be businesses: every way the business sells
+    today is to firms, by the survey's record (reach.py)."""
     from .. import reach
-    from .pricing import _BUSINESS_BUYERS, _sells_to_businesses
 
-    found = reach.of(context)
-    if found.known():
-        return reach.sells_to_firms(found)
-    target = base.stated(context, "target_customer")
-    if not target:
-        return _sells_to_businesses(context)
-    return bool(_BUSINESS_BUYERS.search(_HEAD_END.split(str(target), maxsplit=1)[0]))
+    return reach.sells_to_firms(reach.of(context))
 
 
-def _served(context: dict, location: str, geography: str | None, call) -> list[dict] | None:
+def _names(places: tuple) -> list[str]:
+    return list(dict.fromkeys(n for w in places for n in w.names))
+
+
+def _stated_radius_m(places: tuple) -> int | None:
+    """The distance the survey's record states for these places, in metres: the same
+    number the rival count reads (competitor_count.stated_radius_m), so the market is never
+    sized over one area while its sellers are counted over another (2026-12-01). The limits
+    are service_area's own."""
+    from .. import reach
+
+    far = reach.farthest(places)
+    metres = round(far.km * 1000) if far else None
+    return metres if metres is not None and 500 <= metres <= 50_000 else None
+
+
+def _served(context: dict, location: str, radius: int | None, call) -> list[dict] | None:
     """The count for an area of several places or a stated radius, and for a venture that
     sells to businesses: households in every circle, or business sites in the council
     areas the places are in. None when the places cannot be found, so the single circle
     is tried as before (2026-11-20)."""
     from .. import reach
 
-    found = reach.of(context)
-    if found.known() and found.places():
-        # The record's own names and the area they sit in: not a phrase split out again,
-        # which read "two towns, and their state" as three places (2026-12-08).
-        names = list(dict.fromkeys(n for w in found.places() for n in w.names))[:service_area.MAX_PLACES]
-        region = reach.wider(found.places())
-    else:
-        names, region = service_area.named_places(location)
+    places = reach.of(context).places()
+    # The record's own names and the area they sit in: not a phrase split out again, which
+    # read "two towns, and their state" as three places (2026-12-08).
+    names = _names(places)[:service_area.MAX_PLACES]
+    region = reach.wider(places)
     spots = service_area.locate(names, region)
     if not spots:
         return None
-    if service_area.applies(location, geography):
-        radius = service_area.stated_radius_m(geography)
+    if len(names) > 1 or radius is not None:
         circles, place = service_area.circles(spots, radius), service_area.describe(spots, radius)
     else:  # one place, reached for a business buyer: the shop's circle
         circles = [{"lat": spots[0]["lat"], "lng": spots[0]["lng"], "radius_m": RADIUS_M}]

@@ -63,10 +63,11 @@ def test_a_changed_answer_is_read_again_and_the_old_reading_never_rides_on():
     assert model.calls == 2
 
 
-def test_a_reader_that_cannot_be_reached_leaves_no_record_and_the_survey_stands():
+def test_a_reader_that_cannot_be_reached_leaves_no_record_and_the_founder_is_asked_to_tick():
     session = _session()
     assert intake.read_reach(session, model=Model(None))["available"] is False
     assert "reach" not in intake.intake_record(session)
+    assert [q["key"] for q in intake.reach_payload(session)["questions"]] == ["reach"]
 
 
 def test_a_survey_from_before_the_founders_own_words_were_kept_is_not_read():
@@ -142,12 +143,17 @@ def test_the_review_page_is_sent_the_reading_and_a_report_waits_for_an_open_ques
     assert bad.status_code == 400 and "names no place" in bad.json()["detail"]
 
 
-def test_a_clear_reading_holds_nothing_up_and_no_reader_asks_nothing(monkeypatch):
+def test_a_clear_reading_holds_nothing_up_and_with_no_reading_the_founder_ticks(monkeypatch):
     client, sid, shown = _surveyed(monkeypatch, READ)
     assert shown["reach"]["available"] and not shown["reach"]["questions"]
     assert client.post(f"/intake/{sid}/confirm", json={"commit": False}).status_code == 200
+    # No reader could be reached. Nothing reads the founder's sentences any more, so a
+    # report with no record would look nowhere near them: they are asked to tick, which
+    # needs no reader.
     client, sid, shown = _surveyed(monkeypatch, None)
-    assert shown["reach"]["available"] is False and not shown["reach"]["questions"]
+    assert [q["key"] for q in shown["reach"]["questions"]] == ["reach"] and not shown["reach"]["lines"]
+    assert client.post(f"/intake/{sid}/confirm", json={"commit": False}).status_code == 409
+    assert client.post(f"/intake/{sid}/reach", json={"ways": TICKED}).status_code == 200
     assert client.post(f"/intake/{sid}/confirm", json={"commit": False}).status_code == 200
 
 
