@@ -286,7 +286,11 @@ NUMBERS_PER_WINDOW = 30
 
 def _reach_shown(session: dict) -> dict | None:
     """How the business reaches its customers, for the review page; the page stands without it."""
-    from intake import reach_payload
+    from intake import place_reach, reach_payload
+    try:
+        place_reach(session)             # each named place, found on the map once
+    except Exception:                                        # noqa: BLE001
+        pass
     try:
         return reach_payload(session)
     except Exception:                                        # noqa: BLE001
@@ -300,10 +304,12 @@ def post_intake_reach(session_id: str, body: dict | None = None):
     from intake import set_reach
     s = _owned_session(session_id)
     try:
-        shown = set_reach(s, (body or {}).get("ways"), (body or {}).get("sells"))
+        set_reach(s, (body or {}).get("ways"), (body or {}).get("sells"))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    return {"ok": True, "reach": shown}
+    # Shown again with each place it names looked up on the map: a name the map does not
+    # know is asked about now, on the page the founder is on.
+    return {"ok": True, "reach": _reach_shown(s)}
 
 
 @router.post("/intake/{session_id}/numbers")

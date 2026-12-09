@@ -923,9 +923,10 @@
       try { await saveTypedReach(); } catch (e) { return; }
     }
     if (openChecks().length) {
+      var figures = openChecks().filter(function (q) { return q.key !== "reach"; });
       err.textContent = "Before the report can start, please answer: " +
         openChecks().map(function (q) { return q.key === "reach" ? q.what : "your " + q.what; }).join(", ") +
-        ". If you do not know a figure yet, tick the box under it.";
+        "." + (figures.length ? " If you do not know a figure yet, tick the box under it." : "");
       var box = document.querySelector(".numbers-check");
       if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "center" });
       return;

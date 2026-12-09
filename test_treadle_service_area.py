@@ -291,3 +291,74 @@ def test_a_service_area_is_counted_in_larger_census_areas(uk):
     trade_area.figures(venture("North Side: Elm Park, Oakfield. About a 4 mile radius."),
                        registry={})
     assert uk["levels"] == ["LSOA"]
+
+
+# --- found by asking the map for made-up names, 2026-12-08: it answers anything with its
+# best guess, near whoever asked. "the old town", for a business in England, came back as a
+# music hall in California, and a string of nonsense as a restaurant in Los Angeles.
+KEY = {"GOOGLE_MAPS_API_KEY": "k"}
+
+
+def _place(name, address, lat, lng, country, types, *parts):
+    components = [{"longText": long, "shortText": short, "types": kinds} for long, short, kinds in parts]
+    components.append({"longText": country, "shortText": country, "types": ["country", "political"]})
+    return {"places": [{"displayName": {"text": name}, "formattedAddress": address, "types": types,
+                        "location": {"latitude": lat, "longitude": lng}, "addressComponents": components}]}
+
+
+HALL = _place("Old Town Music Hall", "140 Richmond St, El Segundo, CA 90245, USA", 33.92, -118.41, "US",
+              ["movie_theater", "establishment"], ("California", "CA", ["administrative_area_level_1"]))
+LUDLOW = _place("Ludlow", "Ludlow, UK", 52.37, -2.72, "GB", ["locality", "political"],
+                ("Shropshire", "Shropshire", ["administrative_area_level_2"]),
+                ("England", "England", ["administrative_area_level_1"]))
+MARKET = _place("Ludlow Market", "Castle Sq, Ludlow SY8 1AX, UK", 52.37, -2.72, "GB", ["market", "establishment"],
+                ("Shropshire", "Shropshire", ["administrative_area_level_2"]))
+
+
+@pytest.fixture
+def find(monkeypatch):
+    sent = []
+
+    def ask(answer, place, **kwargs):
+        monkeypatch.setattr(service_area.base, "http_json",
+                            lambda method, url, *, json_body, **_: sent.append(json_body) or answer)
+        return service_area.find(place, env=KEY, **kwargs)
+
+    ask.sent = sent
+    return ask
+
+
+def test_a_place_the_map_offers_counts_only_when_it_is_in_the_country_the_business_is_in(find):
+    assert find(HALL, "the old town", country="GB") is None
+    assert find.sent[0]["regionCode"] == "GB"                      # asked for near the business, and still checked
+    found = find(LUDLOW, "Ludlow", country="GB")
+    assert (found["lat"], found["lng"], found["country"]) == (52.37, -2.72, "GB")
+    assert find({"places": [{"location": {"latitude": 1.0, "longitude": 2.0}}]}, "Ashby") is not None   # nothing known of it: the caller's to ask
+
+
+def test_it_must_lie_in_the_wider_area_the_founder_named(find):
+    assert find(LUDLOW, "Ludlow", within="Shropshire") is not None
+    assert find(LUDLOW, "Ludlow", within="Massachusetts") is None
+    assert find(HALL, "Old Town", within="CA") is not None         # an area's short name is the area
+
+
+def test_where_the_business_travels_to_its_customers_the_place_is_an_area_and_not_a_business(find):
+    # A van's "towns" are towns. A venue the customers come to may be a market or a pool.
+    assert find(MARKET, "Ludlow market", country="GB", within="Shropshire", area=True) is None
+    assert find(MARKET, "Ludlow market", country="GB", within="Shropshire") is not None
+    assert find(LUDLOW, "Ludlow", country="GB", area=True) is not None
+
+
+def test_no_map_is_not_the_same_answer_as_no_such_place(find):
+    with pytest.raises(service_area.base.AnalysisError):
+        service_area.find("Ludlow", env={})
+    assert find({"places": []}, "Nowhere") is None
+
+
+def test_a_venue_counts_only_inside_a_wider_area_the_founder_named(find):
+    # In the right country, a string of nonsense still came back as a restaurant near the
+    # server. A town or a street is what it is; a venue is the map's guess at a name, and is
+    # trusted only when it also lies in the county, state or town the founder gave.
+    assert find(MARKET, "Ludlow market", country="GB") is None
+    assert find(MARKET, "Ludlow market", country="GB", within="Shropshire") is not None
+    assert find(LUDLOW, "Ludlow", country="GB") is not None        # an area needs only its country

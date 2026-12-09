@@ -113,6 +113,9 @@ class Reach:
     sells: str | None = None
     currency: str | None = None
     country: str | None = None
+    #: Where the survey found each named place on the map, by name: (latitude, longitude).
+    #: Looked up once, when the founder reviews their answers, and used by the run.
+    spots: dict = field(default_factory=dict)
     extra: dict = field(default_factory=dict, compare=False)
 
     def now(self) -> tuple[Way, ...]:
@@ -160,7 +163,8 @@ class Reach:
         out: dict[str, Any] = {"ways": [w.as_dict() for w in self.ways]}
         out.update({k: v for k, v in (("unplaced", [w.as_dict() for w in self.unplaced]),
                                       ("sells", self.sells), ("currency", self.currency),
-                                      ("country", self.country)) if v})
+                                      ("country", self.country),
+                                      ("spots", {n: list(p) for n, p in self.spots.items()})) if v})
         return out
 
 
@@ -375,7 +379,19 @@ def accepted(raw: Any, words: Mapping[str, str] | None = None) -> Reach:
         ways = [replace(w, when="now") for w in ways]
         unplaced = [replace(w, when="now") for w in unplaced]
     return Reach(tuple(ways), tuple(refused), tuple(unplaced), _text(raw.get("sells")) or None,
-                 (_text(raw.get("currency")) or None), (_text(raw.get("country")) or None))
+                 (_text(raw.get("currency")) or None), (_text(raw.get("country")) or None),
+                 _spots(raw.get("spots")))
+
+
+def _spots(raw: Any) -> dict:
+    """The points given for named places, each a latitude and a longitude on the globe."""
+    out = {}
+    for name, point in (raw.items() if isinstance(raw, Mapping) else ()):
+        if (isinstance(point, (list, tuple)) and len(point) == 2
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in point)
+                and -90 <= point[0] <= 90 and -180 <= point[1] <= 180):
+            out[str(name)] = (float(point[0]), float(point[1]))
+    return out
 
 
 def _said_in(way: Way, answer: str) -> Way:

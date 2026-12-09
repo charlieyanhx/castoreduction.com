@@ -107,29 +107,97 @@ def _comma_list(location: str) -> bool:
     return len(items) >= 3 and not any(_ADDRESS_PART.search(i) for i in items)
 
 
+def can_locate(env=None) -> bool:
+    """Whether there is a map to ask: without its key nothing can be looked up."""
+    env = os.environ if env is None else env
+    return bool((env.get("GOOGLE_MAPS_API_KEY") or "").strip())
+
+
+#: What the map is asked for about one place: where it is, what it is, and what it lies in.
+FIND_MASK = ("places.location,places.formattedAddress,places.displayName,places.types,"
+             "places.addressComponents")
+#: Kinds the map gives to somewhere, as against a business that is somewhere.
+_AREAS = frozenset({"locality", "sublocality", "neighborhood", "postal_town", "postal_code", "route",
+                    "political", "colloquial_area", "administrative_area_level_1",
+                    "administrative_area_level_2", "administrative_area_level_3", "country"})
+
+
+def _area_words(text: str) -> set[str]:
+    return set(re.findall(r"[a-z0-9]+", text.casefold()))
+
+
+def find(place: str, beside: str | None = None, *, within: str | None = None,
+         country: str | None = None, area: bool = False, env=None, session=None) -> dict | None:
+    """One place's point, found with Google Places, beside the area named when one is.
+    None when the map has no such place, or offers one that cannot be it. Raises
+    base.AnalysisError when the map could not be asked, which is not the same answer.
+
+    The map answers anything with its best guess, near whoever asked: for a business in
+    England, "the old town" came back as a music hall in California, and a string of
+    nonsense as a restaurant in Los Angeles (2026-12-08). So what it offers is held to what
+    is known. It must be in `country` (a two-letter code, which the search is also sent).
+    It must lie in `within`, the wider area the founder named: one of the areas the map
+    says the place is in, by its long or short name. And with `area`, where a business
+    travels to its customers, it must be somewhere and not a business that is somewhere.
+    A venue (a market, a pool, a station) counts only inside a wider area: it is the map's
+    guess at a name, where a town or a street is what it is.
+    Nothing checks that the name itself is the one asked for: a caller with neither a
+    country nor a wider area to hold it to has to ask the founder, and a made-up name
+    given with a real county can still be matched to a venue there."""
+    env = os.environ if env is None else env
+    key = (env.get("GOOGLE_MAPS_API_KEY") or "").strip()
+    if not key:
+        raise base.AnalysisError("no map key is configured")
+    near = beside or within
+    query = f"{place}, {near}" if near else place
+    payload = base.http_json(
+        "POST", URL, session=session,
+        json_body={"textQuery": query, "pageSize": 1, **({"regionCode": country} if country else {})},
+        headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": FIND_MASK,
+                 "Content-Type": "application/json"})
+    top = ((payload or {}).get("places") or [{}])[0] if isinstance(payload, dict) else {}
+    spot = top.get("location") if isinstance(top, dict) else None
+    if not (isinstance(spot, dict) and isinstance(spot.get("latitude"), (int, float))):
+        return None
+    parts = [c for c in top.get("addressComponents") or [] if isinstance(c, dict)]
+    lies_in = next((str(c.get("shortText") or "").upper() for c in parts
+                    if "country" in (c.get("types") or [])), None)
+    if country and lies_in and lies_in != country.upper():
+        return None
+    if within:
+        named = [_area_words(str(c.get(k) or "")) for c in parts for k in ("longText", "shortText")]
+        if parts and _area_words(within) not in named:
+            return None
+    somewhere = not top.get("types") or bool(_AREAS & set(top["types"]))
+    if area and not somewhere:
+        return None
+    if not somewhere and not within and (country or parts):
+        # A venue with no wider area behind it: in the right country, a string of nonsense
+        # still came back as a restaurant near the server.
+        return None
+    return {"name": place, "lat": spot["latitude"], "lng": spot["longitude"],
+            **({"country": lies_in} if lies_in else {})}
+
+
 def locate(places: list[str], region: str | None, *, env=None, session=None) -> list[dict]:
     """Each place's point, found with Google Places in the region named (or beside the
     first place); places far from the others are dropped. Empty without a key."""
-    env = os.environ if env is None else env
-    key = (env.get("GOOGLE_MAPS_API_KEY") or "").strip()
-    if not key or not places:
+    if not can_locate(env) or not places:
         return []
     found = []
     for at, place in enumerate(places):
-        beside = region or (places[0] if at else None)
-        query = f"{place}, {beside}" if beside else place
         try:
-            payload = base.http_json(
-                "POST", URL, session=session, json_body={"textQuery": query, "pageSize": 1},
-                headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELD_MASK,
-                         "Content-Type": "application/json"})
+            spot = find(place, region or (places[0] if at else None), env=env, session=session)
         except base.AnalysisError:
             continue
-        top = ((payload or {}).get("places") or [{}])[0] if isinstance(payload, dict) else {}
-        spot = top.get("location") if isinstance(top, dict) else None
-        if isinstance(spot, dict) and isinstance(spot.get("latitude"), (int, float)):
-            found.append({"name": place, "lat": spot["latitude"], "lng": spot["longitude"]})
+        if spot:
+            found.append(spot)
     return _together(found)
+
+
+def together(spots: list[dict]) -> list[dict]:
+    """Points already found, without any far from the rest: what locate does to its own."""
+    return _together(spots)
 
 
 def _together(spots: list[dict]) -> list[dict]:

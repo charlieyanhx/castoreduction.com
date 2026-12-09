@@ -168,3 +168,67 @@ def test_a_way_with_no_place_is_sent_to_the_page_to_be_placed_and_cannot_be_save
     with pytest.raises(ValueError, match="where"):
         intake.set_reach(session, shown["ways"])            # sent back as it came: not an answer
     assert not session.get("reach_ticked")
+
+
+# --- a named place has to be found on the map before it counts
+class Finder:
+    """Stands in for the map lookup: finds every place except the ones named."""
+
+    def __init__(self, *missing):
+        self.missing, self.asked = set(missing), []
+
+    def __call__(self, place, *, within=None, country=None, area=False):
+        self.asked.append((place, within, country, area))
+        return None if place in self.missing else {"name": place, "lat": 52.37, "lng": -2.72}
+
+
+def test_a_place_that_cannot_be_found_on_the_map_is_asked_about_and_one_that_can_is_kept_with_where_it_is():
+    # One real set of answers gave a name that was not a place. The founder can see it
+    # shown back, but should not have to notice: the map is asked, once for each name.
+    session, finder = _session(), Finder()
+    intake.read_reach(session, model=Model())
+    intake.place_reach(session, find=finder)
+    intake.place_reach(session, find=finder)
+    # Each name is looked up once, held to the country the business is in; customers come
+    # to this one, so it may be a venue and need not be an area.
+    assert finder.asked == [("Ludlow", None, "GB", False)]
+    assert not intake.reach_payload(session)["questions"]
+    assert intake.intake_record(session)["reach"]["spots"] == {"Ludlow": [52.37, -2.72]}
+    lost, nowhere = _session(), Finder("Ludlow")
+    intake.read_reach(lost, model=Model())
+    intake.place_reach(lost, find=nowhere)
+    asked = intake.reach_payload(lost)["questions"]
+    assert [q["key"] for q in asked] == ["reach"] and '"Ludlow"' in asked[0]["ask"] and "map" in asked[0]["ask"]
+    # Ticked again with a name the map knows, the question goes.
+    intake.set_reach(lost, [{"moves": "business", "where": "point", "names": ["Ludlow Castle"], "within": "Shropshire"}])
+    intake.place_reach(lost, find=nowhere)
+    assert nowhere.asked[-1] == ("Ludlow Castle", "Shropshire", "GB", True)       # the business travels: an area
+    assert not intake.reach_payload(lost)["questions"]
+
+
+def test_a_place_with_no_county_and_no_country_behind_it_is_asked_about_and_never_looked_up():
+    # The map gave a music hall in California for "the old town" of a town in England.
+    # With nothing to hold its answer to, the answer is not asked for.
+    session, finder = _session(), Finder()
+    intake.read_reach(session, model=Model({"ways": [READ["ways"][0]]}))          # no country was read
+    intake.place_reach(session, find=finder)
+    assert not finder.asked
+    assert [q["key"] for q in intake.reach_payload(session)["questions"]] == ["reach"]
+    assert "spots" not in intake.intake_record(session)["reach"]
+
+
+def test_with_no_map_to_ask_nothing_is_asked_and_a_lookup_that_fails_is_tried_again(monkeypatch):
+    from packs.market_research_next.analysis import service_area
+
+    session = _session()
+    intake.read_reach(session, model=Model())
+    monkeypatch.setattr(service_area, "can_locate", lambda env=None: False)
+    intake.place_reach(session)
+    assert not intake.reach_payload(session)["questions"] and "spots" not in intake.intake_record(session)["reach"]
+
+    def broken(place, region=None):
+        raise OSError("the map is down")
+
+    intake.place_reach(session, find=broken)
+    assert not session.get("reach_places")                    # not remembered as "not found"
+    assert not intake.reach_payload(session)["questions"]

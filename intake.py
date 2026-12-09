@@ -1416,6 +1416,19 @@ def _current_reach(session: dict) -> dict | None:
     """The reach record, only while it is a reading of the answers as they stand and holds
     a way to use; None otherwise, and the run then reads the words as it did before."""
     from packs.market_research_next import reach_reader
+    record = _reach_as_said(session)
+    if record is None:
+        return None
+    # Where each named place was found on the map (place_reach), for the run to use.
+    looked = (session or {}).get("reach_places") or {}
+    spots = {name: looked[_place_key(name, way)] for way in record.get("ways") or []
+             for name in way.get("names") or [] if looked.get(_place_key(name, way))}
+    return {**record, "spots": spots} if spots else record
+
+
+def _reach_as_said(session: dict) -> dict | None:
+    """The record as ticked, else as read from the answers as they stand; None with neither."""
+    from packs.market_research_next import reach_reader
     ticked = (session or {}).get("reach_ticked")
     if isinstance(ticked, dict) and ticked.get("ways"):
         # What the founder ticked is their own answer: it stands over any reading of their
@@ -1431,6 +1444,55 @@ def _current_reach(session: dict) -> dict | None:
         current = False
     record = reading.get("reach") if current else None
     return record if isinstance(record, dict) and (record.get("ways") or record.get("unplaced")) else None
+
+
+def _place_key(name: str, way: dict) -> str:
+    return f"{name}|{way.get('within') or ''}"
+
+
+def place_reach(session: dict, find=None) -> None:
+    """Look up on the map each place the record names, once, and keep where it is.
+
+    A name the map does not know is asked about before a report starts (reach_payload):
+    one real set of answers gave a name that was not a place, and a run would have
+    searched round it. Where a place is found is kept for the run, so the map is asked
+    once and not again. With no map to ask, or a lookup that fails, nothing is recorded
+    and nothing is asked: "could not ask" is not "not found"."""
+    from packs.market_research_next.analysis import service_area
+    record = _reach_as_said(session)
+    if record is None:
+        return
+    if find is None:
+        if not service_area.can_locate():
+            return
+        find = service_area.find
+    looked, changed = dict(session.get("reach_places") or {}), False
+    country = record.get("country") or None
+    for way in record.get("ways") or []:
+        if way.get("where") not in ("point", "region") or way.get("when") == "planned":
+            continue
+        within = way.get("within") or None
+        for name in way.get("names") or []:
+            key = _place_key(name, way)
+            if key in looked:
+                continue
+            if not within and not country:
+                # Nothing to hold the map's answer to. It offers its best guess for any
+                # name, near whoever asked, so a name with no county and no country behind
+                # it is not looked up: the founder is asked where it is.
+                looked[key], changed = None, True
+                continue
+            try:
+                # Where the business or its goods go to the customer the place is an area;
+                # where the customer comes, it may be a venue.
+                spot = find(name, within=within, country=country, area=way.get("moves") != "customer")
+            except Exception:                                # noqa: BLE001
+                continue                                     # could not ask: try again later
+            looked[key] = [spot["lat"], spot["lng"]] if spot else None
+            changed = True
+    if changed:
+        session["reach_places"] = looked
+        save_session(session)
 
 
 def reach_payload(session: dict) -> dict | None:
@@ -1459,6 +1521,17 @@ def reach_payload(session: dict) -> dict | None:
             reading.get("read_from") == reach_reader.digest(_founder_answers(session), _original_description(session))
         found = reach.accepted(reading.get("reach") if current else {}, words)
         asked, available = reach.questions(found, words), True
+    if not asked:
+        # Every way has its place: is each one a place the map knows?
+        looked = session.get("reach_places") or {}
+        lost = [name for way in (_reach_as_said(session) or {}).get("ways") or []
+                for name in way.get("names") or []
+                if _place_key(name, way) in looked and looked[_place_key(name, way)] is None]
+        if lost:
+            named = " and ".join(f'"{n}"' for n in dict.fromkeys(lost))
+            asked = [{"key": reach.ASKED, "what": "how the business reaches its customers",
+                      "ask": f"We could not find {named} on a map. Check the spelling, or give the "
+                             "town and county it is in, so the report looks in the right place."}]
     return {"available": available, "ticked": bool(isinstance(ticked, dict) and ticked.get("ways")),
             # The ways to fill the page's ticks with. A way named without a place comes too,
             # with no "where": the founder places it, and it cannot be saved until they do.

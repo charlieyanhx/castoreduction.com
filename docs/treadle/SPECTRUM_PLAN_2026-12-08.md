@@ -105,3 +105,44 @@ Measured on the 23 stored reports through the new code: official figures shown a
 page" fell from 12 to none; the 11 sizings that all read medium, medium, medium now read
 medium, low, low (9) or medium, medium, low where the share has a source (2); no
 confidence rose; every report that printed before still prints.
+
+## Step 2, done
+
+How a business reaches its customers is one typed record (`reach.py`): each way it sells
+is what moves, where, how far, when, who buys and who is there. It is read once from
+answers already given (`reach_reader.py`, each way quoting the founder), shown back on the
+review page, corrected by ticking, and asked about when a way has no place, the answers
+disagree, nothing could be read, or a place cannot be found on the map. A report does not
+start while that question is open.
+
+Every tool reads the record and nothing else. The lists of in-person and online words, the
+list for a business buyer, the "local unless it sounds like software" guess and the rule
+that took the first clause of the area answer as the place are deleted. With no record a
+tool says the survey does not say and does nothing local.
+
+What the work showed, each settled in code and not left to the reader:
+
+- **Every label had an edge that was a matter of degree.** A place or a region: a stated
+  distance makes it a catchment. A region or a country, for goods: either way the rivals
+  are whoever posts there, so they are looked for on the web. Now or planned: later than
+  the business's other ways, so a business that has not opened is researched as it plans
+  to open.
+- **Where the customers are and where the rivals are differ.** Software sold to the firms
+  of one city has customers in a place and rivals anywhere. The method follows where the
+  customers are; where rivals are looked for follows what moves.
+- **The map answers anything.** Asked for a made-up name it returned a shopping plaza, and
+  for "the old town" of an English town a music hall in California, both near the server.
+  A place now counts only when the map's answer is in the business's country, lies in the
+  wider area the founder named, is an area where the business travels to its customers,
+  and, when it is a venue, has a wider area behind it. A name with nothing to hold the
+  answer to is asked about and never looked up. Where a place is found is kept in the
+  record, and the run uses it instead of asking again.
+
+Measured on the free model: the word lists got 1 of 16 made-up businesses right; the
+record got 15 or 16 in each of about ten runs, and the ten real sets of answers behind the
+stored reports read with nothing refused.
+
+Still open, for step 4: nothing checks that the name the map returns is the name asked
+for, so a made-up name given with a real county can still match a venue there; distance
+is as the crow flies, not travel time; each place has one search, not one per way.
+

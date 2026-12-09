@@ -142,7 +142,12 @@ def _served(context: dict, location: str, radius: int | None, call) -> list[dict
     # read "two towns, and their state" as three places (2026-12-08).
     names = _names(places)[:service_area.MAX_PLACES]
     region = reach.wider(places)
-    spots = service_area.locate(names, region)
+    known = reach.of(context).spots
+    if names and all(n in known for n in names):
+        # Found when the founder reviewed their answers: the map is not asked twice.
+        spots = service_area.together([{"name": n, "lat": known[n][0], "lng": known[n][1]} for n in names])
+    else:
+        spots = service_area.locate(names, region)
     if not spots:
         return None
     if len(names) > 1 or radius is not None:
