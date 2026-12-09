@@ -358,3 +358,96 @@ each rival's answers were read from; they are kept with the report. A group ("th
 for by name in the contract but not caught by code. The trade judge sees only a place's
 name and one type; one place with a wrong type on the map was set aside wrongly. No paid
 report has run on any of steps 1 to 5.
+
+## Step 6, done (2026-12-09): a share is never assumed
+
+**The rule.** The report says what was counted and does arithmetic on counted and
+founder-stated numbers only. It no longer prints a figure for what the business "can win",
+because no number that produced one had a source (`analysis/share.py`). In its place:
+
+| Shown | From |
+|---|---|
+| Customers for each seller | customers counted within reach, divided among the sellers counted there and this business |
+| An even split | 1 in (sellers + 1): the neutral baseline of the retail gravity models, a yardstick and said to be one. "At most" when the sellers are only those found, or the map count was cut short |
+| What the founder's goal takes | the goal as customers or sales a year, against the customers counted, the even split, and the market or the wider-category upper limit |
+| Capacity | the most the founder says the business can serve, and how much of it the goal uses |
+| The outside view | a published figure for what one business in the trade takes in a year, and a published count of sellers |
+
+**Before.** The winnable figure was 2%, 5% or 10% by a stage read from the founder's
+words, divided by one plus a tenth of the rival count, held between 0.5% and 25%, of a
+reachable market that defaulted to 30% of the whole. On the 23 stored reports:
+
+| Measure | Before |
+|---|---|
+| Reports with no market size at all, so nothing said about a share | 17 |
+| Reports printing a winnable figure | 6 |
+| Of those, resting on the default 30% | 5 |
+| Reports where a writer had already found what one business in the trade takes in, filed under another kind | 5 |
+| Reports where a writer had already found a count of sellers, filed as "other" | 9 |
+
+**What changed.**
+
+- **Deleted:** the stage shares and the reading of a stage, the default 30% and its
+  warning, the rival formula and its clamp, the positioning factor, and the value-theory
+  method (it was the same market multiplied by an assumed share of value). The sizing
+  keeps two methods, bottom-up and top-down, and a reachable figure only when a published
+  share stands behind it.
+- **Sellers are counted once, in one place** (`share.sellers`): the map's count within
+  reach, plus direct and close rivals (step 5) that are not among the counted places. With
+  no map, the direct and close rivals found, and every number resting on them is "at most".
+- **Two counts are divided only when they describe the same market.** Customers counted by
+  code round the business's reach are set against sellers counted on the map there. A
+  published count for a country is shown, and is set against a goal only when the business
+  sells to a country or wider. A count said per day or per week is a flow, not a stock of
+  customers. A figure named as an average is never a count.
+- **A goal below a split that is only an upper limit is not compared with it:** the real
+  split may be smaller still. A goal above it is "at least" so many times it.
+- **Only customers held at once are a share of customers.** "200 customers a day" is
+  visits: so many a year for each customer counted. Patients are not a share of
+  households. A goal on the books is not set against an intake a week.
+- **The writer is asked for two more figures by name:** what one business in the venture's
+  own trade takes in a year (never its customers' takings) and how many such businesses
+  there are. It is told not to state or assume a share, and a write-up that speaks of an
+  obtainable market is asked again.
+- **A sizing stored before the change is shown exactly as it was,** heading included.
+  Nothing is recomputed from it.
+- **Readers:** five forces, positioning, generic strategy and analog markets are handed
+  the share figures in place of the old share; the planner's deliverables no longer name
+  a winnable market; the plan of revenue carries the goal it read.
+
+**Checked, all free.**
+
+| Check | Result |
+|---|---|
+| 23 stored reports, web page and printed text, before and after | identical |
+| The sizing worked out again on the 23 reports' own inputs | 23 say something about a share (6 printed a winnable figure before); 22 an even split, 15 of them "at most"; 21 goals read, 17 set against customers or a market; 11 capacities; 12 with customers for each seller |
+| Those recomputed sizings through the web page and print | share figures in both for all that print; the two refusals are older faults in other sections |
+| Four made-up businesses with known figures, real writer prompt on the free model, twice | takings of one seller filed right 8 of 8; count of sellers 8 of 8 (5 of 8 before the contract said what a count of sellers is); a customer's takings taken for the trade's 0; a share to win stated 0 |
+
+Looking at the recomputed sizings before any review found three faults the tests had not:
+a country's count of customers divided among the sellers on one street, a count per market
+day used as a customer base, and a goal compared from below with a split that was only an
+upper limit. The live check found one more: "4.2 practitioners per clinic" read as a count
+of customers. An independent review then found eight, each fixed with a test: customers a
+day read as different people; a goal on the books set against a weekly intake; "about less
+than 0.1%"; a noun that followed the unrounded number; "one for every 1"; one customer
+"were" counted; a block the sentences could not read passing its check; a negative count
+from the map.
+
+**Still open.** Two things step 4 left for this step were not done. The count of customers
+(`analysis/trade_area.py`) still draws its own circles, one set for all ways together,
+while the sellers are counted in each way's own area (`service_area.areas`): the two are
+near each other and not the same shape, so "customers for each seller" divides two counts
+of slightly different areas. And a place with no stated distance still gets a circle of a
+size nobody stated (1.5 km for one place, 3 km each for several) instead of the founder
+being asked how far customers come. A serviceable market built up from narrower buyer
+groups was also in this step's first outline and is not built.
+
+Survival rates belong beside the forecast and go with step 7. National
+turnover tables by trade are not wired in: the outside view shows a figure only when the
+research found one. A published count of sellers is shown and never used for the split,
+because it is for a country and the split is for the business's reach. There is no chart
+for the share figures. The landing page still says "TAM, SAM and SOM"; it is the
+product's file. A goal's money is not checked to be in the market's currency. The answer
+set for this step lives in `out/spectrum-1208/size-set`, not in the repository. No paid
+report has run on any of steps 1 to 6.

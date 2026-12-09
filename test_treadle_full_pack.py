@@ -159,8 +159,8 @@ def test_every_section_runs_in_order_and_the_report_is_complete():
     # One competitor's price is that competitor's, not a category median.
     assert report.result["pricing"]["data"]["category_median_monthly"] is None
     assert report.result["pricing"]["data"]["category_range_monthly"] == [79, 79]
-    # One landscape competitor: the obtainable share is computed from that count.
-    assert sizing["som_share"]["value"] is not None
+    # No share is assumed: the one rival the landscape lists is a seller to split with.
+    assert "som_share" not in sizing and sizing["share"]["sellers"]["count"] == 1
     assert report.result["positioning"]["data"]["statement"].startswith("For ")
     # The fake PREP states no product, so discovery has no category words to search with,
     # and says so rather than searching on the brief.

@@ -34,7 +34,7 @@ UNVERIFIED_SHARING = ("Code checks that each analog names real structural charac
                       "not that the analog actually has them; that match is the model's claim.")
 REQUIRED = ("competitive_landscape",)
 OPTIONAL = ("sizing",)
-_DATA_FIELDS = {"sizing": ("methods", "anchor_method")}
+_DATA_FIELDS = {"sizing": ("methods", "anchor_method", "share")}
 _VENTURE = ("product", "target_customer", "buyer", "business_model", "geography", "stage",
             "pricing", "differentiation", "named_competitors", "status_quo")
 _ENVELOPE_FIELDS = ("narrative", "findings", "assumptions", "uncertainties", "research_status")

@@ -41,7 +41,7 @@ PLAIN_TITLES = {
     "five_forces": "Pressures in this market (Porter's five forces)",
     "generic_strategy": "How to compete (Porter's generic strategies)",
     "positioning": "Positioning (where the business sits against rivals)",
-    "sizing": "Sizing the market (TAM, SAM and SOM)",
+    "sizing": "Sizing the market",
     "analog_markets": "Lessons from similar markets (analog markets)",
     "multi_perspective": "Three points of view (simulated, not evidence)",
     "competitor_count": "Rivals nearby",
@@ -126,7 +126,12 @@ def _section_block(key: str, block: dict, verdict: dict,
     if rivals is not None and key != "pricing":
         block, _ = rivals.strip(block)
     data = block.get("data") if isinstance(block.get("data"), dict) else None
-    return {"key": key, "title": _label(key), "narrative": str(block.get("narrative") or ""),
+    title = _label(key)
+    if key == "sizing":
+        from .analysis import sizing
+        # A sizing stored before 2026-12-08 holds a winnable figure, and its heading says so.
+        title = sizing.STORED_TITLE if sizing.is_stored(data) else title
+    return {"key": key, "title": title, "narrative": str(block.get("narrative") or ""),
             "data": data if key in analysis_registry.ANALYSIS else None,
             "findings": _texts(block.get("findings")),
             "assumptions": _texts(block.get("assumptions")),

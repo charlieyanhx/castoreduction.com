@@ -378,7 +378,8 @@ def price_ladder(points: list[tuple[str, float, str]], founder: list[tuple[float
 
 # ---- market ----------------------------------------------------------------------------------------
 def nested_market(layers: list[tuple[str, float]], sym: str) -> str:
-    """Whole, reachable and winnable market as nested squares, area proportional to value."""
+    """The market's layers as nested squares, area proportional to value: the whole and the
+    reachable, and the winnable of a sizing stored before 2026-12-08."""
     w, h = 640, 230
     big = layers[0][1]
     side0 = 200

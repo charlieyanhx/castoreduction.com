@@ -1,17 +1,26 @@
 """Market sizing in code from sourced figures (methods adapted from market-recon, MIT).
 
-Three ways to a TAM (top-down, bottom-up, value theory), then SAM and SOM by stated
-shares. No model is asked: every number is arithmetic on figures the market_size section
-cited, the founder's own price, or another section's output, and each carries its formula,
-inputs, citations and a confidence the citations earn. A method without its inputs says
-which input is missing instead of guessing one.
+Two ways to the whole market: the published total (top-down), and customers counted times
+what each pays a year (bottom-up). No model is asked: every number is arithmetic on figures
+the market_size section cited, the founder's own price, or another section's output, and
+each carries its formula, inputs, citations and a confidence the citations earn. A method
+without its inputs says which input is missing instead of guessing one.
 
-What has no evidence behind it (audit of 2026-12-08). The stage bases of 2%, 5% and 10%,
-the 30% default for the reachable share, the division by one plus a tenth of the rival
-count and the clamp all came with market-recon's code; no study supports any of the values
-and no accepted figure exists for either share. Until they are replaced, the report says
-so: the winnable share is called this report's assumption, and the reachable and winnable
-figures carry the low confidence of an assumed share, whatever the whole market earned.
+No share of the market is assumed (step 6 of docs/treadle/SPECTRUM_PLAN_2026-12-08.md).
+Until 2026-12-08 a "reachable" market was 30% of the whole when no source gave a share, and
+a "winnable" one was 2%, 5% or 10% of that by a stage read from the founder's words,
+divided by one plus a tenth of the rival count and held between 0.5% and 25%. All of it
+came with market-recon's code; no study supports any of the values and no accepted figure
+exists for either share. A third method, "value theory", was the bottom-up figure with the
+founder's price held between half and double the typical rival's: the same count times a
+price bounded by two more numbers nothing supported, and it could never be the figure
+shown. All of that is gone. A reachable figure is given only where a source states the
+share, and in place of the winnable one the report shows what a share would take
+(share.py): customers for each seller, an even split, what the founder's goal asks of
+both, capacity, and what one business in the trade takes in.
+
+A sizing stored before the change keeps its figures and is shown as it was (is_stored):
+nothing is worked out again from it.
 """
 from __future__ import annotations
 
@@ -24,23 +33,17 @@ from . import base, lineage, source_quality
 
 KEY = "sizing"
 LABEL = "Sizing calculation"
-METHODS = ("bottom_up", "top_down", "value_theory")  # also the anchor preference
+METHODS = ("bottom_up", "top_down")  # also the anchor preference
+#: The methods of a sizing stored before 2026-12-08, for showing it as it was.
+STORED_METHODS = ("bottom_up", "top_down", "value_theory")
 FIGURE_KINDS = frozenset({"market_value", "customer_count", "price", "serviceable_share",
-                          "growth_rate", "broader_spend", "other"})
-STAGE_BASE = {"pre_launch": 0.02, "early_customers": 0.05, "scaling": 0.10}
-DEFAULT_SHARE = 0.30
-DEFAULT_SHARE_WARNING = ("No sourced serviceable share was found, so SAM uses the default "
-                         "30% of TAM.")
+                          "growth_rate", "broader_spend", "seller_count", "seller_takings",
+                          "other"})
+STORED_TITLE = "Sizing the market (TAM, SAM and SOM)"
+NO_SHARE = ("No published source gave the share of this market the business can serve, so "
+            "no reachable figure is given.")
 SOURCE_TYPES = frozenset({"web", "founder", "section"})
 CONFIDENCES = ("high", "medium", "low", None)
-# Stage words, checked in this order; anything else is pre_launch, the cautious base.
-STAGE_WORDS = (
-    ("pre_launch", r"pre[- ]?(launch|revenue)|not (yet )?launched|idea|concept|planning|prototype"),
-    ("scaling", r"scal(e|ing)|expanding|growth stage|established|profitable|series [a-c]|"
-                r"multiple (locations|sites|markets)"),
-    ("early_customers", r"pilot|beta|launched|first (paying )?customers|early customers|"
-                        r"paying customers|revenue|traction"),
-)
 _PERIOD = ((12, r"month|\bmo\b|/mo"), (1, r"year|annual|\byr\b|/yr"), (52, r"week"))
 _SLOT_PERIOD = {"month": 12, "year": 1, "week": 52}
 _SCALE = {"thousand": 1e3, "million": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9, "trillion": 1e12}
@@ -113,6 +116,8 @@ _HOLDS = {("businesses", "seats"), ("households", "people")}
 _SPEND_NAME = re.compile(r"spend|expenditure", re.I)
 _SPEND_UNIT = re.compile(r"per\s+(household|person|capita|consumer|resident)", re.I)
 _MONEY_UNIT = re.compile(r"usd|cad|eur|gbp|dollar|[$€£]", re.I)
+#: A figure named as an average is a ratio, never a count of anything.
+_AVERAGE = re.compile(r"\b(?:average|mean|median|typical)\b", re.I)
 _FORECAST = re.compile(r"project|forecast|expected|estimated to reach", re.I)
 _RIVALS = re.compile(r"compet|rival", re.I)
 #: Money a business takes in. A figure for it is the seller's side of a sale, never what
@@ -122,6 +127,9 @@ _RIVALS = re.compile(r"compet|rival", re.I)
 _MARKET_KINDS = frozenset({"market_value", "growth_rate", "serviceable_share"})
 _CANNOT_SIZE = frozenset({source_quality.Tier.CONTENT_MILL, source_quality.Tier.PADDING,
                           source_quality.Tier.COMMUNITY})
+#: Takings said for one seller: "receipts per establishment", "turnover per firm".
+_PER_SELLER = re.compile(r"\bper[\s-]+(?:establishment|business|firm|company|store|shop|outlet|"
+                         r"site|practice|employer|enterprise|location)\b", re.I)
 _TAKINGS = re.compile(r"\breceipts?\b|\brevenues?\b|\bturnover\b|\bpayroll\b|\btakings\b|"
                       r"\bsales\b(?!\s+price)", re.I)
 #: "per clinic", "/ household": one customer's spend, where "per year" alone is a whole market's.
@@ -135,37 +143,14 @@ TOP_DOWN_WARNING = ("This is an analyst's figure for a whole category, so the sh
 
 
 # --------------------------------------------------------------------------- pure methods
-def clamp(value: float, low: float, high: float) -> float:
-    return max(low, min(high, value))
-
-
-def estimate_som_share(competitors: int, stage: str) -> float:
-    """clamp(base x 1/(1 + competitors/10), 0.005, 0.25). A third term, for how crowded the
-    market is, was in the formula and no section ever supplied it: it read "x medium
-    saturation 1" in every stored report, so it is gone (2026-12-08)."""
-    if competitors < 0:
-        raise ValueError("a competitor count cannot be negative")
-    return clamp(STAGE_BASE[stage] / (1 + competitors / 10), 0.005, 0.25)
-
-
 def share_text(som_share: dict) -> str:
-    """The winnable share for the reader. The rationale is the formula, kept in the data
-    for checking; printed, it read "pre launch base 2% x 1/(1 + 1/10) ..." (2026-11-20)."""
+    """The winnable share of a sizing stored before 2026-12-08, for the reader. No new
+    report has one. The rationale is the formula, kept in the stored data; printed, it
+    read "pre launch base 2% x 1/(1 + 1/10) ..." (2026-11-20)."""
     return (f"Winnable share is set at about {som_share['value']:.1%}. That is this report's "
             "working assumption for a business at this stage, reduced for each rival counted: "
             "no published rate stands behind it, so read the winnable figure as an "
             "illustration and not as a forecast.")
-
-def positioning_factor(price: float | None, comparable: float) -> float:
-    return 1.0 if price is None else clamp(price / comparable, 0.5, 2.0)
-
-
-def stage_of(text: str | None) -> str:
-    for stage, pattern in STAGE_WORDS:
-        if text and re.search(pattern, text, re.I):
-            return stage
-    return "pre_launch"
-
 
 def _annual(text: str) -> int | None:
     return next((mult for mult, pattern in _PERIOD if re.search(pattern, text, re.I)), None)
@@ -220,9 +205,7 @@ def _missing(formula: str, names: list[str]) -> dict:
 #: What each missing input is, in the reader's words (the gap notes used the input names).
 NEED_WORDS = {"market_value": "a total yearly spend in this market",
               "customer_count": "a count of potential customers",
-              "annual price per customer": "a yearly spend per customer in this category",
-              "comparable price": "a competitor's yearly price",
-              "a competitor count": "a competitor count"}
+              "annual price per customer": "a yearly spend per customer in this category"}
 
 
 def _either(names: list[str]) -> str:
@@ -233,7 +216,11 @@ def _either(names: list[str]) -> str:
 # --------------------------------------------------------------------------- inputs
 def read_figure(raw: Any, currency: str = "USD") -> tuple[dict | None, str | None]:
     """A usable figure with its value in the venture's currency (prices per year), or the
-    reason it is skipped. Money is never converted: a figure in another currency is left out."""
+    reason it is skipped. Money is never converted: a figure in another currency is left out.
+
+    What one seller takes in a year ("receipts per establishment") is marked `takings`,
+    with a year of it, whatever kind the writer filed it under: it is never a customer's
+    spend (ceiling), and where the buyers are the public it is the trade's own (share.py)."""
     # The writer sometimes copies the contract's description along with the kind.
     kind = str(raw.get("kind") or "").split(" ")[0] if isinstance(raw, dict) else ""
     if kind not in FIGURE_KINDS:
@@ -261,11 +248,15 @@ def read_figure(raw: Any, currency: str = "USD") -> tuple[dict | None, str | Non
         return None, f'figure "{name}" has no source URL and was skipped'
     if kind == "market_value" and _is_forecast(name, raw.get("year")):
         return None, f'figure "{name}" is a forecast, not the market today, and was left out'
-    if kind in ("market_value", "price", "broader_spend") and _currency_of(unit) != currency:
+    if kind in ("market_value", "price", "broader_spend", "seller_takings") \
+            and _currency_of(unit) != currency:
         return None, f'figure "{name}" is not in {currency} and was not converted'
     scale = next((m for w, m in _SCALE.items() if re.search(rf"\b{w}s?\b", unit, re.I)), 1.0)
-    if kind in ("market_value", "customer_count"):
+    if kind in ("market_value", "customer_count", "seller_count"):
         value *= scale
+    elif kind == "seller_takings":
+        # Published takings are a year's unless the unit says otherwise.
+        value *= scale * (_annual(unit) or 1)
     elif kind in ("price", "broader_spend"):
         mult = _annual(unit)
         if mult is None:
@@ -276,12 +267,19 @@ def read_figure(raw: Any, currency: str = "USD") -> tuple[dict | None, str | Non
         value = value / 100 if value > 1 else value
         if not 0 < value <= 0.9:
             return None, f'serviceable share "{name}" is outside (0, 0.9] and was skipped'
+    said = f"{name} {unit}"
+    takings = kind == "seller_takings" or (
+        kind in ("other", "broader_spend") and bool(_TAKINGS.search(said))
+        and bool(_PER_SELLER.search(said)) and bool(_MONEY_UNIT.search(unit)))
+    yearly = (value if kind in ("seller_takings", "broader_spend")
+              else value * scale * (_annual(unit) or 1)) if takings else None
     citation = {"url": url, "title": str(raw.get("source_title") or url),
                 "retrieved_at": raw.get("retrieved_at") if _parse_day(raw.get("retrieved_at")) else None,
                 "source_type": "web", "year": _numeric(raw.get("year"))}
     return {"kind": kind, "name": name, "value": value, "unit": unit,
             "geography": str(raw.get("geography") or ""), "citation": citation,
-            "year": _numeric(raw.get("year")), "trade_area": raw.get("trade_area") is True}, None
+            "year": _numeric(raw.get("year")), "trade_area": raw.get("trade_area") is True,
+            "takings": takings, "yearly": yearly}, None
 
 
 def _shown(figure: dict) -> str:
@@ -306,6 +304,10 @@ def _relabelled(name: str, unit: str) -> str:
     """What a figure the writer left as "other" plainly is, read from its unit."""
     if _SPEND_NAME.search(name) and _SPEND_UNIT.search(unit) and _annual(unit) is not None:
         return "broader_spend"
+    if _AVERAGE.search(name) or _PER_CUSTOMER.search(unit):
+        # "Average practitioners per clinic: 4.2" is a ratio. Read as a count of customers
+        # it sized a country's clinics at four seats (free check, 2026-12-08).
+        return "other"
     return "customer_count" if _family(unit) and not _MONEY_UNIT.search(unit) else "other"
 
 
@@ -382,7 +384,8 @@ def founder_price(context: dict, currency: str = "USD") -> tuple[float | None, d
         if annual is not None:
             lineage.read("price", annual, pattern=_amounts(currency), field=label, note="a year of the price",
                          text=str(value.get("value") if isinstance(value, dict) else value)[:200])
-            cite = {"url": "", "title": f"Founder's answer ({label})", "retrieved_at": None,
+            # The reader's words: "survey business_model" was printed in the sources list.
+            cite = {"url": "", "title": f"Founder's answer ({label.replace('_', ' ')})", "retrieved_at": None,
                     "source_type": "founder"}
             return annual, cite, (f"Founder price {money(amount, currency)} annualized to "
                                   f"{money(annual, currency)}.")
@@ -464,32 +467,6 @@ def _annualised(value: str, match: re.Match) -> tuple[float, float] | None:
     mult = _PERIOD_WORD[(period.group(1) or period.group(2)).lower()]
     amount = float(match.group(1).replace(",", ""))
     return (amount * mult, amount) if amount > 0 else None
-
-
-def competitor_input(context: dict) -> tuple[int | None, str, str | None]:
-    places = (base.upstream(context, "competitor_count") or {}).get("data") or {}
-    if places.get("available") and isinstance(places.get("count"), int):
-        return places["count"], "the Google Places count", None
-    listed = ((base.upstream(context, "competitive_landscape") or {}).get("metrics") or {}).get(
-        "competitors")
-    from . import rivals as rival_grades
-
-    if rival_grades.is_graded(context):
-        # Graded, only sellers of the same kind of thing are rivals for a share: a
-        # substitute, a habit and a seller for another need are not (rivals.py).
-        rivalry = rival_grades.groups(context)["rivalry"]
-        if rivalry:
-            return len(rivalry), "the competitive landscape's direct and close rivals", None
-        return None, "no source", ("None of the rivals listed could be shown to sell the same "
-                                   "kind of thing to the same buyers, so the obtainable share "
-                                   "and SOM were not computed.")
-    elif isinstance(listed, list) and listed:
-        # An empty list means none were found with a source, not that none exist.
-        return len(listed), "the competitive landscape's list", None
-    # Assuming none would give the largest share the formula allows, so with no count
-    # the obtainable share, and SOM, are left uncomputed and say why.
-    return None, "no source", ("No competitor count was available, so the obtainable share "
-                               "and SOM were not computed.")
 
 
 def _latest_per_source(figures: list[dict]) -> list[dict]:
@@ -580,7 +557,9 @@ def unit_warning(count: dict, per: str | None) -> str | None:
 
 def ceiling(figures: list[dict], customers: list[dict]) -> dict | None:
     """Everything these customers spend on a wider category: an upper limit, never a TAM."""
-    spends = [f for f in figures if f["kind"] == "broader_spend"]
+    # Receipts per establishment filed as a customer's spend made an "upper limit" of
+    # customers x one seller's takings (stored reports, 2026-12-08).
+    spends = [f for f in figures if f["kind"] == "broader_spend" and not f.get("takings")]
     spends = [f for f in spends if f["trade_area"]] or spends
     if not spends or not customers:
         return None
@@ -675,7 +654,11 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
     raw = ((market or {}).get("metrics") or {}).get("figures")
     if market is None:
         warnings.append("The market_size section did not run, so no sourced figure was available.")
+    from .. import reach
+    from . import share as shares
+
     currency = venture_currency(context)
+    firms = reach.sells_to_firms(reach.of(context))
     figures = []
     for item in raw if isinstance(raw, list) else []:
         figure, why = read_figure(item, currency)
@@ -712,39 +695,39 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
         price, price_cite = None, None
         price_note = (f"The founder's price is per {per}, not per customer, so it is not a "
                       "yearly spend per customer.")
-    count, count_source, count_warning = competitor_input(context)
-    warnings += [count_warning] if count_warning else []
-    stage = stage_of(base.stated(context, "stage"))
-    if count is None:
-        som_share = {"value": None, "rationale": "Needs a count of rivals, and none could be found."}
-    else:
-        share = estimate_som_share(count, stage)
-        som_share = {"value": round(share, 4), "rationale": (
-            f"{stage} base {STAGE_BASE[stage]:.0%} x 1/(1 + {count}/10), clamped to [0.5%, 25%]; "
-            f"competitor count from {count_source}.")}
-    methods = {name: _method(name, inputs, (price, price_cite, price_note), som_share, now)
-               for name in METHODS}
+    methods = {name: _method(name, inputs, (price, price_cite, price_note), now) for name in METHODS}
     anchor = next((m for m in METHODS if methods[m]["tam"]["value"] is not None), None)
-    if anchor and inputs["serviceable_share"][0] is None:
-        warnings.append(DEFAULT_SHARE_WARNING)
     if anchor == "top_down":
         warnings.append(TOP_DOWN_WARNING)
         warnings += [text for text in (source_spread(figures),) if text]
-    counted = any(methods[m]["tam"]["value"] is not None for m in ("bottom_up", "value_theory"))
+    counted = methods["bottom_up"]["tam"]["value"] is not None
     if counted and price is not None and unit_warning(customers[0], per):
         warnings.append(unit_warning(customers[0], per))
+    limit = None if anchor else ceiling(figures, customers)
+    block = shares.build(
+        context, figures=figures, limit=limit, firms=firms,
+        market=methods[anchor]["tam"]["value"] if anchor else None,
+        counted_market=anchor == "bottom_up",
+        customers={"value": inputs["customer_count"][0], "unit": customers[0]["unit"],
+                   "geography": customers[0]["geography"],
+                   # Counted by code round the business's own reach (trade_area.py); any
+                   # other count is for whatever place its source chose.
+                   "within_reach": all(f["trade_area"] for f in customers),
+                   "citations": inputs["customer_count"][1]} if customers else None)
     everyone = ([f"The count is every {_FAMILY_NOUN.get(_family(customers[0]['unit']), 'customer')} "
-                 "in the area, not only likely buyers."] if counted else [])
+                 "in the area, not only likely buyers."] if counted or block["customers"] else [])
+    even = (["An even split supposes that no seller is preferred over another: it is a "
+             "yardstick, not a forecast."] if block["even"] else [])
     gaps = list(dict.fromkeys(methods[m]["tam"]["note"] for m in METHODS
                               if methods[m]["tam"]["value"] is None))
     missing = list(dict.fromkeys(NEED_WORDS.get(n, n) for m in METHODS
                                  for n in methods[m].get("needs", [])))
     found = [f'{f["name"]}: {_shown(f)} ({f["citation"]["title"]})' for f in figures][:3]
-    data = {"methods": methods, "anchor_method": anchor, "som_share": som_share,
+    data = {"methods": methods, "anchor_method": anchor, "share": block,
             "currency": currency,
             "gaps": gaps, "warnings": list(dict.fromkeys(warnings)),
             "found": found, "missing": missing,
-            "ceiling": None if anchor else ceiling(figures, customers),
+            "ceiling": limit,
             "base": None if anchor else estimate_base(context, customers, currency)}
     cited = any(methods[m]["tam"]["value"] is not None and methods[m]["tam"]["citations"]
                 for m in METHODS)
@@ -753,16 +736,25 @@ def produce(context: dict, *, model=None, session=None, env=None, now=None) -> d
         LABEL, narrative(data), data=data, status="derived" if cited else "partial",
         findings=[f"{m}: TAM {money(methods[m]['tam']['value'], currency)} "
                   f"({methods[m]['tam']['confidence']} confidence)" for m in METHODS
-                  if methods[m]["tam"]["value"] is not None],
+                  if methods[m]["tam"]["value"] is not None] + shares.lines(block, currency)[:4],
         assumptions=list(dict.fromkeys(
-            [a for m in METHODS for a in methods[m]["assumptions"]] + everyone)),
+            [a for m in METHODS for a in methods[m]["assumptions"]] + everyone + even)),
         uncertainties=gaps + data["warnings"],
         metrics={"anchor_method": anchor, "currency": currency,
                  "ceiling": data["ceiling"]["value"] if data["ceiling"] else None,
-                 **{k: chosen[k]["value"] if chosen else None for k in ("tam", "sam", "som")}})
+                 **{k: chosen[k]["value"] if chosen else None for k in ("tam", "sam")},
+                 "customers_per_seller": block["per_seller"],
+                 "even_share": block["even"]["share"] if block["even"] else None,
+                 "goal_share": _goal_share(block)})
 
 
-def _method(name: str, inputs: dict, founder: tuple, som_share: dict, now: datetime) -> dict:
+def _goal_share(block: dict) -> float | None:
+    """The part of the customers counted the founder's goal takes, else of the market."""
+    goal = block.get("goal") or {}
+    return goal.get("of_customers") if goal.get("of_customers") is not None else goal.get("of_market")
+
+
+def _method(name: str, inputs: dict, founder: tuple, now: datetime) -> dict:
     (market, market_c), (customers, customers_c) = inputs["market_value"], inputs["customer_count"]
     (comparable, comparable_c), (sourced_share, share_c) = inputs["price"], inputs["serviceable_share"]
     price, price_cite, price_note = founder
@@ -771,7 +763,7 @@ def _method(name: str, inputs: dict, founder: tuple, som_share: dict, now: datet
         formula = "TAM = market_value"
         need = [] if market is not None else ["market_value"]
         value, ins, cites = market, {"market_value": market}, market_c
-    elif name == "bottom_up":
+    else:
         formula = "TAM = customers x ARPU"
         arpu, arpu_c = (price, [price_cite]) if price is not None else (comparable, comparable_c)
         need = [n for n, v in (("customer_count", customers), ("annual price per customer", arpu))
@@ -780,47 +772,24 @@ def _method(name: str, inputs: dict, founder: tuple, som_share: dict, now: datet
         ins, cites = {"customers": customers, "arpu": arpu}, customers_c + arpu_c
         assumptions.append(price_note if price is not None else
                            "ARPU is the median public price per year; the founder's price was not usable.")
-    else:
-        formula = "TAM = comparable_price x positioning_factor x customers"
-        need = [n for n, v in (("comparable price", comparable), ("customer_count", customers))
-                if v is None]
-        factor = positioning_factor(price, comparable) if comparable else None
-        value = comparable * factor * customers if not need else None
-        ins = {"comparable_price": comparable, "positioning_factor": factor, "customers": customers}
-        cites = comparable_c + customers_c + ([price_cite] if price is not None else [])
-        assumptions.append("With no founder price, the typical rival price is used as it is."
-                           if price is None else
-                           "The typical rival price is scaled by how the founder's price compares "
-                           "with it, never below half or above double.")
     if need:
-        tam = _missing(formula, need)
-        return {"tam": tam, "sam": _missing("SAM = TAM x serviceable_share", need),
-                "som": _missing("SOM = SAM x obtainable_share", need), "assumptions": [],
-                "needs": need}
+        return {"tam": _missing(formula, need), "sam": _missing("SAM = TAM x serviceable_share", need),
+                "assumptions": [], "needs": need}
     tam = number(value, formula, ins, cites, now)
     if name != "top_down":
         # High means two independent sources gave the same figure. A count times a price has
         # one source for each input, so two domains among its citations corroborate nothing.
         tam = _no_surer(tam, tam["confidence"], "medium")
-    share = sourced_share if sourced_share is not None else DEFAULT_SHARE
     if sourced_share is None:
-        assumptions.append("SAM uses the default serviceable share of 30%.")
-    sam = number(tam["value"] * share, "SAM = TAM x serviceable_share",
-                 {"tam": tam["value"], "serviceable_share": share}, cites + share_c, now)
-    # A figure is no surer than the least sure thing it was multiplied from. The reachable
-    # share is sourced or this report's default; the winnable share is always its own
-    # assumption. Both figures took the whole market's confidence, and 9 of 11 stored
-    # sizings printed "medium" beside a default 30% (2026-12-08).
-    sam = _no_surer(sam, tam["confidence"],
-                    judge(share, share_c, now)[0] if sourced_share is not None else "low")
-    if som_share["value"] is None:
-        som = _missing("SOM = SAM x obtainable_share", ["a competitor count"])
+        # No share is assumed: 30% of the whole stood here with no source until 2026-12-08.
+        sam = {"value": None, "formula": "SAM = TAM x serviceable_share", "inputs": {},
+               "citations": [], "confidence": None, "verified": False, "note": NO_SHARE}
     else:
-        som = number(sam["value"] * som_share["value"], "SOM = SAM x obtainable_share",
-                     {"sam": sam["value"], "obtainable_share": som_share["value"]},
-                     sam["citations"], now)
-        som = _no_surer(som, "low")
-    return {"tam": tam, "sam": sam, "som": som, "assumptions": assumptions}
+        sam = number(tam["value"] * sourced_share, "SAM = TAM x serviceable_share",
+                     {"tam": tam["value"], "serviceable_share": sourced_share}, cites + share_c, now)
+        # A figure is no surer than the least sure thing it was multiplied from.
+        sam = _no_surer(sam, tam["confidence"], judge(sourced_share, share_c, now)[0])
+    return {"tam": tam, "sam": sam, "assumptions": assumptions}
 
 
 def _no_surer(figure: dict, *inputs: str | None) -> dict:
@@ -877,18 +846,29 @@ def narrative(data: dict) -> str:
             text += (" Estimate, not a market size: " + ceiling_text(data["ceiling"], currency)
                      + " It is the most these customers could spend, not what this venture "
                      "can win.")
-        return text + (" A count of likely customers in the area and what each spends a year "
-                       "on this would size it; both are listed under what we don't know yet.")
+        text += (" A count of likely customers in the area and what each spends a year "
+                 "on this would size it; both are listed under what we don't know yet.")
+        return " ".join([text, *_share_lines(data)])
     m = data["methods"][anchor]
-    share = m["sam"]["inputs"]["serviceable_share"]
     text = (f"Anchored on the {anchor.replace('_', '-')} method, in {currency}: "
-            f"TAM {money(m['tam']['value'], currency)} ({m['tam']['formula']}), "
-            f"SAM {money(m['sam']['value'], currency)} (TAM x {share:.0%}), "
-            + (f"SOM {money(m['som']['value'], currency)} (about {data['som_share']['value']:.1%} of SAM)."
-               if data["som_share"]["value"] is not None
-               else "The obtainable share needs a count of rivals, which is listed under what "
-                    "we don't know yet."))
-    return f"{text} {TOP_DOWN_WARNING}" if anchor == "top_down" else text
+            f"TAM {money(m['tam']['value'], currency)} ({m['tam']['formula']})")
+    if m["sam"]["value"] is not None:
+        text += (f", SAM {money(m['sam']['value'], currency)} (TAM x a published share of "
+                 f"{m['sam']['inputs']['serviceable_share']:.0%})")
+    text += ". No share of it is assumed."
+    return " ".join([text, *([TOP_DOWN_WARNING] if anchor == "top_down" else []), *_share_lines(data)])
+
+
+def is_stored(data: Any) -> bool:
+    """Whether a sizing was stored before 2026-12-08: it holds a winnable share. It is
+    shown as it was and nothing is worked out again from it."""
+    return isinstance(data, dict) and isinstance(data.get("som_share"), dict)
+
+
+def _share_lines(data: dict) -> list[str]:
+    from . import share as shares
+
+    return shares.lines(data.get("share"), data.get("currency", "USD"))
 
 
 # --------------------------------------------------------------------------- data
@@ -910,20 +890,27 @@ def _check_number(item: Any, where: str) -> None:
 
 
 def validate_data(data: dict) -> None:
+    stored = is_stored(data)
+    names, parts = (STORED_METHODS, ("tam", "sam", "som")) if stored else (METHODS, ("tam", "sam"))
     if not isinstance(data, dict) or not isinstance(data.get("methods"), dict) \
-            or set(data["methods"]) != set(METHODS):
-        raise ValueError("sizing data needs the three methods")
+            or set(data["methods"]) != set(names):
+        raise ValueError("sizing data needs its methods")
     for name, method in data["methods"].items():
         if not isinstance(method, dict) or not isinstance(method.get("assumptions"), list):
             raise ValueError(f"{name} needs its assumptions")
-        for part in ("tam", "sam", "som"):
+        for part in parts:
             _check_number(method.get(part), f"{name}.{part}")
-    if data.get("anchor_method") not in (*METHODS, None):
+    if data.get("anchor_method") not in (*names, None):
         raise ValueError("anchor_method must name a method")
-    share = data.get("som_share")
-    if not isinstance(share, dict) or not isinstance(share.get("rationale"), str) or (
-            share.get("value") is not None and base.finite_number(share["value"]) is None):
-        raise ValueError("som_share needs a value or a reason it has none")
+    if stored:
+        share = data["som_share"]
+        if not isinstance(share.get("rationale"), str) or (
+                share.get("value") is not None and base.finite_number(share["value"]) is None):
+            raise ValueError("som_share needs a value or a reason it has none")
+    else:
+        from . import share as shares
+
+        shares.validate(data.get("share"))
     limit = data.get("ceiling")
     if limit is not None and (not isinstance(limit, dict)
                               or base.finite_number(limit.get("value")) is None):
@@ -942,7 +929,7 @@ HOW = {"top_down": "The published total for this market",
                        "the founder's price compares (between half and double)"}
 
 
-#: Under the table: the one confidence shown is the whole market's.
+#: Under a stored sizing's table: the one confidence shown is the whole market's.
 SHARES_NOTE = ("The reachable and winnable figures are the whole market multiplied by assumed "
                "shares, so they are less sure than it: read both as low confidence unless a "
                "source for the share is listed.")
@@ -954,11 +941,11 @@ def _of_year(citation: dict) -> str:
     return f" (figure for {year:g})" if isinstance(year, (int, float)) and year else ""
 
 
-def render_data(data: dict) -> str:
-    """Only the methods that produced a figure: an uncomputed one is a gap, listed with the
-    report's other unknowns, never a row of "n/a" (2026-11-20)."""
+def _stored_html(data: dict) -> str:
+    """A sizing stored before 2026-12-08, shown as it was: its three methods, its reachable
+    and winnable figures, and the sentence that calls the winnable share an assumption."""
     rows, currency = [], data.get("currency", "USD")
-    for name in METHODS:
+    for name in STORED_METHODS:
         m = data["methods"][name]
         if m["tam"]["value"] is None:
             continue
@@ -973,9 +960,46 @@ def render_data(data: dict) -> str:
         html += f"<p>{base.esc(SHARES_NOTE)}</p>"
     if data["som_share"]["value"] is not None:
         html += f"<p>{base.esc(share_text(data['som_share']))}</p>"
+    return html
+
+
+REACHABLE_NOTE = ("Reachable is the whole market times a published share of it the business "
+                  "can serve; the share's source is listed below.")
+SHARE_HEADING = "What a share of it would take"
+
+
+def render_data(data: dict) -> str:
+    """Only the methods that produced a figure: an uncomputed one is a gap, listed with the
+    report's other unknowns, never a row of "n/a" (2026-11-20). A reachable column only
+    where a source gave the share."""
+    currency = data.get("currency", "USD")
+    cited = [c for m in data["methods"].values() for c in m["tam"]["citations"]]
+    if is_stored(data):
+        html = _stored_html(data)
+    else:
+        sized = [(name, data["methods"][name]) for name in METHODS
+                 if data["methods"][name]["tam"]["value"] is not None]
+        reachable = any(m["sam"]["value"] is not None for _, m in sized)
+        rows = [(name.replace("_", "-"), money(m["tam"]["value"], currency),
+                 *((money(m["sam"]["value"], currency) if m["sam"]["value"] is not None
+                    else "no published share",) if reachable else ()),
+                 m["tam"]["confidence"] or "", HOW.get(name, "")) for name, m in sized]
+        html = base.render_table(("Method", "Whole market", *(("Reachable",) if reachable else ()),
+                                  "Confidence in the whole market", "How it was worked out"),
+                                 rows) if rows else ""
+        if reachable:
+            html += f"<p>{base.esc(REACHABLE_NOTE)}</p>"
+            cited += [c for _, m in sized for c in m["sam"]["citations"]]
+        said = _share_lines(data)
+        if said:
+            html += f"<h4>{base.esc(SHARE_HEADING)}</h4>" + base.render_list(said)
+        block = data.get("share") or {}
+        cited += (block.get("customers") or {}).get("citations") or []
+        cited += [f["citation"] for f in ((block.get("outside") or {}).get(k) for k in ("takings", "sellers"))
+                  if f and isinstance(f.get("citation"), dict)]
     if data.get("ceiling"):
         html += f"<p>{base.esc(ceiling_text(data['ceiling'], currency))}</p>"
-    sources = {c["title"]: c for name in METHODS for c in data["methods"][name]["tam"]["citations"]}
+    sources = {c["title"]: c for c in cited}
     if sources:
         html += "<h4>Sources</h4>" + base.render_list(
             f"{c['title']} {c['url']}".strip() + _of_year(c) for c in sources.values())

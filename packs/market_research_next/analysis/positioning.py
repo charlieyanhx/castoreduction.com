@@ -26,7 +26,7 @@ OPTIONAL = ("sizing", "pricing")
 #: Every key a field may name: the sections this module can read, plus PREP itself.
 KNOWN_SOURCES = frozenset((*REQUIRED, *OPTIONAL, "prep"))
 _DATA_FIELDS = {"generic_strategy": ("recommendation", "focus_basis", "confidence"),
-                "sizing": ("methods", "anchor_method"),
+                "sizing": ("methods", "anchor_method", "share"),
                 "pricing": ("category_median_monthly", "competitors")}
 _VENTURE = ("product", "target_customer", "buyer", "user", "problem", "business_model",
             "geography", "stage", "pricing", "differentiation", "named_competitors",

@@ -75,9 +75,11 @@ Rigor rules, each from a live report that broke it:
 - For market_size: report each sourced figure with what it counts, where and when, and
   look for this category's own figures (the yearly spend in this market for the area, or
   what one customer spends a year in this category). A broader category, such as all
-  food away from home, is context, not this market. Do not compute TAM, SAM or SOM and do
-  not turn money into transaction counts; the sizing section computes the market from
-  metrics.figures. Other sections take market size numbers from the sizing section; when
+  food away from home, is context, not this market. Look as well for what one business
+  in this trade takes in a year and for how many such businesses there are, and file each
+  under its own kind. Do not compute TAM, SAM or SOM, do not state or assume a share the
+  venture might win, and do not turn money into transaction counts; the sizing section
+  computes the market, and what a share of it would take, from metrics.figures. Other sections take market size numbers from the sizing section; when
   it computed none, say the market size is not established.
 - Keep each figure's period and label as given: a first-year target stays first-year,
   a per-session price stays per session.

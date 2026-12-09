@@ -511,19 +511,19 @@ def test_a_substitute_with_no_website_is_not_sent_for_a_price():
 
 
 def test_the_share_counts_sellers_of_the_same_kind_of_thing_only():
-    from packs.market_research_next.analysis import sizing
+    from packs.market_research_next.analysis import share
 
     listed = [kept(judged()), kept(judged(name="Posted Refills Co", channel="online")),
               kept(judged(name="Shelf Cleaner Ltd", offer="different")),
               kept(judged(name="Bottle Parts Direct", need="different"))]
-    count, source, why = sizing.competitor_input(context(listed))
-    assert count == 2 and "direct and close" in source and why is None
-    # With none of them a rival, there is no count: assuming none would give the largest share.
-    count, _, why = sizing.competitor_input(context([kept(judged(name="Shelf Cleaner Ltd", offer="different"))]))
-    assert count is None and "same kind of thing" in why and "No competitor count" not in why
+    found = share.sellers(context(listed))
+    assert found["count"] == 2 and found["basis"] == "found"
+    # With none of them a rival there is no seller to split with, and no split is shown:
+    # assuming none would give the whole market.
+    none = share.sellers(context([kept(judged(name="Shelf Cleaner Ltd", offer="different"))]))
+    assert none["count"] == 0 and share.even(none) is None
     # A list stored before the grades is counted as it was.
-    assert sizing.competitor_input(context([{"name": "A", "kind": "direct"}, {"name": "B", "kind": "indirect"}]))[0] == 2
-
+    assert share.sellers(context([{"name": "A", "kind": "direct"}, {"name": "B", "kind": "indirect"}]))["count"] == 2
 
 @pytest.mark.parametrize("module", ["five_forces", "positioning"])
 def test_the_strategy_sections_are_handed_the_part_each_rival_plays(module):

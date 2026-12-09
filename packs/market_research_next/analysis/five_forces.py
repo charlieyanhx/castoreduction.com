@@ -53,7 +53,7 @@ REQUIRED = ("competitive_landscape",)
 OPTIONAL = ("pricing", "sizing")
 _DATA_FIELDS = {"pricing": ("category_median_monthly", "category_median_per_unit",
                             "competitors"),
-                "sizing": ("methods", "anchor_method")}
+                "sizing": ("methods", "anchor_method", "share")}
 _VENTURE = ("product", "target_customer", "buyer", "business_model", "geography", "stage",
             "pricing", "differentiation", "named_competitors", "status_quo", "constraints")
 _ENVELOPE_FIELDS = ("narrative", "findings", "assumptions", "uncertainties", "research_status")
@@ -86,6 +86,9 @@ policy under entry), never as a sixth force.
 When the data holds rivals, code has worked out which part each named seller plays: judge
 rivalry on the names under rivals.rivalry and the threat of substitutes on the names under
 rivals.substitutes; a name under rivals.left_out is not a competitor and rests no rating.
+upstream.sizing.share, when present, is counted: customers within reach, the sellers they
+could buy from, and an even split among them. It is a yardstick and never a forecast of
+what the venture will win; state no share of your own.
 
 Return ONLY this JSON object:
 {{"forces": {{"entry": {{"rating": "High", "subfactors": [{{"factor": "Economies of scale",

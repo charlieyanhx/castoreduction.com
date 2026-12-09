@@ -459,15 +459,23 @@ def _multiples(first: float, unit: str, price: float, basis: str, most: float | 
     return [_row(1, first, unit, price, basis), later(2, "twice"), later(3, "three times")]
 
 
+def _rate_met(goal: dict, price: float | None) -> dict:
+    """A rate of sales as a year at that rate (the share figures read it, share.py)."""
+    return {"kind": "rate", "said": f"{goal['amount']:,.0f} {goal['noun']} a {goal['period']}",
+            "units": goal["yearly"], "unit": _singular(goal["noun"]), "price": price, "a_year": True}
+
+
 def _from_rate(goal: dict, context: dict, money: str) -> dict | None:
     """A target such as 200 drinks a day, climbing to stated capacity when there is one."""
     capacity = stated_capacity(context, goal["noun"])
     said = f"{goal['amount']:,.0f} {goal['noun']} a {goal['period']}"
+    item = item_price(context)
+    met = _rate_met(goal, item[0] if item else None)
     if capacity and goal["yearly"] > capacity["yearly"]:
         limit = f"{capacity['amount']:,.0f} {capacity['noun']} a {capacity['period']}"
-        return {"years": [], "reason": f"The target of {said} is more than the stated capacity of "
-                                       f"{limit}, so no revenue was worked out from it."}
-    item = item_price(context)
+        return {"years": [], "goal": met,
+                "reason": f"The target of {said} is more than the stated capacity of "
+                          f"{limit}, so no revenue was worked out from it."}
     if item is None:
         return None
     price, unit, cur = item[0], _singular(goal["noun"]), item[2]
@@ -475,19 +483,21 @@ def _from_rate(goal: dict, context: dict, money: str) -> dict | None:
              + (f" The founder's own target is {money}." if money else ""))
     first = goal["yearly"]
     if capacity is None:
-        return {"years": _multiples(first, unit, price, basis, None), "reason": None}
+        return {"years": _multiples(first, unit, price, basis, None), "reason": None, "goal": met}
     top = capacity["yearly"]
     climb = (f"Assumed: a steady climb to the stated capacity of {capacity['amount']:,.0f} "
              f"{capacity['noun']} a {capacity['period']} by year 3.")
     return {"years": [_row(1, first, unit, price, basis),
                       _row(2, (first + top) / 2, unit, price, climb),
-                      _row(3, top, unit, price, climb)], "reason": None}
+                      _row(3, top, unit, price, climb)], "reason": None, "goal": met}
 
 
 def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | None:
     """A target such as 100 paying clinics, at the founder's yearly price."""
+    met = {"kind": "count", "said": f"{goal['amount']:,.0f} {goal['noun']}", "units": goal["amount"],
+           "unit": _singular(goal["noun"]), "price": None, "a_year": False}
     if market and goal["amount"] > market["value"]:
-        return {"years": [], "reason": (
+        return {"years": [], "goal": met, "reason": (
             f"The target of {goal['amount']:,.0f} {goal['noun']} is more than the "
             f"{market['value']:,.0f} {market['unit']} counted ({market['geography']}), so no "
             "revenue was worked out from it.")}
@@ -542,7 +552,7 @@ def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | No
         years[0] = _row(1, average, unit, annual, (
             f"A straight ramp from none to {goal['amount']:,.0f} {goal['noun']} by month 12, so "
             f"about {average:,.0f} pay on average through year 1{floor}{mix}. Assumed: no ramp was given."))
-    return {"years": years, "reason": None}
+    return {"years": years, "reason": None, "goal": {**met, "price": annual}}
 
 
 def _from_money(target: float, cur: str, context: dict, market: dict | None,
@@ -558,9 +568,12 @@ def _from_money(target: float, cur: str, context: dict, market: dict | None,
         return None
     units = target / price
     capacity = None if annual else stated_capacity(context, unit)
+    met = {"kind": "money", "units": units, "unit": unit, "price": price, "a_year": not annual,
+           "said": (f"{goal['said']}, {cur}{target:,.0f} a year" if goal and goal["period"] != "year"
+                    else f"{cur}{target:,.0f}")}
     if capacity and units > capacity["yearly"]:
         top = capacity["yearly"]
-        return {"years": [], "reason": (
+        return {"years": [], "goal": met, "reason": (
             f"The target of {cur}{target:,.0f} needs {units:,.0f} {unit}s a year at "
             f"{cur}{price:g}, more than the {top:,.0f} the stated capacity allows "
             f"({cur}{top * price:,.0f} a year at most), so no revenue was worked out from it.")}
@@ -569,7 +582,7 @@ def _from_money(target: float, cur: str, context: dict, market: dict | None,
     basis = f"The founder's target of {said} at {cur}{price:g} each."
     most = capacity["yearly"] if capacity else market["value"] if market and annual else None
     limit = "stated capacity" if capacity else "the customers counted"
-    return {"years": _multiples(units, unit, price, basis, most, limit), "reason": None}
+    return {"years": _multiples(units, unit, price, basis, most, limit), "reason": None, "goal": met}
 
 
 def _from_take_home(goal: dict, context: dict) -> dict:
@@ -634,7 +647,8 @@ def _typed_customers(context: dict) -> dict | None:
 
 
 def plan(context: dict) -> dict | None:
-    """{"years", "reason"} from the founder's answers; None when they could not be read."""
+    """{"years", "reason"} from the founder's answers, and "goal" (what is sold in a year at
+    the goal) where a goal was read; None when they could not be read."""
     from ..quantity import not_known
 
     if not_known(context, "goal"):
@@ -662,6 +676,28 @@ def plan(context: dict) -> dict | None:
         customers["by_year_end"] = bool(_BY_YEAR_END.search(target))
         return _from_customers(customers, context, market)
     return _from_money(goal["yearly"], goal["sign"], context, market, goal) if goal else None
+
+
+def goal_met(context: dict) -> dict | None:
+    """The founder's goal as a year at the goal: {"kind", "said", "units", "unit", "price",
+    "a_year"}. The same reading as `plan`, which carries it; a rate of sales with no price
+    to put against it gives no plan and is still a goal. None when no goal could be read,
+    or when the goal is what the founder keeps (economics works out the sales for that)."""
+    planned = plan(context)
+    if planned and planned.get("goal"):
+        return planned["goal"]
+    from ..quantity import not_known
+
+    if planned is None and not not_known(context, "goal") and _typed_customers(context) is None:
+        rate = _rate(answer_to(context, "success_target"))
+        if rate:
+            return _rate_met(rate, None)
+        goal = goal_of(context)
+        if goal and goal["basis"] == "revenue":
+            said = goal["said"] if goal["period"] == "year" else f"{goal['said']}, {goal['sign']}{goal['yearly']:,.0f} a year"
+            return {"kind": "money", "said": said, "units": None, "unit": None, "price": None,
+                    "a_year": True, "revenue": goal["yearly"]}
+    return None
 
 
 def explain(context: dict) -> dict[str, Any]:

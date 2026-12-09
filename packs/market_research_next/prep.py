@@ -41,7 +41,10 @@ REPORT_SECTIONS = {
     },
     "market_size": {
         "label": "Market size",
-        "required_deliverables": ["Market boundary", "Sizing method and assumptions", "TAM, SAM and SOM"],
+        "required_deliverables": ["Market boundary", "Sizing method and assumptions",
+                                  "Customers within reach, sellers and published totals"],
+        # A plan stored before 2026-12-08 carries these and is still a valid plan.
+        "earlier_deliverables": (["Market boundary", "Sizing method and assumptions", "TAM, SAM and SOM"],),
     },
     "revenue": {
         "label": "Three-year revenue",

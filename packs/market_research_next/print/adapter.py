@@ -297,9 +297,11 @@ class _Build:
     def size_charts(self) -> list:
         data = (self.result.get("sizing") or {}).get("data") or {}
         method = (data.get("methods") or {}).get(data.get("anchor_method") or "") or {}
+        # A new sizing holds no winnable figure, and a reachable one only where a source
+        # gave the share; one stored before 2026-12-08 holds all three and is drawn as it was.
         layers = [(name, (method.get(k) or {}).get("value")) for name, k in
-                  (("Whole market", "tam"), ("Reachable", "sam"), ("Winnable", "som"))]
-        if all(isinstance(v, (int, float)) and v > 0 for _, v in layers):
+                  (("Whole market", "tam"), ("Reachable", "sam"), ("Winnable", "som")) if k in method]
+        if len(layers) > 1 and all(isinstance(v, (int, float)) and v > 0 for _, v in layers):
             vals = tuple(float(v) for _, v in layers)
             return [Exhibit(title="Market layers", body=Chart(charts.nested_market(layers, self.sym), "layers", vals, vals),
                             source=SOURCES["sizing"], note="Square areas are proportional to each figure.")]

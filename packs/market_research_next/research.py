@@ -103,9 +103,15 @@ METRICS_CONTRACTS = {
         "name": "what the figure measures",
         "kind": "market_value (total yearly spend in this market) | customer_count | price "
                 "(what one customer spends per period in this category, the period in unit) "
-                "| serviceable_share | growth_rate | broader_spend (what one customer spends "
-                "per period on a wider category holding this one, such as all food away from "
-                "home) | other (anything else)",
+                "| serviceable_share (a published share of this market a business like this "
+                "can serve; never one of the writer's own) | growth_rate | broader_spend (what "
+                "one customer spends per period on a wider category holding this one, such as "
+                "all food away from home) | seller_takings (what one business in the venture's "
+                "own trade takes in a year, such as receipts per establishment; never the "
+                "takings of the venture's customers) | seller_count (how many businesses in "
+                "the venture's own trade there are in the stated place: a count of its "
+                "establishments, shops, firms or vendors, never of its customers) | other "
+                "(anything else)",
         "value": "a JSON number, not text (shares as fractions, money in units, not thousands)",
         "unit": "e.g. USD per year, households, fraction",
         "geography": "where it applies", "year": "the year it describes, or null",
@@ -153,7 +159,10 @@ METRICS_CONTRACTS = {
 }
 
 
-_HANDMADE_TAM = re.compile(r"\b(?:TAM|SAM|SOM)\b[^.]{0,80}\$\s?\d|\$\s?\d[^.]{0,40}\b(?:TAM|SAM|SOM)\b")
+_HANDMADE_TAM = re.compile(r"\b(?:TAM|SAM|SOM)\b[^.]{0,80}[$£€]\s?\d|[$£€]\s?\d[^.]{0,40}\b(?:TAM|SAM|SOM)\b")
+#: The report holds no obtainable market since 2026-12-08, so a write-up that speaks of one
+#: speaks of a figure the reader will not find.
+_OBTAINABLE = re.compile(r"\bSOM\b|(?i:\bobtainable\s+market\b|\bwinnable\s+(?:market|share)\b)")
 _log = logging.getLogger(__name__)
 #: What the reader is told when sentences were cut for numbers nothing explains.
 NUMBERS_CUT = ("Some statements were left out because their figures could not be traced to "
@@ -269,8 +278,10 @@ def _written_by(section: dict) -> dict:
 def _handmade_market_size(section: dict) -> str | None:
     """The writer stating a TAM, which contradicts the sizing calculation that owns it."""
     text = " ".join([section["narrative"], *section["findings"]])
-    return ("market_size: leave TAM, SAM and SOM amounts out; report the sourced figures and "
-            "the sizing calculation works the market out" if _HANDMADE_TAM.search(text) else None)
+    return ("market_size: leave TAM, SAM and SOM amounts out, and any share the business "
+            "might win; report the sourced figures and the sizing calculation works the "
+            "market out; the report has no obtainable market (SOM), so do not speak of one"
+            if _HANDMADE_TAM.search(text) or _OBTAINABLE.search(text) else None)
 
 
 def _with_area(area: list[dict], figures: Any) -> list[dict]:

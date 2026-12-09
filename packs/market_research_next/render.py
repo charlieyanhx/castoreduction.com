@@ -374,7 +374,7 @@ def _market_rows(result: dict) -> list[_Row]:
             continue
         url = figure["citation"]["url"]
         shown = (sizing.money(figure["value"], currency)
-                 if figure["kind"] in ("market_value", "price", "broader_spend")
+                 if figure["kind"] in ("market_value", "price", "broader_spend", "seller_takings")
                  else f"{figure['value']:,.0f} {figure['unit']}" if figure["value"] >= 1
                  else f"{figure['value']:.1%}")
         kind = _TIER_WORDS[source_quality.classify(url).value]

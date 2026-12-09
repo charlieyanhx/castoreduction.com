@@ -69,7 +69,7 @@ REQUIRED = ("five_forces",)
 OPTIONAL = ("pricing", "sizing")
 _DATA_FIELDS = {"five_forces": ("forces", "governing_forces", "profit_potential", "implications"),
                 "pricing": ("category_median_monthly", "competitors"),
-                "sizing": ("methods", "anchor_method")}
+                "sizing": ("methods", "anchor_method", "share")}
 _VENTURE = ("product", "target_customer", "business_model", "geography", "stage", "pricing",
             "monthly_cost_estimate", "differentiation", "constraints", "named_competitors")
 _ENVELOPE_FIELDS = ("narrative", "findings", "assumptions", "uncertainties", "research_status")

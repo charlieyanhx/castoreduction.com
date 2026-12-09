@@ -638,22 +638,19 @@ def size(*figures, facts=None, attrs=None, **upstream):
     return checked(sizing, sizing.produce(ctx, now=NOW))
 
 
-def test_three_methods_against_hand_numbers():
+def test_two_methods_against_hand_numbers():
     data = size(*FIGURES, competitor_count=places(10))["data"]
     m = data["methods"]
-    # som share: pre_launch 0.02 x 1/(1 + 10/10) x 1.0 = 0.01
-    assert data["som_share"]["value"] == 0.01
-    # top-down: median(4e9, 6e9) = 5e9; SAM 30% = 1.5e9; SOM 1% = 1.5e7
-    assert [m["top_down"][k]["value"] for k in ("tam", "sam", "som")] == [5e9, 1.5e9, 1.5e7]
-    # bottom-up: 10,000 x ($150 x 12 = $1,800) = 18e6; SAM 5.4e6; SOM 54,000
-    assert [m["bottom_up"][k]["value"] for k in ("tam", "sam", "som")] == [18e6, 5.4e6, 54_000]
-    # value theory: comparable median($480, $720) = $600; factor 1800/600 = 3 -> 2.0
-    vt = m["value_theory"]["tam"]
-    assert vt["inputs"]["comparable_price"] == 600 and vt["inputs"]["positioning_factor"] == 2.0
-    assert vt["value"] == 12e6
+    assert set(m) == {"bottom_up", "top_down"}
+    # top-down: median(4e9, 6e9) = 5e9. No share of it is assumed, so no reachable figure.
+    assert m["top_down"]["tam"]["value"] == 5e9 and m["top_down"]["sam"]["value"] is None
+    # bottom-up: 10,000 x ($150 x 12 = $1,800) = 18e6
+    assert m["bottom_up"]["tam"]["value"] == 18e6 and m["bottom_up"]["sam"]["value"] is None
     assert data["anchor_method"] == "bottom_up"
-    assert sizing.DEFAULT_SHARE_WARNING in data["warnings"]
-
+    # Ten sellers counted on the map and this business: an even split is 1 in 11. The
+    # 10,000 clinics are a national count and the sellers a local one, so neither is
+    # divided by the other.
+    assert data["share"]["even"]["one_in"] == 11 and data["share"]["per_seller"] is None
 
 def test_sourced_share_and_no_founder_price():
     share = fig("serviceable_share", 25, "https://share.org/s", unit="%")
@@ -661,27 +658,7 @@ def test_sourced_share_and_no_founder_price():
     bu = data["methods"]["bottom_up"]
     # ARPU falls back to the $600 comparable: 10,000 x 600 = 6e6; SAM 25% = 1.5e6
     assert bu["tam"]["value"] == 6e6 and bu["sam"]["value"] == 1.5e6
-    assert data["methods"]["value_theory"]["tam"]["inputs"]["positioning_factor"] == 1.0
-    assert sizing.DEFAULT_SHARE_WARNING not in data["warnings"]
-
-
-def test_som_share_clamps_both_ends():
-    # 0.02 / (1 + 40/10) = 0.004 -> 0.005
-    assert sizing.estimate_som_share(40, "pre_launch") == 0.005
-    # The largest share the constants reach is 0.10, so the 0.25 ceiling only shows on the
-    # clamp itself.
-    assert sizing.estimate_som_share(0, "scaling") == 0.10
-    assert sizing.clamp(0.4, 0.005, 0.25) == 0.25
-    with pytest.raises(ValueError):
-        sizing.estimate_som_share(-1, "scaling")
-
-
-@pytest.mark.parametrize("text,stage", [("Pre-launch idea", "pre_launch"),
-                                        ("Piloting with three clinics", "early_customers"),
-                                        ("Scaling to a second site", "scaling"), (None, "pre_launch")])
-def test_stage_keywords(text, stage):
-    assert sizing.stage_of(text) == stage
-
+    assert bu["sam"]["inputs"]["serviceable_share"] == 0.25
 
 def web(url, when=FRESH):
     return {"url": url, "title": "t", "retrieved_at": when, "source_type": "web"}
@@ -719,7 +696,7 @@ def test_missing_inputs_are_named_and_anchor_falls_back():
                           "yearly spend per customer in this category, so this method could "
                           "not be used.")
     assert data["anchor_method"] == "top_down"
-    assert any("competitor count" in w for w in data["warnings"])
+    assert data["share"]["sellers"] is None and data["share"]["even"] is None
 
 
 def test_nothing_computable_is_partial():
@@ -745,7 +722,7 @@ def test_bad_figures_are_skipped_with_warnings():
            fig("market_value", 9e9, "https://eu.com", unit="EUR"),
            fig("price", 30, "https://p.com", unit="USD"), {"kind": "mystery"}, "junk"]
     data = size(*bad)["data"]
-    assert data["anchor_method"] is None and len(data["warnings"]) >= 6
+    assert data["anchor_method"] is None and len(data["warnings"]) >= 5
 
 
 def test_unit_scale_and_pricing_section_price():
@@ -1044,18 +1021,12 @@ def test_sizing_validate_rejects_and_render_escapes():
         sizing.validate_data({**data, "methods": {**data["methods"], "top_down": bad_conf}})
 
 
-def test_no_competitor_count_leaves_som_uncomputed_rather_than_assuming_none():
+def test_no_count_of_sellers_gives_no_split_rather_than_assuming_none():
     section = size(*FIGURES)
-    data = section["data"]
-    assert data["som_share"]["value"] is None
-    anchored = data["methods"][data["anchor_method"]]
-    assert anchored["tam"]["value"] is not None and anchored["sam"]["value"] is not None
-    assert anchored["som"]["value"] is None
-    assert "competitor count" in anchored["som"]["note"]
-    assert "obtainable share needs a count of rivals" in section["narrative"]
-    counted = size(*FIGURES, competitor_count=places(4))["data"]
-    assert counted["som_share"]["value"] is not None
-
+    block = section["data"]["share"]
+    assert block["sellers"] is None and block["even"] is None and block["per_seller"] is None
+    assert "No count of the sellers" in section["narrative"]
+    assert size(*FIGURES, competitor_count=places(4))["data"]["share"]["even"]["one_in"] == 5
 
 @pytest.mark.parametrize("text,annual", [
     ("$5 per latte, about 300 a week", None), ("$40 per class, 2 classes a week", None),
@@ -1066,9 +1037,10 @@ def test_a_founder_price_is_annualised_only_by_its_own_period(text, annual):
 
 
 def test_an_empty_competitor_list_is_no_count():
-    listed = {"metrics": {"competitors": []}}
-    assert sizing.competitor_input(context(competitive_landscape=listed))[0] is None
+    from packs.market_research_next.analysis import share
 
+    listed = {"metrics": {"competitors": []}}
+    assert share.sellers(context(competitive_landscape=listed)) is None
 
 def test_a_share_given_as_a_fraction_is_never_divided_again():
     figure, _ = sizing.read_figure(fig("serviceable_share", 0.35, "https://a.com/x",
@@ -1302,28 +1274,26 @@ def test_a_term_that_nothing_ever_set_is_not_in_the_share():
     # "x medium saturation 1" was in every one of 17 stored reports: no section supplies it.
     assert not hasattr(sizing, "SATURATION")
     data = size(*FIGURES, competitor_count=places(4))["data"]
-    assert "saturation" not in data["som_share"]["rationale"]
-    assert data["som_share"]["value"] == round(0.02 / 1.4, 4)
+    assert "som_share" not in data and "saturation" not in str(data["share"])
 
-
-def test_the_reachable_and_winnable_figures_are_no_surer_than_the_shares_they_rest_on():
+def test_a_reachable_figure_is_no_surer_than_the_share_it_rests_on():
     agencies = (fig("market_value", 4e9, "https://www.census.gov/a"),
                 fig("market_value", 6e9, "https://www.bls.gov/b")) + FIGURES[2:]
     section = size(*agencies, competitor_count=places(4))
     top = section["data"]["methods"]["top_down"]
     assert top["tam"]["confidence"] == "high"
-    # 30% of the whole is this report's default and the winnable share its own assumption:
-    # both printed as "high" beside the whole-market figure they were multiplied from.
-    assert (top["sam"]["confidence"], top["sam"]["verified"]) == ("low", False)
-    assert (top["som"]["confidence"], top["som"]["verified"]) == ("low", False)
+    # With no published share there is no reachable figure: 30% of the whole stood here,
+    # and until 2026-12-08 it printed as "high" beside the figure it was multiplied from.
+    assert top["sam"]["value"] is None and top["sam"]["confidence"] is None
     html = sizing.render_data(section["data"])
-    assert "Confidence in the whole market" in html and "assumed shares" in html
+    assert "Confidence in the whole market" in html and "Reachable" not in html
     # A share that has a source of its own keeps what its sources earn, never more than the whole's.
     shared = agencies + (fig("serviceable_share", 0.4, "https://www.census.gov/s", unit="fraction"),
                          fig("serviceable_share", 0.4, "https://www.bls.gov/s", unit="fraction"))
-    assert size(*shared, competitor_count=places(4))["data"]["methods"]["top_down"]["sam"]["confidence"] == "high"
-    assert size(*shared, competitor_count=places(4))["data"]["methods"]["top_down"]["som"]["confidence"] == "low"
-
+    sized = size(*shared, competitor_count=places(4))["data"]
+    assert sized["methods"]["top_down"]["sam"]["confidence"] == "high"
+    assert sized["methods"]["top_down"]["sam"]["value"] == 5e9 * 0.4
+    assert "Reachable" in sizing.render_data(sized)
 
 def test_how_old_a_figure_is_is_shown_and_not_judged_from_the_day_it_was_read():
     # Every figure is stamped with the day of the run when its page is read, so "read within
@@ -1347,7 +1317,6 @@ def test_a_count_from_one_source_times_a_price_from_another_is_not_two_sources_f
     methods = size(*figures, facts={"business_model": "We have not set a price."}, competitor_count=places(4))["data"]["methods"]
     assert methods["bottom_up"]["tam"]["value"] is not None
     assert methods["bottom_up"]["tam"]["confidence"] == "medium"
-    assert methods["value_theory"]["tam"]["confidence"] in ("medium", None)
     # Two agencies that each put a value on the same market are two sources for one figure.
     agencies = (fig("market_value", 4e9, "https://www.census.gov/a"), fig("market_value", 6e9, "https://www.bls.gov/b"))
     assert size(*agencies, competitor_count=places(4))["data"]["methods"]["top_down"]["tam"]["confidence"] == "high"
