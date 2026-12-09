@@ -210,7 +210,7 @@ def get_intake_form(session_id: str):
     Same deterministic plan the chat walks one turn at a time — each spec carries its
     own input_kind / options / write_in / unit_hint / optional, so the client renders a
     survey rather than a conversation."""
-    from intake import form_questions, report_style_of, _original_description, read_quantities, read_reach
+    from intake import form_questions, report_style_of, _original_description, read_quantities, read_reach, reach_payload
     from survey_questions import OPENING_QUESTION, INTRODUCTION, GROUPS, SURVEY_VERSION
     s = _owned_session(session_id)
     qs = form_questions(s)
@@ -226,7 +226,7 @@ def get_intake_form(session_id: str):
             read_reach(s)                                    # how customers get it, read once
         except Exception:                                    # noqa: BLE001
             pass
-    return {"session_id": session_id, "questions": qs, "numbers": numbers,
+    return {"session_id": session_id, "questions": qs, "numbers": numbers, "reach": _reach_shown(s),
             "survey_version": SURVEY_VERSION,
             "opening_question": OPENING_QUESTION, "introduction": INTRODUCTION,
             "groups": list(GROUPS), "original_description": _original_description(s),
@@ -245,7 +245,7 @@ def post_intake_form(session_id: str, body: dict | None = None):
     COST into their stated PRICE (audit 1, R2); typed answers now reach the pipeline
     as typed. Returns the confirmation card so the operator still reviews before the
     run starts."""
-    from intake import apply_form_answers, confirmation_payload, read_quantities, read_reach
+    from intake import apply_form_answers, confirmation_payload, read_quantities, read_reach, reach_payload
     from survey_questions import SURVEY_VERSION
     s = _owned_session(session_id)
     version = (body or {}).get("survey_version")
@@ -273,14 +273,37 @@ def post_intake_form(session_id: str, body: dict | None = None):
         except Exception:                                    # noqa: BLE001
             pass
     try:
-        return {**confirmation_payload(s), "numbers": numbers}
+        return {**confirmation_payload(s), "numbers": numbers, "reach": _reach_shown(s)}
     except Exception:                                        # noqa: BLE001
         return {"ok": True, "extracted": s.get("extracted"),
-                "final_description": s.get("final_description"), "numbers": numbers}
+                "final_description": s.get("final_description"), "numbers": numbers,
+                "reach": _reach_shown(s)}
 
 
 #: Saves of corrections one founder may make in the limiter's window.
 NUMBERS_PER_WINDOW = 30
+
+
+def _reach_shown(session: dict) -> dict | None:
+    """How the business reaches its customers, for the review page; the page stands without it."""
+    from intake import reach_payload
+    try:
+        return reach_payload(session)
+    except Exception:                                        # noqa: BLE001
+        return None
+
+
+@router.post("/intake/{session_id}/reach")
+def post_intake_reach(session_id: str, body: dict | None = None):
+    """The founder ticks how customers get it. Their ticks are the record: nothing is read
+    from them, so there is no reader to call and nothing to meter."""
+    from intake import set_reach
+    s = _owned_session(session_id)
+    try:
+        shown = set_reach(s, (body or {}).get("ways"), (body or {}).get("sells"))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return {"ok": True, "reach": shown}
 
 
 @router.post("/intake/{session_id}/numbers")
@@ -389,13 +412,21 @@ def post_intake_confirm(session_id: str, body: dict | None = None):
     # with the figure or with "I don't know yet" (the owner's call, 2026-12-07). Nothing is
     # asked when the reader could not be reached, or of a session from before the survey.
     from intake import numbers_payload
-    still_open = (numbers_payload(s) or {}).get("questions") or []
+    figures = (numbers_payload(s) or {}).get("questions") or []
+    # And the same for how the business reaches its customers: a way with no place, or two
+    # answers at odds, is ticked by the founder before anything is researched (2026-12-08).
+    ways = (_reach_shown(s) or {}).get("questions") or []
+    still_open = figures + ways
     if still_open:
-        what = ", ".join(q["what"] for q in still_open)
+        said = []
+        if figures:
+            said.append("please answer the check on your " + ", ".join(q["what"] for q in figures)
+                        + ". If you do not know a figure yet, say so and the report will leave it out.")
+        if ways:
+            said.append("please tick " + ways[0]["what"] + ", and where those customers are.")
+        message = "Before the report can start, " + " And ".join(said)
         raise HTTPException(status_code=409, detail={
-            "message": (f"Before the report can start, please answer the check on your {what}. "
-                        "If you do not know a figure yet, say so and the report will leave it out."),
-            "open": [q["key"] for q in still_open], "questions": still_open})
+            "message": message, "open": [q["key"] for q in still_open], "questions": still_open})
     from intake import ALL_FIELDS, _mark_founder_owned
     from survey_questions import FIELDS, SURVEY_VERSION
     import slots

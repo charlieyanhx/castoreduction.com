@@ -225,6 +225,50 @@ def area_text(ways: tuple[Way, ...]) -> str | None:
     return f"{place} within {far.km:.4g} km" if far else place
 
 
+_SAID = {"customer": "Customers come to you", "business": "You go to the customer",
+         "goods": "It is sent or delivered", "information": "It is delivered online"}
+_MILE_KM = 1.609344
+
+
+def _far(way: Way) -> str:
+    """The stated distance as the founder gave it: "8 miles", "24 km", "20 minutes"."""
+    if way.km:
+        value = way.km / _MILE_KM if way.unit == "mi" else way.km
+        shown = f"{round(value):d}" if abs(value - round(value)) < 0.05 else f"{value:.1f}"
+        return f"{shown} {('mile' if shown == '1' else 'miles') if way.unit == 'mi' else 'km'}"
+    return f"{way.minutes:g} minutes" if way.minutes else ""
+
+
+def _where_said(way: Way) -> str:
+    place, far = place_text((way,)), _far(way)
+    if way.where == "point":
+        said = (f"at {place}" if way.moves == "customer" else f"around {place}")
+        if far:
+            said += f", from about {far} around" if way.moves == "customer" else f", within about {far}"
+    elif way.where == "region":
+        said = f"across {place}"
+    elif way.where == "country":
+        said = f"anywhere in {place}"
+    elif way.where == "world":
+        said = "to customers anywhere"
+    else:
+        said = "where those customers are was not said"
+    buyers = {"business": ". Sold to businesses", "both": ". Sold to the public and to businesses"}
+    return said + buyers.get(way.buyers, "")
+
+
+def said_back(found: Reach) -> list[dict[str, str]]:
+    """The record in plain words, a line for each way, for the founder to check: what moves,
+    where, how far and to whom. The ways for now first, then what is put off for later."""
+    lines = []
+    for way in found.now() + tuple(w for w in found.unplaced if w.when == "now") + found.planned():
+        what = _SAID[way.moves]
+        if way.when != "now":
+            what = "Later, not yet: " + what[0].lower() + what[1:]
+        lines.append({"what": what, "read": _where_said(way), **({"said": way.said} if way.said else {})})
+    return lines
+
+
 def sells_to_firms(found: Reach) -> bool:
     """Whether every way the business sells today is to firms: then firms are counted, not
     households. A business that sells to both is counted by its households, as a floor."""

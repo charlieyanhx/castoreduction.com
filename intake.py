@@ -1416,6 +1416,11 @@ def _current_reach(session: dict) -> dict | None:
     """The reach record, only while it is a reading of the answers as they stand and holds
     a way to use; None otherwise, and the run then reads the words as it did before."""
     from packs.market_research_next import reach_reader
+    ticked = (session or {}).get("reach_ticked")
+    if isinstance(ticked, dict) and ticked.get("ways"):
+        # What the founder ticked is their own answer: it stands over any reading of their
+        # words, and a later change to the words does not undo it.
+        return ticked
     reading = (session or {}).get("reach_reading")
     if not isinstance(reading, dict) or not reading.get("available", True):
         return None
@@ -1426,6 +1431,57 @@ def _current_reach(session: dict) -> dict | None:
         current = False
     record = reading.get("reach") if current else None
     return record if isinstance(record, dict) and (record.get("ways") or record.get("unplaced")) else None
+
+
+def reach_payload(session: dict) -> dict | None:
+    """How the business reaches its customers, as the review page shows it: a line for each
+    way, and the question to answer before a report starts when the reading left one. None
+    for a session from before the survey kept the founder's own words.
+
+    Nothing is asked when the founder has ticked the ways themselves, or when no reader
+    could be reached: a question is about a reading, and there is none to ask about."""
+    from packs.market_research_next import reach, reach_reader
+    if (session or {}).get("survey_version") != SURVEY_VERSION:
+        return None
+    words = {"description": _original_description(session), **_founder_answers(session)}
+    ticked = session.get("reach_ticked")
+    reading = session.get("reach_reading")
+    if isinstance(ticked, dict) and ticked.get("ways"):
+        found, asked, available = reach.accepted(ticked, words), [], True
+    else:
+        current = isinstance(reading, dict) and reading.get("available", True) and \
+            reading.get("read_from") == reach_reader.digest(_founder_answers(session), _original_description(session))
+        found = reach.accepted(reading.get("reach") if current else {}, words)
+        asked, available = (reach.questions(found, words) if current else []), bool(current)
+    return {"available": available, "ticked": bool(isinstance(ticked, dict) and ticked.get("ways")),
+            # The ways to fill the page's ticks with. A way named without a place comes too,
+            # with no "where": the founder places it, and it cannot be saved until they do.
+            "lines": reach.said_back(found),
+            "ways": [w.as_dict() for w in found.ways] + [
+                {**w.as_dict(), "where": None} for w in found.unplaced if w.when == "now"],
+            "sells": found.sells, "questions": asked}
+
+
+def set_reach(session: dict, ways: list, sells: str | None = None) -> dict | None:
+    """Keep the ways the founder ticked as the record. Raises ValueError, saying why, when
+    a way cannot be used; what was read and not corrected (what it sells, the currency)
+    is kept."""
+    from packs.market_research_next import reach
+    if not isinstance(ways, list) or not [w for w in ways if isinstance(w, dict)]:
+        raise ValueError("Tick at least one way customers get this.")
+    before = _current_reach(session) or {}
+    if any(not w.get("where") for w in ways if isinstance(w, dict)):
+        raise ValueError("Say where the customers of each way are, or remove that way.")
+    found = reach.accepted({"ways": [{**w, "source": "ticked"} for w in ways if isinstance(w, dict)],
+                            "sells": (sells or "").strip() or before.get("sells"),
+                            "currency": before.get("currency"), "country": before.get("country")})
+    if found.refused:
+        raise ValueError("; ".join(found.refused))
+    if not found.known():
+        raise ValueError("Tick at least one way customers get this today.")
+    session["reach_ticked"] = found.as_dict()
+    save_session(session)
+    return reach_payload(session)
 
 
 def read_reach(session: dict, model=None, force: bool = False) -> dict | None:

@@ -309,3 +309,19 @@ def test_goods_sent_across_a_region_have_their_rivals_on_the_web_not_on_a_map():
     assert find(way(G, "point", ["Bath"], km=13)) == ["map and web"]         # a local round still has local rivals
     assert find(way(B, "region", ["Devon"])) == ["map"] and find(way(C, "region", ["Devon"])) == ["map"]
     assert not reach.accepted(record(way(G, "region", ["the mainland"]))).near_rivals()
+
+
+# --- said back to the founder on the review page
+def test_each_way_is_said_back_in_plain_words():
+    found = reach.accepted(record(
+        way(C, "point", ["Ludlow"], km=12.87, unit="mi"),
+        way(B, "point", ["Tavistock", "Okehampton"], within="Devon", km=24, buyers="business"),
+        way(G, "country", ["UK"], buyers="both"), way(I, "world"),
+        way(G, "region", ["the west coast"], when="planned")))
+    lines = [(line["what"], line["read"]) for line in reach.said_back(found)]
+    assert lines == [
+        ("Customers come to you", "at Ludlow, from about 8 miles around"),
+        ("You go to the customer", "around Tavistock and Okehampton, Devon, within about 24 km. Sold to businesses"),
+        ("It is sent or delivered", "anywhere in UK. Sold to the public and to businesses"),
+        ("It is delivered online", "to customers anywhere"),
+        ("Later, not yet: it is sent or delivered", "across the west coast")]

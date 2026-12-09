@@ -491,6 +491,7 @@
   function renderReveal() {
     form.innerHTML = "";
     saveTypedNumbers = null;   /* set again by renderNumbers, for the boxes now on the page */
+    saveTypedReach = null;     /* and by renderReach, while its question is open */
     var wrap = el("div", "reveal");
     var summary = el("div", "answer-review");
     summary.appendChild(el("h2", null, "Your business description"));
@@ -510,6 +511,11 @@
     if (numbers && numbers.available !== false &&
         ((numbers.lines && numbers.lines.length) || (numbers.questions && numbers.questions.length))) {
       summary.appendChild(renderNumbers(numbers));
+    }
+    var reach = questionnaire && questionnaire.reach;
+    if (reach && reach.available !== false &&
+        ((reach.lines && reach.lines.length) || (reach.questions && reach.questions.length))) {
+      summary.appendChild(renderReach(reach));
     }
     var read = attached.filter(function (f) { return f.status === "read"; });
     if (read.length) {
@@ -650,6 +656,157 @@
     return box;
   }
 
+
+  /* ---------------------------------------------- how customers get it, as read -- */
+  /* How the business reaches its customers, read once from the answers and shown back
+     here, a line for each way. The founder corrects it by ticking: what they tick is the
+     record, and nothing is read from it. A way with no place, or two answers at odds, has
+     to be ticked before the report starts (reach.py; POST /intake/{id}/reach). */
+  var MILE_KM = 1.609344;
+  var saveTypedReach = null;
+  var REACH_MOVES = [["customer", "They come to me (a shop, studio, stall or venue)"],
+                     ["business", "I go to them (their home, office, site or event)"],
+                     ["goods", "It is sent or delivered to them"],
+                     ["information", "It is all online (nothing physical moves)"]];
+  var REACH_WHERE = [["", "Choose where…"], ["point", "Around a place"], ["region", "Across a region"],
+                     ["country", "Anywhere in a country"], ["world", "Anywhere in the world"]];
+  var REACH_BUYERS = [["public", "The public"], ["business", "Businesses"], ["both", "Both"]];
+
+  function reachSelect(options, value) {
+    var s = el("select");
+    options.forEach(function (o) {
+      var opt = el("option", null, o[1]); opt.value = o[0];
+      if (o[0] === value) opt.selected = true;
+      s.appendChild(opt);
+    });
+    return s;
+  }
+
+  function reachRow(way, rows, holder) {
+    var row = el("div", "reach-row");
+    var moves = reachSelect(REACH_MOVES, way.moves || "customer");
+    /* A way read without a place arrives with no "where", and a new row starts the same
+       way: the founder chooses, and nothing is assumed for them. */
+    var where = reachSelect(REACH_WHERE, way.where || "");
+    var names = el("input"); names.type = "text";
+    names.value = (way.names || []).join(", ");
+    var within = el("input"); within.type = "text"; within.value = way.within || "";
+    within.placeholder = "County, state or country it is in (optional)";
+    var far = el("input"); far.type = "number"; far.min = "0"; far.step = "any";
+    var unit = reachSelect([["mi", "miles"], ["km", "km"]], way.unit === "mi" ? "mi" : "km");
+    if (way.km) far.value = String(Math.round((way.unit === "mi" ? way.km / MILE_KM : way.km) * 10) / 10);
+    var buyers = reachSelect(REACH_BUYERS, way.buyers || "public");
+    var later = el("input"); later.type = "checkbox"; later.checked = way.when === "planned";
+    var farField = null;
+    var placed = function () {
+      var w = where.value;
+      names.style.display = within.style.display = (w === "world" || !w) ? "none" : "";
+      if (farField) farField.style.display = w === "point" ? "" : "none";   /* a distance is round a place */
+      names.placeholder = w === "point" ? "Which town, area or address? (commas between several)"
+        : w === "region" ? "Which region?" : "Which country or countries?";
+    };
+    where.onchange = placed;
+    var field = function (label, nodes) {
+      var f = el("label", "reach-field"); f.appendChild(el("span", null, label));
+      nodes.forEach(function (n) { f.appendChild(n); });
+      return f;
+    };
+    row.appendChild(field("How customers get it", [moves]));
+    row.appendChild(field("Where those customers are", [where, names, within]));
+    farField = field("How far, if you know", [far, unit]);
+    row.appendChild(farField);
+    placed();
+    row.appendChild(field("Who buys", [buyers]));
+    var notYet = el("label", "not-known"); notYet.appendChild(later);
+    notYet.appendChild(document.createTextNode(" Not yet: this is planned for later"));
+    row.appendChild(notYet);
+    var remove = el("button", "ghost", "Remove this way"); remove.type = "button";
+    remove.onclick = function () {
+      rows.splice(rows.indexOf(entry), 1); holder.removeChild(row);
+    };
+    row.appendChild(remove);
+    var entry = { node: row, read: function () {
+      var out = { moves: moves.value, where: where.value, buyers: buyers.value,
+                  when: later.checked ? "planned" : "now",
+                  names: where.value === "world" ? [] : names.value.split(",").map(function (n) { return n.trim(); })
+                    .filter(function (n) { return n; }) };
+      if (where.value !== "world" && within.value.trim()) out.within = within.value.trim();
+      var d = parseFloat(far.value);
+      if (where.value === "point" && d > 0) { out.km = unit.value === "mi" ? d * MILE_KM : d; out.unit = unit.value; }
+      return out;
+    } };
+    rows.push(entry); holder.appendChild(row);
+  }
+
+  function renderReach(reach) {
+    var box = el("div", "numbers reach");
+    box.appendChild(el("h2", null, "How customers get it, as we read it"));
+    box.appendChild(el("p", "hint",
+      "This decides where the report looks for your customers and your rivals: on a map " +
+      "round a place, or across a country online. Check each line. If one is wrong or missing, " +
+      "press Change and tick what is true."));
+    if (reach.lines && reach.lines.length) {
+      var list = el("dl");
+      reach.lines.forEach(function (line) {
+        list.appendChild(el("dt", null, line.what));
+        var dd = el("dd", "answer-copy", line.read);
+        if (line.said) dd.appendChild(el("small", "said", "From your words: " + line.said));
+        list.appendChild(dd);
+      });
+      box.appendChild(list);
+    }
+    var asked = reach.questions && reach.questions.length;
+    var editor = el("div", asked ? "numbers-check reach-check" : "reach-edit");
+    if (asked) {
+      editor.appendChild(el("h3", null, "Please answer before the report starts"));
+      reach.questions.forEach(function (q) { editor.appendChild(el("p", null, q.ask)); });
+    }
+    var holder = el("div"), rows = [];
+    var ways = (reach.ways && reach.ways.length) ? reach.ways : [{}];
+    ways.forEach(function (w) { reachRow(w, rows, holder); });
+    editor.appendChild(holder);
+    var add = el("button", "ghost", "Add another way"); add.type = "button";
+    add.onclick = function () { reachRow({}, rows, holder); };
+    editor.appendChild(add);
+    var save = el("button", "ghost", "Save how customers get it"); save.type = "button";
+    var send = async function () {
+      var given = rows.map(function (r) { return r.read(); });
+      var unplaced = given.filter(function (w) { return !w.where || (w.where !== "world" && !w.names.length); });
+      if (!given.length || unplaced.length) {
+        err.textContent = given.length
+          ? "Say where the customers of each way are, or remove that way."
+          : "Tick at least one way customers get this.";
+        editor.scrollIntoView && editor.scrollIntoView({ behavior: "smooth", block: "center" });
+        throw new Error("a way has no place");
+      }
+      save.disabled = true; save.textContent = "Saving…";
+      try {
+        var res = await api("POST", "/intake/" + session + "/reach", { ways: given });
+        if (res.reach) questionnaire.reach = res.reach;
+        renderReveal();
+        return true;
+      } catch (e) {
+        err.textContent = "Could not save that: " + e.message;
+        save.disabled = false; save.textContent = "Save how customers get it";
+        throw e;
+      }
+    };
+    save.onclick = function () { send().catch(function () {}); };
+    editor.appendChild(save);
+    if (asked) {
+      /* An open question is answered by what is on the page when "Run the full report" is
+         pressed, as the figures' questions are. */
+      saveTypedReach = send;
+      box.appendChild(editor);
+    } else {
+      var change = el("button", "ghost", reach.ticked ? "Change what you ticked" : "Change");
+      change.type = "button";
+      change.onclick = function () { box.removeChild(change); box.appendChild(editor); };
+      box.appendChild(change);
+    }
+    return box;
+  }
+
   /* ---- flow --------------------------------------------------------------------- */
   async function loadCard() {
     questionnaire = await api("GET", "/intake/" + session + "/form");
@@ -753,16 +910,21 @@
      The server refuses too (POST /intake/{id}/confirm, 409); this only says so sooner. */
   function openChecks() {
     var numbers = questionnaire && questionnaire.numbers;
-    return (numbers && numbers.available !== false && numbers.questions) || [];
+    var reach = questionnaire && questionnaire.reach;
+    return ((numbers && numbers.available !== false && numbers.questions) || [])
+      .concat((reach && reach.available !== false && reach.questions) || []);
   }
 
   async function prepareAndLaunch() {
     if (saveTypedNumbers) {
       try { await saveTypedNumbers(); } catch (e) { return; }
     }
+    if (saveTypedReach) {
+      try { await saveTypedReach(); } catch (e) { return; }
+    }
     if (openChecks().length) {
       err.textContent = "Before the report can start, please answer: " +
-        openChecks().map(function (q) { return "your " + q.what; }).join(", ") +
+        openChecks().map(function (q) { return q.key === "reach" ? q.what : "your " + q.what; }).join(", ") +
         ". If you do not know a figure yet, tick the box under it.";
       var box = document.querySelector(".numbers-check");
       if (box && box.scrollIntoView) box.scrollIntoView({ behavior: "smooth", block: "center" });
