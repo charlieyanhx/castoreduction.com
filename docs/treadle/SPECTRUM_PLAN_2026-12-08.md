@@ -192,3 +192,70 @@ figure exists still know only "$", "£" and "€" (typed figures are read first,
 survey now requires them); area data and tax rules exist for two countries and one, so
 most countries get the plain statement and nothing more; the review page's country comes
 from the reader or the founder's choice, never from where the map found the place.
+
+
+## Step 4, done
+
+A rival of a way of selling is a seller that way's customers could buy from instead. So
+rivals are looked for where each way's customers are, by how the thing reaches them, and
+every way the business sells by is checked for one.
+
+Measured before, on sixteen made-up businesses and the records of ten real sets of
+answers. Nineteen got a map search, and none of the nineteen was sent with a position: it
+was one sentence, "<trade> in <place> and <place>", which the map's own documentation
+says it does not understand, and its centre was taken to be the middle of the first five
+places that came back. On the stored reports that centre was 23 km from one business, a
+region was cut to a 1.6 km circle that threw away 27 of the 31 places found, and a business
+with three sites counted none. Twelve of the twenty-six sold by a way where nobody travels,
+and none of the twelve got a search, a word to the researcher or a check. An online
+business whose landscape listed only shops went through in silence, and the planner was
+told to look for "the local or in-person ways customers get the same thing".
+
+After: sixteen of the nineteen map searches go out, every one held to a rectangle round
+the business's own places with its country set. The other three had no country on their
+record, so nothing is searched round a bare name: the survey asks for the country before
+a report starts (step 3). All twenty-six get a web search, which names the country
+wherever the record has one and the business does not sell to the world, and all
+twenty-six are checked for a rival on each way they sell.
+
+What changed, each in one place:
+
+- **The map is searched round the business, not round a sentence.** Each way has its own
+  area (`service_area.areas`): the distance the founder gave, round the middle of the
+  places it was given for and used as they said it; a circle round each place where no
+  distance was given, marked as not stated and said so in the report; for a region, the
+  bounds the map itself gives. The trade alone is searched for, inside that rectangle.
+  The 800 m and 40 km limits on a stated distance, which had no reason, are gone.
+- **It looks as far again beyond the reach.** Two sellers who each reach the same distance
+  share customers until they are twice that far apart. Sellers inside the area are counted;
+  those in the farther half are listed apart with how far each is. Where the wider area
+  holds more than the sixty places the map will give, the business's own area is searched
+  by itself, so what lies beyond does not crowd out what lies inside. Every rival carries
+  its distance, which step 5 grades on.
+- **A named rival is looked up by its name alone**, leaning towards the business's area.
+  The name used to go out with the whole place phrase after it.
+- **Every business gets the web search, and it names the country** from the record. "UK"
+  used to be added when a pound sign appeared, and no other country ever was.
+- **Every way of selling is checked for a rival** (`channels.missing`). A business nobody
+  travels for must list a seller that reaches its customers the same way, or the report
+  says none was found. The older rule stays: a business met in person is also asked for
+  those who sell the same thing online. The reverse is not asked. The planner and the
+  researcher are both told where each way's rivals are.
+- **The founder sees where the map found each place they named**, on the review page. No
+  rule can tell whether a name came back as the right place; they can.
+
+Checked on the real map with five made-up businesses, about twenty-two lookups: it accepts
+the rectangle, gives a region's bounds, and finds a named rival by name. Checked on what
+is stored: twenty-three stored reports show the same rival section, printed text and
+landscape check before and after, and the ten real records give the same check as before.
+A review of the change found six faults, each fixed with a test.
+
+Still open: which map results are the same trade is still decided by the map's type words
+(step 5, with the rest of who counts as a rival); distance is a straight line, not a
+journey time; a region's rectangle takes in the edges of its neighbours; a place with no
+stated distance still gets a circle of a size nobody stated, 1.5 km for one place and 3 km
+each for several, which the report now says and step 6 replaces by asking; the count of
+customers (the trade area) still draws one circle for all ways together and moves to these
+areas in step 6; a way that goods travel across a region for has no map search, only the
+web one; the web search is scoped by a country's name in the words searched, not by a
+setting of the search itself.

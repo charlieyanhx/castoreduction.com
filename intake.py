@@ -1508,6 +1508,7 @@ def place_reach(session: dict, find=None) -> None:
             return
         find = service_area.find
     looked, changed = dict(session.get("reach_places") or {}), False
+    called = dict(session.get("reach_places_found") or {})
     country = record.get("country") or None
     for way in record.get("ways") or []:
         if way.get("where") not in ("point", "region") or way.get("when") == "planned":
@@ -1530,9 +1531,12 @@ def place_reach(session: dict, find=None) -> None:
             except Exception:                                # noqa: BLE001
                 continue                                     # could not ask: try again later
             looked[key] = [spot["lat"], spot["lng"]] if spot else None
+            if spot and isinstance(spot.get("found"), str) and spot["found"].strip():
+                called[key] = spot["found"].strip()[:160]
             changed = True
     if changed:
         session["reach_places"] = looked
+        session["reach_places_found"] = called
         save_session(session)
 
 
@@ -1585,9 +1589,24 @@ def reach_payload(session: dict) -> dict | None:
             # The ways to fill the page's ticks with. A way named without a place comes too,
             # with no "where": the founder places it, and it cannot be saved until they do.
             "lines": reach.said_back(found),
+            # What the map called each place it found, for the founder to check: a name can
+            # come back as somewhere else that carries it, and only they can tell.
+            "places": _places_found(session),
             "ways": [w.as_dict() for w in found.ways] + [
                 {**w.as_dict(), "where": None} for w in found.unplaced if w.when == "now"],
             "sells": found.sells, "questions": asked}
+
+
+def _places_found(session: dict) -> list[dict]:
+    looked = (session or {}).get("reach_places") or {}
+    called = (session or {}).get("reach_places_found") or {}
+    shown = {}
+    for way in (_reach_as_said(session) or {}).get("ways") or []:
+        for name in way.get("names") or []:
+            key = _place_key(name, way)
+            if looked.get(key) and called.get(key):
+                shown.setdefault(key, {"name": name, "found": called[key]})
+    return list(shown.values())
 
 
 def set_reach(session: dict, ways: list, sells: str | None = None) -> dict | None:

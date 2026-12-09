@@ -164,6 +164,11 @@ class _Build:
             found["site"] = cc["site"]
         if isinstance(cc.get("centre"), dict) and cc.get("radius_km"):
             found["ring"] = {**cc["centre"], "radius_km": float(cc["radius_km"])}
+        # A count made over several areas (2026-12-08) keeps each: all of them are drawn.
+        rings = [{"lat": a["lat"], "lng": a["lng"], "radius_km": float(a["radius_km"])}
+                 for a in cc.get("areas") or [] if isinstance(a, dict) and a.get("radius_km")]
+        if rings and "ring" not in found:
+            found["rings"] = rings
         return found
 
     # ---- tables from the web renderer ----
@@ -243,7 +248,7 @@ class _Build:
                      "it marks the named street or town, not a confirmed address." if site else
                      f"No pin: the brief names several areas ({self.map.get('areas')}), so no single point stands "
                      "for the site; the map is centred on the rivals.")
-            ring = ("" if self.map.get("ring") else
+            ring = ("" if self.map.get("ring") or self.map.get("rings") or not cc.get("radius_km") else
                     f" The {distance(cc.get('radius_km') or 1.6, cc.get('distance_unit', 'km'))} search radius is not drawn: the run did not keep the centre it was measured from.")
             out.append(Exhibit(title="Where the rivals are", body=Ranked(Chart(svg, "map"), items),
                                source="Google Places, searched during the run; streets and water from OpenStreetMap.",
@@ -338,8 +343,8 @@ class _Build:
             tiles.append((charts.fmt_money(margin, self.sym), f"margin on one sale, per {f.unit('unit_margin') or 'sale'}"))
         cc = (self.result.get("competitor_count") or {}).get("data") or {}
         if isinstance(cc.get("count"), int):
-            tiles.append((f"{cc['count']}", "businesses Google lists for this within "
-                          + distance(cc.get("radius_km") or 1.6, cc.get("distance_unit", "km"))))
+            tiles.append((f"{cc['count']}", "businesses Google lists for this " + (
+                cc.get("where") or "within " + distance(cc.get("radius_km") or 1.6, cc.get("distance_unit", "km")))))
         target = f.value("target_revenue")
         if target and len(tiles) < 3:
             tiles.append((charts.fmt_money(target, self.sym), "the founder's revenue target a year"))

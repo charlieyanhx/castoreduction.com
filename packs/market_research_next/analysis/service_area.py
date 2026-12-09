@@ -25,6 +25,8 @@ URL = "https://places.googleapis.com/v1/places:searchText"
 FIELD_MASK = "places.location,places.formattedAddress"
 #: A van or a visiting service reaches a few kilometres around each place it names.
 SERVICE_RADIUS_M = 3000
+#: One place with no distance given: about a 20-minute walk round it.
+PLACE_RADIUS_M = 1500
 #: A place this far from the middle of the others is a geocoding mistake, not the area.
 MAX_SPREAD_KM = 60
 #: The most places looked up: each is one charged search.
@@ -115,7 +117,7 @@ def can_locate(env=None) -> bool:
 
 #: What the map is asked for about one place: where it is, what it is, and what it lies in.
 FIND_MASK = ("places.location,places.formattedAddress,places.displayName,places.types,"
-             "places.addressComponents")
+             "places.addressComponents,places.viewport")
 #: Kinds the map gives to somewhere, as against a business that is somewhere.
 _AREAS = frozenset({"locality", "sublocality", "neighborhood", "postal_town", "postal_code", "route",
                     "political", "colloquial_area", "administrative_area_level_1",
@@ -175,8 +177,25 @@ def find(place: str, beside: str | None = None, *, within: str | None = None,
         # A venue with no wider area behind it: in the right country, a string of nonsense
         # still came back as a restaurant near the server.
         return None
+    shown = top.get("displayName") if isinstance(top.get("displayName"), dict) else {}
+    called = str(top.get("formattedAddress") or shown.get("text") or "").strip()
     return {"name": place, "lat": spot["latitude"], "lng": spot["longitude"],
-            **({"country": lies_in} if lies_in else {})}
+            # What the map calls it, for the founder to check: nothing here can tell whether
+            # it is the place they meant.
+            **({"found": called} if called else {}),
+            **({"country": lies_in} if lies_in else {}),
+            **({"box": bounds} if (bounds := _bounds(top.get("viewport"))) else {})}
+
+
+def _bounds(viewport: Any) -> tuple[float, float, float, float] | None:
+    """The rectangle the map draws round a place, as (south, west, north, east)."""
+    try:
+        low, high = viewport["low"], viewport["high"]
+        box = (float(low["latitude"]), float(low["longitude"]),
+               float(high["latitude"]), float(high["longitude"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+    return box if box[0] < box[2] and all(math.isfinite(v) for v in box) else None
 
 
 def locate(places: list[str], region: str | None, *, env=None, session=None) -> list[dict]:
@@ -220,6 +239,55 @@ def circles(spots: list[dict], radius_m: int | None) -> list[dict]:
         return [{"lat": sum(s["lat"] for s in spots) / len(spots),
                  "lng": sum(s["lng"] for s in spots) / len(spots), "radius_m": radius_m}]
     return [{"lat": s["lat"], "lng": s["lng"], "radius_m": SERVICE_RADIUS_M} for s in spots]
+
+
+def rectangle(lat: float, lng: float, radius_m: float) -> tuple[float, float, float, float]:
+    """The rectangle that just holds a circle, as (south, west, north, east): the shape the
+    map can be held to."""
+    rise = math.degrees(radius_m / 6_371_000)
+    run = rise / max(0.01, math.cos(math.radians(lat)))
+    return (max(-90.0, lat - rise), max(-180.0, lng - run), min(90.0, lat + rise), min(180.0, lng + run))
+
+
+def areas(ways: Any, spots: Any, boxes: Any = None) -> list[dict]:
+    """Where the customers of some ways are, as areas on the map: {"names", "lat", "lng",
+    "radius_m", "stated", "unit"}, and "box" for a region.
+
+    Each way has its own. A distance the founder gave goes round the middle of the places
+    it was given for, and is used as they said it. A way with places and no distance gets a
+    circle round each place, of a size nobody stated (PLACE_RADIUS_M for a business with one
+    place, SERVICE_RADIUS_M for one with several: what the count of customers uses), marked
+    as not stated so that whoever reads it can say so. A region is as wide as the map says
+    it is (`boxes`, by name) and has no distance. A place with no point, and a region with
+    no bounds, is left out: nothing is searched round a name. The same area given by two
+    ways is one area."""
+    ways = [w for w in ways if w.where in ("point", "region")]
+    several = len({n for w in ways if w.where == "point" for n in w.names}) > 1
+    out, seen = [], set()
+
+    def add(area: dict) -> None:
+        key = (round(area["lat"], 4), round(area["lng"], 4), area["radius_m"], area.get("box"))
+        if key not in seen:
+            seen.add(key)
+            out.append(area)
+
+    for way in ways:
+        found = [(n, spots[n]) for n in way.names if n in (spots or {})]
+        if way.where == "region":
+            for name in way.names:
+                box = (boxes or {}).get(name)
+                if box:
+                    add({"names": [name], "lat": (box[0] + box[2]) / 2, "lng": (box[1] + box[3]) / 2,
+                         "radius_m": None, "stated": True, "unit": way.unit, "box": tuple(box)})
+        elif found and way.km:
+            add({"names": [n for n, _ in found], "lat": sum(p[0] for _, p in found) / len(found),
+                 "lng": sum(p[1] for _, p in found) / len(found), "radius_m": round(way.km * 1000),
+                 "stated": True, "unit": way.unit})
+        else:
+            for name, point in found:
+                add({"names": [name], "lat": point[0], "lng": point[1], "stated": False, "unit": way.unit,
+                     "radius_m": SERVICE_RADIUS_M if several else PLACE_RADIUS_M})
+    return out
 
 
 def describe(spots: list[dict], radius_m: int | None) -> str:

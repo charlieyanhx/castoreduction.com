@@ -47,10 +47,14 @@ def test_an_in_person_venture_with_no_online_rival_is_sent_back():
     assert channels.missing(context(delivery_mode="In person."), rivals) is None
 
 
-def test_an_online_or_mixed_venture_is_not_held_to_it():
+def test_an_online_venture_is_held_to_a_rival_that_sells_its_own_way():
+    # Nothing was checked for a venture nobody travels for, so one compared only with the
+    # shops near its founder went through (2026-12-08). It is not made to list a shop.
     rivals = [{"name": "Web Co", "kind": "direct", "channel": "online"}]
     assert channels.missing(context(delivery_mode="Online."), rivals) is None
-    assert channels.missing(context(delivery_mode="Both."), []) is None
+    assert "online" in channels.missing(context(delivery_mode="Online."), [{"channel": "in_person"}])
+    assert channels.missing(context(delivery_mode="Both."), rivals).count("no rival listed") == 1
+    assert channels.missing(context(delivery_mode="Both."), []).count("no rival listed") == 2
 
 
 def test_the_landscape_contract_asks_each_rival_for_its_channel():
@@ -61,6 +65,9 @@ def test_the_landscape_contract_asks_each_rival_for_its_channel():
 def test_the_planner_is_told_to_brief_the_other_channel():
     said = prep._system_prompt()
     assert "competitive_landscape" in said and "different channel" in said
+    # 2026-12-08: it also told an online venture to look for "the local or in-person ways
+    # customers get the same thing", and those came back as its rivals.
+    assert "the way the venture sells" in said and "must not make local or in-person sellers" in said
 
 
 def test_the_section_check_sends_a_local_only_landscape_back_once():
@@ -101,7 +108,7 @@ _HITS = [{"url": f"https://seller{i}.example/", "title": f"Seller {i}", "snippet
 def _venture(mode, price="£12 a basket"):
     return {"prep": {"venture": {"attributes": {"product": {"value": "refill shop",
                                                             "basis": "customer_stated"}},
-                                 "customer_inputs": {"intake": {"reach": {"ways": REACH[mode]}, "facts": {
+                                 "customer_inputs": {"intake": {"reach": {"ways": REACH[mode], "country": "GB"}, "facts": {
                                      "delivery_mode": mode, "business_model": price}}}}}}
 
 
@@ -111,14 +118,16 @@ def test_an_in_person_venture_gets_online_leads_and_the_country_in_the_search(mo
     search = _Search(payload=_HITS)
     found = channels.leads(_venture("In person."), registry=search)
     assert len(found) == channels.LEADS and found[0]["url"].startswith("https://seller0")
-    assert search.queries and search.queries[0].endswith("refill shop online UK")
+    assert search.queries == ["refill shop online United Kingdom"]
 
 
-def test_an_online_venture_and_a_failed_search_give_no_leads(monkeypatch):
+def test_an_online_venture_gets_leads_and_a_failed_search_gives_none(monkeypatch):
     import treadle.execution_limits as limits
     monkeypatch.setattr(limits, "charge_tool_call", lambda: None)
-    assert channels.leads(_venture("Online."), registry=_Search(payload=_HITS)) == []
+    # An online venture got none: its own rivals were never searched for (2026-12-08).
+    assert len(channels.leads(_venture("Online."), registry=_Search(payload=_HITS))) == channels.LEADS
     assert channels.leads(_venture("In person."), registry=_Search(error="blocked")) == []
+    assert channels.leads(context(), registry=_Search(payload=_HITS)) == []      # no record: no search
 
 
 # --- 2026-12-08: with no record, nothing is supposed

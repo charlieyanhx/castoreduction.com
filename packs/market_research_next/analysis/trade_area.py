@@ -14,8 +14,8 @@ from treadle.execution_limits import charge_tool_call
 
 from . import base, competitor_count, service_area, uk_area, us_business
 
-#: About a 20-minute walk, the distance competitor_count already uses for local rivals.
-RADIUS_M = 1500
+#: One place with no distance given: the circle the rival count uses too.
+RADIUS_M = service_area.PLACE_RADIUS_M
 _POSSESSIVE = re.compile(r"^([A-Z][\w .-]*?)'s\s+(.+)$")
 _WITHIN = re.compile(r"^(?:the\s+)?(.+?)\s+(?:neighbou?rhoods?|district|area)\s+(?:of|in)\s+(.+)$", re.I)
 _AREA_WORD = re.compile(r"\s+(?:neighbou?rhoods?|district|area)\b", re.I)

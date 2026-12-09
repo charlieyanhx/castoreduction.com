@@ -1,17 +1,27 @@
 """Local competitor count from Google Places (method adapted from local-competitor-map, Apache-2.0).
 
-One text search for "<category> in <location>" returns what a customer standing in that
-place would find. Google's order is kept because it is the order a customer sees; closed
-venues are dropped because they compete with nobody. The section applies only to a venture
-that serves people in person somewhere; an online business has no local count.
+A rival of a way of selling is a seller that way's customers could buy from instead. Where
+somebody travels for the sale, that seller has to be within reach of the same customers,
+so it is looked for on the map: the trade is searched inside the area round the business's
+own places (service_area.areas, an area for each way), and as far again beyond it, because
+a seller a little outside draws on the same customers. Those inside are counted; those in
+the farther half are listed apart with how far they are. A region is searched across the
+map's own bounds of it. An online business has no local count.
+
+Until 2026-12-08 one sentence was searched, "<trade> in <place> and <place>", with no
+position. The map says itself that it does not understand several places in one query.
+The centre was taken to be the middle of the first five places it ranked, which was 23 km
+from one business, and a region was cut to a 1.6 km circle that threw away 27 of the 31
+places found.
 
 Google's text search also returns neighbours of other trades: "specialty coffee shop in NW
 23rd Avenue" brought back a dessert restaurant, bakeries and a chocolate shop (live,
 2026-10-30), which every later section then repeated as "20 direct competitors". Only places
 whose Google type shares a word with the category (or a listed alias: a cafe is a coffee
 place) are counted; the rest are listed as other nearby places. When no type matches at
-all, Google's matching stands and every place counts. A search returns 20 places a page;
-pages are followed up to MAX_PAGES, and a search stopped with more to come is a floor.
+all, Google's matching stands and every place counts. Closed venues are dropped because
+they compete with nobody. A search returns 20 places a page and 60 at most; a search
+stopped with more to come is a floor.
 """
 from __future__ import annotations
 
@@ -30,12 +40,15 @@ FIELD_MASK = ",".join(f"places.{name}" for name in (
     "businessStatus", "primaryType", "websiteUri", "location")) + ",nextPageToken"
 MAX_RESULTS = 20
 MAX_PAGES = 3
-#: Later pages drift across town; a competitor is within this distance of the search area's
-#: centre (the median position of the first five places Google ranked), about a 20-minute
-#: walk. A place Google gave no position stays in.
-RADIUS_M = 1600
-#: A service area the founder states replaces the default, within these bounds (metres).
-STATED_RADIUS_BOUNDS = (800, 40_000)
+#: Pages of results one count may read, over all its areas. A task may make twenty outside
+#: calls (treadle/execution_limits.py), and places still to find (service_area.MAX_PLACES)
+#: and rivals looked up by name (NAMED_LOOKUPS) come out of the same twenty.
+PAGE_BUDGET = 8
+#: How far beyond its own reach a business's rivals are looked for: two sellers who each
+#: reach the same distance share customers until they are twice that distance apart.
+OVERLAP = 2
+#: The widest circle the map can be leaned towards when a rival is looked up by name.
+BIAS_M = 50_000
 #: At most this many rivals the founder named are looked up by name.
 NAMED_LOOKUPS = 4
 _NAME_SPLIT = re.compile(r",|;|/|\band\b|\bor\b|\n", re.I)
@@ -151,10 +164,7 @@ def stated_radius_m(context: dict) -> int | None:
     The search counted rivals within 1.6 km whatever the venture covered: a van serving
     north Leeds within 4 miles was measured as a cafe (2026-11-20 beta review)."""
     said = _radius_said(context)
-    if not said:
-        return None
-    low, high = STATED_RADIUS_BOUNDS
-    return int(min(high, max(low, said[0])))
+    return int(said[0]) if said else None
 
 
 def _radius_said(context: dict) -> tuple[float, str] | None:
@@ -294,23 +304,39 @@ def _distance_m(a: dict, b: tuple[float, float]) -> float:
     return 2 * 6_371_000 * math.asin(math.sqrt(h))
 
 
-def local(places: list[dict], radius_m: float = RADIUS_M) -> tuple[list[dict], int, tuple[float, float] | None]:
-    """Places once each (pages overlap), within RADIUS_M of the search area's centre, and
-    that centre: kept so a map can draw the radius where it was measured (2026-11-20: the
-    saved runs could not rebuild it, rivals and other places being ranked apart)."""
+def _once(places: list[dict]) -> list[dict]:
+    """Each place once: pages overlap, and so do the searches of two areas."""
     seen, unique = set(), []
     for p in places:
         key = (p["name"].lower(), (p.get("address") or "").lower())
         if key not in seen:
             seen.add(key)
             unique.append(p)
-    placed = [p for p in unique[:5] if p.get("lat") is not None and p.get("lng") is not None]
-    if not placed:
-        return unique, 0, None
-    centre = (base.median(p["lat"] for p in placed), base.median(p["lng"] for p in placed))
-    near = [p for p in unique if p.get("lat") is None or p.get("lng") is None or p.get("named")
-            or _distance_m(p, centre) <= radius_m]
-    return near, len(unique) - len(near), centre
+    return unique
+
+
+def placed(places: list[dict], areas: list[dict]) -> tuple[list[dict], list[dict], int]:
+    """Places told apart by where they are: within an area the business reaches, beyond it
+    but within as far again (OVERLAP), or neither, which is only counted. Each carries
+    `km`, how far it is in a straight line from the middle of the nearest area. A place
+    the map gave no position stays within: nothing says it is not."""
+    within, beyond, neither = [], [], 0
+    circles = [a for a in areas if a.get("radius_m")]
+    for p in _once(places):
+        if p.get("lat") is None or p.get("lng") is None:
+            within.append({**p, "km": None})
+            continue
+        far = [(_distance_m(p, (a["lat"], a["lng"])), a["radius_m"]) for a in circles]
+        km = round(min(d for d, _ in far) / 1000, 1) if far else None
+        in_region = any(a["box"][0] <= p["lat"] <= a["box"][2] and a["box"][1] <= p["lng"] <= a["box"][3]
+                        for a in areas if a.get("box"))
+        if in_region or any(d <= r for d, r in far):
+            within.append({**p, "km": km})
+        elif any(d <= OVERLAP * r for d, r in far):
+            beyond.append({**p, "km": km})
+        elif not p.get("named"):
+            neither += 1
+    return within, beyond, neither
 
 
 def summarize(competitors: list[dict]) -> dict:
@@ -324,79 +350,214 @@ def summarize(competitors: list[dict]) -> dict:
 # --------------------------------------------------------------------------- produce
 def _unavailable(query: str | None, location: str | None, reason: str) -> dict:
     data = {"available": False, "query": query, "location": location, "competitors": [],
-            "other_places": [], "count": None, "count_is_floor": False, "farther_away": 0,
-            "median_rating": None, "median_price_level": None,
+            "other_places": [], "beyond": [], "areas": [], "count": None, "count_is_floor": False,
+            "farther_away": 0, "median_rating": None, "median_price_level": None,
             "price_level_counts": {str(n): 0 for n in range(5)}}
     return base.envelope(LABEL, f"No local competitor count was made. {reason}",
                          data=data, uncertainties=[reason], status="partial")
 
 
+def _headers(key: str) -> dict:
+    return {"X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELD_MASK, "Content-Type": "application/json"}
+
+
+def _search(category: str, box: tuple, country: str | None, key: str, session,
+            pages: int) -> tuple[list[dict], bool, int]:
+    """The open places the map lists for a trade inside a rectangle: what was read, whether
+    there was more, and how many calls it took. The trade is all that is searched for; the
+    place is the rectangle, which nothing outside it comes back from. Raises when the first
+    page fails; a later page that fails leaves what was read as a floor."""
+    south, west, north, east = box
+    body = {"textQuery": category, "pageSize": MAX_RESULTS, "languageCode": "en",
+            "locationRestriction": {"rectangle": {"low": {"latitude": south, "longitude": west},
+                                                  "high": {"latitude": north, "longitude": east}}},
+            **({"regionCode": country} if country else {})}
+    places, more, used, token = [], False, 0, None
+    for _ in range(pages):
+        used += 1
+        try:
+            payload = base.http_json("POST", URL, session=session, headers=_headers(key),
+                                     json_body={**body, **({"pageToken": token} if token else {})})
+        except base.AnalysisError:
+            if used == 1:
+                raise
+            return places, True, used
+        found, _ = parse_places(payload)
+        places.extend(found)
+        token = payload.get("nextPageToken") if isinstance(payload, dict) else None
+        more = isinstance(token, str) and bool(token)
+        if not more:
+            break
+    return places, more, used
+
+
+def _on_the_map(record, ways: tuple, env, session) -> tuple[dict, dict]:
+    """Where the places of some ways are: a point for each name, and for a region the map's
+    own bounds of it. A place the survey already found (the record's spots) is not asked
+    for again. A name with neither a wider area nor a country to hold the map's answer to
+    is not looked up, as in the survey: the map offers its best guess for anything."""
+    spots, boxes, asked = dict(record.spots), {}, 0
+    for way in ways:
+        for name in way.names:
+            region = way.where == "region"
+            if (name in spots and not region) or name in boxes or asked >= service_area.MAX_PLACES:
+                continue
+            if not (way.within or record.country):
+                continue
+            asked += 1
+            try:
+                found = service_area.find(name, within=way.within or None, country=record.country,
+                                          area=region or way.moves != "customer", env=env, session=session)
+            except base.AnalysisError:
+                continue
+            if found:
+                spots.setdefault(name, (found["lat"], found["lng"]))
+                if region and found.get("box"):
+                    boxes[name] = found["box"]
+    return spots, boxes
+
+
+def _listed(category: str, areas: list[dict], country: str | None, key: str,
+            session) -> tuple[list[dict], bool, bool, str | None]:
+    """Every place the map lists for the trade in and around the areas: the places, whether
+    the count inside the areas is a floor, whether the list beyond them is, and what went
+    wrong when nothing could be read.
+
+    Round a circle the search goes OVERLAP times as far as the business reaches. Where that
+    wider rectangle holds more than the map will give, the business's own area is searched
+    by itself, so that what lies beyond does not crowd out what lies inside."""
+    places, floor, beyond_floor, failed, read, budget = [], False, False, None, 0, PAGE_BUDGET
+    for at, area in enumerate(areas):
+        allowed = budget // (len(areas) - at)
+        radius = area.get("radius_m")
+        wide = area["box"] if not radius else service_area.rectangle(area["lat"], area["lng"], OVERLAP * radius)
+        try:
+            found, more, used = _search(category, wide, country, key, session, min(MAX_PAGES, allowed))
+        except base.AnalysisError as exc:
+            # The message names only the host and status, never the provider's body.
+            failed, floor, budget = str(exc), True, budget - 1
+            continue
+        budget, allowed, read = budget - used, allowed - used, read + 1
+        places.extend(found)
+        if not more:
+            continue
+        if not radius or allowed < 1:
+            floor = beyond_floor = True
+            continue
+        beyond_floor = True
+        try:
+            own, more, used = _search(category, service_area.rectangle(area["lat"], area["lng"], radius),
+                                      country, key, session, min(MAX_PAGES, allowed))
+        except base.AnalysisError:
+            own, more, used = [], True, 1
+        budget -= used
+        places.extend(own)
+        floor = floor or more
+    # Only a count no area of which could be read has failed: an area read and found
+    # empty is an answer, and the one that could not be read makes it a floor.
+    return places, floor, beyond_floor, (failed if not read else None)
+
+
+def _where(areas: list[dict], unit: str) -> str:
+    """Where the count was made, to finish "businesses of this kind ...": "within 5 miles
+    of Stroud", "across Devon"."""
+    def listed(names: list[str]) -> str:
+        return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+    said = [f"within {distance(a['radius_m'] / 1000, unit)} of {listed(a['names'])}"
+            for a in areas if a.get("radius_m")]
+    regions = [n for a in areas if not a.get("radius_m") for n in a["names"]]
+    if regions:
+        said.append(f"across {listed(regions)}")
+    return listed(said)
+
+
+def _ranked(places: list[dict]) -> list[dict]:
+    return [{**p, "rank": n} for n, p in enumerate(places, start=1)]
+
+
 def produce(context: dict, *, model=None, session=None, env=None, now=None) -> dict:
-    """Search Places once. No key, no inputs, or a failed call is a partial section: the
+    """Count the sellers the map lists in the areas the business reaches. No key, no
+    inputs, a place the map does not know, or a failed call is a partial section: the
     count is an optional enrichment, and failing it would send every section that reads
     it back through correction rounds for an outside fault they cannot repair."""
+    from .. import reach
+
     env = os.environ if env is None else env
-    category, location = category_phrase(context), location_phrase(context)
-    query = f"{category} in {location}" if category and location else None
-    if not query:
+    record = reach.of(context)
+    category, location, ways = category_phrase(context), location_phrase(context), record.near()
+    if not (category and location and ways):
         missing = "category (product)" if not category else "location (geography)"
         return _unavailable(None, location, f"The venture's {missing} is not known.")
     key = (env.get("GOOGLE_MAPS_API_KEY") or "").strip()
     if not key:
-        return _unavailable(query, location, "The Google Places key is not configured, "
+        return _unavailable(category, location, "The Google Places key is not configured, "
                             "so no local search was made.")
-    places, more, token = [], False, None
-    try:
-        for _ in range(MAX_PAGES):
-            body = {"textQuery": query, "pageSize": MAX_RESULTS, "languageCode": "en"}
-            if token:
-                body["pageToken"] = token
-            payload = base.http_json(
-                "POST", URL, session=session,
-                headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELD_MASK,
-                         "Content-Type": "application/json"}, json_body=body)
-            found, _ = parse_places(payload)
-            places.extend(found)
-            token = payload.get("nextPageToken")
-            more = isinstance(token, str) and bool(token)
-            if not more:
-                break
-    except base.AnalysisError as exc:
-        if not places:
-            # The message names only the host and status, never the provider's body.
-            return _unavailable(query, location, f"The Google Places search failed: {exc}.")
-        more = True     # a later page failed: what was read is a floor
-    looked_up = _named(places, named_rivals(context), location, key, session)
-    radius = stated_radius_m(context) or RADIUS_M
-    places, farther, centre = local(places + looked_up, radius)
+    spots, boxes = _on_the_map(record, ways, env, session)
+    areas = service_area.areas(ways, spots, boxes)[:service_area.MAX_PLACES]
+    if not areas:
+        known = any(n in spots for w in ways for n in w.names)
+        return _unavailable(category, location, (
+            f"The map gives no bounds for {location}, so no count of sellers across it was made."
+            if known else
+            f"{location} could not be found on the map, so no count of sellers nearby was made."))
+    places, more, beyond_more, failed = _listed(category, areas, record.country, key, session)
+    if failed:
+        return _unavailable(category, location, f"The Google Places search failed: {failed}.")
+    looked_up = _named(places, named_rivals(context), areas[0], record.country, key, session)
+    within, beyond, neither = placed(places + looked_up, areas)
     # A rival the founder named is looked up wherever it is, so one beyond the area is told
     # apart: counted "within 15 miles", a shop 23 miles off made the count wrong (2026-12-01).
-    outside = [p for p in places if p.get("named") and centre and p.get("lat") is not None
-               and p.get("lng") is not None and _distance_m(p, centre) > radius]
-    places = [p for p in places if not any(p is o for o in outside)]
-    competitors, other = same_trade(category, businesses(places, location))
+    outside = [p for p in looked_up
+               if not any(w["name"] == p["name"] and w.get("address") == p.get("address") for w in within)]
+    beyond = [p for p in beyond if not p.get("named")]
+    trade, other = same_trade(category, businesses(
+        [{**p, "beyond": False} for p in within] + [{**p, "beyond": True} for p in beyond], location))
+
+    def without_mark(rows):
+        return [{k: v for k, v in p.items() if k != "beyond"} for p in rows]
+
+    competitors = _ranked(without_mark(p for p in trade if not p["beyond"]))
+    farther = _ranked(without_mark(p for p in trade if p["beyond"]))
+    other = _ranked(without_mark(p for p in other if not p["beyond"]))
     stats = summarize(competitors)
-    data = {"available": True, "query": query, "location": location,
-            "competitors": competitors, "other_places": other, "count_is_floor": more,
-            "farther_away": farther, "radius_km": radius / 1000, "distance_unit": stated_unit(context),
-            "radius_stated": radius != RADIUS_M,
+    circles = [a for a in areas if a.get("radius_m")]
+    points = [n for w in ways if w.where == "point" for n in w.names]
+    one = areas[0] if len(areas) == 1 and circles else None
+    data = {"available": True, "query": category, "location": location,
+            "where": _where(areas, stated_unit(context)),
+            "areas": [{"names": a["names"], "lat": round(a["lat"], 6), "lng": round(a["lng"], 6),
+                       "radius_km": a["radius_m"] / 1000 if a.get("radius_m") else None,
+                       "stated": a["stated"], "region": bool(a.get("box"))} for a in areas],
+            "competitors": competitors, "other_places": other, "beyond": farther,
+            "count_is_floor": more, "beyond_is_floor": beyond_more, "farther_away": neither,
+            "radius_km": max(a["radius_m"] for a in circles) / 1000 if circles else None,
+            "distance_unit": stated_unit(context),
+            "radius_stated": any(a["stated"] for a in circles),
             "named_found": [p["name"] for p in looked_up if not any(p is o for o in outside)],
-            "named_outside": [{"name": p["name"], "km": round(_distance_m(p, centre) / 1000, 1)}
-                              for p in outside], **stats,
-            "centre": {"lat": round(centre[0], 6), "lng": round(centre[1], 6)} if centre else None,
-            "site": site(location, key, session)}
+            "named_outside": [{"name": p["name"],
+                               "km": round(min(_distance_m(p, (a["lat"], a["lng"])) for a in areas) / 1000, 1)}
+                              for p in outside if p.get("lat") is not None and p.get("lng") is not None],
+            **stats,
+            "centre": {"lat": round(one["lat"], 6), "lng": round(one["lng"], 6)} if one else None,
+            "site": ({"lat": round(spots[points[0]][0], 6), "lng": round(spots[points[0]][1], 6),
+                      "formatted": points[0]} if len(set(points)) == 1 and points[0] in spots else None)}
     return base.envelope(LABEL, _narrative(data), data=data, status="completed",
-                         findings=_findings(data), assumptions=_assumptions(),
+                         findings=_findings(data), assumptions=_assumptions(data),
                          uncertainties=_uncertainties(data),
                          metrics={"count": stats["count"], "count_is_floor": more,
                                   "median_rating": stats["median_rating"],
                                   "median_price_level": stats["median_price_level"]})
 
 
-def _named(places: list[dict], names: list[str], location: str, key: str, session=None) -> list[dict]:
-    """Each rival the founder named that the search did not find, looked up by name near the
-    venture's location (one call each; a failed call skips that name)."""
+def _named(places: list[dict], names: list[str], area: dict, country: str | None, key: str,
+           session=None) -> list[dict]:
+    """Each rival the founder named that the search did not find, looked up by its name
+    alone, leaning towards the business's own area (one call each; a failed call skips that
+    name). The name went out with the whole place phrase after it, "<name> <town>, <town>
+    and <town>", which the map reads as one muddled name (2026-12-08)."""
     have = [p["name"].casefold() for p in places]
+    lean = {"circle": {"center": {"latitude": area["lat"], "longitude": area["lng"]}, "radius": float(BIAS_M)}}
     found = []
     for name in names:
         want = name.casefold()
@@ -404,10 +565,9 @@ def _named(places: list[dict], names: list[str], location: str, key: str, sessio
             continue
         try:
             payload = base.http_json(
-                "POST", URL, session=session,
-                headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELD_MASK,
-                         "Content-Type": "application/json"},
-                json_body={"textQuery": f"{name} {location}", "pageSize": 3, "languageCode": "en"})
+                "POST", URL, session=session, headers=_headers(key),
+                json_body={"textQuery": name, "pageSize": 3, "languageCode": "en", "locationBias": lean,
+                           **({"regionCode": country} if country else {})})
             hits, _ = parse_places(payload)
         except base.AnalysisError:
             continue
@@ -446,58 +606,36 @@ def is_named(said: str, listed: str) -> bool:
     return bool(words) and words <= _name_words(listed)
 
 
-#: A location that names several areas: no single point stands for the site.
-_SEVERAL = re.compile(r"\band\b|[:;&/]", re.I)
-SITE_MASK = "places.location,places.formattedAddress,places.types"
-
-
-def single_place(location: str, formatted: str) -> bool:
-    """The brief names one place and Google's match is it. "Mesa and Chandler" or "North Leeds:
-    Chapel Allerton, Headingley" name several areas, and on 2026-11-20 Google matched a street
-    inside such lists ("Roundhay Pl"), so the match must contain the first named part."""
-    if _SEVERAL.search(location):
-        return False
-    head = [w for w in re.split(r"\W+", location.split(",")[0].lower()) if w][:2]
-    return bool(head) and all(w[:3] in formatted.lower() for w in head)
-
-
-def site(location: str, key: str, session=None) -> dict | None:
-    """The founder's stated location as Google Places locates it, when it is one place; one
-    call, and None when it names several areas or the call fails (the map then has no pin)."""
-    if not location or _SEVERAL.search(location):
-        return None
-    try:
-        payload = base.http_json("POST", URL, session=session,
-                                 headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": SITE_MASK,
-                                          "Content-Type": "application/json"},
-                                 json_body={"textQuery": location, "pageSize": 1, "languageCode": "en"})
-    except base.AnalysisError:
-        return None
-    found = (payload.get("places") or [None])[0] if isinstance(payload, dict) else None
-    loc = (found or {}).get("location") or {}
-    formatted = str((found or {}).get("formattedAddress") or "")
-    if not isinstance(loc.get("latitude"), (int, float)) or not single_place(location, formatted):
-        return None
-    return {"lat": round(loc["latitude"], 6), "lng": round(loc["longitude"], 6), "formatted": formatted}
-
-
 def _kinds(places: list[dict]) -> str:
     kinds = sorted({(p.get("category") or "unlabelled place").replace("_", " ")
                     for p in places})
     return ", ".join(kinds[:-1]) + (" and " if len(kinds) > 1 else "") + kinds[-1]
 
 
+def _where_of(data: dict) -> str:
+    """Where a count was made. One stored before 2026-12-08 says only how far it looked."""
+    return data.get("where") or ("within " + distance(data.get("radius_km") or 1.6, data.get("distance_unit", "km"))
+                                 + " of the search area")
+
+
 def _narrative(data: dict) -> str:
     count = f'at least {data["count"]}' if data["count_is_floor"] else str(data["count"])
     unit = data.get("distance_unit", "km")
-    text = f'Google Places lists {count} open businesses of this kind for "{data["query"]}".'
-    if data.get("farther_away"):
-        text += (f' {data["farther_away"]} more place{"s" if data["farther_away"] > 1 else ""} '
-                 f"farther than {distance(data.get('radius_km', RADIUS_M / 1000), unit)} from the search "
-                 "area were left out.")
-    if data.get("radius_stated"):
-        text += (f" The search covers {distance(data['radius_km'], unit)} around it, the service area the "
-                 "founder stated.")
+    kind = "business" if data["count"] == 1 and not data["count_is_floor"] else "businesses"
+    text = f'Google Places lists {count} open {kind} of this kind {_where_of(data)}.'
+    circles = [a for a in data.get("areas") or [] if a.get("radius_km")]
+    unstated = [a for a in circles if not a["stated"]]
+    if circles and not unstated:
+        text += " That is the distance the founder gave."
+    for area in unstated[:1]:
+        text += (f" The founder gave no distance, so {distance(area['radius_km'], unit)} round "
+                 + ("each place" if len(unstated) > 1 else "it") + " was used.")
+    if data.get("beyond"):
+        n = len(data["beyond"])
+        text += (f' {"At least " if data.get("beyond_is_floor") else ""}{n} more '
+                 f'{"is" if n == 1 else "are"} farther out, up to twice as far: beyond where the '
+                 "business reaches, and near enough that their customers overlap its own. They are "
+                 "listed apart and not counted.")
     if data.get("named_found"):
         names = data["named_found"]
         text += (" Looked up by name because the founder named "
@@ -518,7 +656,7 @@ def _narrative(data: dict) -> str:
 def _outside_text(data: dict) -> str:
     unit = data.get("distance_unit", "km")
     return " ".join(f"{p['name']}, which the founder named, is {distance(p['km'], unit)} from the "
-                    "search area's centre, outside it, and is not counted."
+                    "middle of the area searched, outside it, and is not counted."
                     for p in data.get("named_outside") or [])
 
 
@@ -529,9 +667,9 @@ def _findings(data: dict) -> list[str]:
     rivals = data["competitors"]
     if not rivals:
         return []
-    radius = distance(data.get("radius_km", RADIUS_M / 1000), data.get("distance_unit", "km"))
     count = f'at least {data["count"]}' if data["count_is_floor"] else str(data["count"])
-    told = [f"{count} businesses of this kind within {radius} of the search area."]
+    kind = "business" if data["count"] == 1 and not data["count_is_floor"] else "businesses"
+    told = [f"{count} {kind} of this kind {_where_of(data)}."]
     reviewed = [c for c in rivals if c.get("reviews")]
     if reviewed:
         top = max(reviewed, key=lambda c: c["reviews"])
@@ -542,8 +680,14 @@ def _findings(data: dict) -> list[str]:
     return told
 
 
-def _assumptions() -> list[str]:
-    return ["Google's text search decides which places match the category; its order is kept.",
+def _assumptions(data: dict | None = None) -> list[str]:
+    region = any(a.get("region") for a in (data or {}).get("areas") or [])
+    return ([] if not region else
+            ["A region is searched across the rectangle the map draws round it, which takes in "
+             "the edges of its neighbours."]) + ["Google's text search decides which places match the category; its order is kept.",
+            "Distances are straight lines from the middle of the area, not journey times.",
+            "A seller up to twice as far away as the business reaches is taken to share some of "
+            "its customers: two sellers with the same reach overlap up to there.",
             "A place counts when its Google type matches the category; other trades the "
             "search returned are listed apart.",
             "Permanently closed places are left out of the count."]
@@ -552,8 +696,8 @@ def _assumptions() -> list[str]:
 def _uncertainties(data: dict) -> list[str]:
     notes = []
     if data["count_is_floor"]:
-        notes.append(f"Google had more results than the {MAX_PAGES * MAX_RESULTS} places read, "
-                     "so the real number of competitors is higher.")
+        notes.append("Google had more results than could be read, so the real number of "
+                     "competitors is higher.")
     if not data["competitors"]:
         notes.append("No open place matched; the category wording may not match how Google "
                      "labels these businesses.")
@@ -576,8 +720,13 @@ def validate_data(data: dict) -> None:
             raise ValueError("every competitor needs a name")
         if item.get("price_level") not in (None, 0, 1, 2, 3, 4):
             raise ValueError("price_level must be 0 to 4 or null")
-    if not isinstance(data.get("other_places", []), list):
-        raise ValueError("other_places must be a list")
+    for name in ("other_places", "beyond", "areas"):
+        if not isinstance(data.get(name, []), list):
+            raise ValueError(f"{name} must be a list")
+    for area in data.get("areas", []):
+        if not (isinstance(area, dict) and isinstance(area.get("names"), list)
+                and isinstance(area.get("lat"), (int, float)) and isinstance(area.get("lng"), (int, float))):
+            raise ValueError("every area needs its names and a point")
     if not isinstance(data.get("count_is_floor", False), bool):
         raise ValueError("count_is_floor must be true or false")
     for name in ("centre", "site"):
@@ -606,8 +755,12 @@ def render_data(data: dict) -> str:
 
     columns = ("Rank", "Name", "Address", "Rating", "Reviews", "Price", "Google type")
     count = f'at least {data["count"]}' if data.get("count_is_floor") else data["count"]
-    html_out = (f'<p>Search: {base.esc(data["query"])}. Competitors of this kind: '
+    searched = f'{data["query"]} {data["where"]}' if data.get("where") else data["query"]
+    html_out = (f'<p>Search: {base.esc(searched)}. Competitors of this kind: '
                 f'{base.esc(count)}.</p>' + base.render_table(columns, rows(data["competitors"])))
+    if data.get("beyond"):
+        html_out += ("<p>Farther out, up to twice as far, not counted:</p>"
+                     + base.render_table(columns, rows(data["beyond"])))
     if data.get("other_places"):
         html_out += ("<p>Other places the search returned, not counted:</p>"
                      + base.render_table(columns, rows(data["other_places"])))

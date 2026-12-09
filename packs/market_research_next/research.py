@@ -560,23 +560,24 @@ def _community_hint(section_key: str, context: dict) -> str:
                      "'subreddit:<name> <problem words>' before searching broadly.")
 
 
-def _channel_hint(section_key: str, context: dict) -> str:
-    """For an in-person venture's landscape, rivals that sell online, to research too.
+def _route_hint(section_key: str, context: dict, registry=None) -> str:
+    """For the landscape: where the rivals of each way the business sells by are, and
+    search results to start from.
 
-    2026-11-19: every in-person venture in the audit met only same-street rivals. A code
-    search hands the researcher leads in the channel the venture does not use; the
-    researcher reads what it cites."""
+    2026-11-19: every in-person venture in the audit met only same-street rivals, so those
+    were handed leads in the channel they do not use. 2026-12-08: a business nobody travels
+    for was told nothing, and its landscape could be the shops near its founder. Every
+    business with a record is told, and handed leads; the researcher reads what it cites."""
     from .analysis import channels
 
-    if section_key != "competitive_landscape" or \
-            channels.venture_channel(context) != channels.IN_PERSON:
+    if section_key != "competitive_landscape":
         return ""
-    found = channels.leads(context)
+    said = channels.routes_said(context)
+    if not said:
+        return ""
+    found = channels.leads(context, registry)
     named = "; ".join(f"{lead['title'] or lead['url']} ({lead['url']})" for lead in found)
-    return (" The venture serves customers in person. Also research rivals customers could "
-            "buy the same thing from online, by post or by subscription, read their pages, "
-            "and list them with channel online."
-            + (f" Search results to start from: {named}." if named else ""))
+    return " " + " ".join(said) + (f" Search results to start from: {named}." if named else "")
 
 
 class _Given(NamedTuple):
@@ -669,8 +670,9 @@ def _finish(section_key: str, section: dict, material: Any, given: _Given,
         from .analysis import channels
 
         rivals = (section.get("metrics") or {}).get("competitors")
-        if channels.missing(given.context, rivals) and channels.NONE_FOUND not in section["uncertainties"]:
-            section["uncertainties"] = [*section["uncertainties"], channels.NONE_FOUND]
+        lacking = [said for said in channels.none_found(given.context, rivals)
+                   if said not in section["uncertainties"]]
+        section["uncertainties"] = [*section["uncertainties"], *lacking]
     if section_key == "revenue":
         section, no_years = revenue_rows.finish(section, founder_checks=given.told,
                                                 economics=given.economics, planned=given.planned,
@@ -752,7 +754,7 @@ class LocalResearchBackend:
         """The section's research run: its material, status and note."""
         goal = (_RESEARCH_GOAL.format(section_key=section_key)
                 + _community_hint(section_key, context)
-                + _channel_hint(section_key, context)
+                + _route_hint(section_key, context)
                 + (" The trade area's households and spend are already in "
                    "trade_area_figures: do not look up counts for other areas." if has_area else ""))
         try:

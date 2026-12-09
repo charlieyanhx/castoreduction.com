@@ -163,6 +163,9 @@ APPROVED_BETA_FILES = frozenset({
     # 2026-11-25, the user asked to prepare the move to www without switching it on.
     "config/cloudflared/config.www.yml", "docs/go-live-www.md",
     "test_the_site_answers_on_one_address.py",
+    # 2026-12-08, the user approved step 3 of the spectrum plan, money in any currency:
+    # one line for Babel, which carries the Unicode tables of currencies and countries.
+    "requirements.txt",
 })
 
 

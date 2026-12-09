@@ -96,6 +96,16 @@ def place(name, **extra):
     return {"id": name, "displayName": {"text": name}, **extra}
 
 
+#: The cafe as a run has it once the founder has reviewed their answers: the survey found
+#: the place on the map, and the count is made round that point (2026-12-08).
+CAFE_AT = (45.5289, -122.6985)                              # NW 23rd and Glisan
+CAFE_FOUND = context({"product": "A specialty coffee shop on NW 23rd Avenue in Portland"},
+                     {"delivery_mode": "In person."},
+                     reach={"ways": [{"moves": "customer", "where": "point", "source": "ticked",
+                                      "names": ["NW 23rd Avenue, Portland, Oregon"]}],
+                            "country": "US", "spots": {"NW 23rd Avenue, Portland, Oregon": list(CAFE_AT)}})
+
+
 # --------------------------------------------------------------------------- competitor_count
 def test_category_and_location_rules():
     assert cc.category_phrase(CAFE) == "specialty coffee shop"
@@ -130,7 +140,7 @@ def test_places_request_parsing_ranking_and_price_levels():
         place("Odd", priceLevel="PRICE_LEVEL_UNSPECIFIED", businessStatus="CLOSED_TEMPORARILY"),
     ]}
     session = Session(Resp(payload))
-    section = checked(cc, cc.produce(CAFE, session=session, env=KEY_ENV))
+    section = checked(cc, cc.produce(CAFE_FOUND, session=session, env=KEY_ENV))
     call = session.calls[0]
     assert call["method"] == "POST" and call["url"] == cc.URL
     assert call["headers"]["X-Goog-Api-Key"] == "test-key"
@@ -138,8 +148,13 @@ def test_places_request_parsing_ranking_and_price_levels():
         "places.id,places.displayName,places.formattedAddress,places.rating,"
         "places.userRatingCount,places.priceLevel,places.businessStatus,places.primaryType,"
         "places.websiteUri,places.location,nextPageToken")
-    assert call["json"] == {"textQuery": "specialty coffee shop in NW 23rd Avenue, Portland, Oregon",
-                            "pageSize": 20, "languageCode": "en"}
+    # The trade is searched for; the place is the rectangle the search is held to.
+    held = call["json"].pop("locationRestriction")["rectangle"]
+    assert held["low"]["latitude"] < CAFE_AT[0] < held["high"]["latitude"]
+    assert held["low"]["longitude"] < CAFE_AT[1] < held["high"]["longitude"]
+    assert call["json"] == {"textQuery": "specialty coffee shop", "pageSize": 20,
+                            "languageCode": "en", "regionCode": "US"}
+    assert len(session.calls) == 1                           # the pin is the place already found
     data = section["data"]
     assert [(c["rank"], c["name"]) for c in data["competitors"]] == [
         (1, "Coava"), (2, "Barista"), (3, "Free Tea"), (4, "Odd")]
@@ -154,16 +169,15 @@ def test_pages_are_followed_and_a_stopped_search_is_a_floor():
     full = {"places": [place(f"Cafe {n}") for n in range(20)], "nextPageToken": "more"}
     last = {"places": [place(f"Late {n}") for n in range(5)]}
     session = Session(Resp(full), Resp(last))
-    section = checked(cc, cc.produce(CAFE, session=session, env=KEY_ENV))
-    # two search pages, then one lookup of the founder's location for the map's pin
-    assert [c["json"].get("pageToken") for c in session.calls[:2]] == [None, "more"]
-    assert session.calls[2]["json"]["pageSize"] == 1 and len(session.calls) == 3
+    section = checked(cc, cc.produce(CAFE_FOUND, session=session, env=KEY_ENV))
+    assert [c["json"].get("pageToken") for c in session.calls] == [None, "more"]
     assert section["data"]["count"] == 25 and section["data"]["count_is_floor"] is False
     assert not any("at least" in u for u in section["uncertainties"])
-    # Google still had more after the last page we may read: the count is a lower bound.
-    session = Session(*[Resp(full) for _ in range(cc.MAX_PAGES)])
-    section = checked(cc, cc.produce(CAFE, session=session, env=KEY_ENV))
-    assert len(session.calls) == cc.MAX_PAGES + 1  # the pages, then the site lookup
+    # Google still had more after the last page we may read, of the wider area and then of
+    # the business's own: the count is a lower bound.
+    session = Session(*[Resp(full) for _ in range(2 * cc.MAX_PAGES)])
+    section = checked(cc, cc.produce(CAFE_FOUND, session=session, env=KEY_ENV))
+    assert len(session.calls) == 2 * cc.MAX_PAGES
     data = section["data"]
     assert data["count_is_floor"] is True and section["metrics"]["count_is_floor"] is True
     assert f'at least {data["count"]}' in section["narrative"]
@@ -177,7 +191,7 @@ def test_only_places_of_the_same_trade_are_counted():
         place("Papa Haydn", primaryType="restaurant", userRatingCount=2298),
         place("St. Honore", primaryType="bakery", userRatingCount=1664),
         place("Sterling", primaryType="coffee_shop", userRatingCount=835)]}
-    section = checked(cc, cc.produce(CAFE, session=Session(Resp(payload)), env=KEY_ENV))
+    section = checked(cc, cc.produce(CAFE_FOUND, session=Session(Resp(payload)), env=KEY_ENV))
     data = section["data"]
     assert [c["name"] for c in data["competitors"]] == ["Barista", "Case Study", "Sterling"]
     assert [c["rank"] for c in data["competitors"]] == [1, 2, 3]
@@ -187,7 +201,7 @@ def test_only_places_of_the_same_trade_are_counted():
     assert "3 other places" in section["narrative"]
     assert "bakery" in section["narrative"] and "restaurant" in section["narrative"]
     # The findings speak of real competitors only: the restaurant with more reviews is not one.
-    assert section["findings"][0].startswith("3 businesses of this kind within 1.6 km")
+    assert section["findings"][0].startswith("3 businesses of this kind within 1.5 km of NW 23rd Avenue")
     assert "The most reviewed is Sterling, with 835 reviews." in section["findings"]
     assert not any("Papa Haydn" in f for f in section["findings"])
 
@@ -197,29 +211,34 @@ def test_a_generic_store_type_is_not_the_trade_and_repeats_count_once():
         place("Barista", primaryType="cafe", formattedAddress="823 NW 23rd"),
         place("New Renaissance Bookshop", primaryType="store"),
         place("Barista", primaryType="cafe", formattedAddress="823 NW 23rd")]}
-    data = cc.produce(CAFE, session=Session(Resp(payload)), env=KEY_ENV)["data"]
+    data = cc.produce(CAFE_FOUND, session=Session(Resp(payload)), env=KEY_ENV)["data"]
     assert [c["name"] for c in data["competitors"]] == ["Barista"]
     assert [o["name"] for o in data["other_places"]] == ["New Renaissance Bookshop"]
 
 
-def test_places_far_from_the_search_area_are_not_counted():
-    near = {"latitude": 45.5289, "longitude": -122.6985}       # NW 23rd and Glisan
+def test_places_are_told_apart_by_how_far_they_are_from_the_business():
+    near = {"latitude": CAFE_AT[0], "longitude": CAFE_AT[1]}
     payload = {"places": [
         place("Barista", primaryType="cafe", location=near),
         place("Case Study", primaryType="coffee_shop",
               location={"latitude": 45.5335, "longitude": -122.6990}),   # ~0.5 km
+        place("Over the hill", primaryType="coffee_shop",
+              location={"latitude": 45.5489, "longitude": -122.6985}),   # ~2.2 km
         place("PDX Coffee Club - Hillsdale", primaryType="coffee_shop",
               location={"latitude": 45.4797, "longitude": -122.6912}),   # ~5.5 km
         place("No location", primaryType="coffee_shop")]}
-    section = checked(cc, cc.produce(CAFE, session=Session(Resp(payload)), env=KEY_ENV))
+    section = checked(cc, cc.produce(CAFE_FOUND, session=Session(Resp(payload)), env=KEY_ENV))
     data = section["data"]
     assert [c["name"] for c in data["competitors"]] == ["Barista", "Case Study", "No location"]
-    assert data["farther_away"] == 1
-    assert "1 more" in section["narrative"] and "1.6 km" in section["narrative"]
+    assert [(c["name"], c["km"]) for c in data["beyond"]] == [("Over the hill", 2.2)]
+    assert data["farther_away"] == 1 and "Hillsdale" not in str(data)
+    assert "1 more is farther out" in section["narrative"] and "1.5 km" in section["narrative"]
 
 
 def test_when_no_type_matches_the_category_every_place_counts():
-    ctx = context({"product": "A dog grooming salon", "geography": "Austin, Texas"})
+    ctx = context({"product": "A dog grooming salon"}, reach={
+        "ways": [{"moves": "customer", "where": "point", "names": ["Austin, Texas"], "source": "ticked"}],
+        "country": "US", "spots": {"Austin, Texas": [30.2672, -97.7431]}})
     payload = {"places": [place("Wags", primaryType="pet_care"),
                           place("Muddy Paws", primaryType="pet_store")]}
     section = checked(cc, cc.produce(ctx, session=Session(Resp(payload)), env=KEY_ENV))
@@ -235,8 +254,8 @@ def test_no_key_is_partial_and_makes_no_call():
 
 
 def test_a_failed_places_call_is_partial_not_a_failure():
-    section = checked(cc, cc.produce(CAFE, session=Session(Resp({"error": "secret body"},
-                                                                 status=403)), env=KEY_ENV))
+    section = checked(cc, cc.produce(CAFE_FOUND, session=Session(Resp({"error": "secret body"},
+                                                                       status=403)), env=KEY_ENV))
     assert section["research_status"] == "partial"
     assert section["data"]["available"] is False
     assert "403" in section["uncertainties"][0] and "secret" not in str(section)

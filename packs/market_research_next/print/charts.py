@@ -283,8 +283,7 @@ def rival_map(rivals: list[dict], geo: dict | None) -> str:
         rad = 6 + 7 * math.sqrt((r.get("reviews") or 1) / mx)
         body.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{rad:.1f}" fill="{INK}" stroke="white" stroke-width="1.6"/>')
         body.append(t(x, y + 3.2, str(i), 8.5 if i < 10 else 7.5, "middle", 800, "white"))
-    ring = geo.get("ring")
-    if ring:
+    for ring in geo.get("rings") or ([geo["ring"]] if geo.get("ring") else []):
         rx, ry = xy(ring["lat"], ring["lng"])
         body.append(f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="{ring["radius_km"] * s:.1f}" fill="{INK}" fill-opacity=".05" '
                     f'stroke="{INK}" stroke-opacity=".45" stroke-width="1.2" stroke-dasharray="5 4"/>')

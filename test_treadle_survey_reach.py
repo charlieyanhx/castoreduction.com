@@ -299,3 +299,39 @@ def test_the_page_is_given_every_country_and_currency_to_choose_from():
     currencies = dict(choices["currencies"])
     assert currencies["CHF"] == "Swiss francs (CHF)" and currencies["CAD"] == "Canadian dollars (CA$)"
     assert set(c for _, c in countries.values()) <= set(currencies)
+
+
+# --------------------------------------------------------------------------- 2026-12-08, step 4
+def test_the_founder_is_shown_where_the_map_found_each_place():
+    # Nothing checked that the place the map gave was the one named: a made-up name with a
+    # real county behind it could come back as a venue there. No rule can tell; the founder
+    # can, so what the map found is said back beside the place they named.
+    session = _session()
+    intake.read_reach(session, model=Model())
+
+    def finder(name, **kw):
+        return {"name": name, "lat": 52.37, "lng": -2.72, "found": "Ludlow Retail Park, Shropshire, UK"}
+
+    intake.place_reach(session, find=finder)
+    assert intake.reach_payload(session)["places"] == [
+        {"name": "Ludlow", "found": "Ludlow Retail Park, Shropshire, UK"}]
+    assert intake._current_reach(session)["spots"] == {"Ludlow": [52.37, -2.72]}
+
+
+def test_the_finder_says_what_the_map_called_the_place():
+    from packs.market_research_next.analysis import service_area
+
+    class Resp:
+        status_code = 200
+
+        def json(self):
+            return {"places": [{"location": {"latitude": 53.0, "longitude": -2.0}, "types": ["locality"],
+                                "formattedAddress": "Marlow Cross, Westshire, UK",
+                                "displayName": {"text": "Marlow Cross"}}]}
+
+    class Session:
+        def request(self, *args, **kwargs):
+            return Resp()
+
+    found = service_area.find("Marlow Cross", country="GB", env={"GOOGLE_MAPS_API_KEY": "k"}, session=Session())
+    assert found["found"] == "Marlow Cross, Westshire, UK"

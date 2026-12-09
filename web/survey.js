@@ -791,6 +791,17 @@
         list.appendChild(el("dt", null, "Country and currency"));
         list.appendChild(el("dd", "answer-copy", reach.money.read));
       }
+      if (reach.places && reach.places.length) {
+        list.appendChild(el("dt", null, "Where we found each place on the map"));
+        var found = el("dd", "answer-copy");
+        reach.places.forEach(function (place) {
+          found.appendChild(el("div", null, place.name + ": " + place.found));
+        });
+        found.appendChild(el("small", "said",
+          "The report looks round these. If one is not the place you meant, press Change and " +
+          "add the town or county it is in."));
+        list.appendChild(found);
+      }
       box.appendChild(list);
     }
     var asked = reach.questions && reach.questions.length;

@@ -27,9 +27,10 @@ def test_a_stated_distance_replaces_the_default():
     assert cc.stated_radius_m(ctx("within 10 km of the studio")) is None
 
 
-def test_a_stated_distance_stays_within_bounds():
-    assert cc.stated_radius_m(ctx(km=321.8)) == cc.STATED_RADIUS_BOUNDS[1]
-    assert cc.stated_radius_m(ctx(km=0.1)) == cc.STATED_RADIUS_BOUNDS[0]
+def test_a_stated_distance_is_the_founders_and_is_not_pulled_inside_bounds():
+    # It was held between 800 m and 40 km, bounds nobody had a reason for (2026-12-08).
+    assert cc.stated_radius_m(ctx(km=321.8)) == 321800
+    assert cc.stated_radius_m(ctx(km=0.1)) == 100
 
 
 def test_the_rival_count_and_the_market_size_read_the_same_distance():
@@ -49,11 +50,16 @@ def test_named_rivals_are_split_into_names():
     assert len(cc.named_rivals(ctx(named="A1, B2, C3, D4, E5, F6"))) == cc.NAMED_LOOKUPS
 
 
-def test_a_named_rival_is_kept_whatever_its_distance():
-    near = [{"name": f"P{i}", "address": "", "lat": 45.5, "lng": -122.7} for i in range(5)]
-    far = {"name": "Halfords", "address": "", "lat": 46.5, "lng": -122.7, "named": True}
-    kept, farther, _ = cc.local(near + [far])
-    assert any(p["name"] == "Halfords" for p in kept) and farther == 0
+def test_a_place_is_within_the_area_beyond_it_or_neither():
+    area = [{"names": ["the studio"], "lat": 45.5, "lng": -122.7, "radius_m": 5000, "stated": True}]
+    rows = [{"name": "In", "address": "", "lat": 45.51, "lng": -122.7},
+            {"name": "Near", "address": "", "lat": 45.57, "lng": -122.7},
+            {"name": "Away", "address": "", "lat": 46.5, "lng": -122.7},
+            {"name": "Unplaced", "address": "", "lat": None, "lng": None},
+            {"name": "In", "address": "", "lat": 45.51, "lng": -122.7}]
+    within, beyond, neither = cc.placed(rows, area)
+    assert [p["name"] for p in within] == ["In", "Unplaced"] and within[0]["km"] == 1.1
+    assert [(p["name"], p["km"]) for p in beyond] == [("Near", 7.8)] and neither == 1
 
 
 def test_a_distance_is_told_in_the_founders_own_unit():
