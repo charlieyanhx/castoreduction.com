@@ -44,8 +44,23 @@ _AREAS = frozenset({"locality", "sublocality", "neighborhood", "postal_town", "p
                     "administrative_area_level_2", "administrative_area_level_3", "country"})
 
 
-def _area_words(text: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9]+", text.casefold()))
+def _area_words(text: str) -> tuple[str, ...]:
+    return tuple(re.findall(r"[a-z0-9]+", text.casefold()))
+
+
+def _lies_in(within: str, parts: list) -> bool:
+    """Whether the wider area a founder named is made of areas the map says the place is
+    in. "Halden, Ohio" is two of them, and so is "Halden Ohio": the words are taken in
+    order as whole names of those areas, long or short, with nothing left over. Part of a
+    name is not the name. (A paid run, 2026-12-09: a street given with its town and state
+    was compared whole with each single area, and refused.)"""
+    said = _area_words(within)
+    named = {_area_words(str(c.get(k) or "")) for c in parts for k in ("longText", "shortText")} - {()}
+    reached = {0}
+    for start in range(len(said)):
+        if start in reached:
+            reached.update(start + len(name) for name in named if said[start:start + len(name)] == name)
+    return len(said) in reached
 
 
 def find(place: str, beside: str | None = None, *, within: str | None = None,
@@ -58,8 +73,8 @@ def find(place: str, beside: str | None = None, *, within: str | None = None,
     England, "the old town" came back as a music hall in California, and a string of
     nonsense as a restaurant in Los Angeles (2026-12-08). So what it offers is held to what
     is known. It must be in `country` (a two-letter code, which the search is also sent).
-    It must lie in `within`, the wider area the founder named: one of the areas the map
-    says the place is in, by its long or short name. And with `area`, where a business
+    It must lie in `within`, the wider area the founder named: one or several of the areas
+    the map says the place is in, each by its long or short name (`_lies_in`). And with `area`, where a business
     travels to its customers, it must be somewhere and not a business that is somewhere.
     A venue (a market, a pool, a station) counts only inside a wider area: it is the map's
     guess at a name, where a town or a street is what it is.
@@ -86,10 +101,8 @@ def find(place: str, beside: str | None = None, *, within: str | None = None,
                     if "country" in (c.get("types") or [])), None)
     if country and lies_in and lies_in != country.upper():
         return None
-    if within:
-        named = [_area_words(str(c.get(k) or "")) for c in parts for k in ("longText", "shortText")]
-        if parts and _area_words(within) not in named:
-            return None
+    if within and parts and not _lies_in(within, parts):
+        return None
     somewhere = not top.get("types") or bool(_AREAS & set(top["types"]))
     if area and not somewhere:
         return None

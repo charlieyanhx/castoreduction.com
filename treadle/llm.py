@@ -1035,6 +1035,11 @@ def _truncated_value(text: str) -> str | None:
     return None
 
 
+#: How the problem with an answer begins when the answer was cut off for room. A caller
+#: that can give more room looks for this (analysis/base.call_model).
+TRUNCATED = "response truncated"
+
+
 def _parse_payload_ex(text: str) -> tuple[Optional[object], Optional[str], bool]:
     """Fences → json.loads → json_repair salvage. Returns (obj, error, repaired).
 
@@ -1053,7 +1058,7 @@ def _parse_payload_ex(text: str) -> tuple[Optional[object], Optional[str], bool]
             log.warning("call_json: output ends in %s — refusing the json_repair salvage "
                         "rather than publish a value the model did not write (likely a "
                         "max_tokens cutoff)", cut)
-            return None, f"response truncated: ends in {cut} ({e})", False
+            return None, f"{TRUNCATED}: ends in {cut} ({e})", False
         try:
             import json_repair
             result = json_repair.loads(text)
