@@ -53,7 +53,9 @@ REPORT_SECTIONS = {
     },
     "competitive_landscape": {
         "label": "Competitive landscape",
-        "required_deliverables": ["Direct competitors", "Indirect alternatives and status quo", "Comparison criteria"],
+        "required_deliverables": ["Rivals, closest first", "Substitutes and what customers do now", "Comparison criteria"],
+        # A plan stored before 2026-12-08 carries these and is still a valid plan.
+        "earlier_deliverables": (["Direct competitors", "Indirect alternatives and status quo", "Comparison criteria"],),
     },
     "customer_voice": {
         "label": "Customer voice",
@@ -303,7 +305,10 @@ def _system_prompt() -> str:
         "A seller reached through a different channel than the venture's is an alternative, "
         "not its nearest rival: for a venture serving people in person the spec must also ask "
         "about sellers that deliver, ship or sell by subscription online; for an online "
-        "venture it must not make local or in-person sellers the main comparison. "
+        "venture it must not make local or in-person sellers the main comparison. It must "
+        "ask, of each seller, what it sells and to whom in the seller's own words, and what "
+        "the venture's customers do when they buy from nobody. Never call a seller direct or "
+        "indirect: how close each one is is worked out afterwards from what was read. "
         "The founder's own list of rivals is a start, not the whole field. Simulated perspectives are never "
         "customer evidence. Return ONLY a JSON object with exactly two keys: venture and "
         "research_spec. venture must contain exactly these fields, each as text or null: "

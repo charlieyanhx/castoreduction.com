@@ -118,7 +118,7 @@ def _rival_check(result: dict) -> "rival_prices.Check":
 
 
 def _section_block(key: str, block: dict, verdict: dict,
-                   rivals: "rival_prices.Check | None" = None) -> dict:
+                   rivals: "rival_prices.Check | None" = None, grid: list | None = None) -> dict:
     """One section as the reader sees it; its open questions go to the gaps, not here."""
     if not isinstance(block, dict):
         from .render import plain_reason
@@ -130,7 +130,10 @@ def _section_block(key: str, block: dict, verdict: dict,
             "data": data if key in analysis_registry.ANALYSIS else None,
             "findings": _texts(block.get("findings")),
             "assumptions": _texts(block.get("assumptions")),
-            "cautions": _texts(block.get("cautions"))}
+            "cautions": _texts(block.get("cautions")),
+            # How close each rival is, a row each (analysis/rivals.py); empty for a report
+            # stored before the grades.
+            **({"rivals": grid} if grid and key == "competitive_landscape" else {})}
 
 
 def _planned(report: Report, verdicts: dict) -> list[str]:
@@ -230,6 +233,8 @@ def build(report: Report) -> dict:
     planned = _planned(report, verdicts)
     placed = {key for _, _, keys in PARTS for key in keys}
     rivals = _rival_check(report.result or {})
+    from .analysis import rivals as rival_grades
+    grid = rival_grades.grid(report.result or {})
     parts = []
     for part_id, title, keys in PARTS:
         wanted = [k for k in keys if k in planned]
@@ -237,7 +242,7 @@ def build(report: Report) -> dict:
             wanted += [k for k in planned if k not in placed]
         parts.append({"id": part_id, "title": title,
                       "sections": [_section_block(k, report.result.get(k), verdicts.get(k, {}),
-                                                  rivals) for k in wanted]})
+                                                  rivals, grid) for k in wanted]})
     from . import author
     parts = _by_one_author(parts, author.parts_of(report.result or {}))
     composed = composition(report)

@@ -16,6 +16,7 @@ from collections.abc import Callable, Mapping
 from typing import Any
 
 from . import base, competitor_count, pricing_pages, revenue_plan
+from . import rivals as rival_grades
 
 KEY = "pricing"
 LABEL = "Pricing"
@@ -119,7 +120,9 @@ def _select(landscape: dict | None, sites: dict[str, str] | None = None) -> list
     raw = ((landscape or {}).get("metrics") or {}).get("competitors")
     if not isinstance(raw, list):
         return []
-    rank = {"direct": 0, "indirect": 1}
+    # The grades put the same kind of thing first, whatever the access (rivals.py); the two
+    # older words are how a list stored before 2026-12-08 is still ranked.
+    rank = {"direct": 0, "close": 1, "indirect": 1, "ungraded": 2, "substitute": 3}
     picked, seen = [], set()
     for item in raw:
         name = item.get("name") if isinstance(item, dict) else None
@@ -156,12 +159,23 @@ def _selected(context: Mapping[str, Any]) -> list[dict]:
                if isinstance(p, dict) and isinstance(p.get("website"), str)]
     landscape = ((base.upstream(context, "competitive_landscape") or {}).get("metrics") or {})
     listed = landscape.get("competitors") if isinstance(landscape.get("competitors"), list) else []
+    if rival_grades.is_graded(context):
+        # Graded, the list is the rivals worth a price, closest first: what customers do
+        # without buying has none, and a seller for another need is not compared. A place
+        # the map also holds goes by its grade, which was read from a page, not by being
+        # on the map: it neither comes back as a direct rival nor comes back at all.
+        fold = lambda p: str(p.get("name") or "").strip().casefold() if isinstance(p, dict) else ""  # noqa: E731
+        graded = {fold(r) for r in rival_grades.graded(context)}
+        located = [p for p in located if fold(p) not in graded]
+        places = [p for p in places if fold(p) not in graded]
+        listed = [{"name": r["name"], "url": r["url"], "kind": r["label"], "channel": r["channel"]}
+                  for r in rival_grades.priceable(context)]
     picked = _select({"metrics": {"competitors": located + listed + places}}, sites)
     # The writer sometimes gives the article that named a competitor as its website.
     owned = [{**c, "url": c["url"] if pricing_pages.own_site(c["name"], c["url"])
               else _site_for(c["name"], sites)} for c in picked]
     # An alternative with no site is usually a habit, such as paper diaries: it has no price.
-    return [c for c in owned if c["kind"] != "indirect" or c["url"]] or owned
+    return [c for c in owned if c["kind"] not in ("indirect", "substitute") or c["url"]] or owned
 
 
 def _local_levels(context: Mapping[str, Any]) -> dict | None:

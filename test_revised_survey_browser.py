@@ -32,9 +32,9 @@ BRIEF = (
     "independent schools. Families buy tutoring; schools buy annual licenses."
 )
 CORE = {
-    "status_quo": "What other product or service might your customer be already using? "
-                  "If yours is a brand-new idea, what else might fill your customer's "
-                  "time or needs?",
+    "status_quo": "Think of the businesses, products and habits your customers could turn "
+                  "to; doing it themselves or going without counts. If your business was not "
+                  "there, where would they go instead, or what would they do?",
     "monthly_cost_estimate": "Roughly what will it cost you to run each month? Feel free "
                              "to give the end number, or the cost breakdown.",
     "customer_evidence": "Has anyone tried your product already? If so, what feedback "

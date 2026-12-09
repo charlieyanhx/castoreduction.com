@@ -64,7 +64,7 @@ REQUIREMENT_CATALOG = {
     "competitive_landscape": (
         _requirement("competitive_landscape.offering", "Which offering and customers define the competitive market?", "customer_input", start=True),
         _requirement("competitive_landscape.scope", "What geography defines the competitive search?", "customer_input", ("geography", "market_scope"), start=True),
-        _requirement("competitive_landscape.competitors", "Which direct competitors and indirect alternatives are stated?", "external_research", ("competitor", "alternative")),
+        _requirement("competitive_landscape.competitors", "Which rivals, substitutes and things customers do instead are stated?", "external_research", ("competitor", "alternative")),
     ),
     "customer_voice": (
         _requirement("customer_voice.actor", "Which customer group should be heard?", "customer_input", start=True),

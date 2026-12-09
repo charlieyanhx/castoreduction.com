@@ -92,7 +92,9 @@ def validate_prep_output(value: dict) -> None:
         _text(section.get("scope"), f"PREP {name} scope")
         _texts(section.get("questions"), f"PREP {name} questions", nonempty=True)
         _texts(section.get("assumptions_to_test"), f"PREP {name} assumptions")
-        if section.get("required_deliverables") != REPORT_SECTIONS[name]["required_deliverables"]:
+        owned = (REPORT_SECTIONS[name]["required_deliverables"],
+                 *REPORT_SECTIONS[name].get("earlier_deliverables", ()))
+        if section.get("required_deliverables") not in owned:
             raise ValueError(f"PREP {name} must preserve the code-owned deliverables")
     _text(value.get("input_fingerprint"), "PREP input fingerprint")
     # Check the fingerprint against the preserved original input, not model prose.

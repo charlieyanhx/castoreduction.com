@@ -114,11 +114,30 @@ METRICS_CONTRACTS = {
                        "came from a statistical dataset rather than a page; else null",
         "source_title": "that page's or dataset's title",
         "retrieved_at": "ISO date the page was fetched, or null"}]},
+    # How close each rival is is worked out from these answers (analysis/rivals.py); the
+    # writer never labels one. Until 2026-12-08 it chose "direct | indirect", which nothing
+    # defined, and the same rival got both words from two runs 8 times in 23.
     "competitive_landscape": {"competitors": [{
-        "name": "company or product name", "url": "its website, or null",
-        "kind": "direct | indirect",
+        "name": "one business or product by its own name, or one thing customers do instead "
+                "of buying; never a group of businesses",
+        "url": "its website, or null",
         "channel": "in_person | online | both (how customers buy from it: a shop or visit, "
-                   "online or by delivery, or both)"}]},
+                   "online or by delivery, or both); null for something customers do themselves",
+        "need": "same | partly | different (does it meet the need the venture meets for its "
+                "customer)",
+        "offer": "same | similar | different | none (what the customer gets there: the same "
+                 "thing the venture sells, a similar one, a different thing that meets the "
+                 "need, or nothing bought, as when they do it themselves or go without)",
+        "buyers": "same | some | different (does it sell to the buyers the venture sells to)",
+        "why": "one sentence the founder can check: what it sells, and to whom. Neither here "
+               "nor in the narrative call a seller direct or indirect, a competitor or not "
+               "one: say what it sells and how customers get it, and leave how close it is "
+               "to these answers",
+        "quote": "the words you answered from, copied exactly as written in the fetched "
+                 "material or in the founder's answers, never your own wording; null when "
+                 "nothing you were given says what it sells, and then need, offer and buyers "
+                 "are null too",
+        "quote_url": "the fetched page those words are on, or null"}]},
     "revenue": {
         "years": [{"year": "1, 2 or 3", "units": "units sold that year, a JSON number",
                    "unit": "what one unit is, e.g. session or licence-month",
@@ -262,7 +281,8 @@ def _with_area(area: list[dict], figures: Any) -> list[dict]:
                    or (str(f.get("kind")).split(" ")[0], f.get("value")) not in held]
 
 
-def _section_problem(section_key: str, section: dict, context: dict | None = None) -> str | None:
+def _section_problem(section_key: str, section: dict, context: dict | None = None,
+                     material: Any = None) -> str | None:
     """Everything worth one more ask, none of it worth losing the section for."""
     from .analysis.base import reader_problem
 
@@ -273,6 +293,8 @@ def _section_problem(section_key: str, section: dict, context: dict | None = Non
         if isinstance(section.get("metrics"), dict) else None
     problems = [_missing_metrics(section_key, section),
                 channels.missing(context or {}, rivals)
+                if section_key == "competitive_landscape" else None,
+                _unquoted(section, context, material)
                 if section_key == "competitive_landscape" else None,
                 revenue_rows.arithmetic_problem(section.get("metrics")) if revenue else None,
                 revenue_rows.vat_problem(section.get("metrics"), context or {}) if revenue else None,
@@ -481,7 +503,58 @@ def _on_page(value: Any, text: str) -> bool:
     return False
 
 
-def _ground_metrics(section_key: str, metrics: dict, material: Any) -> dict:
+def _all_text(material: Any) -> list[str]:
+    """Every string the research was handed, search results and listings included, each
+    apart from the next: where a rival's quote may be found besides the pages read."""
+    out: list[str] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, str):
+            out.append(value)
+        elif isinstance(value, dict):
+            for inner in value.values():
+                walk(inner)
+        elif isinstance(value, (list, tuple)):
+            for inner in value:
+                walk(inner)
+
+    for item in (material.get("evidence") if isinstance(material, dict) else None) or []:
+        if isinstance(item, dict) and not item.get("error"):
+            walk(item.get("payload"))
+    return out
+
+
+def _graded_rivals(listed: Any, material: Any, context: dict | None) -> list[dict]:
+    """The landscape's rivals with each one's answers kept only when the words it quotes
+    are found in what the research read or the founder wrote (analysis/rivals.py)."""
+    from .analysis import rivals as rival_grades
+    from .quantity import founder_words
+
+    pages, other = _pages_read(material), _all_text(material)
+    words = founder_words(context or {})
+    return [rival_grades.grounded(item, pages=pages, words=words, other=other)
+            for item in (listed if isinstance(listed, list) else []) if isinstance(item, dict)]
+
+
+def _unquoted(section: dict, context: dict | None, material: Any) -> str | None:
+    """What a landscape is told once when a quote it gave is written nowhere it was given."""
+    metrics = section.get("metrics") if isinstance(section.get("metrics"), dict) else {}
+    listed = [r for r in metrics.get("competitors") or [] if isinstance(r, dict)] \
+        if isinstance(metrics.get("competitors"), list) else []
+    if material is None or not listed:
+        return None
+    lost = [g["name"] for raw, g in zip(listed, _graded_rivals(listed, material, context))
+            if isinstance(raw.get("quote"), str) and raw["quote"].strip()
+            and g["quote_in"] is None and isinstance(g.get("name"), str)]
+    if not lost:
+        return None
+    return ("competitive_landscape: the quote given for " + ", ".join(lost[:8]) + " is not "
+            "written in the fetched material or the founder's answers. Copy the words exactly "
+            "as they are written there, or give null for quote, need, offer and buyers")
+
+
+def _ground_metrics(section_key: str, metrics: dict, material: Any,
+                    context: dict | None = None) -> dict:
     """Keep only typed metrics the fetched material supports.
 
     The structuring model writes each figure's source URL and date, and sizing grades
@@ -490,7 +563,8 @@ def _ground_metrics(section_key: str, metrics: dict, material: Any) -> dict:
     page, or it is a value a data tool returned; its retrieval date is this run, which is
     when that page was read. Before 2026-11-12 any URL in the material counted, including
     search results and failed reads. A competitor keeps its name; its website stays only
-    when its domain appears in the fetched material.
+    when its domain appears in the fetched material, and its answers stay only when the
+    words it quotes are found in what was read or in the founder's answers.
     """
     from datetime import date
 
@@ -526,7 +600,7 @@ def _ground_metrics(section_key: str, metrics: dict, material: Any) -> dict:
         out["competitors"] = [
             {**item, "url": item["url"] if isinstance(item.get("url"), str)
              and registered_domain(item["url"]) in domains else None}
-            for item in listed if isinstance(item, dict)]
+            for item in _graded_rivals(listed, material, context)]
     return out
 
 
@@ -650,6 +724,19 @@ def _request(section_key: str, context: dict, issues: Sequence) -> tuple[dict, s
     return request, agent_context
 
 
+def _ungraded(section: dict, context: dict) -> list[str]:
+    """What the report says of rivals it lists and could not grade."""
+    from .analysis import rivals as rival_grades
+
+    names = rival_grades.groups({**context, "competitive_landscape": section})["ungraded"]
+    if not names:
+        return []
+    one = len(names) == 1
+    return [f"{len(names)} rival{'' if one else 's'} listed ({', '.join(names[:6])}"
+            f"{' and others' if len(names) > 6 else ''}) could not be graded: nothing the "
+            f"research read says what {'it sells' if one else 'they sell'} or to whom."]
+
+
 def _finish(section_key: str, section: dict, material: Any, given: _Given,
             status: str, note: str) -> dict:
     """The written section after code's checks: cut numbers disclosed, metrics grounded
@@ -660,7 +747,8 @@ def _finish(section_key: str, section: dict, material: Any, given: _Given,
                  "the inputs or the pages read.")
         section["uncertainties"] = [*section["uncertainties"], NUMBERS_CUT]
     if section_key in METRICS_CONTRACTS and isinstance(section.get("metrics"), dict):
-        section["metrics"] = _ground_metrics(section_key, section["metrics"], material)
+        section["metrics"] = _ground_metrics(section_key, section["metrics"], material,
+                                             given.context)
     if sources := _number_sources(section, material):
         section["number_sources"] = sources
     if given.area:
@@ -672,7 +760,7 @@ def _finish(section_key: str, section: dict, material: Any, given: _Given,
         rivals = (section.get("metrics") or {}).get("competitors")
         lacking = [said for said in channels.none_found(given.context, rivals)
                    if said not in section["uncertainties"]]
-        section["uncertainties"] = [*section["uncertainties"], *lacking]
+        section["uncertainties"] = [*section["uncertainties"], *lacking, *_ungraded(section, given.context)]
     if section_key == "revenue":
         section, no_years = revenue_rows.finish(section, founder_checks=given.told,
                                                 economics=given.economics, planned=given.planned,
@@ -829,7 +917,8 @@ class LocalResearchBackend:
                     section = {**section, "metrics": earlier["metrics"]}
                 earlier = section
                 # Figures are what later sections are built from, so they get a last ask.
-                problem = (_section_problem(section_key, section, request.get("context"))
+                problem = (_section_problem(section_key, section, request.get("context"),
+                                            request.get("external_research"))
                            if not attempt else
                            _missing_metrics(section_key, section) if attempt == 1 else None)
                 if not attempt:

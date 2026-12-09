@@ -183,7 +183,26 @@ def test_pages_are_followed_and_a_stopped_search_is_a_floor():
     assert f'at least {data["count"]}' in section["narrative"]
 
 
-def test_only_places_of_the_same_trade_are_counted():
+def judge(**said):
+    """A stand-in for the trade judge: what it says of the places it is asked about, by
+    name. It answers only for places that are not the trade itself, as the real one does."""
+    asked = []
+
+    def model(system, user, **_):
+        import json as _json
+
+        places = _json.loads(user)["places"]
+        asked.append(places)
+        return {"places": [{"n": p["n"], "offer": said[p["name"]][0], "why": said[p["name"]][1]}
+                           for p in places if p["name"] in said]}
+    model.asked = asked
+    return model
+
+
+def test_only_places_a_customer_could_buy_the_trade_at_are_counted():
+    # Each place is judged from its name and the map's type: the trade itself, a
+    # neighbouring trade that sells it as well, or somewhere else. The map's one type word
+    # was matched against the trade's words until 2026-12-08.
     payload = {"places": [
         place("Barista", primaryType="cafe", userRatingCount=700),
         place("Case Study", primaryType="coffee_shop", userRatingCount=185),
@@ -191,29 +210,56 @@ def test_only_places_of_the_same_trade_are_counted():
         place("Papa Haydn", primaryType="restaurant", userRatingCount=2298),
         place("St. Honore", primaryType="bakery", userRatingCount=1664),
         place("Sterling", primaryType="coffee_shop", userRatingCount=835)]}
-    section = checked(cc, cc.produce(CAFE_FOUND, session=Session(Resp(payload)), env=KEY_ENV))
+    model = judge(**{"The Meadow": ("different", "a chocolate shop"),
+                     "Papa Haydn": ("different", "a restaurant"),
+                     "St. Honore": ("similar", "a bakery that serves coffee")})
+    section = checked(cc, cc.produce(CAFE_FOUND, session=Session(Resp(payload)), env=KEY_ENV, model=model))
     data = section["data"]
-    assert [c["name"] for c in data["competitors"]] == ["Barista", "Case Study", "Sterling"]
-    assert [c["rank"] for c in data["competitors"]] == [1, 2, 3]
-    assert data["count"] == 3 and section["metrics"]["count"] == 3
-    assert sorted(o["name"] for o in data["other_places"]) == ["Papa Haydn", "St. Honore",
-                                                               "The Meadow"]
-    assert "3 other places" in section["narrative"]
-    assert "bakery" in section["narrative"] and "restaurant" in section["narrative"]
-    # The findings speak of real competitors only: the restaurant with more reviews is not one.
-    assert section["findings"][0].startswith("3 businesses of this kind within 1.5 km of NW 23rd Avenue")
-    assert "The most reviewed is Sterling, with 835 reviews." in section["findings"]
-    assert not any("Papa Haydn" in f for f in section["findings"])
+    assert sorted(c["name"] for c in data["competitors"]) == ["Barista", "Case Study", "St. Honore", "Sterling"]
+    assert [c["rank"] for c in data["competitors"]] == [1, 2, 3, 4]
+    assert data["count"] == 4 and section["metrics"]["count"] == 4
+    assert {c["name"]: c["offer"] for c in data["competitors"]}["St. Honore"] == "similar"
+    assert data["similar"] == 1 and data["screened"] is True
+    assert "neighbouring trade" in section["narrative"]
+    assert sorted(o["name"] for o in data["other_places"]) == ["Papa Haydn", "The Meadow"]
+    assert "a chocolate shop" in section["narrative"] and "a restaurant" in section["narrative"]
+    assert "2 other places" in section["narrative"]
+    (asked,) = model.asked
+    assert {"n": 1, "name": "Barista", "type": "cafe"} in asked
+    assert all(set(p) == {"n", "name", "type"} for p in asked)      # the name and the type, no more
 
 
-def test_a_generic_store_type_is_not_the_trade_and_repeats_count_once():
+def test_a_place_the_judge_says_nothing_of_is_the_trade():
+    # The map matched it to the search; a name and a type that show nothing are not a reason
+    # to set it aside. IT firms the map gives no type were dropped by the type words.
+    payload = {"places": [place("Barista", primaryType="cafe"), place("Northfield", primaryType=None)]}
+    data = cc.produce(CAFE_FOUND, session=Session(Resp(payload)), env=KEY_ENV, model=judge())["data"]
+    assert [c["offer"] for c in data["competitors"]] == ["same", "same"] and data["other_places"] == []
+
+
+@pytest.mark.parametrize("answer", [{}, {"places": "none"}, None, RuntimeError("down")])
+def test_with_no_answer_from_the_judge_every_place_is_counted_and_the_report_says_so(answer):
+    def model(system, user, **_):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    payload = {"places": [place("Barista", primaryType="cafe"), place("Book Nook", primaryType="book_store")]}
+    section = checked(cc, cc.produce(CAFE_FOUND, session=Session(Resp(payload)), env=KEY_ENV, model=model))
+    assert section["data"]["count"] == 2 and section["data"]["screened"] is False
+    assert "could not be checked against the trade" in section["narrative"]
+
+
+def test_repeats_count_once_and_are_judged_once():
     payload = {"places": [
         place("Barista", primaryType="cafe", formattedAddress="823 NW 23rd"),
         place("New Renaissance Bookshop", primaryType="store"),
         place("Barista", primaryType="cafe", formattedAddress="823 NW 23rd")]}
-    data = cc.produce(CAFE_FOUND, session=Session(Resp(payload)), env=KEY_ENV)["data"]
+    model = judge(**{"New Renaissance Bookshop": ("different", "a bookshop")})
+    data = cc.produce(CAFE_FOUND, session=Session(Resp(payload)), env=KEY_ENV, model=model)["data"]
     assert [c["name"] for c in data["competitors"]] == ["Barista"]
     assert [o["name"] for o in data["other_places"]] == ["New Renaissance Bookshop"]
+    assert [p["name"] for p in model.asked[0]] == ["Barista", "New Renaissance Bookshop"]
 
 
 def test_places_are_told_apart_by_how_far_they_are_from_the_business():
@@ -1136,22 +1182,59 @@ def test_a_category_that_finds_nothing_is_searched_by_its_customers(monkeypatch)
     assert "physiotherapy clinics" in data["queries"]
 
 
-def test_a_place_named_for_the_trade_counts_when_google_types_it_broadly():
-    places = [{"name": "Crumb Co", "category": "bakery"},
-              {"name": "Hilltop Bakery", "category": "store"},
+def test_the_judge_may_only_answer_from_its_choices_and_for_places_it_was_asked_about():
+    places = [{"name": "Crumb Co", "category": "bakery"}, {"name": "Hilltop Bakery", "category": "store"},
               {"name": "Book Nook", "category": "book_store"}]
-    direct, other = cc.same_trade("artisan bakery", places)
-    assert [p["name"] for p in direct] == ["Crumb Co", "Hilltop Bakery"]
-    assert [p["name"] for p in other] == ["Book Nook"]
+
+    def model(system, user, **_):
+        return {"places": [{"n": 3, "offer": "different", "why": "a bookshop"},
+                           {"n": 2, "offer": "unrelated", "why": "?"},       # not a choice
+                           {"n": 9, "offer": "different", "why": "?"},       # not asked about
+                           {"n": True, "offer": "different"}, "Crumb Co", None]}
+
+    kept, other, screened = cc.in_trade("artisan bakery", places, model)
+    assert [p["name"] for p in kept] == ["Crumb Co", "Hilltop Bakery"] and screened is True
+    assert [(p["name"], p["why"]) for p in other] == [("Book Nook", "a bookshop")]
 
 
-def test_with_no_type_naming_the_trade_every_place_is_kept():
-    # A name alone cannot split a list no type speaks to: the dog walkers without "dog" in
-    # their names are dog walkers too.
-    places = [{"name": "Spot Dog Walkers", "category": "pet_care"},
-              {"name": "Wagging With Chantal", "category": "pet_care"}]
-    direct, other = cc.same_trade("dog walking", places)
-    assert len(direct) == 2 and other == []
+def test_a_rival_the_founder_named_is_counted_whatever_the_judge_says():
+    places = [{"name": "Spot Dog Walkers", "category": "pet_care", "named": True},
+              {"name": "Wagging With Chantal", "category": "gift_shop"}]
+
+    def model(system, user, **_):
+        return {"places": [{"n": 1, "offer": "different", "why": "pet care"},
+                           {"n": 2, "offer": "different", "why": "a gift shop"}]}
+
+    kept, other, _ = cc.in_trade("dog walking", places, model)
+    assert [p["name"] for p in kept] == ["Spot Dog Walkers"] and len(other) == 1
+
+
+def test_what_the_judge_says_a_place_is_is_printed_plain_or_not_at_all():
+    places = [{"name": "A", "category": "store"}, {"name": "B", "category": "store"},
+              {"name": "C", "category": "store"}]
+
+    def model(system, user, **_):
+        return {"places": [{"n": 1, "offer": "different", "why": "a <b>gift_shop</b>\n(closed)"},
+                           {"n": 2, "offer": "different", "why": "somewhere you would not go"},
+                           {"n": 3, "offer": "similar", "why": 5}]}
+
+    kept, other, _ = cc.in_trade("dog walking", places, model)
+    assert other[0]["why"] == "a b gift shop b closed"
+    assert "why" not in other[1] and "why" not in kept[0]
+    assert all("_" not in p.get("why", "") and "<" not in p.get("why", "") for p in other)
+
+
+def test_nothing_to_judge_asks_nothing():
+    def model(system, user, **_):
+        raise AssertionError("asked")
+
+    assert cc.in_trade("dog walking", [], model) == ([], [], None)
+
+
+def test_the_trade_judge_is_told_no_trade_and_no_place_of_its_own():
+    # Its instructions carry the rule and nothing else: no trade, type or place is named.
+    for word in ("cafe", "coffee", "groom", "salon", "gym", "store", "shop"):
+        assert word not in cc._TRADE_SYSTEM.lower()
 
 
 # --- market size from the customers' side only (2026-11-11 audit)

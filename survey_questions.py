@@ -24,8 +24,11 @@ GROUPS = (
 
 _COPY = (
     ("core", "status_quo",
-     "What other product or service might your customer be already using? If yours is a brand-new idea, what else might fill your customer's time or needs?",
-     "which alternatives the research should compare"),
+     # Asked as a regulator asks who competes with whom: where would these buyers turn
+     # (2026-12-08). The earlier wording asked what they "might be using", and got products
+     # in general more often than the places this business's customers would go.
+     "Think of the businesses, products and habits your customers could turn to; doing it themselves or going without counts. If your business was not there, where would they go instead, or what would they do?",
+     "which rivals and alternatives the research sets you against"),
     ("core", "monthly_cost_estimate",
      "Roughly what will it cost you to run each month? Feel free to give the end number, or the cost breakdown.",
      "the operating costs and break-even assumptions"),

@@ -259,3 +259,102 @@ customers (the trade area) still draws one circle for all ways together and move
 areas in step 6; a way that goods travel across a region for has no map search, only the
 web one; the web search is scoped by a country's name in the words searched, not by a
 setting of the search itself.
+
+## Step 5, done (2026-12-08): how close a rival is, worked out in code
+
+**The rule.** How close a rival is is how much of the business's custom it could take.
+Four things decide that, each with its own evidence: whether it meets the same need, with
+the same kind of thing, for the same buyers (three questions the writer answers for each
+rival, copying the words it answered from), and whether those buyers can get it the way
+they get the business's own (measured: the way it sells against the ways the business
+sells, and where the map puts it). The label follows from the four and nobody chooses it
+(`analysis/rivals.py`):
+
+| Label | When |
+|---|---|
+| Direct rival | the same need, the same or a similar thing, the same buyers, reached the way the business is |
+| Close rival | the same kind of thing, but through other access, to some of the buyers, or for part of the need |
+| Substitute | a different thing that meets the need |
+| What customers do now | nothing bought: doing it themselves or going without |
+| Not a rival | another need, or other buyers |
+| Not graded | nothing the research read says what it sells |
+
+The levels are the textbook levels of competition, a substitute is the same need met
+another way, and access is asked the way competition authorities ask it: could these
+buyers turn to that seller (`out/spectrum-1208/audit-1208`, literature file 4).
+
+**Before.** The writer gave each rival one word, "direct" or "indirect", that the output
+contract, the writer's instructions and the planner's instructions all left undefined. On
+the stored reports (205 rivals, 23 reports):
+
+| Measure | Before |
+|---|---|
+| The same rival named by two runs of the same answers: label agrees / disagrees | 15 / 8 |
+| Local sellers of the same service called "indirect" in one report | 13 of 15 |
+| Rivals priced although labelled indirect | 24 of 102 |
+| Direct rivals never priced | 52 |
+| Map places plainly in the trade that the type words set aside | 8 |
+| Places plainly not the trade that the type words kept (a gift shop and a park among them) | 4 |
+
+**What changed.**
+
+- **The landscape's contract asks three questions and a quote, never a label.** Need (same,
+  partly, different), offer (same, similar, different, none), buyers (same, some,
+  different), one sentence of why, and the words answered from with the page they are on.
+  Code looks for those words in the pages read, the search results and the founder's own
+  answers; answers resting on words found nowhere are dropped and the rival is shown as
+  not graded. The writer is asked once more when a quote it gave is written nowhere. It
+  is told not to call a seller direct or indirect, in the list or in its prose.
+- **Access is measured.** A rival shares access when it sells a way the business sells
+  and, where that way is in person only, the map does not put it beyond the business's
+  reach. A local shop is therefore never the direct rival of a business nobody travels
+  for, and the same goods sold by post are a close rival of a shop, not ranked last.
+  Access that could not be measured does not demote a rival.
+- **Two floors.** A rival the founder named, and a business the map counts in the trade
+  within reach, is never "not a rival" on one judgement: both are evidence too.
+- **Every reader reads the grade.** Pricing prices direct rivals first, then close ones,
+  then the ungraded and substitutes, and never a habit or a seller for another need. The
+  share's fallback count is direct and close rivals. Five forces is handed rivalry and
+  substitutes as two lists; positioning takes its main rival from the direct ones.
+- **The report shows a grid** in the landscape section, web and print: one row a rival,
+  with how close, the three answers, how it is reached and why, so a founder can disagree
+  with one answer instead of a word. A report stored before the grades shows no grid and
+  reads as it did.
+- **The map count asks one question of each place** instead of matching the map's type
+  word against the trade's words: from its name and type, is it the trade, a neighbouring
+  trade that sells it as well, or somewhere else. The first two are counted and marked;
+  the third is listed apart with what it is. With no answer every place is kept and the
+  report says so. The three lists of type words are gone.
+- **The survey asks where customers would go otherwise**: "If your business was not
+  there, where would they go instead, or what would they do?", after asking the founder
+  to think of businesses, products and habits. It asked what they "might be already
+  using". The suite caught a first wording that did not end on its question.
+
+**Checked, all free.**
+
+| Check | Result |
+|---|---|
+| Four made-up businesses, 20 rivals with a known right label, real writer prompt on the free model, twice | 38 of 40 labels right; the two are one borderline rival, the same both times |
+| Quotes the writer gave that code found in what was read | 37 of 37 |
+| The same rival in both passes: label agrees | 16 of 16 (was 15 of 23 on stored reports) |
+| Write-ups calling a rival direct or indirect in prose | 3 of 8 before the instruction, 0 of 8 after |
+| The trade judge on 138 stored map places, asked twice | same answer for 37 of 39; wrongly set aside 1 (type words: 8) |
+| 23 stored reports, web page and printed text, before and after | identical |
+| A graded landscape through print | the grid prints; print caught "you" in the grid's wording, now gone, with a test |
+
+A review of the change found five faults and two smaller points, each fixed with a test: a
+channel given as a list made every reader of the grades raise; a rival took the distance
+of a map place whose name only started alike; a one-word quote counted as found; an honest
+quote ending in a full stop or an ellipsis did not; a place on the map was priced as a
+direct rival whatever its grade; the share's reason for an empty count was the wrong one;
+and the judge's words on a place were printed unchecked.
+
+**Still open.** The answer set of rivals lives in `out/spectrum-1208/grade-set`, not in
+the repository: freezing it there, as the quantity set is, would let a prompt change be
+re-checked with one command. An in-person rival the map did not find is taken as within
+reach. Price position is shown by the pricing section and does not move the label,
+because pricing picks whom to price from the label. The grid does not print the words
+each rival's answers were read from; they are kept with the report. A group ("the local shops") is asked
+for by name in the contract but not caught by code. The trade judge sees only a place's
+name and one type; one place with a wrong type on the map was set aside wrongly. No paid
+report has run on any of steps 1 to 5.

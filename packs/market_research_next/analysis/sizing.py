@@ -472,7 +472,18 @@ def competitor_input(context: dict) -> tuple[int | None, str, str | None]:
         return places["count"], "the Google Places count", None
     listed = ((base.upstream(context, "competitive_landscape") or {}).get("metrics") or {}).get(
         "competitors")
-    if isinstance(listed, list) and listed:
+    from . import rivals as rival_grades
+
+    if rival_grades.is_graded(context):
+        # Graded, only sellers of the same kind of thing are rivals for a share: a
+        # substitute, a habit and a seller for another need are not (rivals.py).
+        rivalry = rival_grades.groups(context)["rivalry"]
+        if rivalry:
+            return len(rivalry), "the competitive landscape's direct and close rivals", None
+        return None, "no source", ("None of the rivals listed could be shown to sell the same "
+                                   "kind of thing to the same buyers, so the obtainable share "
+                                   "and SOM were not computed.")
+    elif isinstance(listed, list) and listed:
         # An empty list means none were found with a source, not that none exist.
         return len(listed), "the competitive landscape's list", None
     # Assuming none would give the largest share the formula allows, so with no count

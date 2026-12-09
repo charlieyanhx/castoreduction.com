@@ -83,6 +83,9 @@ section it rests on by its key (for example competitive_landscape) or, resting o
 ends with "(judgement)".
 Government and technology are read through the five forces (for example Government
 policy under entry), never as a sixth force.
+When the data holds rivals, code has worked out which part each named seller plays: judge
+rivalry on the names under rivals.rivalry and the threat of substitutes on the names under
+rivals.substitutes; a name under rivals.left_out is not a competitor and rests no rating.
 
 Return ONLY this JSON object:
 {{"forces": {{"entry": {{"rating": "High", "subfactors": [{{"factor": "Economies of scale",
@@ -186,10 +189,13 @@ def _payload(context: Mapping[str, Any]) -> dict:
         section = base.upstream(context, key)
         if section is not None:
             sections[key] = _view(section, _DATA_FIELDS.get(key, ()))
+    from . import rivals as rival_grades
+
+    graded = rival_grades.groups(context) if rival_grades.is_graded(context) else None
     return {"venture": {f: {"value": base.attribute(context, f).get("value"),
                             "basis": base.attribute(context, f).get("basis", "unknown")}
                         for f in _VENTURE},
-            "upstream": sections}
+            "upstream": sections, **({"rivals": graded} if graded else {})}
 
 
 def _view(section: Mapping[str, Any], data_fields: tuple[str, ...]) -> dict:

@@ -81,6 +81,8 @@ def _section_html(section: dict) -> str:
     if section.get("data"):
         # The module escapes every value it renders (analysis/base.py helpers).
         out.append(registry_.module(section["key"]).render_data(section["data"]))
+    if section.get("rivals"):
+        out.append(_rival_grid(section["rivals"]))
     if section.get("cautions"):
         out.append("<div class='notice'><strong>Money cautions</strong><ul>"
                    + "".join(f"<li>{escape(c)}</li>" for c in section["cautions"]) + "</ul></div>")
@@ -89,6 +91,22 @@ def _section_html(section: dict) -> str:
             out.append(f"<h4>{label}</h4><ul>"
                        + "".join(f"<li>{escape(v)}</li>" for v in section[field]) + "</ul>")
     return "".join(out)
+
+
+def _rival_grid(rows: list[dict]) -> str:
+    """How close each rival is, a row each and a column a question, so a founder can
+    disagree with one answer instead of a label (analysis/rivals.py)."""
+    from .analysis.base import render_table
+
+    against = lambda r: ", ".join(                                            # noqa: E731
+        [r["need"]] + [r[f][0].lower() + r[f][1:] for f in ("offer", "buyers")])
+    table = render_table(
+        ("Rival", "How close", "Against the business", "How it is reached", "Why"),
+        [(r["name"], r["label"], against(r), r["access"], r["reason"]) for r in rows])
+    return ("<p class='note'>Each rival is judged on three questions from what was read about "
+            "it: whether it meets the same need, with the same kind of thing, for the same "
+            "buyers. How it is reached is measured. How close it is follows from those four."
+            "</p><p>How close each rival is, and why:</p>" + table)
 
 
 _MD_ITEM = re.compile(r"^\s*(?:[-*\u2022]|(\d+)[.)])\s+(.*)$")

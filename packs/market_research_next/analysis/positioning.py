@@ -49,6 +49,9 @@ so write each field as the phrase that fits its slot, without a final full stop:
 follows "who" (for example "lose hours to manual scheduling"), key_benefit follows
 "that", key_differentiator follows the product name (for example "is the only one
 that ..."). primary_competitor is a competitor or status quo named in the data.
+When the data holds rivals, code has worked out how close each named seller is: take
+primary_competitor from rivals.direct when it holds a name, else from rivals.rivalry, else
+from rivals.substitutes; never a name under rivals.left_out.
 key_differentiator rests on the differentiators section and names it in "from". Use an
 advantage that section supports and set proven true; when it finds none verified, use the
 candidate it names and set proven false. Never present as an advantage something that
@@ -186,10 +189,14 @@ def _payload(context: Mapping[str, Any]) -> dict:
         raise base.AnalysisError(f"{KEY} needs {', '.join(missing)}")
     sections = {key: _view(base.upstream(context, key), _DATA_FIELDS.get(key, ()))
                 for key in (*REQUIRED, *OPTIONAL) if base.upstream(context, key) is not None}
+    from . import rivals as rival_grades
+
+    graded = rival_grades.groups(context) if rival_grades.is_graded(context) else None
     return {"venture": {f: {"value": base.attribute(context, f).get("value"),
                             "basis": base.attribute(context, f).get("basis", "unknown")}
                         for f in _VENTURE},
-            "upstream": sections, "allowed_sources": [*sections, "prep"]}
+            "upstream": sections, "allowed_sources": [*sections, "prep"],
+            **({"rivals": graded} if graded else {})}
 
 
 def _view(section: Mapping[str, Any], data_fields: tuple[str, ...]) -> dict:
