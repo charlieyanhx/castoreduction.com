@@ -319,9 +319,20 @@ _AT_FIRST = re.compile(r"\b(?:at\s+first|initially|to\s+start(?:\s+with)?|to\s+b
 _RANGE = re.compile(r"[$£€]\s?\d[\d,]*(?:\.\d+)?k?\s*(?:[-–—]\s*[$£€]?|\bto\s+[$£€])\s?\d[\d,]*(?:\.\d+)?k?")
 
 
-def _in_a_range(text: str, start: int, end: int) -> bool:
-    """Whether the words from `start` to `end` hold an end of a range of amounts."""
-    return any(m.start() < end and start < m.end() for m in _RANGE.finditer(text))
+def _in_a_range(text: str, start: int, end: int, amount: float | None = None) -> bool:
+    """Whether the words from `start` to `end` hold an end of a range of amounts: one
+    written with its signs ("£800-£1,000"), or any range one of whose ends is `amount`
+    ("two hundred to three hundred pounds", "8 to 10 pounds"). The second came with the
+    reading of amounts in words (said_amount.py): until then an end said in words was
+    refused for not being in its quote, and so was never taken."""
+    if any(m.start() < end and start < m.end() for m in _RANGE.finditer(text)):
+        return True
+    if amount is None:
+        return False
+    from .said_amount import ranges
+
+    near = lambda n: abs(amount - n) <= max(0.005, 0.001 * abs(n))      # noqa: E731
+    return any(s < end and start < e and (near(a) or near(b)) for a, b, s, e in ranges(text))
 
 
 def _norm(text: str) -> str:
@@ -331,27 +342,12 @@ def _norm(text: str) -> str:
 
 def _numbers_in(text: str) -> set[float]:
     """Every number a phrase says, in digits or words, as the amount it means: "$9.5k" is
-    9500, "65 cents" is 0.65, "3%" is 0.03, "£1.2m" is 1.2 million, "five" is 5. Only that
-    amount: with the bare digits accepted as well, "65 cents" passed as $65."""
-    out: set[float] = set()
-    for m in _NUMBER.finditer(text):
-        word = re.sub(r"\s+", " ", m.group(0).lower())
-        if word in _WORDS:
-            out.add(float(_WORDS[word]))
-            continue
-        value = float(word.replace(",", "").rstrip("."))
-        tail = text[m.end():m.end() + 9].lower()
-        money = bool(_signs_in(text[max(0, m.start() - 4):m.start()]))        # "£1.2m" is 1.2 million
-        if re.match(r"\s?k\b", tail):
-            value *= 1000
-        elif re.match(r"\s?(?:million|mn)\b", tail) or (money and re.match(r"m\b", tail)):
-            value *= 1_000_000
-        elif re.match(r"\s?(?:cents?\b|pence\b|p\b(?!\.)|¢)", tail):
-            value = round(value / 100, 4)
-        elif re.match(r"\s?(?:%|percent\b|per\s+cent\b)", tail):
-            value = round(value / 100, 6)
-        out.add(value)
-    return out
+    9500, "65 cents" is 0.65, "3%" is 0.03, "£1.2m" is 1.2 million, "two hundred quid" is
+    200, "one pound fifty" is 1.5, "4.5 lakh" is 450,000. Only that amount: with the bare
+    digits accepted as well, "65 cents" passed as $65. One recogniser (said_amount.py)."""
+    from .said_amount import numbers_in
+
+    return numbers_in(text)
 
 
 def _amount_said(value: float, said: str) -> bool:
@@ -606,7 +602,7 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
         if figure is not None and not _amount_said(figure, quote):
             refused.append(f"{q.kind} {figure:g} not in its quote: {said[:80]!r}")
             continue
-        if q.kind in _MONEY_KINDS and q.share is None and _in_a_range(text, at, at + len(quote)):
+        if q.kind in _MONEY_KINDS and q.share is None and _in_a_range(text, at, at + len(quote), q.amount):
             # "£800-£1,000" is one figure the founder has not settled, not two to add: a
             # live reading summed such a range (found 2026-12-07). Neither end is taken;
             # the review page asks.

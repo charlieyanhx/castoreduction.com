@@ -364,8 +364,13 @@ def starting_volume(context: dict, unit: str) -> dict | None:
 
 
 def _customers(text: str) -> dict | None:
+    """A count of something the founder aims at: "300 paying instructors". Never a number
+    with its own scale word taken for the thing counted: "4.5 lakh a month in sales" was
+    read as a goal of 4.5 "lakh", and shown as 4 customers (the line set, 2026-12-09)."""
+    from ..said_amount import SCALE_WORDS
+
     return next(({"amount": _amount(m), "noun": m.group(3).lower()} for m in _COUNT.finditer(text)
-                 if m.group(3).lower() not in _NOT_A_COUNT), None)
+                 if m.group(3).lower() not in _NOT_A_COUNT and m.group(3).lower() not in SCALE_WORDS), None)
 
 
 def item_price(context: dict) -> tuple[float, str, str] | None:

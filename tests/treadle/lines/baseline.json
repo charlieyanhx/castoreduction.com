@@ -1,13 +1,13 @@
 {
  "totals": {
-  "right": 151,
+  "right": 155,
   "asked": 5,
-  "missing": 2,
-  "wrong": 7
+  "missing": 0,
+  "wrong": 5
  },
  "by_layer": {
   "reader": 2,
-  "rule": 7
+  "rule": 3
  },
  "verdicts": {
   "heel-bar": [
@@ -203,9 +203,9 @@
     "reach / ways": "right",
     "money / currency": "right",
     "money / price": "right",
-    "money / unit_cost": "missing",
-    "money / fixed_costs": "wrong",
-    "money / goal": "missing"
+    "money / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "money / goal": "right"
    }
   ],
   "pune-tiffin": [
@@ -219,7 +219,7 @@
     "how charged / price": "right",
     "money / fixed_costs": "wrong",
     "scale / capacity": "right",
-    "money / goal": "wrong"
+    "money / goal": "right"
    }
   ],
   "malmo-coffee": [

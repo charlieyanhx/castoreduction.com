@@ -650,6 +650,10 @@ with its layer, and after them three that a question or a sentence settled:
 The fault record of the tools pass also entered one loud tool fault of its own: no
 household-spend series could be found for the service of one business in the United States.
 
+**Fixed the same day.** The three figures in words and the figure in lakh are now read:
+the line set stands at 155 right of 165 readings checks, with 5 wrong (the two quotes, the
+two capacities for 365 days, and the cost counted once).
+
 **Lines the record holds nothing for.** Ten of the nineteen: language, through whom,
 how narrow the buyers are, who decides and pays and uses, form, how often bought, rules,
 stage, rhythm, and whether rivals are named. A business at either end of these lines is
@@ -732,8 +736,8 @@ working and is not planned to change.
 | Open rows | The six pages code now opens for the rivals have not been through a paid run | Open: needs a paid run, which needs a yes |
 | Open rows | An unrecognised website can still supply the share a market is narrowed by | Open, the user's decision: say so (now), or refuse it |
 | Line set | A range of quotes is read as a price at its low end | Open, found 2026-12-09. Twice in two businesses, on both passes |
-| Line set | Money written in words is read and then refused, and nothing is asked | Open, found 2026-12-09: the check that an amount is in its quote knows digits only |
-| Line set | A figure in lakh became a goal of 4 customers | Open, found 2026-12-09: the same refusal, then an older sentence reader took the first digit |
+| Line set | Money written in words is read and then refused, and nothing is asked | Closed 2026-12-09. One recogniser of the amount a phrase says (said_amount.py): number words put together as they are said, a scale word after digits or words, and pounds and pence. A range said in words is refused as a range in signs was ("two hundred to three hundred pounds a job"). Still open beside it: an answer in words with no reader to read it gets no figure and no question, since the question is asked only of an answer with a digit in it; the four places that only ask "is there a number here" still know digits and single words; a decimal comma and a grouping point ("2.500 €", "8,50") need the founder's locale |
+| Line set | A figure in lakh became a goal of 4 customers | Closed 2026-12-09. Lakh and crore are scale words in the same recogniser, and a scale word is never the thing a count is of |
 | Line set | A cost "each" for two of something is counted once | Open, found 2026-12-09 |
 | Line set | Days of the week and numbers written as another language writes them are not read | Open: step 11, language. A capacity for 365 days, in silence on one pass of two |
 | Line set | A season is not read: capacity is for every day of the year | Open: step 7 |

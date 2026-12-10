@@ -120,13 +120,19 @@ def test_a_readers_miss_is_the_readers_and_a_refusal_by_code_is_a_rules():
     assert line_set.layer("figure_currency", "GBP", dollars, {"reach": {**REACH, "currency": "USD"}}, "money") == "reader"
     assert line_set.layer("figure_currency", "EUR", state, {"reach": REACH}, "money") == "reader"
     assert line_set.layer("figure_currency", "GBP", dollars, {"reach": REACH}, "money") == "rule"
-    # The reader held the goal, in words code does not find in the answer: refused by a rule.
+    # The reader held the goal, written as another language writes a thousand, which code
+    # does not find in the answer: refused by a rule.
     worded = {"quantities": [*NUMBERS["quantities"][:3],
                              {"kind": "goal_sales", "amount": 2000, "currency": "GBP", "period": "month",
-                              "said": "Two thousand pounds a month in sales"}]}
+                              "said": "2.000 im Monat"}]}
+    in_words = {**CASE, "answers": {**CASE["answers"], "success_target": "2.000 im Monat."}}
+    got = verdicts(line_set.run(in_words, {"reach": REACH, "quantity": worded}))
+    assert got["what the founder wants / goal"][1] == "rule"
+    # Said in words, it is found: "two thousand pounds" was refused until 2026-12-09.
+    worded["quantities"][-1]["said"] = "Two thousand pounds a month in sales"
     in_words = {**CASE, "answers": {**CASE["answers"], "success_target": "Two thousand pounds a month in sales."}}
     got = verdicts(line_set.run(in_words, {"reach": REACH, "quantity": worded}))
-    assert got["what the founder wants / goal"] == ("missing", "rule")
+    assert got["what the founder wants / goal"] == ("right", None)
     # One line of two read, where the founder's words hold both: the review page asks, so it is settled there.
     short = {"quantities": [q for q in NUMBERS["quantities"] if q.get("label") != "gas"]}
     got = verdicts(line_set.run(CASE, {"reach": REACH, "quantity": short}))
