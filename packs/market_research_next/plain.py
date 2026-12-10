@@ -72,7 +72,7 @@ def _not_restated(said: str, value: float) -> bool:
 
 def _sign(written: str, code: str | None) -> str:
     """The one sign a mark of money means, or "": a sign, a code or a word."""
-    written = written.strip()
+    written = written.strip().rstrip(".").strip()
     if not written:
         return ""
     if written.lower() in _SIGN_OF:
@@ -135,6 +135,10 @@ _ANNUM = re.compile(r"\b(?:per|a)\s+annum\b", re.I)
 #: A period cut short, after a slash or a word that makes it a rate: "$79/mo", "$290/mth",
 #: "$9,600/yr", "20 a wk".
 _CUT = {"wk": "week", "mo": "month", "mth": "month", "mnth": "month", "yr": "year"}
+#: "£10 p/w", "€ 389,- p/m": per, cut to a letter.
+_P_CUT = {"h": "hour", "hr": "hour", "d": "day", "w": "week", "wk": "week", "m": "month", "mo": "month", "mth": "month",
+          "y": "year", "yr": "year", "a": "year"}
+_P_SLASH = re.compile(r"(?<![a-z])p\s?/\s?(" + "|".join(sorted(_P_CUT, key=len, reverse=True)) + r")\b", re.I)
 _CUT_SHORT = re.compile(r"(?:(?<=[0-9a-z])\s*/\s*|\s+(?:per|a|each|every)\s+)(wk|mo|mth|mnth|yr)\b\.?", re.I)
 #: "monthly" after a number and what it counts ("£250 monthly", "20 clients weekly"), which
 #: is a rate. Before it ("monthly rent £900") it is a kind of cost, and is left.
@@ -157,6 +161,7 @@ _BARE_SHORT = re.compile(r"([0-9][0-9,.]*)\s?(pcm|p/m|pw|p/w|pa|p\.a\.|p/a)(?![\
 def periods(text: str) -> str:
     """`text` with each period said one way, and nothing else of it changed."""
     text = _ANNUM.sub("a year", text)
+    text = _P_SLASH.sub(lambda m: f"a {_P_CUT[m.group(1).lower()]}", text)
     text = _CUT_SHORT.sub(lambda m: f" a {_CUT[m.group(1).lower()]}", text)
     text = _PER.sub(lambda m: f"a {m.group(1).lower()}", text)
     text = _SLASH.sub(lambda m: f" a {m.group(1).lower()}", text)

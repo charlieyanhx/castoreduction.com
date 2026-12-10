@@ -25,7 +25,7 @@ import dataclasses
 import re
 from typing import Any, Iterable, Mapping
 
-from . import day_names, money
+from . import day_names, money, said_amount
 
 #: What a figure is. A goal is sales coming in, pay the founder keeps, or a count of
 #: customers; a ceiling is the most customers the founder can serve, not a rate.
@@ -49,7 +49,7 @@ _ASKED_AS = {"price": "price", "unit_cost": "unit_cost", "fixed_cost": "fixed_co
              "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal"}
 #: Fields code sets from where and how the quote sits in the founder's words. A reader's
 #: value for them is never used.
-CODE_OWNED = ("total", "context", "order", "added", "times", "every")
+CODE_OWNED = ("total", "context", "order", "added", "times", "every", "usual")
 _IRREGULAR = {"children": "child", "people": "person", "men": "man", "women": "woman", "feet": "foot",
               "loaves": "loaf", "shelves": "shelf", "halves": "half", "knives": "knife", "scarves": "scarf",
               "leaves": "leaf", "tomatoes": "tomato", "potatoes": "potato"}
@@ -112,6 +112,10 @@ class Quantity:
     #: How many of a thing a cost given for each of them is paid for: "two drivers ₹15,000
     #: a month each" is that cost twice. Set by `accepted` (`_each`), never by the reader.
     times: float = 1.0
+    #: A price the founder's own words call the one a sale usually comes to, or sum up
+    #: from the prices beside it ("so think of it as £48 a tree"). Set by `accepted` from
+    #: the words around the quote, which the reader's quote may leave out.
+    usual: bool = False
     #: How many of its periods a figure is for: "€180 every two months" is 180 for 2 months,
     #: "$150 a fortnight" 150 for 2 weeks. Set by `accepted` from the founder's words.
     every: float = 1.0
@@ -433,6 +437,36 @@ def _billing(text: str, end: int) -> str:
     return said if _BILLED.match(said) and not _NUMBER.search(said) else ""
 
 
+def _led_by(text: str, start: int) -> str:
+    """The words that lead up to a figure and belong to it: since the figure before it, or
+    the start of its sentence. "Small £30 and large £60 and the usual is £45": "the usual"
+    leads to the third and to neither of the others."""
+    before = text[:start]
+    cut = max([m.end() for m in _NUMBER.finditer(before)] + [m.end() for m in _SENTENCE_END.finditer(before)] + [0])
+    return before[cut:]
+
+
+def _summed_up(q: Quantity, lead: str, others: Iterable[Quantity], text: str) -> bool:
+    """Whether a price is the founder's own sum of a sale from a price beside it: led by
+    words that sum up, and equal to another price of the same answer times a number the
+    answer says ("£8 a foot ... six footers ... think of it as £48 a tree"). The sum is
+    what code can check; the words without it mark any fee ("postage comes to £4")."""
+    if q.kind != "price" or not q.amount or not _SUMS_UP.search(lead):
+        return False
+    from . import plain
+
+    said = {n for n in _numbers_in(plain.plain(text)) if n not in (0, 1)}
+    return any(o is not q and o.kind == "price" and o.amount and o.field == q.field
+               and any(abs(o.amount * n - q.amount) <= 1e-6 * q.amount for n in said) for o in others)
+
+
+def _said_as_a_rate(quote: str, amount: float) -> bool:
+    """Whether a quote says this number as a rate ("35 per cut", "1200 a month"): how a
+    price or a cost is said when no sign is put on it."""
+    return any(abs(value - amount) <= 1e-6 * max(abs(value), 1.0) and _RATE_NEXT.match(quote, end)
+               for value, _, end in said_amount.spans(quote))
+
+
 def _lead_in(text: str, start: int) -> str:
     """The words leading into a figure's clause when they hold no figure of their own:
     the "total" of "total: £1,100 a month"."""
@@ -443,6 +477,10 @@ def _lead_in(text: str, start: int) -> str:
     return "" if _NUMBER.search(before) else before
 
 
+#: A stretch of time that is how often a thing is paid and no number of months.
+_NO_MONTHS = re.compile(r"\b(?:a|per|each|every|for\s+the|the\s+whole)\s+(season|term|semester)\b", re.I)
+_CAPACITY_FIELD = "service_capacity"
+_RATE_NEXT = re.compile(r"\s*(?:/|p/|(?:a|an|per|each|every|for)\b)", re.I)
 #: A figure for more than one of its periods: (the period, how many of it).
 _EVERY = re.compile(r"\bevery\s+(other|second|[2-9]|1[0-2])\s+(day|week|month|year)s?\b", re.I)
 _SPANS = ((re.compile(r"\bfortnight(?:ly)?\b", re.I), ("week", 2.0)),
@@ -555,6 +593,12 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         # price for a fortnight of the thing, and its fortnight is its unit.
         said = {span[0]}
         period = span[0]
+    if not said and q.kind in ("fixed_cost", "goal_sales", "goal_pay") and (
+            unknown := _NO_MONTHS.search(_sentence(text, at))):
+        # "Two students every season, £1,750 between them": a season is how often, and no
+        # number of months. Taken as a month's cost it was twelve seasons a year (third
+        # unseen set, 2026-12-10). Code cannot turn it into a month, so the founder is asked.
+        return f"{q.kind} for a {unknown.group(1).lower()}, which is no number of months"
     if said and period not in said and (period or q.kind in _PERIOD_FILLED):
         period = _only(said) or period
     elif not said and q.kind in ("price", "unit_cost"):
@@ -600,6 +644,7 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     vat = q.vat if q.vat and _VAT_SAID.search(text) else None
     return dataclasses.replace(q, per=per, period=period, days_a_week=days, weeks_a_year=weeks, vat=vat,
                                days_open_a_year=open_days, times=1.0, every=span[1] if span and period == span[0] else 1.0,
+                               usual=q.kind == "price" and bool(_SAID_AS_AVERAGE.search(_led_by(text, at) + " " + _own_clause(q))),
                                label=label, of=of, by=by, field=field, order=order,
                                total=bool(_TOTAL.search(clause) or _TOTAL.search(_lead_in(text, at))),
                                added=bool(_ADDS.search(clause)),
@@ -635,10 +680,17 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
     vocabulary = _vocabulary(parts)
     quantities, ratios, refused, seen = [], [], [], set()
     sentences: dict[tuple[str, str], str] = {}
-    weeks_given = _weeks_given(raw)
+    weeks_given = _given(raw, "weeks_a_year", 52)
+    led: dict[int, tuple[str, str]] = {}
     for item in raw or []:
         if not isinstance(item, Mapping):
             refused.append("not an object")
+            continue
+        if not item.get("kind") and item.get("amount") is None and not item.get("ratio") and (
+                item.get("days_a_week") or item.get("weeks_a_year")):
+            # The days or weeks alone, on a record of their own. The weeks are read by
+            # `_given` and checked against the words; the days are counted from the words
+            # by code or not at all.
             continue
         said = str(item.get("said") or "")
         quote = _norm(said)
@@ -682,6 +734,15 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
         if figure is not None and not _amount_said(figure, quote):
             refused.append(f"{q.kind} {figure:g} not in its quote: {said[:80]!r}")
             continue
+        marked = _money_in(said, q.currency) if q.kind in _MONEY_KINDS and q.share is None and q.amount is not None else []
+        if marked and not any(abs(m - q.amount) <= 1e-6 * max(abs(m), 1.0) for m in marked) and not _said_as_a_rate(
+                said, q.amount):
+            # The quote marks an amount as money and this is another number in it, one not
+            # said as a rate: "a 5 kW system is around Rs. 8.5 lac" was read as a price of
+            # 5 (third unseen set, 2026-12-10). Where a quote says which number is the
+            # money, that is the money. "35 per cut, kids 20 pounds" is still two prices.
+            refused.append(f"{q.kind} {q.amount:g} is not the amount of money in its quote: {said[:80]!r}")
+            continue
         if q.kind in _MONEY_KINDS and q.share is None and _in_a_range(text, at, at + len(quote), q.amount, q.currency):
             # "£800-£1,000" is one figure the founder has not settled, not two to add: a
             # live reading summed such a range (found 2026-12-07). Neither end is taken;
@@ -701,6 +762,9 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
         seen.add(same)
         quantities.append(checked)
         sentences[(field, checked.said)] = _sentence(text, at)
+        led[id(checked)] = (_led_by(text, at), text)
+    quantities = [dataclasses.replace(q, usual=True) if _summed_up(q, led[id(q)][0], quantities, led[id(q)][1]) else q
+                  for q in quantities]
     kept = []
     for q in quantities:
         each = _each(q, quantities, sentences)
@@ -711,15 +775,28 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
     return kept, ratios, refused
 
 
-def _weeks_given(raw: Any) -> dict[str, frozenset[int]]:
-    """The weeks a year the reader gave, by the answer each was read from, on whatever
-    record it put them ("40 a week" on one, "I work 48 weeks" on another)."""
+def _given(raw: Any, name: str, most: int) -> dict[str, frozenset[int]]:
+    """The weeks a year, or the days a week, the reader gave, by the answer each was read
+    from, on whatever record it put them ("40 a week" on one, "I work 48 weeks" on another)."""
     out: dict[str, set[int]] = {}
     for item in raw or []:
-        n = item.get("weeks_a_year") if isinstance(item, Mapping) else None
-        if isinstance(n, (int, float)) and not isinstance(n, bool) and 1 <= n <= 52 and n == int(n):
+        n = item.get(name) if isinstance(item, Mapping) else None
+        if isinstance(n, (int, float)) and not isinstance(n, bool) and 1 <= n <= most and n == int(n):
             out.setdefault(str(item.get("field") or ""), set()).add(int(n))
     return {field: frozenset(found) for field, found in out.items()}
+
+
+_MONEY_WORD_IN = re.compile(r"\b(?:" + "|".join(sorted(said_amount.MONEY_WORDS, key=len, reverse=True)) + r")\b", re.I)
+
+
+def _money_in(quote: str, code: str | None) -> list[float]:
+    """The amounts a quote marks as money: with a sign, a code or a money word on them."""
+    out = []
+    for value, start, end in said_amount.spans(quote):
+        _, _, before, after = said_amount._marked(quote, start, end, code)
+        if before or after or _MONEY_WORD_IN.search(quote[start:end]):
+            out.append(value)
+    return out
 
 
 #: The founder's word that a cost is for each of several.
@@ -967,7 +1044,7 @@ class FounderNumbers:
             return _latest([q for q in prices if q.channel == channel])
         main = [q for q in prices if not q.channel] or prices
         listed = {q.amount for q in main}
-        summed_up = [q for q in main if _SAID_AS_AVERAGE.search(_own_clause(q) or q.said)]
+        summed_up = [q for q in main if q.usual]
         if len(listed) > 1 and len(summed_up) == 1 and not any(_is_correction(q) for q in main):
             # One of several prices is said to be the average, the usual or the typical
             # one: that is the founder's own word on what a sale comes to, where the first
@@ -1151,6 +1228,13 @@ class FounderNumbers:
         usable = [(q, k) for q in found if (k := into(q)) is not None]
         if not usable:
             return None
+        if not any(_is_correction(q) for q, _ in usable):
+            # The answer to how much can be served stands over a rate read from another
+            # answer: "I do about 60 cuts a week" under what has been sold is what is done
+            # now, and it hid "16 cuts on a full day" (third unseen set, 2026-12-10).
+            # Not a rate by the day with no days said: that one is a year of 365 days.
+            usable = [pair for pair in usable if pair[0].field == _CAPACITY_FIELD and (
+                pair[0].period != "day" or pair[0].days_a_week or pair[0].days_open_a_year)] or usable
         last = _latest([q for q, _ in usable if _is_correction(q)])
         q, k = (next(pair for pair in usable if pair[0] is last) if last is not None else
                 max(usable, key=lambda pair: (PERIODS.index(pair[0].period), (pair[0].yearly() or 0.0) * pair[1])))
@@ -1299,6 +1383,9 @@ def _in_its_currency(q: Quantity, own: str | None) -> Quantity:
 
 #: A price the founder's own words call the one a sale usually comes to.
 _SAID_AS_AVERAGE = re.compile(r"\b(?:average|on\s+average|averag(?:es|ed|ing)|typical(?:ly)?|usual(?:ly)?)\b", re.I)
+#: Or sum up themselves from a price beside it: "£8 a foot ... so think of it as £48 a tree".
+#: The words alone say little ("delivery comes to £5"), so the sum is checked (`_summed_up`).
+_SUMS_UP = re.compile(r"\b(?:think\s+of\s+it\s+as|call\s+it|works?\s+out\s+(?:at|to|as)|comes?\s+(?:out\s+)?(?:to|at))\b", re.I)
 #: What a sale comes to on average, in the founder's own words: "the average job comes out
 #: around £75", "average order is about $30" (economics._AVERAGE reads the same words).
 _AVERAGE_SAID = re.compile(r"\baverage\s+([a-z]+)\s+(?:is|costs?|comes\s+(?:out\s+)?(?:to|at)?|"

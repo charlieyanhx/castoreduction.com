@@ -264,3 +264,135 @@ def test_a_sign_filed_under_another_currency_is_left_as_the_founder_wrote_it():
     from packs.market_research_next import money
 
     assert money.before("C$") == "C$" and money.before("R") == money.before("ZAR") == "R"
+
+
+# --- what a third unseen set showed (2026-12-10): twelve more businesses, after the fixes above
+def test_a_cost_for_a_season_is_no_months_cost_and_is_asked():
+    said = "Two pickers every season, £1,400 between them. The till is £6 a month."
+    costs = [{"kind": "fixed_cost", "amount": 1400, "currency": "GBP", "said": "£1,400 between them"}, _cost(6, "£6 a month")]
+    kept, _, refused = accepted(costs, said)
+    assert [q.amount for q in kept] == [6]
+    assert refused == ["fixed_cost for a season, which is no number of months: '£1,400 between them'"]
+    _, asked, _ = _read({"fixed_costs": said}, costs)
+    assert "£1,400 between them" in asked["fixed_costs"]
+    # A cost by the month that happens to mention the season is a month's cost.
+    kept, _, refused = accepted([_cost(300, "£300 a month in the season")], "Pitch fee is £300 a month in the season.")
+    assert [q.amount for q in kept] == [300] and not refused
+
+
+def test_a_number_beside_the_money_in_a_quote_is_not_the_money():
+    said = "A 4 kW set for a small house is around Rs. 6.5 lac."
+    quote = "4 kW set for a small house is around Rs. 6.5 lac"
+    price = {"kind": "price", "currency": "PKR", "per": "set", "said": quote}
+    kept, _, refused = accepted([{**price, "amount": 4}, {**price, "amount": 650000}], said)
+    assert [q.amount for q in kept] == [650000]
+    assert refused == [f"price 4 is not the amount of money in its quote: {quote!r}"]
+    # Where the quote marks no amount as money, the reader's number stands as before.
+    kept, _, refused = accepted([{"kind": "price", "amount": 35, "currency": "USD", "per": "cut", "said": "thirty-five a cut"}],
+                                "It is thirty-five a cut.")
+    assert [q.amount for q in kept] == [35] and not refused
+
+
+def test_the_answer_to_how_much_can_be_served_stands_over_a_rate_from_another_answer():
+    items = [{"kind": "price", "amount": 35, "currency": "USD", "per": "cut", "said": "$35 a cut", "field": "business_model"},
+             {"kind": "capacity", "amount": 14, "of": "cut", "period": "day", "said": "14 cuts on a full day",
+              "field": "service_capacity"},
+             {"days_a_week": 5, "said": "Tuesday through Saturday", "field": "service_capacity"},
+             {"kind": "capacity", "amount": 50, "of": "cut", "period": "week", "said": "about 50 cuts a week",
+              "field": "customer_evidence"}]
+    answers = {"business_model": "$35 a cut.", "service_capacity": "I can turn 14 cuts on a full day. Tuesday through Saturday.",
+               "customer_evidence": "I do about 50 cuts a week myself."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"description": "A barber.", "intake": {"facts": answers, "quantities": items}}}}}
+    numbers = founder_numbers(ctx)
+    # The days were on a record of their own, with no kind: read for the answer, not refused.
+    assert not numbers.refused
+    assert numbers.capacity("cut")["yearly"] == 14 * 5 * 52
+
+
+def test_a_price_summed_up_in_the_words_around_its_quote_is_the_price():
+    said = "£7 a foot is how it is done here. Most are six footers, so think of it as £42 a tree."
+    assert _prices(said, {"amount": 7, "per": "foot", "said": "£7 a foot"}, {"amount": 42, "per": "tree", "said": "£42 a tree"}) == 42
+
+
+def test_a_refusal_of_other_words_than_the_price_read_is_still_asked():
+    answers = {"business_model": "A small set is around £6,500, a large one is £15,000 to £16,000."}
+    read = [{"kind": "price", "amount": 6500, "currency": "GBP", "per": "set", "said": "A small set is around £6,500"},
+            {"kind": "price", "amount": 15000, "currency": "GBP", "per": "set", "said": "£15,000 to £16,000"}]
+    _, asked, _ = _read(answers, read)
+    assert "£15,000 to £16,000" in asked["price"]
+
+
+def test_a_letter_sign_marks_money_only_as_the_business_own_currency():
+    from packs.market_research_next.quantity import _money_in
+
+    assert _money_in("around Rs. 6.5 lac", "PKR") == [650000] and _money_in("around Rs. 6.5 lac", "GBP") == []
+    assert _money_in("Ksh 500 a tin", "KES") == [500] and _money_in("R480 a medical", "ZAR") == [480]
+
+
+# --- the second review of the day (2026-12-10) attacked the rules above with phrases
+def _kept(items, said):
+    kept, _, refused = accepted(items, said)
+    return [(q.amount, q.usual) for q in kept], refused
+
+
+def _a_price(amount, said, per="cut"):
+    return {"kind": "price", "amount": amount, "currency": "GBP", "per": per, "said": said}
+
+
+def test_words_that_sum_up_mark_a_price_only_where_the_sum_is_in_the_answer():
+    # "comes to" is said of any fee: with no sum behind it, it marks nothing.
+    said = "A cut is £30, a colour £60. Delivery comes to £5."
+    kept, _ = _kept([_a_price(30, "A cut is £30"), _a_price(60, "a colour £60", "colour"),
+                     _a_price(5, "Delivery comes to £5", "delivery")], said)
+    assert kept == [(30, False), (60, False), (5, False)]
+    # The sum is another price of the answer times a number the answer says: 7 x 6.
+    said = "£7 a foot is how it is done here. Most are six footers, so think of it as £42 a tree."
+    kept, _ = _kept([_a_price(7, "£7 a foot", "foot"), _a_price(42, "£42 a tree", "tree")], said)
+    assert kept == [(7, False), (42, True)]
+
+
+def test_the_usual_price_is_the_one_its_own_words_call_usual():
+    said = "A small cut is £30 and a large cut is £60 and the usual is £45 a cut."
+    kept, _ = _kept([_a_price(30, "A small cut is £30"), _a_price(60, "a large cut is £60"),
+                     _a_price(45, "the usual is £45 a cut")], said)
+    assert kept == [(30, False), (60, False), (45, True)]
+
+
+def test_a_number_said_as_a_rate_beside_a_marked_amount_is_still_money():
+    quote = "35 per cut, kids 20 pounds"
+    kept, refused = _kept([_a_price(35, quote), _a_price(20, quote)], "I charge 35 per cut, kids 20 pounds.")
+    assert kept == [(35, False), (20, False)] and not refused
+    quote = "Rent is 1200 a month, plus £50 insurance"
+    kept, _, refused = accepted([_cost(1200, quote), _cost(50, quote)], quote + ".")
+    assert [q.amount for q in kept] == [1200, 50] and not refused
+
+
+def test_one_letter_is_a_sign_only_as_written_against_its_number():
+    from packs.market_research_next.quantity import _money_in
+
+    assert _money_in("room R 5 is 40", "ZAR") == [] and _money_in("Page P 5", "BWP") == []
+    assert _money_in("R480 a medical", "ZAR") == [480] and _money_in("KSh 500 a tin", "KES") == [500]
+
+
+def test_the_readers_count_of_days_is_not_taken_from_a_record_of_its_own():
+    items = [{"kind": "capacity", "amount": 16, "of": "cut", "period": "day", "said": "16 cuts a day", "field": "service_capacity"},
+             {"days_a_week": 3, "said": "3 days to clear", "field": "service_capacity"}]
+    answers = {"service_capacity": "I can do 16 cuts a day. Deposits take 3 days to clear."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"description": "A barber.", "intake": {"facts": answers, "quantities": items}}}}}
+    assert founder_numbers(ctx).capacity("cut")["days_a_week"] is None
+
+
+def test_the_capacity_answer_does_not_stand_first_on_a_day_rate_with_no_days():
+    items = [{"kind": "capacity", "amount": 8, "of": "cut", "period": "day", "said": "About 8 a day", "field": "service_capacity"},
+             {"kind": "capacity", "amount": 40, "of": "cut", "period": "week", "said": "40 cuts a week", "field": "customer_evidence"}]
+    answers = {"service_capacity": "About 8 a day.", "customer_evidence": "I do 40 cuts a week, 3 days."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"description": "A barber.", "intake": {"facts": answers, "quantities": items}}}}}
+    assert founder_numbers(ctx).capacity("cut")["yearly"] == 40 * 52
+
+
+def test_per_cut_to_a_letter_is_a_period_and_not_pence():
+    from packs.market_research_next import plain, said_amount
+
+    assert plain.plain("I give the lad £10 p/w cash.", "GBP") == "I give the lad £10 a week cash."
+    assert plain.plain("Lease € 389,- p/m.", "EUR") == "Lease €389,- a month."
+    assert set(said_amount.numbers_in("£10 p/w")) == {10.0} and set(said_amount.numbers_in("50p a go")) == {0.5}

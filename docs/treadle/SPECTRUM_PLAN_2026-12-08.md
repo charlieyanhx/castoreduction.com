@@ -726,7 +726,73 @@ new rewording tests every business at once); keep every label the code trusts ei
 checked against the founder's words or defined so that two models agree on it; and add
 made-up businesses until new ones stop meeting new causes.
 
-## Open items, every step (as of 2026-12-09)
+## Two unseen sets (2026-12-10): checked against the founder's words, or asked
+
+The count above ("about one new business in four meets a cause not seen before") came from
+businesses written by the same hand as the code. It was measured again with businesses
+written by a writer who had read the first cases and the list of lines and nothing else:
+not the readers, not the code, not the tests. The free reader recorded its answers once and
+every score below is offline.
+
+| Set | Businesses | Checks | Right | Asked | Missing | Wrong in silence | Businesses with a failing check |
+|---|---|---|---|---|---|---|---|
+| Second, as first read | 14 | 131 | 102 | 6 | 0 | 23 | 11 |
+| Second, after the fixes | 14 | 131 | 120 | 10 | 0 | 1 | 1 |
+| Third, written after those fixes, as first read | 12 | 113 | 91 | 16 | 1 | 5 | 4 |
+| Third, after its own fixes | 12 | 113 | 94 | 17 | 1 | 1 | 2 |
+
+So the earlier figure was far too kind: a stranger's wording met a fault in eight
+businesses of ten. After one rule the next stranger's set met one in three, and a cause not
+seen before in one of four. The rate of checks wrong in silence went from 17.6% to 4.4%.
+It has not reached nought, and the stopping rule stands: add businesses written by someone
+who has not seen the code until a set arrives with none.
+
+**The rule.** A figure is used when code can check it against the founder's own words, and
+asked of the founder when it cannot. Before this, a figure the gate refused was dropped
+with no question and the older wording reader's figure stood in its place, so the wrong
+figures were silent. What was built, each a piece of that one rule:
+
+- **One plain wording** (`plain.py`). The figure answers are put in one form before any
+  pattern reads them: numbers in words to digits, money words to a sign, every way of
+  saying a period to "a month", the days of other languages to English. Both readers now
+  read the same text; the founder is still shown their own words. This closes the class
+  "said in words": the delivery check, weeks and days in words, and the rewordings that
+  changed which questions were asked.
+- **Refused is asked.** A figure the gate refused, or one only the older reader gives, is a
+  question on the review page. A refused cost is not asked where the founder's own total
+  already agrees, and a second, mistaken record of words already read asks nothing.
+- **For each of several.** A figure given for each of a thing is multiplied by the one count
+  of them in the same answer or sentence, capacity included, and the read-back shows how
+  the total was made. A cost with no such count is asked, not taken once.
+- **For several periods.** "Every two months", "a fortnight", "a quarter": a year of that.
+  A cost "every season" or "a term" is no number of months, and is asked.
+- **The usual price.** Among several prices, the one the founder's own words call the
+  average or usual one; or the one they sum up themselves, where the sum can be checked
+  (another price of the answer times a number the answer says).
+- **The money in a quote.** Where a quote marks an amount as money, another number in it
+  that is not said as a rate is not money ("a 5 kW system is around Rs. 8.5 lac").
+- **The capacity answer first.** A rate read from the answer about what has been sold does
+  not hide the answer about how much can be served, unless that one is a rate by the day
+  with no days said.
+- **More ways an amount is written.** Thousands set apart by a space, "grand", a tenner,
+  cents as "30c", a letter sign before "3m", "p/w" and "p/m"; a currency English writes as
+  its code is shown with its own sign where that sign is its alone ("R480", "Ksh500").
+- **A throttled reader call** asks the same model again after 5, 15 and 40 seconds before
+  another model is tried.
+
+All 26 businesses are in the line set, which is now 52 businesses and 409 checks
+(375 right, 31 asked, 1 missing, 2 wrong). The rewording set makes 627 rewordings of them and all 627 hold: no figure moves and no question changes.
+
+**Two reviews.** Each batch was attacked with phrases by a reviewer that had not written
+it, before it was committed. The first found nine faults in rules written that day (a goal
+"a quarter" counted three times over, "quarter pound" read as a quarter of a year,
+"martial" matching a day name, a multiplied capacity not shown back); eight were fixed.
+The second found five in the smaller batch (the reader's count of days let through
+unchecked, "comes to" marking a delivery fee as the price, a right figure refused where a
+quote held two); all five were fixed. A rule written and tested by one hand is not yet a
+checked rule.
+
+## Open items, every step (as of 2026-12-10)
 
 One list, so that nothing is carried only in a paragraph. "By design" means it is the rule
 working and is not planned to change.
@@ -801,11 +867,21 @@ working and is not planned to change.
 | Line set | Ten of the nineteen lines seen in a survey have no place in the record | Open: steps 7 to 11 |
 | Line set | The set stops before the research: no business of the 26 has been through a report | Open: a free run of the research alone is not built; a paid run needs a yes |
 | Line set | Asked a second time, the reader of where a business works read two on-site services differently: the business going to the customer became goods being sent | Closed 2026-12-09: the definition of what moves was sharpened and tested on both serving models before use (ten of ten) |
-| Why holes | A reader's call falls through to another model when throttled, and the two read differently | Recorded since 2026-12-09 (each reading keeps the model that served it); not prevented. To decide: ask the same model again instead of falling through, at the cost of a slower survey when throttled |
+| Why holes | A reader's call falls through to another model when throttled, and the two read differently | Reduced 2026-12-10: a throttled call asks the same model again after 5, 15 and 40 seconds before another is tried, and each reading still keeps the model that served it. Not prevented when the throttle outlasts the waits |
 | Why holes | One model read one business two ways on two askings with the same settings | Closed for the two labels it showed on (what moves, where), by sharper definitions tested on both models. Open as a class: nothing compares two askings, and three askings can agree on a wrong reading |
 | Why holes | A call to the free reader outside a report run had no time limit: one hung for 36 minutes | Closed 2026-12-09: the same ceiling as inside a run |
-| Why holes | The check that an answer "could not be read" (delivery check) still tests for digits: a price or a rate said in words gives no finding | Open, found in review 2026-12-09 |
-| Why holes | Weeks a year, days a week, rates and counts said in words ("forty weeks a year") are not read by the older wording reader | Open: the same class, to be found by more rewordings |
+| Why holes | The check that an answer "could not be read" (delivery check) still tests for digits: a price or a rate said in words gives no finding | Closed 2026-12-10: it reads the plain form of the answers, where an amount or a rate in words is in digits |
+| Why holes | Weeks a year, days a week, rates and counts said in words ("forty weeks a year") are not read by the older wording reader | Closed 2026-12-10 by the plain form, which both readers read |
 | Why holes | Weeks not worked ("closed 4 weeks of the year") were read as the weeks worked | Closed 2026-12-09: left unread, the year stands whole. Not yet taken off the year |
-| Why holes | 22 rewordings change which questions are asked, none a figure | Open: two readers of one figure, the older one knowing fewer ways of saying it |
-| Why holes | About one new made-up business in four still meets a cause not seen before | Open: add businesses until the rate falls; the count is the stopping rule |
+| Why holes | 22 rewordings change which questions are asked, none a figure | Closed 2026-12-10: 627 of 627 rewordings of 52 businesses hold |
+| Why holes | About one new made-up business in four still meets a cause not seen before | Open, and measured properly 2026-12-10 with businesses by a writer who had not seen the code: eight in ten at first, one in three after the rule "checked or asked", two in twelve after that set's own fixes. Add such sets until one arrives with none |
+| Unseen sets | Weeks the business is shut ("closed two weeks at Christmas") are not taken off the year | Open: step 7, with trading days and seasons |
+| Unseen sets | A rate by the day with no days said is a year of 365 days | Open: step 7 asks the days |
+| Unseen sets | A yearly stock the reader labels a ceiling with no period ("1,100 trees are ready each year") gives no capacity | Open: the reader's label; by the rule it should be asked, and is not |
+| Unseen sets | A period word before its figure ("fortnightly cleaner £60") is read as monthly | Open, found in review |
+| Unseen sets | A cost is asked when "a term" or "every season" in its sentence belongs to another figure | By design for now: a needless question, the safe side |
+| Unseen sets | "Rs" before an amount is a mark of money for a business in Pakistani or Mauritian rupees and not for one in Indian rupees, whose sign in the standard table is another | Open: the table of signs, not a rule |
+| Unseen sets | Day names of other languages that are English words ("china", "mane", "sine") count as days named | Open, found in review |
+| Unseen sets | A number word at the start of a sentence before a capital ("Seven Dials rent") is put in digits | Open, found in review |
+| Unseen sets | A trader who buys to resell is labelled a buyer of both kinds by the reader | Open: the reader's label, debatable |
+| Unseen sets | Decimal commas ("€ 32,50") are left for the founder to confirm | Open: step 11, language |

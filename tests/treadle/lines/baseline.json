@@ -1,12 +1,13 @@
 {
  "totals": {
-  "right": 281,
-  "asked": 14,
-  "missing": 0,
-  "wrong": 1
+  "right": 375,
+  "asked": 31,
+  "missing": 1,
+  "wrong": 2
  },
  "by_layer": {
-  "reader": 1
+  "reader": 1,
+  "rule": 2
  },
  "verdicts": {
   "heel-bar": [
@@ -462,6 +463,167 @@
     "money / figure_currency": "right",
     "how charged / price": "asked",
     "stage / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "dog-sleepover": [
+   {
+    "reach / ways": "right",
+    "what moves / rivals": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "how charged / price": "right",
+    "how charged / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "rules / capacity": "asked",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "tribute-agent": [
+   {
+    "reach / ways": "right",
+    "what moves / rivals": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "right",
+    "money / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "tree-field": [
+   {
+    "reach / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "who is there / present": "right",
+    "how charged / price": "right",
+    "how charged / unit_cost": "right",
+    "rhythm / fixed_costs": "asked",
+    "scale / capacity": "missing",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "three-chairs": [
+   {
+    "reach / ways": "right",
+    "what moves / rivals": "right",
+    "money / currency": "right",
+    "country / area_data": "right",
+    "money / price": "right",
+    "money / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "rhythm / capacity": "wrong",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "lake-sauna": [
+   {
+    "reach / ways": "right",
+    "what moves / rivals": "right",
+    "who is there / present": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "country / area_data": "right",
+    "how charged / price": "asked",
+    "stage / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "seat-msp": [
+   {
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "country / area_data": "right",
+    "how charged / price": "right",
+    "how charged / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "kantoor-schoon": [
+   {
+    "what moves / ways": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "country / area_data": "right",
+    "how charged / price": "asked",
+    "how charged / unit_cost": "asked",
+    "money / fixed_costs": "asked",
+    "scale / capacity": "asked",
+    "money / goal": "asked"
+   }
+  ],
+  "lahore-solar": [
+   {
+    "reach / ways": "right",
+    "what moves / rivals": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "country / area_data": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "asked",
+    "money / fixed_costs": "right",
+    "money / goal": "right"
+   }
+  ],
+  "skip-bins": [
+   {
+    "what moves / ways": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "country / area_data": "right",
+    "money / currency": "right",
+    "how charged / price": "asked",
+    "how charged / unit_cost": "asked",
+    "money / fixed_costs": "right",
+    "scale / capacity": "right",
+    "what the founder wants / goal": "asked"
+   }
+  ],
+  "posho-mill": [
+   {
+    "reach / ways": "right",
+    "country / country": "right",
+    "country / area_data": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "right",
+    "language / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "rhythm / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "clube-cafe": [
+   {
+    "reach / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "asked",
+    "how charged / unit_cost": "asked",
+    "money / fixed_costs": "asked",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "dishdasha-shop": [
+   {
+    "reach / ways": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "country / area_data": "right",
+    "money / price": "right",
+    "money / unit_cost": "asked",
+    "money / fixed_costs": "asked",
+    "scale / capacity": "right",
     "what the founder wants / goal": "right"
    }
   ]

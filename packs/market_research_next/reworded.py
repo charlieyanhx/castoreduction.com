@@ -28,7 +28,7 @@ _NOT_A_RATE = r"(?!\s+(?:ago|off|old|later|earlier|before|after)\b)"
 _A_PERIOD = re.compile(rf"\b(?:a|per)\s+{_PERIOD}\b{_NOT_A_RATE}", re.I)
 _SIGNS = {"£": ("pound", "pounds", "GBP"), "$": ("dollar", "dollars", "USD"), "€": ("euro", "euros", "EUR"),
           "₹": ("rupee", "rupees", "INR")}
-_MONEY = re.compile(r"(?<![A-Za-z])([£$€₹])\s?(\d[\d,]*)(\.\d\d)?(?![\d.,]*\d|k\b|m\b|\s?(?:k|m|bn|lakh|crore|million|thousand|hundred)\b)", re.I)
+_MONEY = re.compile(r"(?<![A-Za-z])([£$€₹])\s?(\d{1,3}(?:,\d{3})+|\d+)(\.\d\d)?(?![\d.,]*\d|k\b|m\b|\s?(?:k|m|bn|lakh|crore|million|thousand|hundred)\b)", re.I)
 _GROUPED = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+)(?![\d,]*\.\d|\d)")
 _DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _DAY = re.compile(r"\b(" + "|".join(_DAYS) + r")\b", re.I)          # one day, not "Saturdays"

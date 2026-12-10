@@ -402,7 +402,7 @@ def _ask_untied(what: str, mine: str, theirs: str) -> str:
 
 
 
-def _doubted(refused: Any) -> dict[str, tuple[str, bool]]:
+def _doubted(refused: Any, numbers: FounderNumbers | None = None) -> dict[str, tuple[str, bool]]:
     """Each figure the reader gave and the gate refused: the words it was read from, and
     whether it was refused as given for each of several with no count of them. The gate's
     reasons begin with the kind refused ("goal_sales 50000 not in its quote: '...'"); a
@@ -420,6 +420,12 @@ def _doubted(refused: Any) -> dict[str, tuple[str, bool]]:
             quote = str(ast.literal_eval(tail))
         except (ValueError, SyntaxError):
             quote = tail.strip("'\"")
+        if key not in _SUMS and numbers is not None and quote.strip() and any(
+                " ".join(str(q.said)[:80].split()) == " ".join(quote.split()) for q in numbers.of_kind(*_KINDS[key])):
+            # A second, mistaken record of words a figure was already read from is the
+            # reader's slip, and asks nothing. A sum is short by any line refused; and a
+            # refusal of other words (a range beside the price read) is still the founder's.
+            continue
         out[key] = (quote, " given for each " in head)
     return out
 
@@ -437,7 +443,7 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
     # from that figure (quantity.not_known).
     settled = _settled(numbers, open_before) | {key for key in _WHAT if says_not_known(answers.get(ANSWER_PREFIX + key))}
     out: list[dict[str, str]] = []
-    doubted = _doubted(refused)
+    doubted = _doubted(refused, numbers)
     for key, what in _WHAT.items():
         a, b = words.get(key), both.get(key)
         if (key in settled and key in _SUMS and not numbers.answered(*_KINDS[key])
@@ -449,8 +455,7 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             continue
         if key in settled:
             continue
-        if key in doubted and not _own_word_agrees(key, b, numbers, used) and (
-                key in _SUMS or not numbers.of_kind(*_KINDS[key])):
+        if key in doubted and not _own_word_agrees(key, b, numbers, used):
             # The reader gave a figure and the gate could not find it in the founder's
             # words ("fifty grand", "18 mil", "a tenner"). Until 2026-12-10 the figure was
             # dropped and nothing was asked, so the wording's reading stood in its place

@@ -203,7 +203,8 @@ def _number(tokens: list[Token], i: int, text: str) -> tuple[float, int] | None:
 def _meant(value: float, tokens: list[Token], j: int, text: str) -> tuple[float, int]:
     """What the number means given what follows it: hundredths, a share, or pounds and pence."""
     word = _word(tokens, j)
-    if word in _MINOR or (word == "p" and text[tokens[j][2]:tokens[j][2] + 1] != "."):
+    # "p." is a page and "p/w" is per week; "50p" is pence.
+    if word in _MINOR or (word == "p" and text[tokens[j][2]:tokens[j][2] + 1] not in (".", "/")):
         return round(value / 100, 4), j + 1
     if (word == "c" and tokens[j][1] == tokens[j - 1][2] and not text[tokens[j][2]:tokens[j][2] + 1].isalnum()
             and (_word(tokens, j + 1) in _RATE or _word(tokens, j - 2) in ("+", "plus"))):
@@ -272,6 +273,8 @@ _CLOSES = {"from": re.compile(r"[^.;:!?()\n]*?\bto\s+" + _DOUBT, re.I),
 _WORD_AFTER = re.compile(r"\s(?:" + "|".join(sorted(_MAJOR, key=len, reverse=True)) + r")\b", re.I)
 _SIGN_BEFORE = re.compile(r"[^\w\s.,;:!?()'\"-]{1,3}\s?$")
 _CODE_BEFORE = re.compile(r"\b([A-Za-z]{3})\s$")
+#: A sign made of letters, with the full stop some put after it: "Rs. 8.5 lac", "Ksh 500".
+_LETTERS_BEFORE = re.compile(r"(?<![A-Za-z])([A-Za-z]{1,3})\.?\s?$")
 
 
 def _marked(text: str, start: int, end: int, code: str | None) -> tuple[int, int, bool, bool]:
@@ -289,6 +292,14 @@ def _marked(text: str, start: int, end: int, code: str | None) -> tuple[int, int
     elif named and (named.group(1).upper() == (code or "").upper()
                     or (named.group(1).isupper() and money.known(named.group(1)))):
         start -= len(named.group(0))
+    elif code and (letters := _LETTERS_BEFORE.search(before)) and any(code.upper() in money.could_be(w) for w in (
+            {letters.group(1)} if len(letters.group(1)) == 1 and letters.group(0) == letters.group(1)
+            else {letters.group(1), letters.group(1).capitalize(), letters.group(1).upper()} if len(letters.group(1)) > 1
+            else ())):
+        # Only as the sign of the business's own currency: "Rs" before a number is rupees
+        # to a business in rupees, and two letters to any other. One letter is a sign as
+        # it is written and against its number ("R480"); "room R 5" is a room.
+        start -= len(letters.group(0))
     after = _WORD_AFTER.match(text, end)
     return start, (after.end() if after else end), start != first, bool(after)
 

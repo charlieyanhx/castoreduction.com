@@ -3590,6 +3590,1830 @@
     "reach": "gemini-3.6-flash",
     "quantity": "gemini-3.6-flash"
    }
+  },
+  "dog-sleepover": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Copthorne"
+      ],
+      "within": "Shrewsbury",
+      "distance": {
+       "amount": 10,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Owners drop the dog at ours and pick up when they're home.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "home boarding for dogs",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 38,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "dog night",
+      "said": "£38 a night per dog"
+     },
+     {
+      "amount": 30,
+      "channel": "second dog",
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "dog night",
+      "said": "Second dog from the same house is £30"
+     },
+     {
+      "amount": 22,
+      "channel": "day care",
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "dog",
+      "said": "Day care with no sleepover is £22"
+     },
+     {
+      "amount": 2,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "dog night",
+      "said": "Call it £2 a night"
+     },
+     {
+      "amount": 312,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "council licence",
+      "period": "year",
+      "said": "The council licence is £312 and that's yearly"
+     },
+     {
+      "amount": 26.5,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Insurance",
+      "period": "month",
+      "said": "Insurance £26.50 a month"
+     },
+     {
+      "amount": 9.99,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Website",
+      "period": "month",
+      "said": "Website £9.99 a month"
+     },
+     {
+      "amount": 10,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "garden clear-up",
+      "period": "week",
+      "said": "£10 p/w cash to do the garden clear-up"
+     },
+     {
+      "amount": 4,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "dog",
+      "said": "licence says four dogs"
+     },
+     {
+      "amount": 1200,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "bring in £1,200 a month"
+     },
+     {
+      "amount": 4,
+      "field": "constraints",
+      "kind": "count",
+      "of": "dog",
+      "said": "maximum four dogs"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "tribute-agent": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "information",
+      "where": "country",
+      "names": [
+       "UK"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "All phone and WhatsApp.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "booking agent for tribute acts and party bands",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 45,
+      "field": "description",
+      "kind": "count",
+      "of": "act",
+      "said": "45 acts"
+     },
+     {
+      "field": "business_model",
+      "kind": "unit_cost",
+      "said": "15 per cent",
+      "share": 0.15
+     },
+     {
+      "field": "business_model",
+      "kind": "price",
+      "said": "plus VAT",
+      "vat": "excluded"
+     },
+     {
+      "amount": 45,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Mobile",
+      "period": "month",
+      "said": "Mobile 45 quid pcm"
+     },
+     {
+      "amount": 96,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Website",
+      "period": "year",
+      "said": "£96"
+     },
+     {
+      "amount": 320,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Agents' association",
+      "period": "year",
+      "said": "Agents' association £320 pa"
+     },
+     {
+      "amount": 60,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Accountant",
+      "said": "Accountant does the VAT for £60 a quarter"
+     },
+     {
+      "amount": 610,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "gig",
+      "period": "year",
+      "said": "Placed 610 gigs last year"
+     },
+     {
+      "amount": 30000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "year",
+      "said": "Thirty grand a year for me"
+     },
+     {
+      "amount": 22000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "count",
+      "period": "year",
+      "said": "twenty-two last year"
+     },
+     {
+      "amount": 80,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "venue",
+      "said": "80 venues"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "tree-field": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Llanvetherine"
+      ],
+      "within": null,
+      "distance": {
+       "amount": 12,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Folk drive up to the farm, walk the field, pick one and take it home on the roof.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "Nordmann fir Christmas trees",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 8,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "foot",
+      "said": "£8 a foot"
+     },
+     {
+      "amount": 6,
+      "field": "business_model",
+      "kind": "count",
+      "of": "foot",
+      "said": "six footer"
+     },
+     {
+      "amount": 48,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "tree",
+      "said": "£48 a tree"
+     },
+     {
+      "amount": 9.5,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "tree",
+      "said": "£9.50 a tree"
+     },
+     {
+      "amount": 410,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "public liability",
+      "period": "year",
+      "said": "£410 for the year"
+     },
+     {
+      "amount": 1750,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "two students",
+      "said": "£1,750 between them all in"
+     },
+     {
+      "amount": 5,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "card reader",
+      "period": "month",
+      "said": "£5 a month"
+     },
+     {
+      "amount": 1100,
+      "field": "service_capacity",
+      "kind": "ceiling",
+      "of": "tree",
+      "said": "1,100 trees are tall enough this year"
+     },
+     {
+      "amount": 8,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "day",
+      "said": "eight days"
+     },
+     {
+      "amount": 25000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "year",
+      "said": "cleared £25,000 a year"
+     },
+     {
+      "amount": 340,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "people",
+      "said": "340 people on the Facebook page"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "three-chairs": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Kendall-Whittier",
+       "Tulsa"
+      ],
+      "within": "OK",
+      "distance": {
+       "amount": 3,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "both",
+      "said": "Walk-ins and appointments, they come sit in the chair.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "Barbershop",
+    "currency": "USD",
+    "country": "US"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 3,
+      "field": "description",
+      "kind": "count",
+      "of": "chair",
+      "said": "three chairs"
+     },
+     {
+      "amount": 1,
+      "field": "description",
+      "kind": "count",
+      "of": "chair",
+      "said": "one"
+     },
+     {
+      "amount": 2,
+      "field": "description",
+      "kind": "count",
+      "of": "barber",
+      "said": "other two"
+     },
+     {
+      "amount": 35,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "cut",
+      "said": "Thirty-five a cut"
+     },
+     {
+      "amount": 15,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "beard trim",
+      "said": "Beard trim's another fifteen"
+     },
+     {
+      "amount": 1.5,
+      "currency": "USD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "head",
+      "said": "buck fifty a head"
+     },
+     {
+      "amount": 2100,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Rent",
+      "period": "month",
+      "said": "Rent's twenty-one hundred a month"
+     },
+     {
+      "amount": 260,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Electric and water",
+      "period": "month",
+      "said": "Electric and water run about $260"
+     },
+     {
+      "amount": 185,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Shop license and my own license",
+      "period": "year",
+      "said": "Shop license and my own license together are $185 a year"
+     },
+     {
+      "amount": 2,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "guy",
+      "said": "two guys"
+     },
+     {
+      "amount": 175,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "price",
+      "per": "chair",
+      "period": "week",
+      "said": "pay me $175 a week each"
+     },
+     {
+      "amount": 16,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "cut",
+      "period": "day",
+      "said": "16 cuts on a full day"
+     },
+     {
+      "days_a_week": 5,
+      "field": "service_capacity",
+      "said": "Tuesday through Saturday"
+     },
+     {
+      "amount": 60000,
+      "currency": "USD",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "year",
+      "said": "pay myself sixty thousand a year"
+     },
+     {
+      "amount": 60,
+      "field": "customer_evidence",
+      "kind": "capacity",
+      "of": "cut",
+      "period": "week",
+      "said": "60 cuts a week"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "lake-sauna": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Brighton Beach"
+      ],
+      "within": "Duluth MN",
+      "distance": {
+       "amount": 20,
+       "unit": "minutes"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "both",
+      "said": "People come to wherever it's parked, most likely the lot at Brighton Beach.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "wood-fired sauna",
+    "currency": "USD",
+    "country": "US"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 25,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "head",
+      "said": "$25"
+     },
+     {
+      "amount": 30,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "head",
+      "said": "$30 a head"
+     },
+     {
+      "amount": 9,
+      "currency": "USD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "session",
+      "said": "$9"
+     },
+     {
+      "amount": 85,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "storage yard",
+      "period": "month",
+      "said": "storage yard at $85/mo"
+     },
+     {
+      "amount": 1900,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "year",
+      "said": "insurance was quoted at $1,900 a year"
+     },
+     {
+      "amount": 350,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "city vendor permit",
+      "period": "year",
+      "said": "city vendor permit is $350 a year"
+     },
+     {
+      "amount": 39,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "booking software",
+      "period": "month",
+      "said": "booking software's 39 bucks a month"
+     },
+     {
+      "amount": 8,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "seat",
+      "said": "Seats 8"
+     },
+     {
+      "amount": 4,
+      "days_a_week": 3,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "session",
+      "period": "day",
+      "said": "4 sessions a day, Fridays, Saturdays and Sundays"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "seat-msp": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "region",
+      "names": [
+       "Wake",
+       "Durham",
+       "Orange"
+      ],
+      "within": "NC",
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "Onsite. Every client gets the same tech in their office one day a week, remote helpdesk the rest of the time.",
+      "field": "delivery_mode"
+     },
+     {
+      "moves": "information",
+      "where": "region",
+      "names": [
+       "Wake",
+       "Durham",
+       "Orange"
+      ],
+      "within": "NC",
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "remote helpdesk the rest of the time",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "Managed IT for small offices",
+    "currency": "USD",
+    "country": "US"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 135,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "seat",
+      "period": "month",
+      "said": "$135/seat/mo"
+     },
+     {
+      "amount": 10,
+      "field": "business_model",
+      "kind": "count",
+      "of": "seat",
+      "said": "10 seat minimum"
+     },
+     {
+      "amount": 165,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "hour",
+      "said": "$165/hr"
+     },
+     {
+      "amount": 18,
+      "currency": "USD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "seat",
+      "period": "month",
+      "said": "$18/seat/mo"
+     },
+     {
+      "amount": 2,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "tech",
+      "said": "2 techs"
+     },
+     {
+      "amount": 62000,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "2 techs",
+      "period": "year",
+      "said": "$62K/yr each"
+     },
+     {
+      "amount": 1850,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Office",
+      "period": "month",
+      "said": "Office $1,850/mo"
+     },
+     {
+      "amount": 7400,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "E&O and cyber policy",
+      "period": "year",
+      "said": "E&O and cyber policy $7,400/yr"
+     },
+     {
+      "amount": 200,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "seat",
+      "said": "One tech can carry about 200 seats"
+     },
+     {
+      "amount": 400,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "seat",
+      "said": "~400 with the two I have"
+     },
+     {
+      "amount": 1000000,
+      "currency": "USD",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "year",
+      "said": "$1M ARR"
+     },
+     {
+      "amount": 310,
+      "field": "success_target",
+      "kind": "count",
+      "of": "seat",
+      "said": "310 seats"
+     },
+     {
+      "amount": 14,
+      "field": "success_target",
+      "kind": "count",
+      "of": "client",
+      "said": "14 clients"
+     },
+     {
+      "amount": 41850,
+      "currency": "USD",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "MRR $41,850"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "kantoor-schoon": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "point",
+      "names": [
+       "Eindhoven",
+       "Veldhoven",
+       "Best",
+       "Son en Breugel"
+      ],
+      "within": null,
+      "distance": {
+       "amount": 15,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "We go to the building of the client with our own materials, after 18.00 when the staff is gone.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "cleaning for offices and practices",
+    "currency": "EUR",
+    "country": "NL"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 15,
+      "currency": "EUR",
+      "field": "geography",
+      "kind": "count",
+      "of": "km",
+      "said": "Maximum 15 km"
+     },
+     {
+      "amount": 32.5,
+      "currency": "EUR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "hour",
+      "said": "€ 32,50 per hour ex btw",
+      "vat": "excluded"
+     },
+     {
+      "amount": 21.4,
+      "currency": "EUR",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "hour",
+      "said": "€ 21,40 per hour"
+     },
+     {
+      "amount": 389,
+      "currency": "EUR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Lease of the bus",
+      "period": "month",
+      "said": "Lease of the bus € 389,- p/m"
+     },
+     {
+      "amount": 1140,
+      "currency": "EUR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Insurances",
+      "period": "year",
+      "said": "Insurances together € 1.140,- per year"
+     },
+     {
+      "amount": 95,
+      "currency": "EUR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Bookkeeper",
+      "period": "month",
+      "said": "Bookkeeper € 95,- p/m"
+     },
+     {
+      "amount": 150,
+      "currency": "EUR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Cleaning products and cloths",
+      "period": "month",
+      "said": "Cleaning products and cloths about € 150,- p/m"
+     },
+     {
+      "amount": 3,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "lady",
+      "said": "Three ladies"
+     },
+     {
+      "amount": 24,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "hour",
+      "period": "week",
+      "said": "24 hours per week at clients",
+      "weeks_a_year": 46
+     },
+     {
+      "amount": 150000,
+      "currency": "EUR",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "year",
+      "said": "1,5 ton turnover per year"
+     },
+     {
+      "amount": 2,
+      "field": "success_target",
+      "kind": "count",
+      "of": "lady",
+      "said": "two ladies more"
+     },
+     {
+      "amount": 6800,
+      "currency": "EUR",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "€ 6.800 per month"
+     },
+     {
+      "amount": 11,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "client",
+      "said": "11 clients"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "lahore-solar": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "point",
+      "names": [
+       "DHA",
+       "Bahria Town",
+       "Johar Town",
+       "Sundar",
+       "Raiwind Road"
+      ],
+      "within": "Lahore",
+      "distance": {
+       "amount": 50,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "both",
+      "present": "residents",
+      "said": "Our team goes to the site.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "Solar system installation",
+    "currency": "PKR",
+    "country": "PK"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 50,
+      "field": "geography",
+      "kind": "count",
+      "of": "km",
+      "said": "50 km"
+     },
+     {
+      "amount": 5,
+      "currency": "PKR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "system",
+      "said": "5 kW hybrid for a 10 marla house is around Rs. 8.5 lac"
+     },
+     {
+      "amount": 850000,
+      "currency": "PKR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "system",
+      "said": "5 kW hybrid for a 10 marla house is around Rs. 8.5 lac"
+     },
+     {
+      "amount": 10,
+      "currency": "PKR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "system",
+      "said": "10 kW is 15 to 16 lac"
+     },
+     {
+      "amount": 1500000,
+      "currency": "PKR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "system",
+      "said": "10 kW is 15 to 16 lac"
+     },
+     {
+      "amount": 1600000,
+      "currency": "PKR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "system",
+      "said": "15 to 16 lac"
+     },
+     {
+      "currency": "PKR",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "Panels, inverter, batteries and structure are 78 to 82 percent of the bill",
+      "share": 0.78
+     },
+     {
+      "currency": "PKR",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "78 to 82 percent of the bill",
+      "share": 0.82
+     },
+     {
+      "amount": 120000,
+      "currency": "PKR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Office and godown rent",
+      "period": "month",
+      "said": "Office and godown rent Rs. 1,20,000 per month"
+     },
+     {
+      "amount": 4,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "installers",
+      "said": "4 installers"
+     },
+     {
+      "amount": 45000,
+      "currency": "PKR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "4 installers",
+      "per": "installer",
+      "period": "month",
+      "said": "4 installers at Rs. 45,000/- each"
+     },
+     {
+      "amount": 1,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "engineer",
+      "said": "One engineer"
+     },
+     {
+      "amount": 110000,
+      "currency": "PKR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "One engineer",
+      "period": "month",
+      "said": "One engineer Rs. 1.1 lac"
+     },
+     {
+      "amount": 68500,
+      "currency": "PKR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Pickup instalment",
+      "period": "month",
+      "said": "Pickup instalment Rs. 68,500/- monthly"
+     },
+     {
+      "amount": 1,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "team",
+      "said": "One team"
+     },
+     {
+      "amount": 6,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "installation",
+      "period": "month",
+      "said": "6 to 8 installations in a month"
+     },
+     {
+      "amount": 8,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "installation",
+      "period": "month",
+      "said": "6 to 8 installations in a month"
+     },
+     {
+      "amount": 15000000,
+      "by": "next summer",
+      "currency": "PKR",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "Target is sale of 1.5 crore per month by next summer"
+     },
+     {
+      "amount": 3,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "years",
+      "said": "3 years"
+     },
+     {
+      "amount": 140,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "system",
+      "said": "140 plus systems installed"
+     },
+     {
+      "amount": 1,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "petrol pump",
+      "said": "one petrol pump"
+     },
+     {
+      "currency": "PKR",
+      "field": "customer_evidence",
+      "kind": "unit_cost",
+      "said": "we give them 3% of the bill",
+      "share": 0.03
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "skip-bins": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "point",
+      "names": [
+       "Townsville",
+       "Northern Beaches",
+       "Alligator Creek"
+      ],
+      "within": null,
+      "distance": {
+       "amount": 40,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "both",
+      "present": "residents",
+      "said": "We drop the bin at the house or the site, they fill it, we pick it up and run it to the tip.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "skip bin hire",
+    "currency": "AUD",
+    "country": "AU"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 60,
+      "currency": null,
+      "field": "description",
+      "kind": "count",
+      "of": "bin",
+      "said": "60 bins"
+     },
+     {
+      "amount": 320,
+      "currency": "AUD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "4 cube bin",
+      "period": "week",
+      "said": "4 cube bin is $320 for the week"
+     },
+     {
+      "amount": 420,
+      "currency": "AUD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "6 cube bin",
+      "period": "week",
+      "said": "6 cube is $420"
+     },
+     {
+      "amount": 345,
+      "currency": "AUD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "hire",
+      "said": "average hire comes out at $345"
+     },
+     {
+      "amount": 185,
+      "currency": "AUD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "label": null,
+      "per": "tonne",
+      "said": "Council charges $185 a tonne"
+     },
+     {
+      "amount": 800,
+      "currency": null,
+      "field": "unit_economics",
+      "kind": "count",
+      "of": "kilo",
+      "per": "bin",
+      "said": "average bin weighs in at 800 kilos"
+     },
+     {
+      "amount": 148,
+      "currency": "AUD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "bin",
+      "said": "$148 a bin"
+     },
+     {
+      "amount": 22,
+      "currency": "AUD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "hire",
+      "said": "Diesel's about $22 a hire"
+     },
+     {
+      "amount": 2450,
+      "currency": "AUD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Truck repayments",
+      "period": "month",
+      "said": "Truck repayments $2,450 a month"
+     },
+     {
+      "amount": 400,
+      "currency": "AUD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Yard",
+      "period": "week",
+      "said": "we settled on $400"
+     },
+     {
+      "amount": 6200,
+      "currency": "AUD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Insurance",
+      "period": "year",
+      "said": "Insurance $6,200 a year"
+     },
+     {
+      "amount": 1480,
+      "currency": "AUD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "rego on the truck",
+      "period": "year",
+      "said": "rego on the truck $1,480 a year"
+     },
+     {
+      "amount": 60,
+      "currency": null,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "bin",
+      "said": "60 bins"
+     },
+     {
+      "amount": 3,
+      "currency": null,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "hire",
+      "per": "bin",
+      "period": "month",
+      "said": "3 hires a month out of each bin"
+     },
+     {
+      "amount": 500000,
+      "by": "year 3",
+      "currency": "AUD",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "said": "Half a mil turnover by year 3"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "posho-mill": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Kibomet"
+      ],
+      "within": "Kitale town, Trans Nzoia",
+      "distance": {
+       "amount": 2,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Customer carries the maize to the mill and waits.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "posho mill maize grinding and dehulling",
+    "currency": "KES",
+    "country": "KE"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 2,
+      "field": "geography",
+      "kind": "count",
+      "of": "km",
+      "said": "2 km"
+     },
+     {
+      "amount": 10,
+      "currency": "KES",
+      "field": "business_model",
+      "kind": "price",
+      "per": "gorogoro",
+      "said": "Milling is 10 bob per gorogoro"
+     },
+     {
+      "amount": 2,
+      "field": "business_model",
+      "of": "kg",
+      "per": "gorogoro",
+      "ratio": true,
+      "said": "gorogoro (the 2 kg tin)",
+      "unit": "kg"
+     },
+     {
+      "amount": 5,
+      "currency": "KES",
+      "field": "business_model",
+      "kind": "price",
+      "per": "gorogoro",
+      "said": "Dehulling first is 5 bob extra"
+     },
+     {
+      "amount": 400,
+      "currency": "KES",
+      "field": "business_model",
+      "kind": "price",
+      "per": "bag",
+      "said": "full 90 kg bag we do at 400/="
+     },
+     {
+      "amount": 90,
+      "field": "business_model",
+      "of": "kg",
+      "per": "bag",
+      "ratio": true,
+      "said": "90 kg bag",
+      "unit": "kg"
+     },
+     {
+      "amount": 3,
+      "currency": "KES",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "gorogoro",
+      "said": "KPLC tokens work out to around 3 bob for every gorogoro milled"
+     },
+     {
+      "amount": 0.5,
+      "currency": "KES",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "gorogoro",
+      "said": "Sieves and belts another 50 cents"
+     },
+     {
+      "amount": 6500,
+      "currency": "KES",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Rent for the stall",
+      "period": "month",
+      "said": "Rent for the stall 6,500/= per month"
+     },
+     {
+      "amount": 400,
+      "currency": "KES",
+      "days_a_week": 6,
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "operator",
+      "period": "day",
+      "said": "operator is paid 400 bob per day, he works the six days"
+     },
+     {
+      "amount": 7200,
+      "currency": "KES",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "County single business permit",
+      "period": "year",
+      "said": "County single business permit 7,200/= per year"
+     },
+     {
+      "amount": 2000,
+      "currency": "KES",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Chama loan for the machine",
+      "period": "week",
+      "said": "Chama loan for the machine, we pay 2,000 every week"
+     },
+     {
+      "amount": 450,
+      "days_a_week": 6,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "gorogoro",
+      "period": "day",
+      "said": "machine does 450 gorogoro in a day. We open Monday to Saturday"
+     },
+     {
+      "amount": 40000,
+      "currency": "KES",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "give me 40k profit every month"
+     },
+     {
+      "amount": 200,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "gorogoro",
+      "period": "day",
+      "said": "On a normal day around 200 gorogoro"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "clube-cafe": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "goods",
+      "where": "country",
+      "names": [
+       "Brasil"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "The person subscribes on the site and we send by Correios or transportadora.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "specialty coffee subscription",
+    "currency": "BRL",
+    "country": "BR"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 250,
+      "field": "description",
+      "kind": "count",
+      "of": "g bag",
+      "said": "one 250g bag of specialty coffee"
+     },
+     {
+      "amount": 70,
+      "field": "answers.geography",
+      "kind": "count",
+      "of": "percent",
+      "said": "70% dos assinantes estão em São Paulo e Rio"
+     },
+     {
+      "amount": 69.9,
+      "currency": "BRL",
+      "field": "answers.business_model",
+      "kind": "price",
+      "per": "subscription",
+      "period": "month",
+      "said": "A assinatura custa R$ 69,90 por mês"
+     },
+     {
+      "amount": 699,
+      "channel": "annual",
+      "currency": "BRL",
+      "field": "answers.business_model",
+      "kind": "price",
+      "per": "subscription",
+      "period": "year",
+      "said": "plano anual à vista sai por R$ 699,00"
+     },
+     {
+      "amount": 2,
+      "field": "answers.business_model",
+      "kind": "count",
+      "of": "month",
+      "said": "dois meses grátis"
+     },
+     {
+      "amount": 24,
+      "currency": "BRL",
+      "field": "answers.unit_economics",
+      "kind": "unit_cost",
+      "per": "box",
+      "said": "café R$ 24,00"
+     },
+     {
+      "amount": 3.2,
+      "currency": "BRL",
+      "field": "answers.unit_economics",
+      "kind": "unit_cost",
+      "per": "box",
+      "said": "embalagem R$ 3,20"
+     },
+     {
+      "amount": 18.5,
+      "currency": "BRL",
+      "field": "answers.unit_economics",
+      "kind": "unit_cost",
+      "per": "box",
+      "said": "frete médio R$ 18,50"
+     },
+     {
+      "currency": "BRL",
+      "field": "answers.unit_economics",
+      "kind": "unit_cost",
+      "said": "plataforma de pagamento fica com 4,99% de cada cobrança",
+      "share": 0.0499
+     },
+     {
+      "amount": 75.9,
+      "currency": "BRL",
+      "field": "answers.fixed_costs",
+      "kind": "fixed_cost",
+      "label": "DAS do MEI",
+      "period": "month",
+      "said": "DAS do MEI R$ 75,90 por mês"
+     },
+     {
+      "amount": 450,
+      "currency": "BRL",
+      "field": "answers.fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Coworking",
+      "period": "month",
+      "said": "Coworking R$ 450,00 por mês"
+     },
+     {
+      "amount": 600,
+      "currency": "BRL",
+      "field": "answers.fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Anúncios no Instagram",
+      "period": "month",
+      "said": "Anúncios no Instagram uns R$ 600 por mês"
+     },
+     {
+      "amount": 1800,
+      "currency": "BRL",
+      "field": "answers.fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Contador",
+      "period": "year",
+      "said": "Contador R$ 1.800,00 por ano"
+     },
+     {
+      "amount": 15,
+      "field": "answers.service_capacity",
+      "kind": "count",
+      "of": "kg batch",
+      "said": "15 kg per batch"
+     },
+     {
+      "amount": 500,
+      "by": "dezembro de 2027",
+      "field": "answers.success_target",
+      "kind": "goal_count",
+      "of": "subscriber",
+      "said": "Meta: 500 assinantes ativos até dezembro de 2027"
+     },
+     {
+      "amount": 38,
+      "field": "answers.success_target",
+      "kind": "count",
+      "of": "subscriber",
+      "said": "Hoje são 38"
+     },
+     {
+      "amount": 81000,
+      "currency": "BRL",
+      "field": "answers.constraints",
+      "kind": "ceiling",
+      "period": "year",
+      "said": "faturar R$ 81 mil por ano"
+     },
+     {
+      "amount": 38,
+      "field": "answers.customer_evidence",
+      "kind": "count",
+      "of": "subscriber",
+      "said": "38 subscribers"
+     },
+     {
+      "amount": 5,
+      "field": "answers.customer_evidence",
+      "kind": "count",
+      "of": "cancellation",
+      "said": "5 cancelaram até agora"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "dishdasha-shop": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Hawally, Tunis Street side"
+      ],
+      "within": "Kuwait",
+      "distance": {
+       "amount": 8,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Customer comes to the shop for measurement and comes again after 5 days to collect.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "Gents tailoring shop for dishdasha",
+    "currency": "KWD",
+    "country": "KW"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 5,
+      "field": "delivery_mode",
+      "kind": "count",
+      "of": "day",
+      "said": "after 5 days"
+     },
+     {
+      "amount": 8,
+      "field": "geography",
+      "kind": "count",
+      "of": "km",
+      "said": "more than 8 km"
+     },
+     {
+      "amount": 6.5,
+      "currency": "KWD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "dishdasha",
+      "said": "Stitching charge is KD 6.500 per dishdasha"
+     },
+     {
+      "amount": 12,
+      "currency": "KWD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "dishdasha",
+      "said": "With our cloth it is from KD 12"
+     },
+     {
+      "amount": 25,
+      "currency": "KWD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "dishdasha",
+      "said": "up to KD 25"
+     },
+     {
+      "amount": 0.4,
+      "currency": "KWD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "piece",
+      "said": "Thread, buttons, zip and collar canvas is about 400 fils per piece"
+     },
+     {
+      "amount": 550,
+      "currency": "KWD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Shop rent",
+      "period": "month",
+      "said": "Shop rent KD 550 per month"
+     },
+     {
+      "amount": 3,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "tailor",
+      "said": "Three tailors"
+     },
+     {
+      "amount": 180,
+      "currency": "KWD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "salary",
+      "period": "month",
+      "said": "salary KD 180 each"
+     },
+     {
+      "amount": 130,
+      "currency": "KWD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "residency and health insurance renewal",
+      "period": "year",
+      "said": "residency and health insurance renewal is KD 130 per head every year"
+     },
+     {
+      "amount": 35,
+      "currency": "KWD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Electricity and water",
+      "period": "month",
+      "said": "Electricity and water KD 35 per month"
+     },
+     {
+      "amount": 4,
+      "days_a_week": 6,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "dishdasha",
+      "period": "day",
+      "said": "One tailor finishes 4 dishdasha in a day"
+     },
+     {
+      "amount": 12,
+      "days_a_week": 6,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "dishdasha",
+      "period": "day",
+      "said": "12 daily with the three"
+     },
+     {
+      "amount": 6,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "day",
+      "said": "Shop is open 6 days"
+     },
+     {
+      "amount": 1000,
+      "currency": "KWD",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "KD 1,000 net for myself every month"
+     },
+     {
+      "amount": 300,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "customer",
+      "said": "Around 300 regular customers"
+     },
+     {
+      "amount": 4,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "piece",
+      "said": "4 to 6 pieces a year"
+     },
+     {
+      "amount": 6,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "piece",
+      "said": "4 to 6 pieces a year"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
   }
  }
 }
