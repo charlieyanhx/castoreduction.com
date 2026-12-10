@@ -220,18 +220,40 @@ def _people(text: str) -> int | None:
         word = said.group(1).lower()
         return _HOW_MANY.get(word) or int(word)
     return None
-_WEEKS_A_YEAR = re.compile(r"\b([1-5]?\d)\s+(?:working\s+)?weeks?\s+(?:a|per|each)\s+year\b", re.I)
+#: "38 weeks a year", said any of the ways a year is said after a number of weeks. With
+#: "every year" unread, a term-time club was given all 52 (the rewording set, 2026-12-09).
+_WEEKS_A_YEAR = re.compile(r"\b([1-5]?\d)\s+(?:working\s+)?weeks?\s*(?:(?:a|per|each|every|in\s+(?:a|the|each|every)|"
+                           r"of\s+(?:the|each|every)|out\s+of\s+(?:the|each|every))\s+year\b|/\s*year\b|yearly\b|annually\b)",
+                           re.I)
 #: A rate stated for each of something the venture has several of: "Each van can do 5".
 _EACH_RESOURCE = re.compile(r"\beach\s+([a-z]+)\s+(?:can|could|will|would|does|do)\b", re.I)
 _HOW_MANY = {"two": 2, "both": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+
+
+#: Words that make a number of weeks the weeks not worked: "closed 4 weeks of the year".
+_WEEKS_NOT_WORKED = re.compile(r"\b(?:no|not|never|closed?|shuts?|off|holidays?|breaks?|away|vacation|except|"
+                               r"excluding|apart\s+from)\b", re.I)
+_CLAUSE = re.compile(r"[^.;:!?()\n,]+")
+
+
+def weeks_a_year(text: str) -> int | None:
+    """The weeks worked a year, where the words say them: "48 weeks a year", "38 weeks of
+    the year". Not the weeks the same words say are not worked: "closed 4 weeks of the
+    year" read as four weeks' work cut a year's capacity to a thirteenth (review,
+    2026-12-09). Those are left unread, and the year stands whole."""
+    for clause in _CLAUSE.finditer(text or ""):
+        said = _WEEKS_A_YEAR.search(clause.group(0))
+        if said and 1 <= int(said.group(1)) <= 52 and not _WEEKS_NOT_WORKED.search(clause.group(0)):
+            return int(said.group(1))
+    return None
 
 
 def _bounded(rate: dict, sentence: str) -> dict:
     """A daily or weekly rate over the days and weeks the sentence says it runs, instead
     of every day of the year (2026-11-19: "5 jobs a day, 5 days a week, 48 weeks a year"
     was read as 5 x 365)."""
-    days, weeks = _days_a_week(sentence), _WEEKS_A_YEAR.search(sentence)
-    per_year = int(weeks.group(1)) if weeks else 52
+    days, weeks = _days_a_week(sentence), weeks_a_year(sentence)
+    per_year = weeks or 52
     if rate["period"] == "day" and (days or weeks):
         worked = (days or 7) * per_year
         # The days worked a year, so a daily break-even is per working day (2026-11-20).
@@ -367,10 +389,14 @@ def _customers(text: str) -> dict | None:
     """A count of something the founder aims at: "300 paying instructors". Never a number
     with its own scale word taken for the thing counted: "4.5 lakh a month in sales" was
     read as a goal of 4.5 "lakh", and shown as 4 customers (the line set, 2026-12-09)."""
-    from ..said_amount import SCALE_WORDS
+    from ..said_amount import MONEY_WORDS, SCALE_WORDS
 
+    # Nor money taken for it: "1,800 pounds a month" was 1,800 paying customers to this
+    # reader, and the review page asked which of the two goals was right (the rewording
+    # set, 2026-12-09).
+    not_counted = _NOT_A_COUNT | SCALE_WORDS | MONEY_WORDS
     return next(({"amount": _amount(m), "noun": m.group(3).lower()} for m in _COUNT.finditer(text)
-                 if m.group(3).lower() not in _NOT_A_COUNT and m.group(3).lower() not in SCALE_WORDS), None)
+                 if m.group(3).lower() not in not_counted), None)
 
 
 def item_price(context: dict) -> tuple[float, str, str] | None:

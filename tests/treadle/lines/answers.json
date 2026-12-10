@@ -8,9 +8,9 @@
       "moves": "customer",
       "where": "point",
       "names": [
-       "indoor market"
+       "Stroud"
       ],
-      "within": "Stroud",
+      "within": "Gloucestershire",
       "distance": {
        "amount": 5,
        "unit": "miles"
@@ -42,7 +42,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "repair",
-      "said": "Soles, heels and glue come to about £4 a repair"
+      "said": "£4 a repair"
      },
      {
       "amount": 400,
@@ -88,6 +88,10 @@
       "said": "40 repairs a week"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "van-groomer": {
@@ -107,7 +111,7 @@
       "when": "now",
       "buyers": "public",
       "present": "residents",
-      "said": "I go to the customer. The van parks outside their house.",
+      "said": "I go to the customer.",
       "field": "delivery_mode"
      }
     ],
@@ -118,77 +122,80 @@
    "quantity": {
     "quantities": [
      {
-      "amount": 45,
-      "currency": "GBP",
+      "field": "geography",
+      "kind": "count",
+      "amount": 15,
+      "of": "mile",
+      "said": "15 miles"
+     },
+     {
       "field": "business_model",
       "kind": "price",
+      "amount": 45,
+      "currency": "GBP",
       "per": "groom",
       "said": "£45 a groom"
      },
      {
-      "amount": 6,
-      "currency": "GBP",
       "field": "unit_economics",
       "kind": "unit_cost",
+      "amount": 6,
+      "currency": "GBP",
       "per": "groom",
-      "said": "Shampoo, blades and fuel about £6 a groom"
+      "said": "£6 a groom"
      },
      {
-      "amount": 310,
-      "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Van finance",
+      "amount": 310,
+      "currency": "GBP",
       "period": "month",
+      "label": "van finance",
       "said": "Van finance £310 a month"
      },
      {
-      "amount": 95,
-      "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "insurance",
+      "amount": 95,
+      "currency": "GBP",
       "period": "month",
+      "label": "insurance",
       "said": "insurance £95 a month"
      },
      {
-      "amount": 6,
-      "days_a_week": 4,
       "field": "service_capacity",
       "kind": "capacity",
+      "amount": 6,
       "of": "groom",
       "period": "day",
+      "days_a_week": 4,
       "said": "6 grooms a day, 4 days a week"
      },
      {
-      "amount": 150,
-      "by": "by the end of next year",
       "field": "success_target",
       "kind": "goal_count",
-      "of": "regular customer",
+      "amount": 150,
+      "of": "customer",
+      "by": "by the end of next year",
       "said": "150 regular customers by the end of next year"
+     },
+     {
+      "field": "status_quo",
+      "kind": "count",
+      "amount": 6,
+      "of": "week",
+      "said": "every six weeks"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "two-county-fencing": {
    "reach": {
     "ways": [
-     {
-      "moves": "goods",
-      "where": "region",
-      "names": [
-       "Herefordshire",
-       "Shropshire"
-      ],
-      "within": null,
-      "distance": null,
-      "when": "now",
-      "buyers": "both",
-      "present": "residents",
-      "said": "We go to the site and fit it.",
-      "field": "delivery_mode"
-     },
      {
       "moves": "business",
       "where": "region",
@@ -205,7 +212,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "Agricultural and garden fencing",
+    "sells": "fencing",
     "currency": "GBP",
     "country": "GB"
    },
@@ -216,7 +223,7 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "garden",
+      "per": "job",
       "said": "£800 for a garden"
      },
      {
@@ -224,7 +231,7 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "field boundary",
+      "per": "job",
       "said": "£6,000 for a field boundary"
      },
      {
@@ -251,9 +258,13 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "year",
-      "said": "£180,000 a year"
+      "said": "£180,000 a year in sales"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "spice-tins": {
@@ -307,7 +318,7 @@
      },
      {
       "amount": 3000,
-      "by": "by next Christmas",
+      "by": "next Christmas",
       "currency": "GBP",
       "field": "success_target",
       "kind": "goal_sales",
@@ -315,6 +326,10 @@
       "said": "£3,000 a month in sales by next Christmas"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "trade-sauce": {
@@ -376,6 +391,10 @@
       "said": "£4,000 a month in sales."
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "barn-finder": {
@@ -392,11 +411,11 @@
       "when": "now",
       "buyers": "business",
       "present": "residents",
-      "said": "Couples search the site and the venue answers them.",
+      "said": "All online. Couples search the site and the venue answers them.",
       "field": "delivery_mode"
      }
     ],
-    "sells": "wedding venue directory website",
+    "sells": "wedding venue search website",
     "currency": "GBP",
     "country": "GB"
    },
@@ -426,6 +445,10 @@
       "said": "pay me £30,000 a year"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "remote-books": {
@@ -495,6 +518,10 @@
       "said": "Take home £2,500 a month"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "rota-homes": {
@@ -548,6 +575,10 @@
       "said": "120 homes paying by the end of next year."
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "sewing-patterns": {
@@ -578,7 +609,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "pattern",
-      "said": "$12 a pattern."
+      "said": "$12 a pattern"
      },
      {
       "amount": 39,
@@ -587,9 +618,13 @@
       "kind": "fixed_cost",
       "label": "Shop platform",
       "period": "month",
-      "said": "Shop platform $39 a month."
+      "said": "Shop platform $39 a month"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "word-rate": {
@@ -611,7 +646,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "legal translation",
+    "sells": "Legal translation between English and Polish",
     "currency": "EUR",
     "country": "IE"
    },
@@ -643,6 +678,10 @@
       "said": "€60,000 a year in sales"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "rad-werkstatt": {
@@ -666,7 +705,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "Fahrradwerkstatt Reparaturen Inspektionen",
+    "sells": "Fahrradwerkstatt Reparaturen und Inspektionen",
     "currency": "EUR",
     "country": "DE"
    },
@@ -724,6 +763,10 @@
       "field": "success_target"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "river-tacos": {
@@ -734,10 +777,13 @@
       "where": "point",
       "names": [
        "River Walk",
-       "San Antonio"
+       "downtown San Antonio"
       ],
       "within": "Texas",
-      "distance": null,
+      "distance": {
+       "amount": 1,
+       "unit": "miles"
+      },
       "when": "now",
       "buyers": "both",
       "present": "both",
@@ -760,19 +806,12 @@
       "said": "$3.50 a taco"
      },
      {
-      "amount": 3,
-      "field": "business_model",
-      "kind": "count",
-      "of": "taco",
-      "said": "pide tres"
-     },
-     {
       "amount": 1.2,
       "currency": "USD",
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "taco",
-      "said": "about $1.20 a taco"
+      "said": "$1.20 a taco"
      },
      {
       "amount": 450,
@@ -810,6 +849,10 @@
       "said": "$9,000 a month in sales"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "beach-kayaks": {
@@ -819,9 +862,10 @@
       "moves": "customer",
       "where": "point",
       "names": [
-       "North Beach"
+       "North Beach",
+       "Tenby"
       ],
-      "within": "Tenby",
+      "within": "Pembrokeshire",
       "distance": null,
       "when": "now",
       "buyers": "public",
@@ -880,6 +924,10 @@
       "said": "take £14,000 out of it for myself over the year"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "kiln-and-post": {
@@ -929,19 +977,12 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "pottery studio evening classes mugs",
+    "sells": "pottery studio, evening classes and mugs",
     "currency": "GBP",
     "country": "GB"
    },
    "quantity": {
     "quantities": [
-     {
-      "amount": 8,
-      "field": "geography",
-      "kind": "count",
-      "of": "mile",
-      "said": "8 miles"
-     },
      {
       "amount": 650,
       "currency": "GBP",
@@ -966,16 +1007,20 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "month",
-      "said": "£5,000 a month"
+      "said": "£5,000 a month in sales"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "depot-wash": {
    "reach": {
     "ways": [
      {
-      "moves": "goods",
+      "moves": "business",
       "where": "point",
       "names": [
        "Doncaster"
@@ -1035,7 +1080,7 @@
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "insurance",
+      "label": "Insurance",
       "period": "month",
       "said": "Insurance £210 a month"
      },
@@ -1057,6 +1102,10 @@
       "said": "£200,000 a year turnover"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "code-clubs": {
@@ -1066,20 +1115,7 @@
       "moves": "business",
       "where": "point",
       "names": [
-       "Reading"
-      ],
-      "within": "Berkshire",
-      "distance": null,
-      "when": "now",
-      "buyers": "public",
-      "present": "residents",
-      "said": "I go to the school and run the club there.",
-      "field": "delivery_mode"
-     },
-     {
-      "moves": "business",
-      "where": "point",
-      "names": [
+       "Reading",
        "Wokingham"
       ],
       "within": "Berkshire",
@@ -1091,7 +1127,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "After-school coding clubs",
+    "sells": "after-school coding clubs for primary school children",
     "currency": "GBP",
     "country": "GB"
    },
@@ -1103,8 +1139,8 @@
       "field": "business_model",
       "kind": "price",
       "per": "child",
-      "said": "£9 a session for each child",
-      "vat": null
+      "period": null,
+      "said": "£9 a session for each child"
      },
      {
       "amount": 130,
@@ -1126,7 +1162,6 @@
      },
      {
       "amount": 8,
-      "days_a_week": null,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "club",
@@ -1137,19 +1172,10 @@
      {
       "amount": 12,
       "field": "service_capacity",
-      "of": "child",
       "per": "club",
       "ratio": true,
       "said": "12 children in each",
       "unit": "child"
-     },
-     {
-      "amount": 38,
-      "field": "service_capacity",
-      "kind": "count",
-      "of": "week",
-      "period": "year",
-      "said": "38 weeks a year"
      },
      {
       "amount": 30000,
@@ -1160,6 +1186,10 @@
       "said": "£30,000 a year in sales"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "wedding-films": {
@@ -1169,9 +1199,9 @@
       "moves": "business",
       "where": "region",
       "names": [
-       "North West"
+       "North West of England"
       ],
-      "within": "England",
+      "within": null,
       "distance": null,
       "when": "now",
       "buyers": "public",
@@ -1236,6 +1266,10 @@
       "said": "filmed four so far"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "pool-round": {
@@ -1267,6 +1301,7 @@
       "currency": "USD",
       "field": "business_model",
       "kind": "price",
+      "of": null,
       "per": "pool",
       "period": "month",
       "said": "$140 a month per pool"
@@ -1276,9 +1311,10 @@
       "currency": "USD",
       "field": "unit_economics",
       "kind": "unit_cost",
+      "of": null,
       "per": "pool",
       "period": "month",
-      "said": "Chemicals and fuel about $38 a month per pool"
+      "said": "$38 a month per pool"
      },
      {
       "amount": 520,
@@ -1306,6 +1342,10 @@
       "said": "180 pools on the books"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "market-honey": {
@@ -1406,7 +1446,7 @@
      {
       "amount": 3,
       "field": "service_capacity",
-      "kind": "capacity",
+      "kind": "count",
       "of": "market day",
       "period": "week",
       "said": "Three market days a week"
@@ -1420,6 +1460,10 @@
       "said": "Fifteen hundred pounds a month in sales"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "pune-tiffin": {
@@ -1432,7 +1476,7 @@
        "Hinjewadi",
        "Baner"
       ],
-      "within": "Pune, India",
+      "within": "Pune",
       "distance": {
        "amount": 8,
        "unit": "km"
@@ -1464,7 +1508,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "tiffin",
-      "said": "₹55 a tiffin"
+      "said": "Food and packing about ₹55 a tiffin"
      },
      {
       "amount": 35000,
@@ -1487,7 +1531,7 @@
       "currency": "INR",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "riders",
+      "label": "two riders",
       "per": "rider",
       "period": "month",
       "said": "two riders ₹18,000 a month each"
@@ -1510,6 +1554,10 @@
       "said": "₹4.5 lakh a month in sales"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "malmo-coffee": {
@@ -1519,7 +1567,7 @@
       "moves": "customer",
       "where": "point",
       "names": [
-       "Outside Malmö central station"
+       "Malmö central station"
       ],
       "within": "Sweden",
       "distance": null,
@@ -1570,6 +1618,10 @@
       "said": "60,000 kr a month in sales"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "plot-swap": {
@@ -1594,6 +1646,10 @@
    },
    "quantity": {
     "quantities": []
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "freight-letter": {
@@ -1646,6 +1702,10 @@
       "said": "500 paying subscribers"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "estate-surveys": {
@@ -1666,7 +1726,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "asbestos surveys",
+    "sells": "Asbestos surveys of buildings",
     "currency": "GBP",
     "country": "GB"
    },
@@ -1678,7 +1738,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "flat",
-      "said": "£350 for a flat"
+      "said": "From about £350 for a flat"
      },
      {
       "amount": 9000,
@@ -1706,6 +1766,10 @@
       "said": "£400,000 a year in sales"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "alp-days": {
@@ -1755,7 +1819,7 @@
       "kind": "capacity",
       "of": "day",
       "period": "year",
-      "said": "About 110 days a year"
+      "said": "110 days a year"
      },
      {
       "amount": 38000,
@@ -1766,6 +1830,10 @@
       "said": "earn €38,000 a year"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   },
   "bar-soap": {
@@ -1858,6 +1926,10 @@
       "said": "£2,500 a month in sales"
      }
     ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
    }
   }
  }

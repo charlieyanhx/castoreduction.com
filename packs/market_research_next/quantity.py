@@ -336,7 +336,7 @@ _AT_FIRST = re.compile(r"\b(?:at\s+first|initially|to\s+start(?:\s+with)?|to\s+b
 _RANGE = re.compile(r"[$£€]\s?\d[\d,]*(?:\.\d+)?k?\s*(?:[-–—]\s*[$£€]?|\bto\s+[$£€])\s?\d[\d,]*(?:\.\d+)?k?")
 
 
-def _in_a_range(text: str, start: int, end: int, amount: float | None = None) -> bool:
+def _in_a_range(text: str, start: int, end: int, amount: float | None = None, code: str | None = None) -> bool:
     """Whether the words from `start` to `end` hold an end of a range of amounts: one
     written with its signs ("£800-£1,000"), or any range one of whose ends is `amount`
     ("two hundred to three hundred pounds", "8 to 10 pounds"). The second came with the
@@ -349,7 +349,7 @@ def _in_a_range(text: str, start: int, end: int, amount: float | None = None) ->
     from .said_amount import ranges
 
     near = lambda n: abs(amount - n) <= max(0.005, 0.001 * abs(n))      # noqa: E731
-    return any(s < end and start < e and (near(a) or near(b)) for a, b, s, e in ranges(text))
+    return any(s < end and start < e and (near(a) or near(b)) for a, b, s, e in ranges(text, code))
 
 
 def _norm(text: str) -> str:
@@ -537,8 +537,7 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         # The days named in any language, not English alone.
         spoken = _DAYS_SAID.search(text) or day_names.named(text)
         days = (heard if heard is not None else days if spoken else None) if period == "day" else None
-        worked = revenue_plan._WEEKS_A_YEAR.search(text)
-        weeks = int(worked.group(1)) if worked and 1 <= int(worked.group(1)) <= 52 else None
+        weeks = revenue_plan.weeks_a_year(text)
     # The days open in the year are the founder's own number or none: one the answer never
     # says is the reader's sum of a season, and is dropped as an unsaid amount is refused.
     # It is said as a number of days ("120 seats" is not days open), and is no more than
@@ -629,7 +628,7 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
         if figure is not None and not _amount_said(figure, quote):
             refused.append(f"{q.kind} {figure:g} not in its quote: {said[:80]!r}")
             continue
-        if q.kind in _MONEY_KINDS and q.share is None and _in_a_range(text, at, at + len(quote), q.amount):
+        if q.kind in _MONEY_KINDS and q.share is None and _in_a_range(text, at, at + len(quote), q.amount, q.currency):
             # "£800-£1,000" is one figure the founder has not settled, not two to add: a
             # live reading summed such a range (found 2026-12-07). Neither end is taken;
             # the review page asks.

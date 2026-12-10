@@ -661,6 +661,13 @@ instructions had not changed, read two on-site services differently the second t
 the set as now recorded stands at 158 right, 4 asked and 3 wrong, all three the reader's.
 The same words read two ways on two askings is the finding: a label the code trusts.
 
+**Two labels defined more sharply.** What moves (the business going to the customer
+against goods being sent) and where (a town against a region) were each read two ways.
+Each got a definition tested first on both models that serve the reader, twice each, over
+ten businesses: all four answers right on ten of ten, against eight and nine of ten
+before. Recorded again under them, the set stands at 161 right, 4 asked and none wrong,
+every reading served by one model.
+
 **Lines the record holds nothing for.** Ten of the nineteen: language, through whom,
 how narrow the buyers are, who decides and pays and uses, form, how often bought, rules,
 stage, rhythm, and whether rivals are named. A business at either end of these lines is
@@ -676,6 +683,48 @@ dollar sign in Canada and "kr" in Sweden. A commission, a free product and a goa
 given produced no figure, as they should. Counts were made for six businesses in two
 countries, and the four businesses in countries with no area data were told so in a
 sentence.
+
+## Why holes remain, by count (2026-12-09)
+
+Asked why faults keep turning up after each round of fixes, the answer was taken from
+counts and not from impressions. Three sources.
+
+**1. Finite lists meet open-ended wording.** The pack holds 258 hand-written patterns and
+289 word lists in 72 files. Each knows a finite number of ways to say a thing, and a
+founder knows more. Every fault of the line set was one of these. A made-up business finds
+only what its writer thought of, so a rule was built that does not depend on the writer:
+the rewording set (`reworded.py`, `scripts/treadle_reworded_set.py`). Each business is
+said another way by rule ("a month" as "per month", "£250" as "250 pounds", "GBP 250" or
+words, the days in Spanish and German) in its answers and in every quote the readers took,
+and must give the same figures. Free, offline, repeatable. First run: 47 of 345 rewordings
+changed something, among them "GBP 800" undoing the range rule written an hour before and
+"38 weeks every year" giving a term-time club 52 weeks. After four fixes by cause: 293
+made, none changes a figure, none leaves a figure with no question, 22 change only which
+questions are asked (the older wording reader disagreeing with the typed one).
+
+**2. The reader is not the model the code names.** Asked for one model, the provider
+serves a newer one under that name; throttled, the call falls through to another name,
+served by a third. Two of them read the same on-site service two ways, and one of them
+read one business two ways on two askings with the same settings. No reading said which
+model had made it. Five askings of 26 businesses: 7 of 165 checks did not keep one verdict.
+Asking twice and comparing would not have caught the worst of it (three askings agreed on
+the wrong reading), so it was not built. What was: every reading keeps the model that
+served it, and the label the models split on was given a definition they do not split on
+(what moves: who travels and where the work is done), tested on both models before use.
+
+**3. Not every cause has been seen.** The line set's first run found 8 causes in 26
+businesses, 7 of them in one business each. By the estimate for unseen kinds (causes seen
+once over businesses seen), about one new business in four meets a cause not yet seen.
+
+**Why a small rate still matters.** A report rests on many figures. At 1.8% of checks
+wrong in silence, a business with six checks is clean 9 times in 10; a report resting on
+forty figures would be clean about half the time. For 19 reports in 20 to be clean at
+forty figures the rate has to be near 0.13% a figure, which no list of patches reaches.
+
+**What follows from the counts.** Grow the rewording set before the list of patches (each
+new rewording tests every business at once); keep every label the code trusts either
+checked against the founder's words or defined so that two models agree on it; and add
+made-up businesses until new ones stop meeting new causes.
 
 ## Open items, every step (as of 2026-12-09)
 
@@ -751,4 +800,12 @@ working and is not planned to change.
 | Line set | A wider area in its own language, and a venue within "a town, a county", are refused on the map | Open, found 2026-12-09: the same check as the "Newport, Shropshire" row |
 | Line set | Ten of the nineteen lines seen in a survey have no place in the record | Open: steps 7 to 11 |
 | Line set | The set stops before the research: no business of the 26 has been through a report | Open: a free run of the research alone is not built; a paid run needs a yes |
-| Line set | Asked a second time, the reader of where a business works read two on-site services differently: the business going to the customer became goods being sent | Open, found 2026-12-09 on re-recording. Its instructions had not changed. Fitted fencing gained a second way and rivals from the web; a fleet wash at depots became goods. Layer: reader. The record keeps both answers apart only as two recordings |
+| Line set | Asked a second time, the reader of where a business works read two on-site services differently: the business going to the customer became goods being sent | Closed 2026-12-09: the definition of what moves was sharpened and tested on both serving models before use (ten of ten) |
+| Why holes | A reader's call falls through to another model when throttled, and the two read differently | Recorded since 2026-12-09 (each reading keeps the model that served it); not prevented. To decide: ask the same model again instead of falling through, at the cost of a slower survey when throttled |
+| Why holes | One model read one business two ways on two askings with the same settings | Closed for the two labels it showed on (what moves, where), by sharper definitions tested on both models. Open as a class: nothing compares two askings, and three askings can agree on a wrong reading |
+| Why holes | A call to the free reader outside a report run had no time limit: one hung for 36 minutes | Closed 2026-12-09: the same ceiling as inside a run |
+| Why holes | The check that an answer "could not be read" (delivery check) still tests for digits: a price or a rate said in words gives no finding | Open, found in review 2026-12-09 |
+| Why holes | Weeks a year, days a week, rates and counts said in words ("forty weeks a year") are not read by the older wording reader | Open: the same class, to be found by more rewordings |
+| Why holes | Weeks not worked ("closed 4 weeks of the year") were read as the weeks worked | Closed 2026-12-09: left unread, the year stands whole. Not yet taken off the year |
+| Why holes | 22 rewordings change which questions are asked, none a figure | Open: two readers of one figure, the older one knowing fewer ways of saying it |
+| Why holes | About one new made-up business in four still meets a cause not seen before | Open: add businesses until the rate falls; the count is the stopping rule |

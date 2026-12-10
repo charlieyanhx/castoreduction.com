@@ -149,7 +149,9 @@ def test_gemini_model_fallback_is_charged():
 def test_gemini_client_retry_options_are_scoped():
     with patch("google.genai.Client") as sdk:
         llm._gemini_client()
-        assert "http_options" not in sdk.call_args.kwargs
+        # Outside a run: a time limit for one call (a hung call never came back, 2026-12-09),
+        # and no limit on retries, which belongs to a run's budget.
+        assert sdk.call_args.kwargs["http_options"] == {"timeout": 120_000}
         with scope():
             llm._gemini_client()
     options = sdk.call_args.kwargs["http_options"]

@@ -120,7 +120,7 @@ def test_a_range_said_in_words_is_not_a_figure_and_neither_end_is_taken():
     assert [q.amount for q in kept] == [300] and kept[0].kind == "fixed_cost"
     assert len(refused) == 3
     assert said_amount.ranges("£800 to £1,000, or 8-10, or ten to about twenty thousand") == [
-        (800, 1000, 1, 14), (8, 10, 19, 23), (10, 20_000, 28, 56)]
+        (800, 1000, 0, 14), (8, 10, 19, 23), (10, 20_000, 28, 56)]         # a range starts at its mark of money
     assert said_amount.ranges("open 10am-4pm, twenty-five a head, 5 for 2 to three") == [(2, 3, 41, 51)]
 
 

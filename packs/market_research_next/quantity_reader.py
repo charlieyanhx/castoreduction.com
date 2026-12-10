@@ -24,6 +24,7 @@ import hashlib
 import json
 import logging
 import re
+import threading
 from typing import Any, Callable, Mapping
 
 from . import quantity
@@ -78,10 +79,12 @@ class Reading:
     refused: tuple[str, ...] = ()
     read_from: str = ""           # a digest of the words the reading was made from
     available: bool = True        # False when no model could be reached
+    read_by: str = ""             # the model that served the answer, when it says (`served_by`)
 
     def as_dict(self) -> dict[str, Any]:
         return {"quantities": list(self.quantities), "refused": list(self.refused),
-                "read_from": self.read_from, "available": self.available}
+                "read_from": self.read_from, "available": self.available,
+                **({"read_by": self.read_by} if self.read_by else {})}
 
 
 # --------------------------------------------------------------------------- the words
@@ -104,18 +107,37 @@ def gemini_model(system: str, user: str) -> dict | None:
     return ask_gemini(system, user)
 
 
+#: The model that served the last reader's answer on this thread. The name asked for is
+#: not the model that answers: the provider serves a newer one under it, and a throttled
+#: call falls through to another. Two of them read the same words two ways (measured
+#: 2026-12-09), and no reading said which had made it.
+_SERVED = threading.local()
+
+
+def served_by() -> str:
+    """The model behind the last answer `ask_gemini` gave on this thread, read once; ""
+    when there was none or the reader was stood in for."""
+    name = getattr(_SERVED, "model", "") or ""
+    _SERVED.model = ""
+    return name
+
+
 def ask_gemini(system: str, user: str, reader: str = "quantity reader") -> dict | None:
     """The call itself, for any reader of the survey's answers (reach_reader.py has its own
     seam on it, so one reader can be stood in for without the other)."""
-    from treadle.llm import _call_gemini, _parse_payload_ex, backend_configured
+    from treadle.llm import _call_gemini, _parse_payload_ex, _served, backend_configured
 
     if not backend_configured("gemini"):
         return None
+    _SERVED.model = ""
     try:
         text, _, _ = _call_gemini(system, user, MAX_TOKENS, GEMINI_MODEL, json_mode=True)
     except Exception as exc:  # a throttle or an outage: the words are read as before
         _log.warning("%s: Gemini unavailable: %s", reader, type(exc).__name__)
         return None
+    _SERVED.model = _served(GEMINI_MODEL)
+    if _SERVED.model != GEMINI_MODEL:
+        _log.info("%s: asked %s, served by %s", reader, GEMINI_MODEL, _SERVED.model)
     obj, error, _ = _parse_payload_ex(text or "")
     if not isinstance(obj, dict):
         _log.warning("%s: no JSON object (%s)", reader, (error or "")[:120])
@@ -146,13 +168,16 @@ def read(answers: Mapping[str, str], description: str, corrections: list[str] = 
     user = ("Schema for each item: " + json.dumps(quantity.SCHEMA["properties"]["quantities"]["items"],
                                                  sort_keys=True)
             + "\n\nThe founder's answers, as data:\n" + json.dumps(payload, ensure_ascii=False, indent=1))
+    served_by()                               # nothing left over from another reader's call
     raw = (model or gemini_model)(SYSTEM, user)
+    read_by = served_by()
+    # (kept on every reading below, the empty ones most of all: which model gave nothing)
     stamp = digest(answers, description, corrections, answered)
     if raw is None:
-        return Reading(read_from=stamp, available=False)
+        return Reading(read_from=stamp, available=False, read_by=read_by)
     items = raw.get("quantities") if isinstance(raw, dict) else None
     if not isinstance(items, list):
-        return Reading(refused=("the answer held no quantities list",), read_from=stamp)
+        return Reading(refused=("the answer held no quantities list",), read_from=stamp, read_by=read_by)
     # By field, so a quote is found inside one answer and code knows which: the answer a
     # figure came from, and whether it is a correction, are never the model's to say.
     kept, ratios, refused = accepted(items, {"description": description or "", **answers, **later})
@@ -160,7 +185,7 @@ def read(answers: Mapping[str, str], description: str, corrections: list[str] = 
     if later and isinstance(earlier, Mapping) and earlier.get("available", True) and earlier.get("quantities"):
         since = lambda q: _typed_since(str(q.get("field") or ""))       # noqa: E731
         records = [dict(q) for q in earlier["quantities"] if not since(q)] + [q for q in records if since(q)]
-    return Reading(tuple(records), tuple(refused), stamp)
+    return Reading(tuple(records), tuple(refused), stamp, read_by=read_by)
 
 
 def _typed_since(field: str) -> bool:
@@ -234,6 +259,17 @@ _ANSWERS_FOR = {"price": ("business_model",), "unit_cost": ("unit_economics",),
                 "fixed_costs": ("fixed_costs", "monthly_cost_estimate"),
                 "capacity": ("service_capacity",), "goal": ("success_target",)}
 _HAS_NUMBER = re.compile(r"\d")
+
+
+def _has_number(text: str) -> bool:
+    """Whether an answer says a number at all, in digits or in words. With digits alone, a
+    price written out ("from three hundred and fifty pounds for a flat") that no reader
+    could use was left with no figure and no question (the rewording set, 2026-12-09)."""
+    from .said_amount import spans
+
+    # Any number but the bare word "one", as often a pronoun ("no one pays yet") as a
+    # number: "one pound fifty a pint" is a price in words all the same.
+    return bool(_HAS_NUMBER.search(text)) or any(text[a:b].strip().lower() != "one" for _, a, b in spans(text))
 #: The read-back line each figure is shown under (quantity.readback).
 _READ_AS = {"price": "Price", "unit_cost": "Cost of each sale", "fixed_costs": "Fixed costs",
             "capacity": "Capacity", "goal": "Goal"}
@@ -400,7 +436,7 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
         elif b is None and (a is None or (key == "capacity" and numbers.of_kind("capacity"))):
             # Nothing to use: neither reader read it, or the typed capacity is counted in a
             # unit nothing ties to the unit sold and the wording does not agree with it.
-            said = next((answers[f] for f in _ANSWERS_FOR[key] if answers.get(f) and _HAS_NUMBER.search(str(answers[f]))), None)
+            said = next((answers[f] for f in _ANSWERS_FOR[key] if answers.get(f) and _has_number(str(answers[f]))), None)
             price = numbers.price()
             other = next((q.per or q.of for q in numbers.of_kind(*_KINDS[key])
                           if (q.amount is not None) and (q.per or q.of)), None)

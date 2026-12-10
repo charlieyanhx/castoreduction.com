@@ -1,13 +1,11 @@
 {
  "totals": {
-  "right": 158,
+  "right": 161,
   "asked": 4,
   "missing": 0,
-  "wrong": 3
+  "wrong": 0
  },
- "by_layer": {
-  "reader": 3
- },
+ "by_layer": {},
  "verdicts": {
   "heel-bar": [
    {
@@ -38,9 +36,9 @@
   ],
   "two-county-fencing": [
    {
-    "reach / ways": "wrong",
+    "reach / ways": "right",
     "reach / method": "right",
-    "what moves / rivals": "wrong",
+    "what moves / rivals": "right",
     "buyer size / buyers": "right",
     "how charged / price": "right",
     "what the founder wants / goal": "right"
@@ -160,7 +158,7 @@
   ],
   "depot-wash": [
    {
-    "reach / ways": "wrong",
+    "reach / ways": "right",
     "buyer size / buyers": "right",
     "how charged / price": "right",
     "scale / capacity": "right",

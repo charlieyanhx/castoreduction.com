@@ -196,9 +196,12 @@ def read(case: Mapping[str, Any], reach_model: Callable[[str, str], dict | None]
         return ask
 
     answers, description = dict(case["answers"]), case["description"]
-    reach_reader.read(answers, description, model=keeping("reach", reach_model))
-    quantity_reader.read(answers, description, [], model=keeping("quantity", quantity_model), answered={})
-    return {"reach": kept.get("reach"), "quantity": kept.get("quantity")}
+    where = reach_reader.read(answers, description, model=keeping("reach", reach_model))
+    numbers = quantity_reader.read(answers, description, [], model=keeping("quantity", quantity_model), answered={})
+    # Which model made each reading, kept beside it: the same words were read two ways by
+    # two models under one name (2026-12-09), and a recording has to say whose it is.
+    by = {name: reading.read_by for name, reading in (("reach", where), ("quantity", numbers)) if reading.read_by}
+    return {"reach": kept.get("reach"), "quantity": kept.get("quantity"), **({"read_by": by} if by else {})}
 
 
 def seen(case: Mapping[str, Any], raws: Mapping[str, Any]) -> dict:

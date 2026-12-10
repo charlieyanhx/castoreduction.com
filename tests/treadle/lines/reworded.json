@@ -1,0 +1,46 @@
+{
+ "note": "Rewordings that change only which questions the review page asks. A rewording that changes a figure, or leaves one with no question, is never kept here: it fails.",
+ "made": 293,
+ "questions": {
+  "/month": [
+   "alp-days / asked"
+  ],
+  "code before": [
+   "beach-kayaks / asked",
+   "code-clubs / asked"
+  ],
+  "days in German": [
+   "heel-bar / asked"
+  ],
+  "days in Spanish": [
+   "heel-bar / asked"
+  ],
+  "every month": [
+   "beach-kayaks / asked",
+   "river-tacos / asked",
+   "rota-homes / asked"
+  ],
+  "money in words": [
+   "beach-kayaks / asked",
+   "code-clubs / asked",
+   "river-tacos / asked",
+   "rota-homes / asked"
+  ],
+  "monthly": [
+   "alp-days / asked",
+   "beach-kayaks / asked",
+   "river-tacos / asked"
+  ],
+  "pounds after": [
+   "beach-kayaks / asked",
+   "code-clubs / asked",
+   "river-tacos / asked",
+   "rota-homes / asked"
+  ],
+  "space after sign": [
+   "beach-kayaks / asked",
+   "code-clubs / asked",
+   "river-tacos / asked"
+  ]
+ }
+}

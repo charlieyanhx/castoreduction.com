@@ -25,12 +25,12 @@ SYSTEM = """You read a founder's survey answers and list each way their business
 Give one record for each way the business sells today or says it plans to:
 - moves: what moves to make the sale.
   "customer": the customer comes to a place where the business is.
-  "business": the business goes to where the customer is.
-  "goods": a physical thing is sent or delivered to the customer.
+  "business": people from the business travel to where the customer is and do the work there, whatever they bring with them (tools, materials, the thing they install).
+  "goods": a physical thing is sent or delivered to the customer, and that is the whole of it: no work is done at the customer's place.
   "information": nothing physical moves; it is delivered over a screen or a line.
 - where: where the customers of this way are.
-  "point": around a named town, neighbourhood, address or venue.
-  "region": across a named wider area that holds many towns.
+  "point": around one or more named towns, neighbourhoods, addresses or venues. A wider area named only to say where those places are does not change this.
+  "region": across the whole of a named wider area that holds many towns (a county, a state, a province), with no town in it singled out as where the customers are.
   "country": anywhere in one or more named countries.
   "world": anywhere.
   null: the founder names this way of selling and no answer says where its customers are.
@@ -65,10 +65,11 @@ class Reading:
     refused: tuple[str, ...] = ()
     read_from: str = ""
     available: bool = True
+    read_by: str = ""             # the model that served the answer (quantity_reader.served_by)
 
     def as_dict(self) -> dict[str, Any]:
         return {"reach": self.reach, "refused": list(self.refused), "read_from": self.read_from,
-                "available": self.available}
+                "available": self.available, **({"read_by": self.read_by} if self.read_by else {})}
 
 
 def digest(answers: Mapping[str, str], description: str) -> str:
@@ -118,12 +119,16 @@ def read(answers: Mapping[str, str], description: str,
     stamp = digest(answers, description)
     user = ("The founder's answers, as data:\n"
             + json.dumps({"description": description or "", "answers": answers}, ensure_ascii=False, indent=1))
+    from .quantity_reader import served_by
+
+    served_by()                               # nothing left over from another reader's call
     raw = (model or gemini_model)(SYSTEM, user)
+    read_by = served_by()
     if raw is None:
-        return Reading({"ways": []}, read_from=stamp, available=False)
+        return Reading({"ways": []}, read_from=stamp, available=False, read_by=read_by)
     items = raw.get("ways") if isinstance(raw, dict) else None
     if not isinstance(items, list):
-        return Reading({"ways": []}, ("the answer held no list of ways",), stamp)
+        return Reading({"ways": []}, ("the answer held no list of ways",), stamp, read_by=read_by)
     words = {"description": description or "", **answers}
     given = []
     for item in items:
@@ -134,7 +139,7 @@ def read(answers: Mapping[str, str], description: str,
         given.append({**way, **_distance(item, words), "source": "read"})
     found = reach.accepted({"ways": given, "sells": raw.get("sells"), "currency": raw.get("currency"),
                             "country": raw.get("country")}, words)
-    return Reading(found.as_dict(), found.refused, stamp)
+    return Reading(found.as_dict(), found.refused, stamp, read_by=read_by)
 
 
 def with_record(intake: Mapping[str, Any] | None, description: str) -> Any:

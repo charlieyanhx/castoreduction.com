@@ -53,8 +53,10 @@ _MAJOR = frozenset({"pound", "pounds", "quid", "dollar", "dollars", "buck", "buc
 #: A word after "one pound fifty" that makes it a rate and not fifty of something. Not "to"
 #: or "or": "ten pounds twenty or thirty" is two prices.
 _RATE = frozenset({"a", "an", "per", "each", "every", "for"})
-#: Every word that scales a number: never the thing a count is of ("4.5 lakh" is not 4.5 of anything).
+#: Every word that scales a number, or names its money: never the thing a count is of
+#: ("4.5 lakh" is not 4.5 of anything, and "1,800 pounds" is not 1,800 customers).
 SCALE_WORDS = frozenset(_SCALES) | frozenset(_SHORT) | {"hundred", "dozen"}
+MONEY_WORDS = _MAJOR | _MINOR
 
 #: Digits with commas between them ("1,200", "4,50,000"), not after them: "£1,000, or" ends at the last nought.
 _TOKEN = re.compile(r"[0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?|[a-z]+|\S", re.I)
@@ -220,33 +222,61 @@ def numbers_in(text: str) -> set[float]:
     return {value for value, _, _ in spans(text)}
 
 
-#: What stands between the two ends of a range: "to" or a dash, then at most a word of
-#: doubt and a currency's sign.
-_BETWEEN = re.compile(r"\s*(?:-|–|—|\bto\b)\s*(?:(?:about|around|maybe|roughly)\s+)?[^\w\s]{0,3}\s*", re.I)
-
-
+#: Words of doubt before an amount, which change nothing of what it is.
+_DOUBT = r"(?:(?:about|around|maybe|roughly|just|only|say|as\s+little\s+as|as\s+much\s+as)\s+)*"
+#: What stands between the two ends of a range: "to" or a dash.
+_BETWEEN = re.compile(r"\s*(?:-|–|—|\bto\b)\s*" + _DOUBT, re.I)
 #: A range that says what each end is for: "from £400 for a porch to £7,000 for a barn",
 #: "between £300 for a day and £2,000 for a week". The word that opens it, then the first
 #: end; between the ends, words of one clause and no other number; then the word that
 #: closes it. Read as two prices, the first listed was the price of every sale (the line
 #: set, 2026-12-09).
-_DOUBT = r"(?:(?:about|around|maybe|roughly|just|only|as\s+little\s+as|as\s+much\s+as)\s+)?"
-_OPENS = re.compile(r"\b(from|between)\s+" + _DOUBT + r"[^\w\s]{0,3}$", re.I)
-_CLOSES = {"from": re.compile(r"[^.;:!?()\n]*?\bto\s+" + _DOUBT + r"[^\w\s]{0,3}\s*", re.I),
-           "between": re.compile(r"[^.;:!?()\n]*?\band\s+" + _DOUBT + r"[^\w\s]{0,3}\s*", re.I)}
+_OPENS = re.compile(r"\b(from|between)\s+" + _DOUBT + r"$", re.I)
+_CLOSES = {"from": re.compile(r"[^.;:!?()\n]*?\bto\s+" + _DOUBT, re.I),
+           "between": re.compile(r"[^.;:!?()\n]*?\band\s+" + _DOUBT, re.I)}
+_WORD_AFTER = re.compile(r"\s(?:" + "|".join(sorted(_MAJOR, key=len, reverse=True)) + r")\b", re.I)
+_SIGN_BEFORE = re.compile(r"[^\w\s.,;:!?()'\"-]{1,3}\s?$")
+_CODE_BEFORE = re.compile(r"\b([A-Za-z]{3})\s$")
 
 
-def ranges(text: str) -> list[tuple[float, float, int, int]]:
+def _marked(text: str, start: int, end: int, code: str | None) -> tuple[int, int, bool, bool]:
+    """A number with the mark of money that touches it, which is written in more ways than
+    one: "£800", "£ 800", "GBP 800", "800 pounds". (where it starts with its mark, where it
+    ends, whether a mark comes before it, whether one comes after.) A range was read only where a sign touched the
+    number, so "from about GBP 800 ... to GBP 6,000" was two prices (the rewording set,
+    2026-12-09). A code is a mark when it is written as one, in capitals, or is `code`,
+    the business's own: "try" and "all" are words before they are currencies."""
+    before, first = text[max(0, start - 5):start], start
+    sign = _SIGN_BEFORE.search(before)
+    named = _CODE_BEFORE.search(before)
+    if sign:
+        start -= len(sign.group(0))
+    elif named and (named.group(1).upper() == (code or "").upper()
+                    or (named.group(1).isupper() and money.known(named.group(1)))):
+        start -= len(named.group(0))
+    after = _WORD_AFTER.match(text, end)
+    return start, (after.end() if after else end), start != first, bool(after)
+
+
+def ranges(text: str, code: str | None = None) -> list[tuple[float, float, int, int]]:
     """Every range a phrase says: (one end, the other, where it starts, where it ends).
     "£800 to £1,000", "two hundred to three hundred pounds", "8-10", and "from £400 for a
     porch to £7,000 for a barn". A range is one figure the founder has not settled, so
-    neither end is a figure to take."""
-    text, found, out = str(text or ""), spans(text), []
-    for (a, start, mid), (b, back, end) in zip(found, found[1:]):
+    neither end is a figure to take. It runs from the lower to the higher, as a range is
+    said: "from £20 a head, kids go to £10" is two prices. `code` is the currency the
+    amounts are in, when known, for a range written with it."""
+    text, out = str(text or ""), []
+    found = [(value, *_marked(text, start, end, code)) for value, start, end in spans(text)]
+    for (a, start, mid, _, unit_after), (b, back, end, mark_before, mark_after) in zip(found, found[1:]):
+        if not a < b:
+            continue
         between = text[mid:back]
+        # "12 pounds to 14 staff": the unit said after the first number ends what it is a
+        # number of, and a second number with no mark of money is a number of something else.
+        bare_second = unit_after and not (mark_before or mark_after)
         opened = _OPENS.search(text[max(0, start - 40):start])
-        # With words between, the ends run from the lower to the higher, as a range is
-        # said: "from £20 a head, kids go to £10" is two prices.
-        if _BETWEEN.fullmatch(between) or (opened and a < b and _CLOSES[opened.group(1).lower()].fullmatch(between)):
+        if (_BETWEEN.fullmatch(between) and not bare_second) or (
+                opened and _CLOSES[opened.group(1).lower()].fullmatch(between)):
             out.append((a, b, start, end))
     return out
+

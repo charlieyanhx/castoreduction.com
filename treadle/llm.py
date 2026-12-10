@@ -590,9 +590,12 @@ GEMINI_BUSY_WAIT_S = 4.0
 
 
 def _gemini_http_options() -> dict:
-    """Gemini timeouts are milliseconds; attempts includes the original request."""
+    """Gemini timeouts are milliseconds; attempts includes the original request. A call
+    outside a report run has the same ceiling for one call: the survey's readers are asked
+    there, and with no limit a connection that hung left the caller waiting without end
+    (36 minutes on a re-recording, 2026-12-09). A founder would have watched a spinner."""
     if not bounded_execution_active():
-        return {}
+        return {"http_options": {"timeout": int(GEMINI_CALL_TIMEOUT_S * 1000)}}
     check_budget()
     ceiling = min(GEMINI_CALL_TIMEOUT_S, remaining_seconds())
     return {"http_options": {"retry_options": {"attempts": 1},
