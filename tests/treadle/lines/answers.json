@@ -8,9 +8,9 @@
       "moves": "customer",
       "where": "point",
       "names": [
-       "Stroud"
+       "indoor market"
       ],
-      "within": "Gloucestershire",
+      "within": "Stroud",
       "distance": {
        "amount": 5,
        "unit": "miles"
@@ -42,7 +42,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "repair",
-      "said": "£4 a repair"
+      "said": "Soles, heels and glue come to about £4 a repair"
      },
      {
       "amount": 400,
@@ -118,14 +118,6 @@
    "quantity": {
     "quantities": [
      {
-      "amount": 15,
-      "currency": "GBP",
-      "field": "geography",
-      "kind": "count",
-      "of": "mile",
-      "said": "15 miles"
-     },
-     {
       "amount": 45,
       "currency": "GBP",
       "field": "business_model",
@@ -139,7 +131,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "groom",
-      "said": "£6 a groom"
+      "said": "Shampoo, blades and fuel about £6 a groom"
      },
      {
       "amount": 310,
@@ -170,19 +162,11 @@
      },
      {
       "amount": 150,
-      "by": "end of next year",
+      "by": "by the end of next year",
       "field": "success_target",
       "kind": "goal_count",
       "of": "regular customer",
       "said": "150 regular customers by the end of next year"
-     },
-     {
-      "amount": 6,
-      "field": "status_quo",
-      "period": "week",
-      "ratio": true,
-      "said": "every six weeks",
-      "unit": "visit"
      }
     ]
    }
@@ -190,6 +174,21 @@
   "two-county-fencing": {
    "reach": {
     "ways": [
+     {
+      "moves": "goods",
+      "where": "region",
+      "names": [
+       "Herefordshire",
+       "Shropshire"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "both",
+      "present": "residents",
+      "said": "We go to the site and fit it.",
+      "field": "delivery_mode"
+     },
      {
       "moves": "business",
       "where": "region",
@@ -206,25 +205,18 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "fencing",
+    "sells": "Agricultural and garden fencing",
     "currency": "GBP",
     "country": "GB"
    },
    "quantity": {
     "quantities": [
      {
-      "amount": 2,
-      "field": "description",
-      "kind": "count",
-      "of": "person",
-      "said": "Two of us"
-     },
-     {
       "amount": 800,
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "job",
+      "per": "garden",
       "said": "£800 for a garden"
      },
      {
@@ -232,7 +224,7 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "job",
+      "per": "field boundary",
       "said": "£6,000 for a field boundary"
      },
      {
@@ -259,7 +251,7 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "year",
-      "said": "£180,000 a year in sales"
+      "said": "£180,000 a year"
      }
     ]
    }
@@ -315,7 +307,7 @@
      },
      {
       "amount": 3000,
-      "by": "next Christmas",
+      "by": "by next Christmas",
       "currency": "GBP",
       "field": "success_target",
       "kind": "goal_sales",
@@ -340,7 +332,7 @@
       "when": "now",
       "buyers": "business",
       "present": "residents",
-      "said": "I deliver cases to farm shops and delis",
+      "said": "I deliver cases to farm shops and delis, and they sell it on.",
       "field": "delivery_mode"
      }
     ],
@@ -356,7 +348,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "bottle",
-      "said": "Shops pay me £3.20 a bottle"
+      "said": "Shops pay me £3.20 a bottle."
      },
      {
       "amount": 1.1,
@@ -364,7 +356,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "bottle",
-      "said": "Chillies, bottle and label are £1.10 a bottle"
+      "said": "Chillies, bottle and label are £1.10 a bottle."
      },
      {
       "amount": 180,
@@ -373,7 +365,7 @@
       "kind": "fixed_cost",
       "label": "Kitchen hire",
       "period": "month",
-      "said": "Kitchen hire £180 a month"
+      "said": "Kitchen hire £180 a month."
      },
      {
       "amount": 4000,
@@ -381,7 +373,7 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "month",
-      "said": "£4,000 a month in sales"
+      "said": "£4,000 a month in sales."
      }
     ]
    }
@@ -400,21 +392,20 @@
       "when": "now",
       "buyers": "business",
       "present": "residents",
-      "said": "All online. Couples search the site and the venue answers them.",
+      "said": "Couples search the site and the venue answers them.",
       "field": "delivery_mode"
      }
     ],
-    "sells": "wedding venue directory",
+    "sells": "wedding venue directory website",
     "currency": "GBP",
     "country": "GB"
    },
    "quantity": {
     "quantities": [
      {
-      "currency": "GBP",
       "field": "business_model",
       "kind": "unit_cost",
-      "said": "The venue pays me 8% of the booking when one comes through the site.",
+      "said": "The venue pays me 8% of the booking",
       "share": 0.08
      },
      {
@@ -424,7 +415,7 @@
       "kind": "fixed_cost",
       "label": "Hosting",
       "period": "month",
-      "said": "Hosting £60 a month."
+      "said": "Hosting £60 a month"
      },
      {
       "amount": 30000,
@@ -432,7 +423,7 @@
       "field": "success_target",
       "kind": "goal_pay",
       "period": "year",
-      "said": "pay me £30,000 a year."
+      "said": "pay me £30,000 a year"
      }
     ]
    }
@@ -455,7 +446,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "Bookkeeping for small businesses",
+    "sells": "Bookkeeping",
     "currency": "GBP",
     "country": "GB"
    },
@@ -537,7 +528,7 @@
       "kind": "price",
       "per": "home",
       "period": "month",
-      "said": "$89 a month per home"
+      "said": "$89 a month per home."
      },
      {
       "amount": 240,
@@ -546,7 +537,7 @@
       "kind": "fixed_cost",
       "label": "Servers",
       "period": "month",
-      "said": "Servers $240 a month"
+      "said": "Servers $240 a month."
      },
      {
       "amount": 120,
@@ -554,7 +545,7 @@
       "field": "success_target",
       "kind": "goal_count",
       "of": "home",
-      "said": "120 homes paying by the end of next year"
+      "said": "120 homes paying by the end of next year."
      }
     ]
    }
@@ -571,7 +562,7 @@
       "when": "now",
       "buyers": "public",
       "present": "residents",
-      "said": "Digital download. Nothing is posted.",
+      "said": "Digital download.",
       "field": "delivery_mode"
      }
     ],
@@ -587,7 +578,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "pattern",
-      "said": "$12 a pattern"
+      "said": "$12 a pattern."
      },
      {
       "amount": 39,
@@ -596,7 +587,7 @@
       "kind": "fixed_cost",
       "label": "Shop platform",
       "period": "month",
-      "said": "Shop platform $39 a month"
+      "said": "Shop platform $39 a month."
      }
     ]
    }
@@ -649,7 +640,7 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "year",
-      "said": "€60,000 a year"
+      "said": "€60,000 a year in sales"
      }
     ]
    }
@@ -682,55 +673,55 @@
    "quantity": {
     "quantities": [
      {
+      "kind": "price",
       "amount": 45,
       "currency": "EUR",
-      "field": "business_model",
-      "kind": "price",
       "per": "Inspektion",
-      "said": "45 € pro Inspektion"
+      "said": "45 € pro Inspektion",
+      "field": "business_model"
      },
      {
+      "kind": "unit_cost",
       "amount": 8,
       "currency": "EUR",
-      "field": "unit_economics",
-      "kind": "unit_cost",
       "per": "Inspektion",
-      "said": "Teile und Öl kosten etwa 8 € pro Inspektion"
+      "said": "8 € pro Inspektion",
+      "field": "unit_economics"
      },
      {
+      "kind": "fixed_cost",
       "amount": 900,
       "currency": "EUR",
-      "field": "fixed_costs",
-      "kind": "fixed_cost",
-      "label": "Miete",
       "period": "month",
-      "said": "Miete 900 € im Monat"
+      "label": "Miete",
+      "said": "Miete 900 € im Monat",
+      "field": "fixed_costs"
      },
      {
+      "kind": "fixed_cost",
       "amount": 60,
       "currency": "EUR",
-      "field": "fixed_costs",
-      "kind": "fixed_cost",
-      "label": "Versicherung",
       "period": "month",
-      "said": "Versicherung 60 € im Monat"
+      "label": "Versicherung",
+      "said": "Versicherung 60 € im Monat",
+      "field": "fixed_costs"
      },
      {
-      "amount": 8,
-      "days_a_week": 5,
-      "field": "service_capacity",
       "kind": "capacity",
-      "of": "Inspektionen",
+      "amount": 8,
       "period": "day",
-      "said": "8 Inspektionen am Tag, Montag bis Freitag"
+      "of": "Inspektion",
+      "days_a_week": 5,
+      "said": "8 Inspektionen am Tag, Montag bis Freitag",
+      "field": "service_capacity"
      },
      {
+      "kind": "goal_pay",
       "amount": 2500,
       "currency": "EUR",
-      "field": "success_target",
-      "kind": "goal_pay",
       "period": "month",
-      "said": "Ich möchte 2.500 € im Monat für mich verdienen"
+      "said": "2.500 € im Monat",
+      "field": "success_target"
      }
     ]
    }
@@ -743,13 +734,10 @@
       "where": "point",
       "names": [
        "River Walk",
-       "downtown San Antonio"
+       "San Antonio"
       ],
       "within": "Texas",
-      "distance": {
-       "amount": 1,
-       "unit": "miles"
-      },
+      "distance": null,
       "when": "now",
       "buyers": "both",
       "present": "both",
@@ -772,12 +760,19 @@
       "said": "$3.50 a taco"
      },
      {
+      "amount": 3,
+      "field": "business_model",
+      "kind": "count",
+      "of": "taco",
+      "said": "pide tres"
+     },
+     {
       "amount": 1.2,
       "currency": "USD",
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "taco",
-      "said": "$1.20 a taco"
+      "said": "about $1.20 a taco"
      },
      {
       "amount": 450,
@@ -804,7 +799,7 @@
       "kind": "capacity",
       "of": "taco",
       "period": "day",
-      "said": "200 tacos a day. Abierto jueves a domingo"
+      "said": "200 tacos a day"
      },
      {
       "amount": 9000,
@@ -826,7 +821,7 @@
       "names": [
        "North Beach"
       ],
-      "within": "Tenby, Pembrokeshire",
+      "within": "Tenby",
       "distance": null,
       "when": "now",
       "buyers": "public",
@@ -835,7 +830,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "Sit-on-top kayak hire",
+    "sells": "kayak hire",
     "currency": "GBP",
     "country": "GB"
    },
@@ -869,18 +864,12 @@
      },
      {
       "amount": 80,
+      "days_open_a_year": 153,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "hire",
       "period": "day",
-      "said": "80 hires a day"
-     },
-     {
-      "amount": 153,
-      "field": "service_capacity",
-      "kind": "count",
-      "of": "day",
-      "said": "153 days"
+      "said": "About 80 hires a day when open. Open every day from 1 May to 30 September, which is 153 days"
      },
      {
       "amount": 14000,
@@ -947,6 +936,13 @@
    "quantity": {
     "quantities": [
      {
+      "amount": 8,
+      "field": "geography",
+      "kind": "count",
+      "of": "mile",
+      "said": "8 miles"
+     },
+     {
       "amount": 650,
       "currency": "GBP",
       "field": "fixed_costs",
@@ -979,7 +975,7 @@
    "reach": {
     "ways": [
      {
-      "moves": "business",
+      "moves": "goods",
       "where": "point",
       "names": [
        "Doncaster"
@@ -1016,7 +1012,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "wash",
-      "said": "Water, chemicals and fuel about £5 a wash"
+      "said": "£5 a wash"
      },
      {
       "amount": 2,
@@ -1032,7 +1028,7 @@
       "kind": "fixed_cost",
       "label": "vans on lease",
       "period": "month",
-      "said": "Two vans on lease, £620 a month"
+      "said": "£620 a month"
      },
      {
       "amount": 210,
@@ -1050,7 +1046,7 @@
       "kind": "capacity",
       "of": "wash",
       "period": "day",
-      "said": "About 30 washes a day, 5 days a week"
+      "said": "30 washes a day, 5 days a week"
      },
      {
       "amount": 200000,
@@ -1106,8 +1102,9 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "child session",
-      "said": "£9 a session for each child"
+      "per": "child",
+      "said": "£9 a session for each child",
+      "vat": null
      },
      {
       "amount": 130,
@@ -1129,6 +1126,7 @@
      },
      {
       "amount": 8,
+      "days_a_week": null,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "club",
@@ -1139,10 +1137,19 @@
      {
       "amount": 12,
       "field": "service_capacity",
+      "of": "child",
       "per": "club",
       "ratio": true,
       "said": "12 children in each",
       "unit": "child"
+     },
+     {
+      "amount": 38,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "week",
+      "period": "year",
+      "said": "38 weeks a year"
      },
      {
       "amount": 30000,
@@ -1312,14 +1319,14 @@
       ],
       "within": null,
       "distance": {
-       "amount": 3,
+       "amount": 2,
        "unit": "miles"
       },
       "when": "now",
       "buyers": "public",
       "present": "residents",
-      "said": "The markets at Ludlow, Leominster and Bromyard. Customers are people from the town and a few miles around.",
-      "field": "geography"
+      "said": "People buy at the stall.",
+      "field": "delivery_mode"
      },
      {
       "moves": "customer",
@@ -1329,14 +1336,14 @@
       ],
       "within": null,
       "distance": {
-       "amount": 3,
+       "amount": 2,
        "unit": "miles"
       },
       "when": "now",
       "buyers": "public",
       "present": "residents",
-      "said": "The markets at Ludlow, Leominster and Bromyard. Customers are people from the town and a few miles around.",
-      "field": "geography"
+      "said": "People buy at the stall.",
+      "field": "delivery_mode"
      },
      {
       "moves": "customer",
@@ -1346,14 +1353,14 @@
       ],
       "within": null,
       "distance": {
-       "amount": 3,
+       "amount": 2,
        "unit": "miles"
       },
       "when": "now",
       "buyers": "public",
       "present": "residents",
-      "said": "The markets at Ludlow, Leominster and Bromyard. Customers are people from the town and a few miles around.",
-      "field": "geography"
+      "said": "People buy at the stall.",
+      "field": "delivery_mode"
      }
     ],
     "sells": "Honey",
@@ -1376,14 +1383,14 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "jar",
-      "said": "The jar and label cost about one pound fifty"
+      "said": "one pound fifty"
      },
      {
       "amount": 200,
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "pitch fees",
+      "label": "Pitch fees",
       "period": "month",
       "said": "Pitch fees come to about two hundred quid a month"
      },
@@ -1392,15 +1399,14 @@
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "van insurance",
+      "label": "Van insurance",
       "period": "month",
       "said": "Van insurance is forty pounds a month"
      },
      {
       "amount": 3,
-      "days_a_week": 3,
       "field": "service_capacity",
-      "kind": "count",
+      "kind": "capacity",
       "of": "market day",
       "period": "week",
       "said": "Three market days a week"
@@ -1423,26 +1429,10 @@
       "moves": "goods",
       "where": "point",
       "names": [
-       "Hinjewadi"
-      ],
-      "within": "Pune",
-      "distance": {
-       "amount": 8,
-       "unit": "km"
-      },
-      "when": "now",
-      "buyers": "business",
-      "present": "residents",
-      "said": "Our riders deliver the dabba to the office before 1 pm.",
-      "field": "delivery_mode"
-     },
-     {
-      "moves": "goods",
-      "where": "point",
-      "names": [
+       "Hinjewadi",
        "Baner"
       ],
-      "within": "Pune",
+      "within": "Pune, India",
       "distance": {
        "amount": 8,
        "unit": "km"
@@ -1598,7 +1588,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "app where allotment holders swap their surplus vegetables and seedlings",
+    "sells": "app where allotment holders swap surplus vegetables and seedlings",
     "currency": null,
     "country": null
    },
@@ -1652,7 +1642,7 @@
       "amount": 500,
       "field": "success_target",
       "kind": "goal_count",
-      "of": "subscriber",
+      "of": "paying subscriber",
       "said": "500 paying subscribers"
      }
     ]
@@ -1676,7 +1666,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "Asbestos surveys",
+    "sells": "asbestos surveys",
     "currency": "GBP",
     "country": "GB"
    },
@@ -1747,7 +1737,7 @@
       "currency": "EUR",
       "field": "business_model",
       "kind": "price",
-      "period": "day",
+      "per": "day",
       "said": "€420 a day"
      },
      {
@@ -1765,7 +1755,7 @@
       "kind": "capacity",
       "of": "day",
       "period": "year",
-      "said": "110 days a year"
+      "said": "About 110 days a year"
      },
      {
       "amount": 38000,

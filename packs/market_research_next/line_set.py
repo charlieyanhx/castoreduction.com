@@ -356,7 +356,8 @@ def _a_year(q: Mapping[str, Any]) -> float:
     """What a reader's figure for a period comes to over a year, by its own fields."""
     weeks = q["weeks_a_year"] if _number(q.get("weeks_a_year")) else 52
     days = q["days_a_week"] if _number(q.get("days_a_week")) else 7
-    each = {"day": days * weeks, "week": weeks, "month": 12, "year": 1}.get(q.get("period"), 1)
+    in_a_year = q["days_open_a_year"] if _number(q.get("days_open_a_year")) else days * weeks
+    each = {"day": in_a_year, "week": weeks, "month": 12, "year": 1}.get(q.get("period"), 1)
     return q["amount"] * each
 
 

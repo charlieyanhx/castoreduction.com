@@ -25,7 +25,7 @@ import dataclasses
 import re
 from typing import Any, Iterable, Mapping
 
-from . import money
+from . import day_names, money
 
 #: What a figure is. A goal is sales coming in, pay the founder keeps, or a count of
 #: customers; a ceiling is the most customers the founder can serve, not a rate.
@@ -49,7 +49,7 @@ _ASKED_AS = {"price": "price", "unit_cost": "unit_cost", "fixed_cost": "fixed_co
              "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal"}
 #: Fields code sets from where and how the quote sits in the founder's words. A reader's
 #: value for them is never used.
-CODE_OWNED = ("total", "context", "order", "added")
+CODE_OWNED = ("total", "context", "order", "added", "times")
 _IRREGULAR = {"children": "child", "people": "person", "men": "man", "women": "woman", "feet": "foot",
               "loaves": "loaf", "shelves": "shelf", "halves": "half", "knives": "knife", "scarves": "scarf",
               "leaves": "leaf", "tomatoes": "tomato", "potatoes": "potato"}
@@ -97,6 +97,9 @@ class Quantity:
     share: float | None = None
     days_a_week: int | None = None
     weeks_a_year: int | None = None
+    #: The days of the year a business open part of the year is open, when the founder
+    #: says the number ("open 120 days a year"). A daily rate runs over these.
+    days_open_a_year: int | None = None
     channel: str | None = None
     vat: str | None = None
     by: str | None = None
@@ -106,6 +109,9 @@ class Quantity:
     #: The founder's own total of the figures beside it ("so about £2 all in"). Set by
     #: `accepted` from the words around the quote, never by the reader.
     total: bool = False
+    #: How many of a thing a cost given for each of them is paid for: "two drivers ₹15,000
+    #: a month each" is that cost twice. Set by `accepted` (`_each`), never by the reader.
+    times: float = 1.0
     #: For a correction, the whole of what the founder typed: which earlier line it puts
     #: right is read from these words. Set by `accepted`.
     context: str = ""
@@ -138,6 +144,8 @@ class Quantity:
             raise ValueError("days a week are 1 to 7")
         if self.weeks_a_year is not None and not 1 <= self.weeks_a_year <= 52:
             raise ValueError("weeks a year are 1 to 52")
+        if self.days_open_a_year is not None and not 1 <= self.days_open_a_year <= 366:
+            raise ValueError("days open a year are 1 to 366")
         if self.vat is not None and self.vat not in ("included", "excluded"):
             raise ValueError("vat is included or excluded")
         if self.kind in _MONEY_KINDS and self.amount is not None and self.share is None and self.currency is None:
@@ -149,7 +157,11 @@ class Quantity:
 
     # ----------------------------------------------------------------- periods
     def days_a_year(self) -> int | None:
-        """The days worked a year, when the founder said which days a week or weeks a year."""
+        """The days worked a year, when the founder said which days a week or weeks a year,
+        or how many days of the year they are open: their own count of the year stands
+        over one worked out from the week."""
+        if self.days_open_a_year is not None:
+            return self.days_open_a_year
         if self.days_a_week is None and self.weeks_a_year is None:
             return None
         return (self.days_a_week or 7) * (self.weeks_a_year or 52)
@@ -169,6 +181,11 @@ class Quantity:
         year = self.yearly()
         return None if year is None else year / 12
 
+    def month(self) -> float:
+        """What this cost comes to in a month, for all of the things it is paid for: the
+        one figure every sum of costs is made of."""
+        return float((self.monthly() if self.period else self.amount) or 0.0) * self.times
+
     @property
     def sign(self) -> str:
         """How the figure's currency is written before an amount in the report: the one
@@ -178,7 +195,7 @@ class Quantity:
 
     def as_dict(self) -> dict[str, Any]:
         return {k: v for k, v in dataclasses.asdict(self).items()
-                if v not in (None, "") and v is not False and k != "order"}
+                if v not in (None, "") and v is not False and k != "order" and not (k == "times" and v == 1)}
 
     @classmethod
     def from_dict(cls, raw: Mapping[str, Any]) -> "Quantity":
@@ -517,11 +534,21 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         # Code counts the days where the answer says them plainly; where it speaks of days
         # in a way code does not count ("alternate Saturdays", "closed Mondays"), the
         # reader's count stands; where it says nothing of days, there is none.
-        days = (heard if heard is not None else days if _DAYS_SAID.search(text) else None) if period == "day" else None
+        # The days named in any language, not English alone.
+        spoken = _DAYS_SAID.search(text) or day_names.named(text)
+        days = (heard if heard is not None else days if spoken else None) if period == "day" else None
         worked = revenue_plan._WEEKS_A_YEAR.search(text)
         weeks = int(worked.group(1)) if worked and 1 <= int(worked.group(1)) <= 52 else None
+    # The days open in the year are the founder's own number or none: one the answer never
+    # says is the reader's sum of a season, and is dropped as an unsaid amount is refused.
+    # It is said as a number of days ("120 seats" is not days open), and is no more than
+    # the weeks worked allow.
+    open_days = q.days_open_a_year if (q.kind == "capacity" and period == "day" and q.days_open_a_year is not None
+                                       and day_names.counted(text, q.days_open_a_year)
+                                       and q.days_open_a_year <= 7 * (weeks or 53)) else None
     vat = q.vat if q.vat and _VAT_SAID.search(text) else None
     return dataclasses.replace(q, per=per, period=period, days_a_week=days, weeks_a_year=weeks, vat=vat,
+                               days_open_a_year=open_days, times=1.0,
                                label=label, of=of, by=by, field=field, order=order,
                                total=bool(_TOTAL.search(clause) or _TOTAL.search(_lead_in(text, at))),
                                added=bool(_ADDS.search(clause)),
@@ -619,7 +646,31 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
             continue        # the same figure listed twice is one figure
         seen.add(same)
         quantities.append(checked)
-    return quantities, ratios, refused
+    return [_each(q, quantities) for q in quantities], ratios, refused
+
+
+#: The founder's word that a cost is for each of several.
+_EACH_SAID = re.compile(r"\b(?:each|apiece|a\s+piece|per\s+(?!day\b|week\b|month\b|year\b)[a-z]+)\b", re.I)
+
+
+def _each(cost: Quantity, quantities: list[Quantity]) -> Quantity:
+    """`cost` with how many of a thing it is paid for, when it is given for each of them:
+    "two drivers ₹15,000 a month each" is that cost twice. Counted once whatever the count,
+    a kitchen with two riders was shown a third short of its costs (the line set,
+    2026-12-09). Three things have to hold, or the cost stands once: the founder's own
+    words say it is for each; the reader names what it is for each of, and that is not the
+    thing sold (a cost for each sale is a cost of each sale, not a standing cost); and the
+    same answer holds one count of that thing."""
+    if cost.kind != "fixed_cost" or cost.amount is None or not cost.per or _unit(cost.per) in PERIODS:
+        return cost
+    if not _EACH_SAID.search(_own_clause(cost) or cost.said):
+        return cost
+    if any(q.kind == "price" and q.per and _key(q.per) == _key(cost.per) for q in quantities):
+        return cost
+    counts = {float(q.amount) for q in quantities
+              if q.kind == "count" and q.amount and not q.period and q.field == cost.field
+              and _key(q.of) == _key(cost.per) and q.amount >= 1 and q.amount == int(q.amount)}
+    return dataclasses.replace(cost, times=counts.pop()) if len(counts) == 1 else cost
 
 
 # --------------------------------------------------------------------------- reading
@@ -724,11 +775,8 @@ def _sums(total: Quantity, lines: list[Quantity], least: int = 1) -> bool:
     """Whether `total` is the sum of the lines beside it in the same answer, as amounts of
     one month. A word like "total" or "so" beside an amount is not enough to make it one:
     "fuel £150 a month in total" is a cost. The words path asks the same of a total."""
-    def month(q: Quantity) -> float:
-        return float(q.monthly() if q.period else q.amount or 0.0)
-
     beside = [q for q in lines if q is not total and q.amount is not None and q.field == total.field and not q.total]
-    return len(beside) >= least and abs(month(total) - sum(month(q) for q in beside)) <= 0.05 * month(total)
+    return len(beside) >= least and abs(total.month() - sum(q.month() for q in beside)) <= 0.05 * total.month()
 
 
 #: Words that say an amount is rough, and name nothing.
@@ -932,10 +980,8 @@ class FounderNumbers:
         for q, name in self.fixed_cost_lines():
             if q.amount is None:
                 unknown.append(name)
-            elif q.period is None:
-                lines.append({"name": name, "amount": q.amount})
             else:
-                lines.append({"name": name, "amount": round(q.monthly() or 0.0, 2)})
+                lines.append({"name": name, "amount": round(q.month(), 2)})
         return lines, unknown
 
     def fixed_cost_lines(self) -> list[tuple[Quantity, str]]:
@@ -1004,9 +1050,15 @@ class FounderNumbers:
             if before is not None:
                 q = dataclasses.replace(q, days_a_week=before.days_a_week,
                                         weeks_a_year=q.weeks_a_year or before.weeks_a_year)
+        if _is_correction(q) and q.period == "day" and q.days_open_a_year is None:
+            # And the days of the year it is open, for the same reason.
+            season = next((o for o, _ in usable if not _is_correction(o) and o.days_open_a_year), None)
+            if season is not None:
+                q = dataclasses.replace(q, days_open_a_year=season.days_open_a_year)
         yearly = (q.yearly() or 0.0) * k
         return {"amount": q.amount * k, "noun": _unit(unit) or q.of, "period": q.period,
-                "yearly": yearly, "days_a_year": q.days_a_year(), "days_a_week": q.days_a_week, "said": q.said}
+                "yearly": yearly, "days_a_year": q.days_a_year(), "days_a_week": q.days_a_week,
+                "days_open_a_year": q.days_open_a_year, "said": q.said}
 
     def ceiling(self) -> Quantity | None:
         return _latest(self.of_kind("ceiling"))
@@ -1178,6 +1230,7 @@ SCHEMA = {
             "share": {"type": ["number", "null"]},
             "days_a_week": {"type": ["integer", "null"]},
             "weeks_a_year": {"type": ["integer", "null"]},
+            "days_open_a_year": {"type": ["integer", "null"]},
             "channel": {"type": ["string", "null"]},
             "vat": {"type": ["string", "null"], "enum": ["included", "excluded", None]},
             "by": {"type": ["string", "null"]},
@@ -1230,6 +1283,8 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
         def shown(q: Quantity) -> str:
             month = q.monthly() if q.period else q.amount
             other = f", from {q.sign}{q.amount:,.0f} a {q.period}" if q.period not in (None, "month") else ""
+            if q.times != 1:
+                return f"{q.said} ({q.sign}{q.month():,.0f} a month: {q.times:g} at {q.sign}{month:,.0f}{other})"
             return f"{q.said} ({q.sign}{month:,.0f} a month{other})"
 
         line("Fixed costs", f"{sign}{total:,.0f} a month across {len(lines)} item{'s' if len(lines) != 1 else ''}",
@@ -1241,7 +1296,8 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
         if used is not None and q.said != used["said"]:
             continue                # the line the calculator uses, not every rate beside it
         worked = used["days_a_week"] if used is not None else q.days_a_week
-        days = f", {worked} days a week" if worked else ""
+        season = used["days_open_a_year"] if used is not None else q.days_open_a_year
+        days = f", {season} days a year" if season else f", {worked} days a week" if worked else ""
         line("Capacity", f"{q.amount:,g} {_plural(q.of, q.amount or 2)} a {q.period}{days}", q.said)
     for q in numbers.of_kind("ceiling"):
         line("Most you can serve", f"{q.amount:,g} {_plural(q.of, q.amount or 2)}", q.said)

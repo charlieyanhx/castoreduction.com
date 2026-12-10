@@ -225,10 +225,28 @@ def numbers_in(text: str) -> set[float]:
 _BETWEEN = re.compile(r"\s*(?:-|–|—|\bto\b)\s*(?:(?:about|around|maybe|roughly)\s+)?[^\w\s]{0,3}\s*", re.I)
 
 
+#: A range that says what each end is for: "from £400 for a porch to £7,000 for a barn",
+#: "between £300 for a day and £2,000 for a week". The word that opens it, then the first
+#: end; between the ends, words of one clause and no other number; then the word that
+#: closes it. Read as two prices, the first listed was the price of every sale (the line
+#: set, 2026-12-09).
+_DOUBT = r"(?:(?:about|around|maybe|roughly|just|only|as\s+little\s+as|as\s+much\s+as)\s+)?"
+_OPENS = re.compile(r"\b(from|between)\s+" + _DOUBT + r"[^\w\s]{0,3}$", re.I)
+_CLOSES = {"from": re.compile(r"[^.;:!?()\n]*?\bto\s+" + _DOUBT + r"[^\w\s]{0,3}\s*", re.I),
+           "between": re.compile(r"[^.;:!?()\n]*?\band\s+" + _DOUBT + r"[^\w\s]{0,3}\s*", re.I)}
+
+
 def ranges(text: str) -> list[tuple[float, float, int, int]]:
     """Every range a phrase says: (one end, the other, where it starts, where it ends).
-    "£800 to £1,000", "two hundred to three hundred pounds", "8-10". A range is one figure
-    the founder has not settled, so neither end is a figure to take."""
-    text, found = str(text or ""), spans(text)
-    return [(a, b, start, end) for (a, start, mid), (b, back, end) in zip(found, found[1:])
-            if _BETWEEN.fullmatch(text[mid:back])]
+    "£800 to £1,000", "two hundred to three hundred pounds", "8-10", and "from £400 for a
+    porch to £7,000 for a barn". A range is one figure the founder has not settled, so
+    neither end is a figure to take."""
+    text, found, out = str(text or ""), spans(text), []
+    for (a, start, mid), (b, back, end) in zip(found, found[1:]):
+        between = text[mid:back]
+        opened = _OPENS.search(text[max(0, start - 40):start])
+        # With words between, the ends run from the lower to the higher, as a range is
+        # said: "from £20 a head, kids go to £10" is two prices.
+        if _BETWEEN.fullmatch(between) or (opened and a < b and _CLOSES[opened.group(1).lower()].fullmatch(between)):
+            out.append((a, b, start, end))
+    return out

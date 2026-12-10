@@ -58,7 +58,10 @@ def test_the_result_is_said_line_by_line_with_each_failure_under_its_layer(kept)
     assert lines["language"]["held"] is False and lines["reach"]["held"] is True
     assert sum(len(p["cases"]) for p in lines["reach"]["points"].values()) == len(cases)
     said = line_set.printed(cases, results)
-    assert "[the record holds nothing for this line]" in said and "FAILURES" in said
+    assert "[the record holds nothing for this line]" in said
+    # The failures are listed when there are any: the set itself had none left by 2026-12-09.
+    failed = any(e["verdict"] in ("missing", "wrong") for entries in results.values() for e in entries)
+    assert ("FAILURES" in said) == failed
     for entries in results.values():
         for entry in entries:
             assert ("layer" in entry) == (entry["verdict"] in ("missing", "wrong"))
@@ -89,6 +92,16 @@ NUMBERS = {"quantities": [
 
 def verdicts(entries):
     return {f"{e['line']} / {e['check']}": (e["verdict"], e.get("layer")) for e in entries}
+
+
+def test_a_failure_is_printed_under_its_layer_with_what_was_wanted_and_got():
+    # On a reading made up here: the set itself may have no failure to print.
+    other = {**CASE, "expect": [{**e, "want": {**e["want"], "amount": 5}} if e["check"] == "price" else e
+                                for e in CASE["expect"]]}
+    results = {CASE["id"]: line_set.run(other, {"reach": REACH, "quantity": NUMBERS})}
+    said = line_set.printed([other], results)
+    assert "FAILURES" in said and "how charged / price" in said
+    assert any(e.get("layer") in run_files.LAYERS for e in results[CASE["id"]])
 
 
 def test_a_right_reading_is_right_and_the_map_is_left_out_unless_it_was_asked():

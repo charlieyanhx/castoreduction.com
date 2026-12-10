@@ -50,6 +50,7 @@ Return one JSON object {"quantities": [...]} where each item is a figure or a co
 - unit and per, for a conversion (ratio: true): "4 desks a team" is amount 4, unit "desk", per "team"; "one tray is 24 pies" is amount 24, unit "pie", per "tray". When the founder uses two words for the same sale (priced "per visit", capacity in "houses a day"), give amount 1, unit "house", per "visit".
 - share: a cost taken as a fraction of each sale, as a decimal: "the card reader takes 3%" is a unit_cost with share 0.03 and no amount.
 - days_a_week and weeks_a_year: for a capacity given per day or per week, when the founder says which days ("5 days a week", "open Tuesday to Saturday" is 5, "50 weeks a year").
+- days_open_a_year: for a capacity given per day, only when the founder says how many days of the year they are open ("open 120 days a year", "April to October, which is 214 days"). The number is theirs: never work it out from a season or from dates.
 - channel: a second price for the same thing ("$7 a pie wholesale to shops" has channel "wholesale"; a yearly option "$390 a seat if they pay for the year" is a second price with channel "annual" and period year).
 - vat: for a GBP price only: "included" when the founder says the price is what the customer pays, all in, or includes VAT; "excluded" when it is plus VAT.
 - by: for goal_count, when the goal is reached by a date ("by the end of 2027").

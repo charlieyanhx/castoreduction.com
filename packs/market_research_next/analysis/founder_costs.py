@@ -160,8 +160,7 @@ def fixed_lines(context: dict) -> list[dict[str, Any]]:
         if lineage.active():
             for q, name in numbers.fixed_cost_lines():
                 if q.amount is not None:
-                    lineage.read("fixed_costs", q.amount if q.period is None else round(q.monthly() or 0.0, 2),
-                                 q, note=f"line \"{name}\"")
+                    lineage.read("fixed_costs", round(q.month(), 2), q, note=f"line \"{name}\"")
         return typed
     return _said_lines(context)
 

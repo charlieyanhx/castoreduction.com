@@ -1,13 +1,12 @@
 {
  "totals": {
-  "right": 155,
-  "asked": 5,
+  "right": 158,
+  "asked": 4,
   "missing": 0,
-  "wrong": 5
+  "wrong": 3
  },
  "by_layer": {
-  "reader": 2,
-  "rule": 3
+  "reader": 3
  },
  "verdicts": {
   "heel-bar": [
@@ -39,11 +38,11 @@
   ],
   "two-county-fencing": [
    {
-    "reach / ways": "right",
+    "reach / ways": "wrong",
     "reach / method": "right",
-    "what moves / rivals": "right",
+    "what moves / rivals": "wrong",
     "buyer size / buyers": "right",
-    "how charged / price": "wrong",
+    "how charged / price": "right",
     "what the founder wants / goal": "right"
    }
   ],
@@ -124,7 +123,7 @@
     "money / currency": "right",
     "language / price": "right",
     "language / fixed_costs": "right",
-    "language / capacity": "asked",
+    "language / capacity": "right",
     "language / goal": "asked"
    }
   ],
@@ -137,7 +136,7 @@
     "country / area_data": "right",
     "how charged / price": "right",
     "language / unit_cost": "right",
-    "language / capacity": "wrong",
+    "language / capacity": "right",
     "what the founder wants / goal": "right"
    }
   ],
@@ -146,7 +145,7 @@
     "reach / ways": "right",
     "who is there / present": "right",
     "how charged / price": "right",
-    "rhythm / capacity": "wrong",
+    "rhythm / capacity": "right",
     "what the founder wants / goal": "right"
    }
   ],
@@ -161,7 +160,7 @@
   ],
   "depot-wash": [
    {
-    "reach / ways": "right",
+    "reach / ways": "wrong",
     "buyer size / buyers": "right",
     "how charged / price": "right",
     "scale / capacity": "right",
@@ -172,8 +171,8 @@
   "code-clubs": [
    {
     "reach / ways": "right",
-    "how charged / price": "right",
-    "rhythm / capacity": "asked",
+    "how charged / price": "asked",
+    "rhythm / capacity": "right",
     "what the founder wants / goal": "right"
    }
   ],
@@ -217,7 +216,7 @@
     "money / currency": "right",
     "money / figure_currency": "right",
     "how charged / price": "right",
-    "money / fixed_costs": "wrong",
+    "money / fixed_costs": "right",
     "scale / capacity": "right",
     "money / goal": "right"
    }
@@ -254,7 +253,7 @@
    {
     "reach / ways": "right",
     "buyer size / buyers": "right",
-    "how charged / price": "wrong",
+    "how charged / price": "right",
     "rules / fixed_costs": "right",
     "what the founder wants / goal": "right"
    }
