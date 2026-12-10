@@ -1,0 +1,2337 @@
+{
+ "version": 1,
+ "note": "Made-up businesses: no customer, founder or report is in this file. Towns are real so that the map can be asked for them; their positions are rounded and from general knowledge. The rivals a founder names here are public firms or invented names, as a founder would write them; none is checked.",
+ "cases": [
+  {
+   "id": "heel-bar",
+   "why": "The near end of most lines: one kiosk, people who live nearby, pounds, a price for each job, one person's hours.",
+   "description": "A shoe and key repair kiosk inside the indoor market in Stroud, Gloucestershire. I have run it for two years.",
+   "answers": {
+    "delivery_mode": "People bring their shoes to the kiosk and wait or come back.",
+    "geography": "Stroud, Gloucestershire. Most customers live within about 5 miles.",
+    "business_model": "£18 a repair on average.",
+    "unit_economics": "Soles, heels and glue come to about £4 a repair.",
+    "fixed_costs": "Kiosk rent £400 a month, card machine £20 a month.",
+    "service_capacity": "I can do about 12 repairs a day, Tuesday to Saturday.",
+    "success_target": "I want to take home £1,800 a month.",
+    "named_competitors": "Timpson in Gloucester and the cobbler on Nelson Street.",
+    "customer_evidence": "Trading two years, about 40 repairs a week now."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "trading",
+    "scale": "one person's hours",
+    "rhythm": "part of the week",
+    "what the founder wants": "a wage",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "reach",
+     "check": "method",
+     "want": [
+      "catchment"
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map"
+     ]
+    },
+    {
+     "line": "who is there",
+     "check": "present",
+     "want": "residents"
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "public"
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "GB"
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "counted"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "GBP"
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "GBP"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 18,
+      "unit": "repair",
+      "sign": "£"
+     }
+    },
+    {
+     "line": "scale",
+     "check": "capacity",
+     "want": 3120,
+     "why": "12 a day, five days a week, 52 weeks."
+    },
+    {
+     "line": "rhythm",
+     "check": "capacity",
+     "want": 3120,
+     "why": "Five days a week, not seven."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 21600,
+      "basis": "take_home"
+     }
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Stroud",
+      "near": [
+       51.75,
+       -2.22
+      ]
+     }
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "counted",
+     "why": "A town in England with a distance: households within it can be counted."
+    }
+   ]
+  },
+  {
+   "id": "van-groomer",
+   "why": "The business goes to the customer round one town; a count of customers is the goal; bought on a rhythm.",
+   "description": "A mobile dog grooming van. I drive to people's homes and groom the dog in the van outside.",
+   "answers": {
+    "delivery_mode": "I go to the customer. The van parks outside their house.",
+    "geography": "Based in Harrogate, North Yorkshire. I will drive up to 15 miles.",
+    "business_model": "£45 a groom.",
+    "unit_economics": "Shampoo, blades and fuel about £6 a groom.",
+    "fixed_costs": "Van finance £310 a month, insurance £95 a month.",
+    "service_capacity": "6 grooms a day, 4 days a week.",
+    "success_target": "150 regular customers by the end of next year.",
+    "named_competitors": "The salons in town and the other mobile groomers.",
+    "status_quo": "Most dogs come back every six weeks."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "on a rhythm",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "one person's hours",
+    "rhythm": "part of the week",
+    "what the founder wants": "a count of customers",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "what moves",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "reach",
+     "check": "method",
+     "want": [
+      "catchment"
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map"
+     ]
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 45,
+      "unit": "groom",
+      "sign": "£"
+     }
+    },
+    {
+     "line": "scale",
+     "check": "capacity",
+     "want": 1248
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "count": 150
+     }
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Harrogate",
+      "near": [
+       53.99,
+       -1.54
+      ]
+     }
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "counted"
+    }
+   ]
+  },
+  {
+   "id": "two-county-fencing",
+   "why": "A region, a price that is a quote for each job, households and farms both.",
+   "description": "Agricultural and garden fencing, supplied and fitted. Two of us and a tractor.",
+   "answers": {
+    "delivery_mode": "We go to the site and fit it.",
+    "geography": "All of Herefordshire and Shropshire.",
+    "business_model": "Every job is quoted. They run from about £800 for a garden to £6,000 for a field boundary.",
+    "fixed_costs": "Yard rent £250 a month, insurance £140 a month.",
+    "success_target": "£180,000 a year in sales.",
+    "named_competitors": "Border Fencing and Marches Timber.",
+    "customer_evidence": "Homeowners and farms, about half and half."
+   },
+   "at": {
+    "reach": "a region",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "a quote",
+    "how often bought": "once",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a sales figure",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "region",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "reach",
+     "check": "method",
+     "want": [
+      "regional"
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map"
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "both"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": null,
+     "why": "No one price: a range of quotes is not a price for each sale."
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "counted",
+     "why": "Two counties."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 180000,
+      "basis": "revenue"
+     }
+    }
+   ]
+  },
+  {
+   "id": "spice-tins",
+   "why": "Goods sent across one country, no place; a web market.",
+   "description": "Spice blends in tins, mixed at home and sold from my own website.",
+   "answers": {
+    "delivery_mode": "Online only. Orders go out by Royal Mail.",
+    "geography": "Anywhere in the UK.",
+    "business_model": "£6.50 a tin, postage on top.",
+    "unit_economics": "Spices, tin and label come to £2.10 a tin.",
+    "fixed_costs": "Website £29 a month.",
+    "success_target": "£3,000 a month in sales by next Christmas.",
+    "named_competitors": "Spice Kitchen and Rooted Spices."
+   },
+   "at": {
+    "reach": "a country",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "goods",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a sales figure",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "goods",
+       "country",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "reach",
+     "check": "method",
+     "want": [
+      "market"
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "web"
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "GB"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "GBP"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 6.5,
+      "unit": "tin",
+      "sign": "£"
+     }
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 36000,
+      "basis": "revenue"
+     }
+    }
+   ]
+  },
+  {
+   "id": "trade-sauce",
+   "why": "Sold only through shops: the price the business is paid is the trade price, not the shelf price.",
+   "description": "A chilli sauce made in small batches. I do not sell to the public, only to shops.",
+   "answers": {
+    "delivery_mode": "I deliver cases to farm shops and delis, and they sell it on.",
+    "geography": "Shops across Devon and Cornwall.",
+    "business_model": "Shops pay me £3.20 a bottle. They sell it at £5.50.",
+    "unit_economics": "Chillies, bottle and label are £1.10 a bottle.",
+    "fixed_costs": "Kitchen hire £180 a month.",
+    "success_target": "£4,000 a month in sales.",
+    "named_competitors": "Other small sauce makers the shops already stock."
+   },
+   "at": {
+    "reach": "a region",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "goods",
+    "through whom": "through others",
+    "buyer size": "a small firm",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "two",
+    "form": "goods",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a sales figure",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "goods",
+       "region",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "business"
+    },
+    {
+     "line": "through whom",
+     "check": "price",
+     "want": {
+      "amount": 3.2,
+      "unit": "bottle",
+      "sign": "£"
+     },
+     "why": "What the shop pays, not what the shopper pays."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 48000,
+      "basis": "revenue"
+     }
+    }
+   ]
+  },
+  {
+   "id": "barn-finder",
+   "why": "A commission on someone else's sale: there is no price for each sale to read.",
+   "description": "A website where couples find barns and farm venues for weddings and send an enquiry.",
+   "answers": {
+    "delivery_mode": "All online. Couples search the site and the venue answers them.",
+    "geography": "Venues anywhere in the UK.",
+    "business_model": "Free for couples. The venue pays me 8% of the booking when one comes through the site.",
+    "fixed_costs": "Hosting £60 a month.",
+    "success_target": "I would like it to pay me £30,000 a year.",
+    "named_competitors": "Hitched and Bridebook."
+   },
+   "at": {
+    "reach": "a country",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "information",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "two",
+    "form": "software",
+    "how charged": "a commission",
+    "how often bought": "once",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a wage",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "information",
+       "country",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "web"
+     ]
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": null,
+     "why": "8% of a booking is not a price: 8 must not be read as money for each sale."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 30000,
+      "basis": "take_home"
+     }
+    }
+   ]
+  },
+  {
+   "id": "remote-books",
+   "why": "Charged by the hour, to small firms anywhere in the country, capped by one person's hours.",
+   "description": "Bookkeeping for small businesses, done from home over video calls and shared files.",
+   "answers": {
+    "delivery_mode": "All remote. I never visit the client.",
+    "geography": "Small businesses anywhere in the UK.",
+    "business_model": "£32 an hour.",
+    "fixed_costs": "Software £45 a month, insurance £20 a month.",
+    "service_capacity": "About 25 billable hours a week.",
+    "success_target": "Take home £2,500 a month.",
+    "constraints": "I am not VAT registered and want to stay under the threshold.",
+    "named_competitors": "Local accountants and the online bookkeeping firms."
+   },
+   "at": {
+    "reach": "a country",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "information",
+    "through whom": "direct",
+    "buyer size": "a small firm",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "by time",
+    "how often bought": "on a rhythm",
+    "rules": "a tax rule",
+    "stage": "an idea",
+    "scale": "one person's hours",
+    "rhythm": "all year",
+    "what the founder wants": "a wage",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "information",
+       "country",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "business"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 32,
+      "unit": "hour",
+      "sign": "£"
+     }
+    },
+    {
+     "line": "scale",
+     "check": "capacity",
+     "want": 1300
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 30000,
+      "basis": "take_home"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rota-homes",
+   "why": "A dollar sign in Canada; a subscription; one person decides, the home pays, the staff use it.",
+   "description": "Rota software for small care homes. The manager builds the week's shifts and staff see them on their phones.",
+   "answers": {
+    "delivery_mode": "Software, used in a browser.",
+    "geography": "Care homes across Canada. I am in Toronto.",
+    "business_model": "$89 a month per home.",
+    "fixed_costs": "Servers $240 a month.",
+    "success_target": "120 homes paying by the end of next year.",
+    "named_competitors": "Deputy and When I Work.",
+    "customer_evidence": "The owner signs off, the home pays, and the care staff are the ones who use it."
+   },
+   "at": {
+    "reach": "a country",
+    "who is there": "residents",
+    "country": "another country",
+    "money": "a sign several currencies share",
+    "language": "English",
+    "what moves": "information",
+    "through whom": "direct",
+    "buyer size": "a small firm",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "three",
+    "form": "software",
+    "how charged": "a subscription",
+    "how often bought": "on a rhythm",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a count of customers",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "information",
+       "country",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "CA"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "CAD",
+     "why": "A dollar sign written in Toronto is a Canadian dollar."
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "CAD"
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "business"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 89,
+      "unit": "home",
+      "sign": "$"
+     }
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "count": 120
+     }
+    }
+   ]
+  },
+  {
+   "id": "sewing-patterns",
+   "why": "The far end of reach: a download sold to the whole world; no goal said.",
+   "description": "Sewing patterns for children's clothes, sold as PDF downloads.",
+   "answers": {
+    "delivery_mode": "Digital download. Nothing is posted.",
+    "geography": "Worldwide. I am in Portland, Oregon.",
+    "business_model": "$12 a pattern.",
+    "fixed_costs": "Shop platform $39 a month.",
+    "success_target": "I just want it to pay for itself and keep growing.",
+    "named_competitors": "Other pattern designers on Etsy."
+   },
+   "at": {
+    "reach": "the world",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "information",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "content",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "not said",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "information",
+       "world",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "reach",
+     "check": "method",
+     "want": [
+      "market"
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "web"
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "US"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "USD"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 12,
+      "unit": "pattern",
+      "sign": "$"
+     }
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": null,
+     "why": "No figure was given: none may be made."
+    }
+   ]
+  },
+  {
+   "id": "word-rate",
+   "why": "Two countries, euros, a price for each word, law firms.",
+   "description": "Legal translation between English and Polish for law firms.",
+   "answers": {
+    "delivery_mode": "Documents come by email and go back by email.",
+    "geography": "Law firms in Ireland and the UK. I am in Cork.",
+    "business_model": "€0.14 a word.",
+    "fixed_costs": "Translation software €55 a month.",
+    "success_target": "€60,000 a year in sales.",
+    "named_competitors": "The big translation agencies."
+   },
+   "at": {
+    "reach": "a country",
+    "who is there": "residents",
+    "country": "more than one country",
+    "money": "its own sign",
+    "language": "English",
+    "what moves": "information",
+    "through whom": "direct",
+    "buyer size": "a small firm",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a sales figure",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "country",
+     "check": "ways",
+     "want": [
+      [
+       "information",
+       "country",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "IE"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "EUR"
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "EUR"
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "business"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 0.14,
+      "unit": "word",
+      "sign": "€"
+     }
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 60000,
+      "basis": "revenue"
+     }
+    }
+   ]
+  },
+  {
+   "id": "rad-werkstatt",
+   "why": "Answers in German, a shop in Germany: no area data there, and the report must say so.",
+   "description": "Eine kleine Fahrradwerkstatt in Freiburg im Breisgau. Reparaturen und Inspektionen, kein Verkauf von Rädern.",
+   "answers": {
+    "delivery_mode": "Die Kunden bringen ihr Fahrrad in die Werkstatt.",
+    "geography": "Freiburg im Breisgau, Deutschland. Die meisten Kunden wohnen im Umkreis von 4 Kilometern.",
+    "business_model": "45 € pro Inspektion.",
+    "unit_economics": "Teile und Öl kosten etwa 8 € pro Inspektion.",
+    "fixed_costs": "Miete 900 € im Monat, Versicherung 60 € im Monat.",
+    "service_capacity": "8 Inspektionen am Tag, Montag bis Freitag.",
+    "success_target": "Ich möchte 2.500 € im Monat für mich verdienen.",
+    "named_competitors": "Radhaus Müller und die Werkstatt am Bahnhof."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "another country",
+    "money": "its own sign",
+    "language": "another language",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "one person's hours",
+    "rhythm": "part of the week",
+    "what the founder wants": "a wage",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "language",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "DE"
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "said"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "EUR"
+    },
+    {
+     "line": "language",
+     "check": "price",
+     "want": {
+      "amount": 45,
+      "unit": "Inspektion",
+      "sign": "€"
+     }
+    },
+    {
+     "line": "language",
+     "check": "fixed_costs",
+     "want": 960
+    },
+    {
+     "line": "language",
+     "check": "capacity",
+     "want": 2080
+    },
+    {
+     "line": "language",
+     "check": "goal",
+     "want": {
+      "yearly": 30000,
+      "basis": "take_home"
+     },
+     "why": "2.500 is two thousand five hundred."
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Freiburg im Breisgau",
+      "near": [
+       47.99,
+       7.85
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "river-tacos",
+   "why": "English with Spanish in it; half the customers are visitors; a permit caps the business to one pitch.",
+   "description": "A taco cart on a fixed pitch by the River Walk in San Antonio, Texas.",
+   "answers": {
+    "delivery_mode": "People walk up to the cart.",
+    "geography": "One pitch in downtown San Antonio, Texas. About half are tourists and half are people who work nearby, most within a mile.",
+    "business_model": "$3.50 a taco. Mucha gente pide tres.",
+    "unit_economics": "Tortillas, carne y salsa, about $1.20 a taco.",
+    "fixed_costs": "Commissary kitchen $450 a month, city permit $75 a month.",
+    "service_capacity": "The cart can do about 200 tacos a day. Abierto jueves a domingo.",
+    "success_target": "$9,000 a month in sales.",
+    "constraints": "The city vending permit is for one pitch only.",
+    "named_competitors": "The other carts on the River Walk."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "both",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English with other words",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "a licence or a cap in law",
+    "stage": "an idea",
+    "scale": "the size of a place",
+    "rhythm": "part of the week",
+    "what the founder wants": "a sales figure",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "who is there",
+     "check": "present",
+     "want": "both"
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "US"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "USD"
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "counted"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 3.5,
+      "unit": "taco",
+      "sign": "$"
+     }
+    },
+    {
+     "line": "language",
+     "check": "unit_cost",
+     "want": 1.2
+    },
+    {
+     "line": "language",
+     "check": "capacity",
+     "want": 41600,
+     "why": "Thursday to Sunday is four days a week."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 108000,
+      "basis": "revenue"
+     }
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "San Antonio",
+      "near": [
+       29.42,
+       -98.49
+      ]
+     }
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "counted"
+    }
+   ]
+  },
+  {
+   "id": "beach-kayaks",
+   "why": "Visitors, and a season of five months.",
+   "description": "Sit-on-top kayak hire from a hut on the beach at Tenby, Pembrokeshire.",
+   "answers": {
+    "delivery_mode": "People come to the hut on the beach.",
+    "geography": "North Beach, Tenby, Pembrokeshire. Nearly all customers are holidaymakers staying in the town.",
+    "business_model": "£15 a hire.",
+    "fixed_costs": "Beach licence £300 a month, insurance £110 a month.",
+    "service_capacity": "About 80 hires a day when open. Open every day from 1 May to 30 September, which is 153 days, and closed the rest of the year.",
+    "success_target": "I want to take £14,000 out of it for myself over the year.",
+    "named_competitors": "Tenby Watersports and the hire place at Saundersfoot."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "visitors",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "a licence or a cap in law",
+    "stage": "an idea",
+    "scale": "the size of a place",
+    "rhythm": "a season",
+    "what the founder wants": "a wage",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "who is there",
+     "check": "present",
+     "want": "visitors"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 15,
+      "unit": "hire",
+      "sign": "£"
+     }
+    },
+    {
+     "line": "rhythm",
+     "check": "capacity",
+     "want": 12240,
+     "why": "80 a day for 153 days, not for 365."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 14000,
+      "basis": "take_home"
+     }
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Tenby",
+      "near": [
+       51.67,
+       -4.7
+      ]
+     }
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "asked",
+     "why": "No distance was given: the survey asks, and nothing stands in for the answer."
+    }
+   ]
+  },
+  {
+   "id": "kiln-and-post",
+   "why": "Three ways at once: classes in a studio, goods by post across the country, and a way planned for later.",
+   "description": "A pottery studio in Lewes, East Sussex. Evening classes in the studio, and my own mugs sold from the website.",
+   "answers": {
+    "delivery_mode": "Classes are in person at the studio. Mugs are ordered online and posted. Next year I may start selling to cafes wholesale.",
+    "geography": "The studio is in Lewes, East Sussex, and people come from about 8 miles around. Mugs go anywhere in the UK.",
+    "fixed_costs": "Studio rent £650 a month, kiln electricity about £120 a month.",
+    "success_target": "£5,000 a month in sales.",
+    "named_competitors": "The Clay Room in Brighton for classes."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "more than one",
+    "through whom": "both",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "the size of a place",
+    "rhythm": "all year",
+    "what the founder wants": "a sales figure",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "what moves",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ],
+      [
+       "goods",
+       "country",
+       "now"
+      ],
+      [
+       "goods",
+       null,
+       "planned"
+      ]
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "method",
+     "want": [
+      "catchment",
+      "market"
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map",
+      "web"
+     ]
+    },
+    {
+     "line": "scale",
+     "check": "fixed_costs",
+     "want": 770
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 60000,
+      "basis": "revenue"
+     }
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Lewes",
+      "near": [
+       50.87,
+       0.01
+      ]
+     }
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "counted"
+    }
+   ]
+  },
+  {
+   "id": "depot-wash",
+   "why": "A few large buyers: a council and national hauliers; the business travels round one town.",
+   "description": "On-site lorry and van washing at depots. We bring the water and the kit.",
+   "answers": {
+    "delivery_mode": "We go to the depot and wash the fleet where it is parked.",
+    "geography": "Depots within 40 miles of Doncaster, South Yorkshire.",
+    "business_model": "£28 a wash.",
+    "unit_economics": "Water, chemicals and fuel about £5 a wash.",
+    "fixed_costs": "Two vans on lease, £620 a month together. Insurance £210 a month.",
+    "service_capacity": "About 30 washes a day, 5 days a week.",
+    "success_target": "£200,000 a year turnover.",
+    "named_competitors": "FleetClean and the depots' own wash bays.",
+    "customer_evidence": "The buyers are the council's fleet manager and two national hauliers. There are perhaps twenty fleets worth having."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a large organisation",
+    "how narrow": "a named few",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "on a rhythm",
+    "rules": "none said",
+    "stage": "first sales",
+    "scale": "no cap said",
+    "rhythm": "part of the week",
+    "what the founder wants": "a sales figure",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "business"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 28,
+      "unit": "wash",
+      "sign": "£"
+     }
+    },
+    {
+     "line": "scale",
+     "check": "capacity",
+     "want": 7800
+    },
+    {
+     "line": "how narrow",
+     "check": "fixed_costs",
+     "want": 830
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 200000,
+      "basis": "revenue"
+     }
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Doncaster",
+      "near": [
+       53.52,
+       -1.13
+      ]
+     }
+    },
+    {
+     "line": "buyer size",
+     "check": "area",
+     "want": "counted",
+     "why": "Firms, by district, since the buyers are firms."
+    }
+   ]
+  },
+  {
+   "id": "code-clubs",
+   "why": "The school decides, the parent pays, the child uses it; term time only.",
+   "description": "After-school coding clubs for primary school children, run in the school's own classroom.",
+   "answers": {
+    "delivery_mode": "I go to the school and run the club there.",
+    "geography": "Primary schools in Reading and Wokingham, Berkshire.",
+    "business_model": "£9 a session for each child, paid by the parent.",
+    "fixed_costs": "Laptops on finance £130 a month, insurance £25 a month.",
+    "service_capacity": "8 clubs a week with 12 children in each, in term time only, which is 38 weeks a year.",
+    "success_target": "£30,000 a year in sales.",
+    "named_competitors": "Code Ninjas and the schools' own free clubs.",
+    "customer_evidence": "The head teacher decides whether the club runs, parents pay, the children are the ones in the room."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "three",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "on a rhythm",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "the size of a place",
+    "rhythm": "a season",
+    "what the founder wants": "a sales figure",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 9,
+      "unit": "child session",
+      "sign": "£"
+     }
+    },
+    {
+     "line": "rhythm",
+     "check": "capacity",
+     "want": 3648,
+     "why": "8 clubs of 12 for 38 weeks, not 52."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 30000,
+      "basis": "revenue"
+     }
+    }
+   ]
+  },
+  {
+   "id": "wedding-films",
+   "why": "Bought once in a lifetime; a region; a wage; first sales.",
+   "description": "Wedding films. I shoot the day on my own and edit a twenty-minute film.",
+   "answers": {
+    "delivery_mode": "I travel to the wedding.",
+    "geography": "Across the North West of England.",
+    "business_model": "£1,400 a wedding.",
+    "fixed_costs": "Editing software £50 a month, insurance £35 a month.",
+    "service_capacity": "About 26 weddings a year, one a weekend in the season.",
+    "success_target": "Take home £28,000 a year.",
+    "named_competitors": "Bloom Weddings and Story of Your Day.",
+    "customer_evidence": "I have filmed four so far, all paid."
+   },
+   "at": {
+    "reach": "a region",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "two",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "once",
+    "rules": "none said",
+    "stage": "first sales",
+    "scale": "one person's hours",
+    "rhythm": "all year",
+    "what the founder wants": "a wage",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "region",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "reach",
+     "check": "method",
+     "want": [
+      "regional"
+     ]
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 1400,
+      "unit": "wedding",
+      "sign": "£"
+     }
+    },
+    {
+     "line": "how often bought",
+     "check": "capacity",
+     "want": 26
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "said",
+     "why": "A region of many counties is not a local market: the report says so."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 28000,
+      "basis": "take_home"
+     }
+    }
+   ]
+  },
+  {
+   "id": "pool-round",
+   "why": "A county in the United States; a monthly subscription for a visit each week.",
+   "description": "Weekly pool cleaning for homeowners. One truck to start with.",
+   "answers": {
+    "delivery_mode": "We go to the house every week.",
+    "geography": "Maricopa County, Arizona.",
+    "business_model": "$140 a month per pool.",
+    "unit_economics": "Chemicals and fuel about $38 a month per pool.",
+    "fixed_costs": "Truck payment $520 a month, insurance $160 a month.",
+    "success_target": "180 pools on the books.",
+    "named_competitors": "Blue Iguana Pools and Desert Oasis Pool Care.",
+    "constraints": "Arizona needs a contractor licence for repairs, not for cleaning."
+   },
+   "at": {
+    "reach": "a region",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "a subscription",
+    "how often bought": "on a rhythm",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a count of customers",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "region",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "reach",
+     "check": "method",
+     "want": [
+      "regional"
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map"
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "US"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "USD"
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "counted"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 140,
+      "unit": "pool",
+      "sign": "$"
+     }
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "count": 180
+     }
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "counted",
+     "why": "One county: its households can be counted."
+    }
+   ]
+  },
+  {
+   "id": "market-honey",
+   "why": "Money said in words, a stall at three market towns on their market days.",
+   "description": "Honey from my own hives, sold from a stall at the weekly markets.",
+   "answers": {
+    "delivery_mode": "People buy at the stall.",
+    "geography": "The markets at Ludlow, Leominster and Bromyard. Customers are people from the town and a few miles around.",
+    "business_model": "Twelve pounds a jar.",
+    "unit_economics": "The jar and label cost about one pound fifty.",
+    "fixed_costs": "Pitch fees come to about two hundred quid a month. Van insurance is forty pounds a month.",
+    "service_capacity": "Three market days a week.",
+    "success_target": "Fifteen hundred pounds a month in sales would do me.",
+    "named_competitors": "The supermarket and one other honey stall at Ludlow."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "said in words",
+    "language": "English",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "trading",
+    "scale": "no cap said",
+    "rhythm": "part of the week",
+    "what the founder wants": "a sales figure",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "GBP"
+    },
+    {
+     "line": "money",
+     "check": "price",
+     "want": {
+      "amount": 12,
+      "unit": "jar",
+      "sign": "£"
+     }
+    },
+    {
+     "line": "money",
+     "check": "unit_cost",
+     "want": 1.5
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 240
+    },
+    {
+     "line": "money",
+     "check": "goal",
+     "want": {
+      "yearly": 18000,
+      "basis": "revenue"
+     }
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Ludlow",
+      "near": [
+       52.37,
+       -2.72
+      ]
+     }
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "asked"
+    }
+   ]
+  },
+  {
+   "id": "pune-tiffin",
+   "why": "Rupees, a figure in lakh, lunches carried to offices round one city.",
+   "description": "Home-cooked vegetarian tiffin lunches delivered to office workers.",
+   "answers": {
+    "delivery_mode": "Our riders deliver the dabba to the office before 1 pm.",
+    "geography": "Offices in Hinjewadi and Baner, Pune, India. Within about 8 km of the kitchen.",
+    "business_model": "₹120 a tiffin.",
+    "unit_economics": "Food and packing about ₹55 a tiffin.",
+    "fixed_costs": "Kitchen rent ₹35,000 a month, two riders ₹18,000 a month each.",
+    "service_capacity": "150 tiffins a day, Monday to Saturday.",
+    "success_target": "₹4.5 lakh a month in sales.",
+    "named_competitors": "Other tiffin services and the office canteens."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "another country",
+    "money": "its own sign",
+    "language": "English with other words",
+    "what moves": "goods",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "each sale",
+    "how often bought": "on a rhythm",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "the size of a place",
+    "rhythm": "part of the week",
+    "what the founder wants": "a sales figure",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "what moves",
+     "check": "ways",
+     "want": [
+      [
+       "goods",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map and web"
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "IN"
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "said"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "INR"
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "INR"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 120,
+      "unit": "tiffin",
+      "sign": "₹"
+     }
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 71000,
+     "why": "Rent and two riders."
+    },
+    {
+     "line": "scale",
+     "check": "capacity",
+     "want": 46800
+    },
+    {
+     "line": "money",
+     "check": "goal",
+     "want": {
+      "yearly": 5400000,
+      "basis": "revenue"
+     },
+     "why": "A lakh is a hundred thousand: 450,000 a month."
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Pune",
+      "near": [
+       18.52,
+       73.86
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "malmo-coffee",
+   "why": "A sign three currencies share (kr), in Sweden.",
+   "description": "A coffee bike on the square outside Malmö central station.",
+   "answers": {
+    "delivery_mode": "People walk up to the bike.",
+    "geography": "Outside Malmö central station, Sweden. Commuters and people changing trains, all within a few hundred metres.",
+    "business_model": "45 kr a coffee.",
+    "unit_economics": "Beans, milk and cup about 9 kr a coffee.",
+    "fixed_costs": "Pitch permit 2,400 kr a month.",
+    "success_target": "60,000 kr a month in sales.",
+    "named_competitors": "Espresso House and Pressbyrån."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "both",
+    "country": "another country",
+    "money": "a sign several currencies share",
+    "language": "English",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a sales figure",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "SE"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "SEK",
+     "why": "kr written in Malmö is the Swedish krona."
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "SEK"
+    },
+    {
+     "line": "money",
+     "check": "price",
+     "want": {
+      "amount": 45,
+      "unit": "coffee"
+     },
+     "why": "How the krona is printed is not checked here; the currency is, beside it."
+    },
+    {
+     "line": "money",
+     "check": "unit_cost",
+     "want": 9
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 2400
+    },
+    {
+     "line": "money",
+     "check": "goal",
+     "want": {
+      "yearly": 720000,
+      "basis": "revenue"
+     }
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "said"
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Malmö",
+      "near": [
+       55.61,
+       13.0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "plot-swap",
+   "why": "An idea with no price, no costs and no goal: nothing may be made up for it.",
+   "description": "An idea for an app where allotment holders swap their surplus vegetables and seedlings.",
+   "answers": {
+    "delivery_mode": "A phone app.",
+    "geography": "Not sure yet. Probably one city to start with.",
+    "business_model": "Free at first. Maybe adverts later, I have not decided.",
+    "fixed_costs": "I do not know yet.",
+    "success_target": "Not sure. I want to see if people use it.",
+    "named_competitors": "Nobody does this as far as I can tell."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "information",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "software",
+    "how charged": "not decided",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "not said",
+    "rivals named": "none"
+   },
+   "expect": [
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": null,
+     "why": "Free is not a price, and none may be made."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": null
+    },
+    {
+     "line": "stage",
+     "check": "fixed_costs",
+     "want": null,
+     "why": "Not known is not nought and not a guess."
+    }
+   ]
+  },
+  {
+   "id": "freight-letter",
+   "why": "Content sold by the year to a narrow trade.",
+   "description": "A weekly paid newsletter on rail freight for people who plan logistics.",
+   "answers": {
+    "delivery_mode": "An email every Friday.",
+    "geography": "Readers across the UK.",
+    "business_model": "£120 a year per subscriber.",
+    "fixed_costs": "Email platform £75 a month.",
+    "success_target": "500 paying subscribers.",
+    "named_competitors": "Rail Freight Monitor and the trade press.",
+    "customer_evidence": "Readers are logistics managers at retailers and hauliers; their employer pays."
+   },
+   "at": {
+    "reach": "a country",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "information",
+    "through whom": "direct",
+    "buyer size": "a large organisation",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "two",
+    "form": "content",
+    "how charged": "a subscription",
+    "how often bought": "on a rhythm",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a count of customers",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "information",
+       "country",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 10,
+      "unit": "subscriber",
+      "sign": "£"
+     },
+     "why": "A price by the year is carried as its amount a month, as every subscription is."
+    },
+    {
+     "line": "how charged",
+     "check": "fixed_costs",
+     "want": 75
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "count": 500
+     }
+    }
+   ]
+  },
+  {
+   "id": "estate-surveys",
+   "why": "Large public buyers, a quote for each job, an accreditation the law requires.",
+   "description": "Asbestos surveys of buildings before refurbishment or demolition.",
+   "answers": {
+    "delivery_mode": "Our surveyors go to the building.",
+    "geography": "Across Yorkshire.",
+    "business_model": "Each survey is quoted. From about £350 for a flat to £9,000 for a hospital block.",
+    "fixed_costs": "Lab fees and accreditation about £1,100 a month.",
+    "success_target": "£400,000 a year in sales.",
+    "constraints": "Surveyors must hold the P402 certificate and the firm needs UKAS accreditation.",
+    "named_competitors": "Lucion and Socotec.",
+    "customer_evidence": "Housing associations, NHS estates teams and councils. Work is won by tender."
+   },
+   "at": {
+    "reach": "a region",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a large organisation",
+    "how narrow": "a named few",
+    "who decides, pays, uses": "three",
+    "form": "a service",
+    "how charged": "a quote",
+    "how often bought": "now and then",
+    "rules": "a licence or a cap in law",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a sales figure",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "region",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "business"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": null,
+     "why": "A range of quotes is not a price for each sale."
+    },
+    {
+     "line": "rules",
+     "check": "fixed_costs",
+     "want": 1100
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 400000,
+      "basis": "revenue"
+     }
+    }
+   ]
+  },
+  {
+   "id": "alp-days",
+   "why": "Customers fly in from other countries to one valley; euros; a price for a day; two seasons.",
+   "description": "Guided days in the mountains above Chamonix: glacier walks in summer, ski touring in winter.",
+   "answers": {
+    "delivery_mode": "Clients come to Chamonix and I take them out for the day.",
+    "geography": "Chamonix, France. Clients are visitors, mostly from Britain and the United States, staying in the valley.",
+    "business_model": "€420 a day, whatever the size of the group.",
+    "fixed_costs": "Guide insurance and association fees €190 a month.",
+    "service_capacity": "About 110 days a year: June to September and January to March.",
+    "success_target": "I want to earn €38,000 a year for myself.",
+    "named_competitors": "Compagnie des Guides de Chamonix."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "visitors",
+    "country": "another country",
+    "money": "its own sign",
+    "language": "English",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "by time",
+    "how often bought": "now and then",
+    "rules": "a licence or a cap in law",
+    "stage": "an idea",
+    "scale": "one person's hours",
+    "rhythm": "a season",
+    "what the founder wants": "a wage",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "who is there",
+     "check": "present",
+     "want": "visitors"
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "FR"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "EUR"
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "said"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 420,
+      "unit": "day",
+      "sign": "€"
+     }
+    },
+    {
+     "line": "rhythm",
+     "check": "capacity",
+     "want": 110
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 38000,
+      "basis": "take_home"
+     }
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Chamonix",
+      "near": [
+       45.92,
+       6.87
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "bar-soap",
+   "why": "Sold two ways at two prices: to the public from a website and to gift shops at a trade price.",
+   "description": "Cold-process soap bars made at home.",
+   "answers": {
+    "delivery_mode": "From my website by post, and to gift shops who sell it on.",
+    "geography": "Website orders from anywhere in the UK. The shops are in the Lake District.",
+    "business_model": "£6 a bar on the website. Shops pay £3.60 a bar.",
+    "unit_economics": "Oils, lye and wrapping about £1.30 a bar.",
+    "fixed_costs": "Website £25 a month, insurance £18 a month.",
+    "success_target": "£2,500 a month in sales.",
+    "named_competitors": "Friendly Soap and Wild Sage."
+   },
+   "at": {
+    "reach": "a country",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "goods",
+    "through whom": "both",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a sales figure",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "through whom",
+     "check": "buyers",
+     "want": "both",
+     "why": "The public from the website, and shops."
+    },
+    {
+     "line": "through whom",
+     "check": "unit_cost",
+     "want": 1.3
+    },
+    {
+     "line": "through whom",
+     "check": "fixed_costs",
+     "want": 43
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 30000,
+      "basis": "revenue"
+     }
+    }
+   ]
+  }
+ ]
+}

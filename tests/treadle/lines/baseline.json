@@ -1,0 +1,283 @@
+{
+ "totals": {
+  "right": 151,
+  "asked": 5,
+  "missing": 2,
+  "wrong": 7
+ },
+ "by_layer": {
+  "reader": 2,
+  "rule": 7
+ },
+ "verdicts": {
+  "heel-bar": [
+   {
+    "reach / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "who is there / present": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "country / area_data": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "right",
+    "scale / capacity": "right",
+    "rhythm / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "van-groomer": [
+   {
+    "what moves / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "how charged / price": "right",
+    "scale / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "two-county-fencing": [
+   {
+    "reach / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "buyer size / buyers": "right",
+    "how charged / price": "wrong",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "spice-tins": [
+   {
+    "reach / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "how charged / price": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "trade-sauce": [
+   {
+    "reach / ways": "right",
+    "buyer size / buyers": "right",
+    "through whom / price": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "barn-finder": [
+   {
+    "reach / ways": "right",
+    "what moves / rivals": "right",
+    "how charged / price": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "remote-books": [
+   {
+    "reach / ways": "right",
+    "buyer size / buyers": "right",
+    "how charged / price": "right",
+    "scale / capacity": "asked",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "rota-homes": [
+   {
+    "reach / ways": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "buyer size / buyers": "right",
+    "how charged / price": "asked",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "sewing-patterns": [
+   {
+    "reach / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "how charged / price": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "word-rate": [
+   {
+    "country / ways": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "buyer size / buyers": "right",
+    "how charged / price": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "rad-werkstatt": [
+   {
+    "language / ways": "right",
+    "country / country": "right",
+    "country / area_data": "right",
+    "money / currency": "right",
+    "language / price": "right",
+    "language / fixed_costs": "right",
+    "language / capacity": "asked",
+    "language / goal": "asked"
+   }
+  ],
+  "river-tacos": [
+   {
+    "reach / ways": "right",
+    "who is there / present": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "country / area_data": "right",
+    "how charged / price": "right",
+    "language / unit_cost": "right",
+    "language / capacity": "wrong",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "beach-kayaks": [
+   {
+    "reach / ways": "right",
+    "who is there / present": "right",
+    "how charged / price": "right",
+    "rhythm / capacity": "wrong",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "kiln-and-post": [
+   {
+    "what moves / ways": "right",
+    "what moves / method": "right",
+    "what moves / rivals": "right",
+    "scale / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "depot-wash": [
+   {
+    "reach / ways": "right",
+    "buyer size / buyers": "right",
+    "how charged / price": "right",
+    "scale / capacity": "right",
+    "how narrow / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "code-clubs": [
+   {
+    "reach / ways": "right",
+    "how charged / price": "right",
+    "rhythm / capacity": "asked",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "wedding-films": [
+   {
+    "reach / ways": "right",
+    "reach / method": "right",
+    "how charged / price": "right",
+    "how often bought / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "pool-round": [
+   {
+    "reach / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "country / area_data": "right",
+    "how charged / price": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "market-honey": [
+   {
+    "reach / ways": "right",
+    "money / currency": "right",
+    "money / price": "right",
+    "money / unit_cost": "missing",
+    "money / fixed_costs": "wrong",
+    "money / goal": "missing"
+   }
+  ],
+  "pune-tiffin": [
+   {
+    "what moves / ways": "right",
+    "what moves / rivals": "right",
+    "country / country": "right",
+    "country / area_data": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "right",
+    "money / fixed_costs": "wrong",
+    "scale / capacity": "right",
+    "money / goal": "wrong"
+   }
+  ],
+  "malmo-coffee": [
+   {
+    "reach / ways": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "money / price": "right",
+    "money / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "money / goal": "right",
+    "country / area_data": "right"
+   }
+  ],
+  "plot-swap": [
+   {
+    "how charged / price": "right",
+    "what the founder wants / goal": "right",
+    "stage / fixed_costs": "right"
+   }
+  ],
+  "freight-letter": [
+   {
+    "reach / ways": "right",
+    "how charged / price": "right",
+    "how charged / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "estate-surveys": [
+   {
+    "reach / ways": "right",
+    "buyer size / buyers": "right",
+    "how charged / price": "wrong",
+    "rules / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "alp-days": [
+   {
+    "reach / ways": "right",
+    "who is there / present": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "country / area_data": "right",
+    "how charged / price": "right",
+    "rhythm / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "bar-soap": [
+   {
+    "through whom / buyers": "right",
+    "through whom / unit_cost": "right",
+    "through whom / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ]
+ }
+}

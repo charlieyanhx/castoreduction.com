@@ -600,6 +600,72 @@ refuses a number in a sentence that the table does not hold. Nothing fills the d
 in: the founder reads and types their own. No model labels the business: the founder reads
 off the line that fits (shopping, a service, a night out; town or country).
 
+## The line set (2026-12-09): each line from end to end, and where it gives out
+
+Asked for: how the engine handles the whole range of businesses, shown and not claimed.
+The other frozen sets ask whether one reader is right on businesses near the middle of the
+lines. This one walks each line from one end to the other.
+
+**What it is.** 26 made-up businesses (`tests/treadle/lines/cases.json`), each with the
+survey answers a founder would type and its point on each of the 19 lines a survey can
+show. Every point of every line has at least one business. Three more lines (crowding, how
+public the market is, how sure each fact is) are seen only once the research is done; they
+are listed in the module and no case here can test them. Each business carries what a
+right reading holds, one entry for each thing that can be checked, tagged with the line it
+tests: 186 checks in all.
+
+**What is run.** The survey's two readers with the free model, twice; the code that turns
+their answers into the reach record, the method for each way, the five figures and the
+currency; and, live only, the map for each named place and the count of people or firms in
+reach. Nothing here spends the report's credit. The readers' answers are kept
+(`answers.json`), so the suite scores them offline; what the map and the census answer is
+printed and never kept.
+
+    .venv/bin/python scripts/treadle_line_set.py            the kept answers
+    .venv/bin/python scripts/treadle_line_set.py --tools    with the map and the counts
+    .venv/bin/python scripts/treadle_line_set.py --record   ask the readers again and keep
+
+**What it does not cover.** No research, no writing and no report: the set stops where the
+run would start. A business that is read rightly here can still be researched or written
+up wrongly.
+
+**The result.** Of 186 checks: 169 right, 6 settled by a question the survey asks, 11
+failed (2 the reader's, 7 a rule's, 2 a tool's). Between the two passes of the readers, 1 verdict of 165 differed. Each failure
+with its layer, and after them three that a question or a sentence settled:
+
+| Line | What happened | Layer |
+|---|---|---|
+| How charged, a quote | "From about £800 to £6,000" was read as a price of £800 a job; the same for a second business | Reader |
+| Money, said in words | "One pound fifty", "two hundred quid" and "fifteen hundred pounds a month" were read by the reader and refused by code, which looks for the digits in the quote: three of five figures lost, nothing asked | Rule |
+| Money, another currency | "₹4.5 lakh a month in sales" was read as 450,000, refused for the same reason, and an older sentence reader then made it a goal of 4 customers | Rule |
+| Money | "Two riders ₹18,000 a month each" was counted once: the reader gave the cost and the two, and nothing multiplied them | Rule |
+| Language | Days of the week in Spanish and in German are not read, so capacity is worked out for 365 days | Rule |
+| Language | "2.500 €" (two thousand five hundred, as written in German) is refused; the survey asks | Rule, settled by a question |
+| Rhythm, a season | "Open 1 May to 30 September, closed the rest of the year" gave a capacity for 365 days | Rule (step 7) |
+| Country | A wider area written in its own language ("Deutschland") is refused by the check on the map's answer, so the town is not found | Tool |
+| Reach | A beach named within "a town, a county" is not found | Tool |
+| Reach | "North West" (of England) cannot be placed, so no count is made; the report says so | Tool, said |
+| Reach | "Most within a mile" is not taken as a distance; the survey asks | Reader, settled by a question |
+
+The fault record of the tools pass also entered one loud tool fault of its own: no
+household-spend series could be found for the service of one business in the United States.
+
+**Lines the record holds nothing for.** Ten of the nineteen: language, through whom,
+how narrow the buyers are, who decides and pays and uses, form, how often bought, rules,
+stage, rhythm, and whether rivals are named. A business at either end of these lines is
+read today as if it were in the middle. The consequences seen above (a season, a trade
+price, a commission) are where that showed; where it did not show here, it is because the
+set stops before the research.
+
+**What held.** Every way of reaching customers was read rightly on both passes (24 of
+24), including three ways in one business; the method and where rivals are looked for
+followed in every case, and so did the country (11 of 11), who buys (9 of 9) and who is
+there (4 of 4). The currency was right for all twelve businesses checked, including a
+dollar sign in Canada and "kr" in Sweden. A commission, a free product and a goal not
+given produced no figure, as they should. Counts were made for six businesses in two
+countries, and the four businesses in countries with no area data were told so in a
+sentence.
+
 ## Open items, every step (as of 2026-12-09)
 
 One list, so that nothing is carried only in a paragraph. "By design" means it is the rule
@@ -665,3 +731,12 @@ working and is not planned to change.
 | Open rows | A page is cut at 5,500 characters before its prices are read, and a shop's page spends them on its menus | Open, found 2026-12-09, not measured |
 | Open rows | The six pages code now opens for the rivals have not been through a paid run | Open: needs a paid run, which needs a yes |
 | Open rows | An unrecognised website can still supply the share a market is narrowed by | Open, the user's decision: say so (now), or refuse it |
+| Line set | A range of quotes is read as a price at its low end | Open, found 2026-12-09. Twice in two businesses, on both passes |
+| Line set | Money written in words is read and then refused, and nothing is asked | Open, found 2026-12-09: the check that an amount is in its quote knows digits only |
+| Line set | A figure in lakh became a goal of 4 customers | Open, found 2026-12-09: the same refusal, then an older sentence reader took the first digit |
+| Line set | A cost "each" for two of something is counted once | Open, found 2026-12-09 |
+| Line set | Days of the week and numbers written as another language writes them are not read | Open: step 11, language. A capacity for 365 days, in silence on one pass of two |
+| Line set | A season is not read: capacity is for every day of the year | Open: step 7 |
+| Line set | A wider area in its own language, and a venue within "a town, a county", are refused on the map | Open, found 2026-12-09: the same check as the "Newport, Shropshire" row |
+| Line set | Ten of the nineteen lines seen in a survey have no place in the record | Open: steps 7 to 11 |
+| Line set | The set stops before the research: no business of the 26 has been through a report | Open: a free run of the research alone is not built; a paid run needs a yes |

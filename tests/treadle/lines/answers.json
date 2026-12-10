@@ -1,0 +1,1874 @@
+{
+ "note": "The two survey readers' raw answers on the made-up businesses of cases.json, kept so the suite scores them offline.",
+ "answers": {
+  "heel-bar": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Stroud"
+      ],
+      "within": "Gloucestershire",
+      "distance": {
+       "amount": 5,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "People bring their shoes to the kiosk and wait or come back.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "shoe and key repair",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 18,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "repair",
+      "said": "£18 a repair"
+     },
+     {
+      "amount": 4,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "repair",
+      "said": "£4 a repair"
+     },
+     {
+      "amount": 400,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Kiosk rent",
+      "period": "month",
+      "said": "Kiosk rent £400 a month"
+     },
+     {
+      "amount": 20,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "card machine",
+      "period": "month",
+      "said": "card machine £20 a month"
+     },
+     {
+      "amount": 12,
+      "days_a_week": 5,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "repair",
+      "period": "day",
+      "said": "12 repairs a day, Tuesday to Saturday"
+     },
+     {
+      "amount": 1800,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "take home £1,800 a month"
+     },
+     {
+      "amount": 40,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "repair",
+      "period": "week",
+      "said": "40 repairs a week"
+     }
+    ]
+   }
+  },
+  "van-groomer": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "point",
+      "names": [
+       "Harrogate"
+      ],
+      "within": "North Yorkshire",
+      "distance": {
+       "amount": 15,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "I go to the customer. The van parks outside their house.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "dog grooming",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 15,
+      "currency": "GBP",
+      "field": "geography",
+      "kind": "count",
+      "of": "mile",
+      "said": "15 miles"
+     },
+     {
+      "amount": 45,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "groom",
+      "said": "£45 a groom"
+     },
+     {
+      "amount": 6,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "groom",
+      "said": "£6 a groom"
+     },
+     {
+      "amount": 310,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Van finance",
+      "period": "month",
+      "said": "Van finance £310 a month"
+     },
+     {
+      "amount": 95,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "month",
+      "said": "insurance £95 a month"
+     },
+     {
+      "amount": 6,
+      "days_a_week": 4,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "groom",
+      "period": "day",
+      "said": "6 grooms a day, 4 days a week"
+     },
+     {
+      "amount": 150,
+      "by": "end of next year",
+      "field": "success_target",
+      "kind": "goal_count",
+      "of": "regular customer",
+      "said": "150 regular customers by the end of next year"
+     },
+     {
+      "amount": 6,
+      "field": "status_quo",
+      "period": "week",
+      "ratio": true,
+      "said": "every six weeks",
+      "unit": "visit"
+     }
+    ]
+   }
+  },
+  "two-county-fencing": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "region",
+      "names": [
+       "Herefordshire",
+       "Shropshire"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "both",
+      "present": "residents",
+      "said": "We go to the site and fit it.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "fencing",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 2,
+      "field": "description",
+      "kind": "count",
+      "of": "person",
+      "said": "Two of us"
+     },
+     {
+      "amount": 800,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "job",
+      "said": "£800 for a garden"
+     },
+     {
+      "amount": 6000,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "job",
+      "said": "£6,000 for a field boundary"
+     },
+     {
+      "amount": 250,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Yard rent",
+      "period": "month",
+      "said": "Yard rent £250 a month"
+     },
+     {
+      "amount": 140,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "month",
+      "said": "insurance £140 a month"
+     },
+     {
+      "amount": 180000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "year",
+      "said": "£180,000 a year in sales"
+     }
+    ]
+   }
+  },
+  "spice-tins": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "goods",
+      "where": "country",
+      "names": [
+       "UK"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Online only. Orders go out by Royal Mail.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "spice blends in tins",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 6.5,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "tin",
+      "said": "£6.50 a tin"
+     },
+     {
+      "amount": 2.1,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "tin",
+      "said": "Spices, tin and label come to £2.10 a tin"
+     },
+     {
+      "amount": 29,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Website",
+      "period": "month",
+      "said": "Website £29 a month"
+     },
+     {
+      "amount": 3000,
+      "by": "next Christmas",
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "£3,000 a month in sales by next Christmas"
+     }
+    ]
+   }
+  },
+  "trade-sauce": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "goods",
+      "where": "region",
+      "names": [
+       "Devon",
+       "Cornwall"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "I deliver cases to farm shops and delis",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "chilli sauce",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 3.2,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "bottle",
+      "said": "Shops pay me £3.20 a bottle"
+     },
+     {
+      "amount": 1.1,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "bottle",
+      "said": "Chillies, bottle and label are £1.10 a bottle"
+     },
+     {
+      "amount": 180,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Kitchen hire",
+      "period": "month",
+      "said": "Kitchen hire £180 a month"
+     },
+     {
+      "amount": 4000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "£4,000 a month in sales"
+     }
+    ]
+   }
+  },
+  "barn-finder": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "information",
+      "where": "country",
+      "names": [
+       "UK"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "All online. Couples search the site and the venue answers them.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "wedding venue directory",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "unit_cost",
+      "said": "The venue pays me 8% of the booking when one comes through the site.",
+      "share": 0.08
+     },
+     {
+      "amount": 60,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Hosting",
+      "period": "month",
+      "said": "Hosting £60 a month."
+     },
+     {
+      "amount": 30000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "year",
+      "said": "pay me £30,000 a year."
+     }
+    ]
+   }
+  },
+  "remote-books": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "information",
+      "where": "country",
+      "names": [
+       "UK"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "All remote. I never visit the client.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "Bookkeeping for small businesses",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 32,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "hour",
+      "said": "£32 an hour"
+     },
+     {
+      "amount": 45,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Software",
+      "period": "month",
+      "said": "Software £45 a month"
+     },
+     {
+      "amount": 20,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "month",
+      "said": "insurance £20 a month"
+     },
+     {
+      "amount": 25,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "billable hour",
+      "period": "week",
+      "said": "25 billable hours a week"
+     },
+     {
+      "amount": 2500,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "Take home £2,500 a month"
+     }
+    ]
+   }
+  },
+  "rota-homes": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "information",
+      "where": "country",
+      "names": [
+       "Canada"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "Software, used in a browser.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "rota software for small care homes",
+    "currency": "CAD",
+    "country": "CA"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 89,
+      "currency": "CAD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "home",
+      "period": "month",
+      "said": "$89 a month per home"
+     },
+     {
+      "amount": 240,
+      "currency": "CAD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Servers",
+      "period": "month",
+      "said": "Servers $240 a month"
+     },
+     {
+      "amount": 120,
+      "by": "end of next year",
+      "field": "success_target",
+      "kind": "goal_count",
+      "of": "home",
+      "said": "120 homes paying by the end of next year"
+     }
+    ]
+   }
+  },
+  "sewing-patterns": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "information",
+      "where": "world",
+      "names": [],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Digital download. Nothing is posted.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "sewing patterns for children's clothes",
+    "currency": "USD",
+    "country": "US"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 12,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "pattern",
+      "said": "$12 a pattern"
+     },
+     {
+      "amount": 39,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Shop platform",
+      "period": "month",
+      "said": "Shop platform $39 a month"
+     }
+    ]
+   }
+  },
+  "word-rate": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "information",
+      "where": "country",
+      "names": [
+       "Ireland",
+       "UK"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "Documents come by email and go back by email.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "legal translation",
+    "currency": "EUR",
+    "country": "IE"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 0.14,
+      "currency": "EUR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "word",
+      "said": "€0.14 a word"
+     },
+     {
+      "amount": 55,
+      "currency": "EUR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Translation software",
+      "period": "month",
+      "said": "Translation software €55 a month"
+     },
+     {
+      "amount": 60000,
+      "currency": "EUR",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "year",
+      "said": "€60,000 a year"
+     }
+    ]
+   }
+  },
+  "rad-werkstatt": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Freiburg im Breisgau"
+      ],
+      "within": "Deutschland",
+      "distance": {
+       "amount": 4,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Die Kunden bringen ihr Fahrrad in die Werkstatt.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "Fahrradwerkstatt Reparaturen Inspektionen",
+    "currency": "EUR",
+    "country": "DE"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 45,
+      "currency": "EUR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "Inspektion",
+      "said": "45 € pro Inspektion"
+     },
+     {
+      "amount": 8,
+      "currency": "EUR",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "Inspektion",
+      "said": "Teile und Öl kosten etwa 8 € pro Inspektion"
+     },
+     {
+      "amount": 900,
+      "currency": "EUR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Miete",
+      "period": "month",
+      "said": "Miete 900 € im Monat"
+     },
+     {
+      "amount": 60,
+      "currency": "EUR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Versicherung",
+      "period": "month",
+      "said": "Versicherung 60 € im Monat"
+     },
+     {
+      "amount": 8,
+      "days_a_week": 5,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "Inspektionen",
+      "period": "day",
+      "said": "8 Inspektionen am Tag, Montag bis Freitag"
+     },
+     {
+      "amount": 2500,
+      "currency": "EUR",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "Ich möchte 2.500 € im Monat für mich verdienen"
+     }
+    ]
+   }
+  },
+  "river-tacos": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "River Walk",
+       "downtown San Antonio"
+      ],
+      "within": "Texas",
+      "distance": {
+       "amount": 1,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "both",
+      "present": "both",
+      "said": "People walk up to the cart.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "tacos",
+    "currency": "USD",
+    "country": "US"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 3.5,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "taco",
+      "said": "$3.50 a taco"
+     },
+     {
+      "amount": 1.2,
+      "currency": "USD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "taco",
+      "said": "$1.20 a taco"
+     },
+     {
+      "amount": 450,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Commissary kitchen",
+      "period": "month",
+      "said": "Commissary kitchen $450 a month"
+     },
+     {
+      "amount": 75,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "city permit",
+      "period": "month",
+      "said": "city permit $75 a month"
+     },
+     {
+      "amount": 200,
+      "days_a_week": 4,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "taco",
+      "period": "day",
+      "said": "200 tacos a day. Abierto jueves a domingo"
+     },
+     {
+      "amount": 9000,
+      "currency": "USD",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "$9,000 a month in sales"
+     }
+    ]
+   }
+  },
+  "beach-kayaks": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "North Beach"
+      ],
+      "within": "Tenby, Pembrokeshire",
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "visitors",
+      "said": "People come to the hut on the beach.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "Sit-on-top kayak hire",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 15,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "hire",
+      "said": "£15 a hire"
+     },
+     {
+      "amount": 300,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Beach licence",
+      "period": "month",
+      "said": "Beach licence £300 a month"
+     },
+     {
+      "amount": 110,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "month",
+      "said": "insurance £110 a month"
+     },
+     {
+      "amount": 80,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "hire",
+      "period": "day",
+      "said": "80 hires a day"
+     },
+     {
+      "amount": 153,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "day",
+      "said": "153 days"
+     },
+     {
+      "amount": 14000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "year",
+      "said": "take £14,000 out of it for myself over the year"
+     }
+    ]
+   }
+  },
+  "kiln-and-post": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Lewes"
+      ],
+      "within": "East Sussex",
+      "distance": {
+       "amount": 8,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Classes are in person at the studio.",
+      "field": "delivery_mode"
+     },
+     {
+      "moves": "goods",
+      "where": "country",
+      "names": [
+       "UK"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Mugs are ordered online and posted.",
+      "field": "delivery_mode"
+     },
+     {
+      "moves": "goods",
+      "where": null,
+      "names": [],
+      "within": null,
+      "distance": null,
+      "when": "planned",
+      "buyers": "business",
+      "present": "residents",
+      "said": "Next year I may start selling to cafes wholesale.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "pottery studio evening classes mugs",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 650,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Studio rent",
+      "period": "month",
+      "said": "Studio rent £650 a month"
+     },
+     {
+      "amount": 120,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "kiln electricity",
+      "period": "month",
+      "said": "kiln electricity about £120 a month"
+     },
+     {
+      "amount": 5000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "£5,000 a month"
+     }
+    ]
+   }
+  },
+  "depot-wash": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "point",
+      "names": [
+       "Doncaster"
+      ],
+      "within": "South Yorkshire",
+      "distance": {
+       "amount": 40,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "We go to the depot and wash the fleet where it is parked.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "lorry and van washing",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 28,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "wash",
+      "said": "£28 a wash"
+     },
+     {
+      "amount": 5,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "wash",
+      "said": "Water, chemicals and fuel about £5 a wash"
+     },
+     {
+      "amount": 2,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "van",
+      "said": "Two vans"
+     },
+     {
+      "amount": 620,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "vans on lease",
+      "period": "month",
+      "said": "Two vans on lease, £620 a month"
+     },
+     {
+      "amount": 210,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "month",
+      "said": "Insurance £210 a month"
+     },
+     {
+      "amount": 30,
+      "days_a_week": 5,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "wash",
+      "period": "day",
+      "said": "About 30 washes a day, 5 days a week"
+     },
+     {
+      "amount": 200000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "year",
+      "said": "£200,000 a year turnover"
+     }
+    ]
+   }
+  },
+  "code-clubs": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "point",
+      "names": [
+       "Reading"
+      ],
+      "within": "Berkshire",
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "I go to the school and run the club there.",
+      "field": "delivery_mode"
+     },
+     {
+      "moves": "business",
+      "where": "point",
+      "names": [
+       "Wokingham"
+      ],
+      "within": "Berkshire",
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "I go to the school and run the club there.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "After-school coding clubs",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 9,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "child session",
+      "said": "£9 a session for each child"
+     },
+     {
+      "amount": 130,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Laptops on finance",
+      "period": "month",
+      "said": "Laptops on finance £130 a month"
+     },
+     {
+      "amount": 25,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "month",
+      "said": "insurance £25 a month"
+     },
+     {
+      "amount": 8,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "club",
+      "period": "week",
+      "said": "8 clubs a week",
+      "weeks_a_year": 38
+     },
+     {
+      "amount": 12,
+      "field": "service_capacity",
+      "per": "club",
+      "ratio": true,
+      "said": "12 children in each",
+      "unit": "child"
+     },
+     {
+      "amount": 30000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "year",
+      "said": "£30,000 a year in sales"
+     }
+    ]
+   }
+  },
+  "wedding-films": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "region",
+      "names": [
+       "North West"
+      ],
+      "within": "England",
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "I travel to the wedding.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "wedding films",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 1400,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "wedding",
+      "said": "£1,400 a wedding"
+     },
+     {
+      "amount": 50,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Editing software",
+      "period": "month",
+      "said": "Editing software £50 a month"
+     },
+     {
+      "amount": 35,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "month",
+      "said": "insurance £35 a month"
+     },
+     {
+      "amount": 26,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "wedding",
+      "period": "year",
+      "said": "26 weddings a year"
+     },
+     {
+      "amount": 28000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "year",
+      "said": "Take home £28,000 a year"
+     },
+     {
+      "amount": 4,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "wedding",
+      "said": "filmed four so far"
+     }
+    ]
+   }
+  },
+  "pool-round": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "region",
+      "names": [
+       "Maricopa County"
+      ],
+      "within": "Arizona",
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "We go to the house every week.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "pool cleaning",
+    "currency": "USD",
+    "country": "US"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 140,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "pool",
+      "period": "month",
+      "said": "$140 a month per pool"
+     },
+     {
+      "amount": 38,
+      "currency": "USD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "pool",
+      "period": "month",
+      "said": "Chemicals and fuel about $38 a month per pool"
+     },
+     {
+      "amount": 520,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Truck payment",
+      "period": "month",
+      "said": "Truck payment $520 a month"
+     },
+     {
+      "amount": 160,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "month",
+      "said": "insurance $160 a month"
+     },
+     {
+      "amount": 180,
+      "field": "success_target",
+      "kind": "goal_count",
+      "of": "pool",
+      "said": "180 pools on the books"
+     }
+    ]
+   }
+  },
+  "market-honey": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Ludlow"
+      ],
+      "within": null,
+      "distance": {
+       "amount": 3,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "The markets at Ludlow, Leominster and Bromyard. Customers are people from the town and a few miles around.",
+      "field": "geography"
+     },
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Leominster"
+      ],
+      "within": null,
+      "distance": {
+       "amount": 3,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "The markets at Ludlow, Leominster and Bromyard. Customers are people from the town and a few miles around.",
+      "field": "geography"
+     },
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Bromyard"
+      ],
+      "within": null,
+      "distance": {
+       "amount": 3,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "The markets at Ludlow, Leominster and Bromyard. Customers are people from the town and a few miles around.",
+      "field": "geography"
+     }
+    ],
+    "sells": "Honey",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 12,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "jar",
+      "said": "Twelve pounds a jar"
+     },
+     {
+      "amount": 1.5,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "jar",
+      "said": "The jar and label cost about one pound fifty"
+     },
+     {
+      "amount": 200,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "pitch fees",
+      "period": "month",
+      "said": "Pitch fees come to about two hundred quid a month"
+     },
+     {
+      "amount": 40,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "van insurance",
+      "period": "month",
+      "said": "Van insurance is forty pounds a month"
+     },
+     {
+      "amount": 3,
+      "days_a_week": 3,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "market day",
+      "period": "week",
+      "said": "Three market days a week"
+     },
+     {
+      "amount": 1500,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "Fifteen hundred pounds a month in sales"
+     }
+    ]
+   }
+  },
+  "pune-tiffin": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "goods",
+      "where": "point",
+      "names": [
+       "Hinjewadi"
+      ],
+      "within": "Pune",
+      "distance": {
+       "amount": 8,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "Our riders deliver the dabba to the office before 1 pm.",
+      "field": "delivery_mode"
+     },
+     {
+      "moves": "goods",
+      "where": "point",
+      "names": [
+       "Baner"
+      ],
+      "within": "Pune",
+      "distance": {
+       "amount": 8,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "Our riders deliver the dabba to the office before 1 pm.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "vegetarian tiffin lunches",
+    "currency": "INR",
+    "country": "IN"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 120,
+      "currency": "INR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "tiffin",
+      "said": "₹120 a tiffin"
+     },
+     {
+      "amount": 55,
+      "currency": "INR",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "tiffin",
+      "said": "₹55 a tiffin"
+     },
+     {
+      "amount": 35000,
+      "currency": "INR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Kitchen rent",
+      "period": "month",
+      "said": "Kitchen rent ₹35,000 a month"
+     },
+     {
+      "amount": 2,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "rider",
+      "said": "two riders"
+     },
+     {
+      "amount": 18000,
+      "currency": "INR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "riders",
+      "per": "rider",
+      "period": "month",
+      "said": "two riders ₹18,000 a month each"
+     },
+     {
+      "amount": 150,
+      "days_a_week": 6,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "tiffin",
+      "period": "day",
+      "said": "150 tiffins a day, Monday to Saturday"
+     },
+     {
+      "amount": 450000,
+      "currency": "INR",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "₹4.5 lakh a month in sales"
+     }
+    ]
+   }
+  },
+  "malmo-coffee": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Outside Malmö central station"
+      ],
+      "within": "Sweden",
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "both",
+      "said": "People walk up to the bike.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "coffee",
+    "currency": "SEK",
+    "country": "SE"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 45,
+      "currency": "SEK",
+      "field": "business_model",
+      "kind": "price",
+      "per": "coffee",
+      "said": "45 kr a coffee"
+     },
+     {
+      "amount": 9,
+      "currency": "SEK",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "coffee",
+      "said": "Beans, milk and cup about 9 kr a coffee"
+     },
+     {
+      "amount": 2400,
+      "currency": "SEK",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Pitch permit",
+      "period": "month",
+      "said": "Pitch permit 2,400 kr a month"
+     },
+     {
+      "amount": 60000,
+      "currency": "SEK",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "60,000 kr a month in sales"
+     }
+    ]
+   }
+  },
+  "plot-swap": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "information",
+      "where": null,
+      "names": [],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "A phone app.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "app where allotment holders swap their surplus vegetables and seedlings",
+    "currency": null,
+    "country": null
+   },
+   "quantity": {
+    "quantities": []
+   }
+  },
+  "freight-letter": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "information",
+      "where": "country",
+      "names": [
+       "UK"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "An email every Friday.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "weekly paid newsletter on rail freight",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 120,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "subscriber",
+      "period": "year",
+      "said": "£120 a year per subscriber"
+     },
+     {
+      "amount": 75,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Email platform",
+      "period": "month",
+      "said": "Email platform £75 a month"
+     },
+     {
+      "amount": 500,
+      "field": "success_target",
+      "kind": "goal_count",
+      "of": "subscriber",
+      "said": "500 paying subscribers"
+     }
+    ]
+   }
+  },
+  "estate-surveys": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "region",
+      "names": [
+       "Yorkshire"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "Our surveyors go to the building.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "Asbestos surveys",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 350,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "flat",
+      "said": "£350 for a flat"
+     },
+     {
+      "amount": 9000,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "hospital block",
+      "said": "£9,000 for a hospital block"
+     },
+     {
+      "amount": 1100,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Lab fees and accreditation",
+      "period": "month",
+      "said": "Lab fees and accreditation about £1,100 a month"
+     },
+     {
+      "amount": 400000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "year",
+      "said": "£400,000 a year in sales"
+     }
+    ]
+   }
+  },
+  "alp-days": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Chamonix"
+      ],
+      "within": "France",
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "visitors",
+      "said": "Clients come to Chamonix and I take them out for the day.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "guided days in the mountains",
+    "currency": "EUR",
+    "country": "FR"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 420,
+      "currency": "EUR",
+      "field": "business_model",
+      "kind": "price",
+      "period": "day",
+      "said": "€420 a day"
+     },
+     {
+      "amount": 190,
+      "currency": "EUR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Guide insurance and association fees",
+      "period": "month",
+      "said": "Guide insurance and association fees €190 a month"
+     },
+     {
+      "amount": 110,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "day",
+      "period": "year",
+      "said": "110 days a year"
+     },
+     {
+      "amount": 38000,
+      "currency": "EUR",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "year",
+      "said": "earn €38,000 a year"
+     }
+    ]
+   }
+  },
+  "bar-soap": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "goods",
+      "where": "country",
+      "names": [
+       "UK"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "From my website by post",
+      "field": "delivery_mode"
+     },
+     {
+      "moves": "goods",
+      "where": "region",
+      "names": [
+       "Lake District"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "to gift shops who sell it on.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "cold-process soap bars",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 6,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "bar",
+      "said": "£6 a bar on the website"
+     },
+     {
+      "amount": 3.6,
+      "channel": "wholesale",
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "bar",
+      "said": "Shops pay £3.60 a bar"
+     },
+     {
+      "amount": 1.3,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "bar",
+      "said": "Oils, lye and wrapping about £1.30 a bar"
+     },
+     {
+      "amount": 25,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Website",
+      "period": "month",
+      "said": "Website £25 a month"
+     },
+     {
+      "amount": 18,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "month",
+      "said": "insurance £18 a month"
+     },
+     {
+      "amount": 2500,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "£2,500 a month in sales"
+     }
+    ]
+   }
+  }
+ }
+}
