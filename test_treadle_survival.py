@@ -80,3 +80,19 @@ def test_a_later_year_shows_the_most_it_could_be_beside_its_own_figure():
     assert "1,000 (100 sales at" in html and "and at most" in html and "(250 sales)" in html
     assert "Estimate" in html      # held at year 1 is an assumption, and is labelled as one
     assert "and at most" not in render.key_figures({"revenue": {"metrics": {"years": YEARS}}})
+
+
+def test_the_number_check_reads_a_forecast_that_carries_the_record():
+    # The summary of a paid run crashed three times out of three (2026-12-10): the record's
+    # citation is an object, and the guard compared every "source" with a set of tool names.
+    from packs.market_research_next import research
+    from packs.market_research_next.analysis import number_guard
+
+    held = survival.beside_forecast("US")
+    revenue = {"metrics": {"years": YEARS, "survival": held}}
+    found = number_guard.values_in({"revenue": revenue})
+    assert {78.2, 65.8, 57.8, 1000.0} <= found
+    # A search payload is still left unread, and the writer's check is built whole.
+    assert number_guard.values_in({"source": "web_search", "payload": {"x": 123456.0}}) == set()
+    allowed = research._number_check({"context": {"prep": {}}, "sections": {"revenue": revenue}})
+    assert allowed is not None

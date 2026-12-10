@@ -83,7 +83,10 @@ def values_in(value: Any, *, skip_unread: bool = True) -> set[float]:
         for match in NUMBER.finditer(value):  # also bare small numbers and raw forms
             out.add(float(match.group("num").replace(",", "")))
     elif isinstance(value, dict):
-        if skip_unread and value.get("source") in _UNREAD_SOURCES:
+        # A record's "source" is a tool's name here; elsewhere it is a citation, an object
+        # (survival.py's record beside the forecast crashed every summary of a paid run on
+        # 2026-12-10 when this compared it with a set of names).
+        if skip_unread and isinstance(value.get("source"), str) and value["source"] in _UNREAD_SOURCES:
             return out
         for item in value.values():
             out |= values_in(item, skip_unread=skip_unread)

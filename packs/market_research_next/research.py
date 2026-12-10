@@ -469,7 +469,7 @@ def _pages_read(material: Any) -> dict[str, str]:
     pages: dict[str, str] = {}
     for item in items or []:
         payload = item.get("payload") if isinstance(item, dict) else None
-        if (item.get("source") in _PAGE_SOURCES and not item.get("error")
+        if (isinstance(item.get("source"), str) and item["source"] in _PAGE_SOURCES and not item.get("error")
                 and isinstance(payload, dict) and isinstance(payload.get("url"), str)):
             text = str(payload.get("content") or payload.get("text") or "")
             pages[norm_url(payload["url"])] = pages.get(norm_url(payload["url"]), "") + " " + text

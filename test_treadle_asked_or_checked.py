@@ -422,3 +422,68 @@ def test_a_rate_by_the_day_with_no_days_said_is_asked():
     # A rate by the week or the month says its own days.
     week = {**rate, "amount": 80, "period": "week", "said": "80 cuts a week"}
     assert not _asked_of_days("I can do 80 cuts a week.", [week])
+
+
+# --- the paid run of 2026-12-10: one place in the founder's words is one figure
+def test_an_article_the_reader_cut_from_an_amount_is_put_back():
+    said = "Maybe a buck fifty a head. I want to do a hundred and twenty thousand a year."
+    read = [{"kind": "unit_cost", "amount": 1.5, "currency": "USD", "per": "head", "said": "buck fifty a head"},
+            {"kind": "goal_sales", "amount": 120000, "currency": "USD", "period": "year",
+             "said": "hundred and twenty thousand a year"}]
+    kept, _, refused = accepted(read, said)
+    assert [(q.amount, q.said) for q in kept] == [(1.5, "a buck fifty a head"),
+                                                  (120000, "a hundred and twenty thousand a year")]
+    assert not refused
+    # Words that mean another amount without it are still refused: "fifty" is not 1.50.
+    kept, _, refused = accepted([{"kind": "unit_cost", "amount": 1.5, "currency": "USD", "said": "fifty a head"}],
+                                "It costs fifty a head.")
+    assert not kept and refused
+
+
+def test_one_cost_quoted_twice_is_counted_once():
+    said = "Rent £2,100 a month. Electric about £260 a month."
+    read = [_cost(2100, "£2,100 a month"), _cost(2100, "Rent £2,100 a month"), _cost(260, "Electric about £260 a month")]
+    kept, _, refused = accepted(read, said)
+    assert [(q.amount, q.said) for q in kept] == [(2100, "Rent £2,100 a month"), (260, "Electric about £260 a month")]
+    assert not refused
+    # Two costs of the same amount in two places are two costs.
+    kept, _, _ = accepted([_cost(300, "Van £300 a month"), _cost(300, "storage £300 a month")],
+                          "Van £300 a month, storage £300 a month.")
+    assert [q.amount for q in kept] == [300, 300]
+
+
+def test_two_prices_of_one_amount_in_one_quote_stay_two():
+    quote = "$50 a session, $50 for kids"
+    read = [{"kind": "price", "amount": 50, "currency": "USD", "per": "session", "said": quote},
+            {"kind": "price", "amount": 50, "currency": "USD", "per": "kid", "said": quote}]
+    kept, _, _ = accepted(read, quote + ".")
+    assert sorted(q.per for q in kept) == ["kid", "session"]
+
+
+def test_the_review_of_one_figure_per_place():
+    # Two corrections typed on their own lines are two places, though they sit at the same
+    # point of their own lines.
+    said = {"fixed_costs": "Rent £800 a month. Fuel £700 a month.",
+            "number_corrections": "Rent now £900 a month\nFuel now £900 a month"}
+    read = [_cost(800, "Rent £800 a month", field="fixed_costs"), _cost(700, "Fuel £700 a month", field="fixed_costs"),
+            _cost(900, "Rent now £900 a month", field="number_corrections"),
+            _cost(900, "Fuel now £900 a month", field="number_corrections")]
+    kept, _, _ = accepted(read, said)
+    assert sorted(q.said for q in kept if q.amount == 900) == ["Fuel now £900 a month", "Rent now £900 a month"]
+    # Two costs of one amount in one sentence: neither is merged into the other.
+    kept, _, _ = accepted([_cost(500, "Rent £500"), _cost(500, "Rent £500, adverts £500 a month")],
+                          "Rent £500, adverts £500 a month.")
+    assert [q.amount for q in kept] == [500, 500]
+    # Of two quotes of one figure, the one that holds no other amount is kept.
+    kept, _, _ = accepted([_cost(260, "electric £260 a month, rent £2,100"), _cost(260, "electric £260 a month")],
+                          "Electric £260 a month, rent £2,100.")
+    assert [q.said for q in kept] == ["electric £260 a month"]
+
+
+def test_a_reading_the_article_before_it_would_change_is_refused():
+    kept, _, refused = accepted([{"kind": "unit_cost", "amount": 50, "currency": "USD", "said": "buck fifty a head"}],
+                                "Maybe a buck fifty a head.")
+    assert not kept and refused == ["unit_cost 50 is not what its words say with the \"a\" before them: 'buck fifty a head'"]
+    # An article before an amount in digits changes nothing: "a 5 kW system" is still 5 kW.
+    kept, _, _ = accepted([{"kind": "count", "amount": 5, "of": "kw", "said": "5 kW system"}], "It is a 5 kW system.")
+    assert [q.amount for q in kept] == [5]

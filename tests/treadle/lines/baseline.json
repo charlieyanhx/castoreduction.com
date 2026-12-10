@@ -1,7 +1,7 @@
 {
  "totals": {
-  "right": 375,
-  "asked": 31,
+  "right": 376,
+  "asked": 30,
   "missing": 1,
   "wrong": 2
  },
@@ -313,7 +313,7 @@
     "money / figure_currency": "right",
     "how charged / price": "right",
     "money / fixed_costs": "right",
-    "what the founder wants / goal": "asked"
+    "what the founder wants / goal": "right"
    }
   ],
   "boulder-gym": [

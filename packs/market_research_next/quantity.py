@@ -682,6 +682,7 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
     sentences: dict[tuple[str, str], str] = {}
     weeks_given = _given(raw, "weeks_a_year", 52)
     led: dict[int, tuple[str, str]] = {}
+    places: list[tuple | None] = []
     for item in raw or []:
         if not isinstance(item, Mapping):
             refused.append("not an object")
@@ -731,6 +732,22 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
             refused.append(f"{exc}: {said[:80]!r}")
             continue
         figure = q.share if q.share is not None else q.amount
+        article = _ARTICLE_BEFORE.search(text, max(0, at - 4), at) if figure is not None else None
+        if article and _amount_said(figure, quote) and not _amount_said(figure, text[article.start():at + len(quote)]):
+            # The other way round: "buck fifty a head" read as 50, where the founder wrote
+            # "a buck fifty a head". The words the founder wrote mean another amount.
+            refused.append(f"{q.kind} {figure:g} is not what its words say with the \"{article.group(1)}\" "
+                           f"before them: {said[:80]!r}")
+            continue
+        if article and not _amount_said(figure, quote) and _amount_said(
+                figure, text[article.start():at + len(quote)]):
+            # The reader cut the "a" an amount begins with: "buck fifty a head" is fifty,
+            # and the founder wrote "a buck fifty a head". The figure is checked against
+            # the founder's whole words, which are put back (a paid run, 2026-12-10: the
+            # founder was asked about two figures already read).
+            at, quote = article.start(), text[article.start():at + len(quote)]
+            said = f"{article.group(1)} {said}"
+            q = dataclasses.replace(q, said=said)
         if figure is not None and not _amount_said(figure, quote):
             refused.append(f"{q.kind} {figure:g} not in its quote: {said[:80]!r}")
             continue
@@ -760,6 +777,27 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
         if same in seen:
             continue        # the same figure listed twice is one figure
         seen.add(same)
+        # One place in the founder's words is one figure, however much of the sentence
+        # around it a record quotes: "Rent $2,100 a month" and "$2,100 a month" were two
+        # rents, added (2026-12-10). The record that quotes more of the words is kept.
+        place = _amount_place(figure, text, at, quote)
+        # The same words quoted whole by two records with different units are two figures
+        # that happen to share an amount ("$50 a session, $50 for kids"); words that only
+        # overlap are one figure read twice.
+        twin = next((i for i, (o, where) in enumerate(zip(quantities, places))
+                     if place is not None and where == (order, *place) and o.kind == checked.kind
+                     and (o.said != checked.said or (o.per, o.of) == (checked.per, checked.of))), None)
+        if twin is not None:
+            # The record whose words hold this amount alone is the one that means it; of
+            # two such, the one that quotes more of the sentence around it.
+            if _plainer(checked.said, quantities[twin].said):
+                led.pop(id(quantities[twin]), None)
+                quantities[twin] = checked
+                sentences[(field, checked.said)] = _sentence(text, at)
+                led[id(checked)] = (_led_by(text, at), text)
+            continue
+        # By the part the words are in: two corrections on their own lines are two places.
+        places.append((order, *place) if place is not None else None)
         quantities.append(checked)
         sentences[(field, checked.said)] = _sentence(text, at)
         led[id(checked)] = (_led_by(text, at), text)
@@ -773,6 +811,31 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
         else:
             kept.append(each)
     return kept, ratios, refused
+
+
+#: The article an amount said in words begins with: "a hundred", "a buck fifty", "an eighth".
+_ARTICLE_BEFORE = re.compile(r"\b(a|an)\s+$", re.I)
+
+
+def _amount_place(figure: float | None, text: str, at: int, quote: str) -> tuple[int, int] | None:
+    """Where in the founder's words a figure's own amount is: (start, end) in `text`.
+    None when code cannot place it (a share, or an amount it reads only another way)."""
+    if figure is None:
+        return None
+    # Placed only where the quote says the amount once: "rent £500, adverts £500 a month"
+    # holds two figures of 500, and which one a record means is not code's to guess (a
+    # review, 2026-12-10: the rent was merged into the adverts and lost).
+    found = [(at + start, at + end) for value, start, end in said_amount.spans(quote)
+             if abs(value - figure) <= max(0.005, 0.001 * abs(value))]
+    return found[0] if len(found) == 1 else None
+
+
+def _plainer(said: str | None, other: str | None) -> bool:
+    """Whether `said` is the better quote of one figure than `other`: the one that holds
+    no other amount, and of two alike the one with more words around the amount."""
+    def score(text: str | None) -> tuple[bool, int]:
+        return len(said_amount.spans(text or "")) == 1, len(text or "")
+    return score(said) > score(other)
 
 
 def _given(raw: Any, name: str, most: int) -> dict[str, frozenset[int]]:
