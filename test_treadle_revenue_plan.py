@@ -30,10 +30,15 @@ def rows(plan):
     return [(r["year"], r["units"], r["price"], r["revenue"]) for r in plan["years"]]
 
 
-def test_a_daily_target_climbs_to_the_stated_capacity():
-    assert rows(revenue_plan.plan(CAFE)) == [("1", 73000, 6.0, 438000.0),
-                                             ("2", 91250, 6.0, 547500.0),
-                                             ("3", 109500, 6.0, 657000.0)]
+def test_later_years_hold_at_year_one_with_the_stated_capacity_as_the_most():
+    # Until 2026-12-10 year 2 was halfway to capacity and year 3 at it: "by year 3" was
+    # nobody's figure. The two things known are year 1 and the capacity.
+    plan = revenue_plan.plan(CAFE)
+    assert rows(plan) == [("1", 73000, 6.0, 438000.0), ("2", 73000, 6.0, 438000.0), ("3", 73000, 6.0, 438000.0)]
+    assert "up_to" not in plan["years"][0]
+    assert [y["up_to"]["units"] for y in plan["years"][1:]] == [109500, 109500]
+    assert plan["years"][1]["up_to"]["revenue"] == 657000.0 and "stated capacity" in plan["years"][1]["up_to"]["limit"]
+    assert "The most they could be is 109,500 " in plan["years"][1]["basis"] and " a year: the stated capacity of" in plan["years"][1]["basis"]
 
 
 def test_the_same_answers_always_give_the_same_rows():
@@ -52,16 +57,40 @@ def test_a_customer_target_uses_the_yearly_price_and_states_the_floor():
     assert "one practitioner" in plan["years"][0]["basis"]
 
 
-def test_with_no_capacity_later_years_are_a_fixed_assumption():
-    assert [r[1] for r in rows(revenue_plan.plan(CLINICS))] == [100, 200, 300]
-    assert all("Assumed" in r["basis"] for r in revenue_plan.plan(CLINICS)["years"][1:])
+def test_later_years_are_not_multiples_of_year_one():
+    # "Twice year 1" and "three times year 1" were numbers nobody gave (step 7).
+    assert [r[1] for r in rows(revenue_plan.plan(CLINICS))] == [100, 100, 100]
+    later = revenue_plan.plan(CLINICS)["years"][1:]
+    assert all(r["basis"].startswith("Assumed: sales hold at year 1") for r in later)
+    assert not any("twice" in r["basis"] or "three times" in r["basis"] for r in later)
+
+
+def test_with_no_limit_known_later_years_have_no_upper_figure():
+    plan = revenue_plan.plan(context(success_target="$6,000 in revenue.", business_model="$110 a visit."))
+    assert all("up_to" not in r and "most they could be" not in r["basis"] for r in plan["years"])
 
 
 def test_later_years_never_pass_the_customers_there_are():
     small = context([count(250.0, "establishments", "United States", False)],
                     geography="United States", success_target="100 clinics in the first year.",
                     business_model="$39 per clinic per month.")
-    assert [r[1] for r in rows(revenue_plan.plan(small))] == [100, 200, 250]
+    plan = revenue_plan.plan(small)
+    assert [r[1] for r in rows(plan)] == [100, 100, 100]
+    # Every customer counted is a cap on the rows, and no forecast: "at most" the whole
+    # market was shown as a year's revenue (a review, 2026-12-10).
+    assert not any("up_to" in y or "most they could be" in y["basis"] for y in plan["years"])
+
+
+def test_year_one_above_the_customers_counted_is_refused_and_a_limit_below_it_is_said_as_that():
+    from packs.market_research_next.analysis.revenue_plan import _held
+
+    one, two, three = _held(300, "desk", 240.0, "300 desks.", 200, "the founder's stated limit of 200 desks",
+                            own=True, a_year=False)
+    assert (two["units"], three["units"]) == (200, 200) and "up_to" not in two
+    assert two["basis"].startswith("Assumed: sales hold at the founder's stated limit of 200 desks, which year 1 is above")
+    # The most is never rounded up past what was said.
+    assert _held(100.4, "cut", 10.0, "x", 100.6, "the stated capacity", own=True)[1].get("up_to") is None
+    assert _held(100, "cut", 10.0, "x", 250.9, "the stated capacity", own=True)[1]["up_to"]["units"] == 250
 
 
 def test_a_target_bigger_than_the_market_gives_no_rows_and_says_why():
@@ -108,8 +137,8 @@ def test_a_cap_is_mentioned_only_on_a_year_it_held_back():
     small = context([count(250.0, "establishments", "United States", False)],
                     geography="United States", success_target="100 clinics in the first year.",
                     business_model="$39 per clinic per month.")
-    _, second, third = revenue_plan.plan(small)["years"]
-    assert "Held" not in second["basis"] and "Held" in third["basis"]
+    # Year 1 is under the 250 counted, so nothing was held back: the count is the most.
+    assert not any("Held" in r["basis"] for r in revenue_plan.plan(small)["years"])
 
 
 # --- fix round after Gate 2 (2026-11-10): general rules, not these briefs' wording
@@ -138,7 +167,7 @@ def test_the_largest_comparable_capacity_is_used():
     plan = revenue_plan.plan(context(success_target="$200,000 in revenue.",
                                      business_model="Studio hire, $50 an hour.",
                                      service_capacity="Open 60 hours a week. So 120 room-hours a week."))
-    assert rows(plan)[0][1] == 4000 and max(r[1] for r in rows(plan)) == 6240
+    assert rows(plan)[0][1] == 4000 and max(r["up_to"]["units"] for r in plan["years"][1:]) == 6240
 
 
 def test_a_tier_mix_gives_a_weighted_price():
@@ -204,7 +233,7 @@ def test_later_years_multiply_the_year_one_row_as_shown():
     plan = revenue_plan.plan(context(success_target="$6,000 in revenue.",
                                      business_model="$110 a visit."))
     units = [r["units"] for r in plan["years"]]
-    assert units == [units[0], units[0] * 2, units[0] * 3]
+    assert units == [units[0]] * 3      # the rounded row above, held
 
 
 def test_someone_elses_figure_is_not_the_founders_target():
@@ -254,7 +283,7 @@ def test_later_years_after_a_ramp_say_what_they_multiply():
     plan = revenue_plan.plan(context(success_target="250 paying teams by end of 2028.",
                                      business_model="$30 per team per month."))
     second = plan["years"][1]
-    assert second["units"] == 500 and "250 teams reached by the end of year 1" in second["basis"]
+    assert second["units"] == 250 and "250 teams reached by the end of year 1" in second["basis"]
 
 
 # --- capacity shapes found on fresh briefs (2026-12-01)

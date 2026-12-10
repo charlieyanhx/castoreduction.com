@@ -139,9 +139,10 @@ def test_a_revenue_row_names_the_function_that_decided_it_and_what_it_read():
 
     plain = revenue_plan.plan(_context(**GROOMER))
     explained = revenue_plan.explain(_context(**GROOMER))
-    assert plain["years"] and [{k: row[k] for k in plain["years"][0]} for row in explained["years"]] == plain["years"]
+    assert plain["years"] and [{k: row[k] for k in made} for row, made in zip(explained["years"], plain["years"])] == plain["years"]
+    assert all(row.get("made_by") for row in explained["years"])
     first = explained["years"][0]
-    assert first["made_by"]["function"] == "_from_money"            # not _row or _multiples, which only shape it
+    assert first["made_by"]["function"] == "_from_money"            # not _row or _held, which only shape it
     assert first["made_by"]["file"].endswith("analysis/revenue_plan.py")
     read = {(r["field"], r.get("pattern")) for r in first["read"]}
     assert ("success_target", "revenue_plan._MONEY") in read and ("business_model", "revenue_plan._CHARGE") in read

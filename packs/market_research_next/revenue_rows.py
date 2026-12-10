@@ -165,6 +165,16 @@ def _before_vat(years: list, context: dict | None) -> list:
     return out
 
 
+def _with_survival(section: dict, context: dict | None) -> dict:
+    """The published record of how many new businesses stay open, kept with a forecast: the
+    rows assume the business is open in each year (survival.py). Recorded on the run, so
+    a report shows what was held when it was made."""
+    from . import coverage, survival
+
+    held = survival.beside_forecast(coverage.country(context)) if context and section["metrics"].get("years") else None
+    return {**section, "metrics": {**section["metrics"], "survival": held}} if held else section
+
+
 def finish(section: dict, *, founder_checks: list[str], economics: list[dict],
            planned: dict | None, costs_unknown: bool = False,
            context: dict | None = None) -> tuple[dict, bool]:
@@ -180,7 +190,7 @@ def finish(section: dict, *, founder_checks: list[str], economics: list[dict],
     if economics:  # kept for the report's Key figures, once each
         section = {**section, "metrics": {**section["metrics"], "economics": economics}}
     if planned:
-        return planned_revenue(section, planned), False
+        return _with_survival(planned_revenue(section, planned), context), False
     if section["metrics"]["years"]:
-        return section, False
+        return _with_survival(section, context), False
     return {**section, "uncertainties": [*section["uncertainties"], NO_YEARLY_REVENUE]}, True

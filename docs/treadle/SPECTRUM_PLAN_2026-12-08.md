@@ -792,6 +792,49 @@ unchecked, "comes to" marking a delivery fee as the price, a right figure refuse
 quote held two); all five were fixed. A rule written and tested by one hand is not yet a
 checked rule.
 
+## Step 7 (2026-12-10): the forecast and time
+
+Three arbitrary things sat in the forecast: years 2 and 3 were "twice" and "three times"
+year 1 (or a climb to capacity "by year 3"); a rate by the day with no days said ran for
+365 days; and nothing was said about how many new businesses are still open in the years
+the rows cover.
+
+**Later years.** Nothing the founder says and nothing the research finds tells how sales
+change after the first year, so no figure is made up for it. Years 2 and 3 now show the
+two things that are known: sales held where year 1 leaves them (labelled an assumption,
+and it is one), and beside it the most the business itself could do, where the founder
+gave a capacity or a limit. No point between the two is picked. The customers counted in
+the market still cap the rows and are never shown as "the most": a first version did, and
+a review caught "at most" a whole country's clinics as a year's revenue. A goal said for
+the end of year two keeps its straight ramp, which is the founder's own goal and is
+labelled as assumed.
+
+**Days.** A capacity by the day with no days a week, no days open in the year, no weeks
+and no word that it is every day is a question on the review page. Said to be every day,
+it is every day, and that is then the founder's figure. "Daily" is a rate and settles
+nothing.
+
+**Survival.** `survival.py` holds what is published, in the pattern of the distance
+advice: a table, its source and year, and sentences formatted from the table. It is
+recorded on the run beside the forecast and shown under the years in the numbers table.
+No rate is multiplied into revenue: a rate for every new business in a country is not a
+rate for this one.
+
+| Country | What is counted | Rates | Source |
+|---|---|---|---|
+| United States | Private sector establishments opened in the year to March 2023, every trade and size | 78.2% open after one year, 65.8% after two, 57.8% after three | Bureau of Labor Statistics, Business Employment Dynamics, table 7 |
+| United Kingdom | Businesses born in 2020 and registered for VAT or PAYE | 37.6% active after five years | Office for National Statistics, Business demography, UK: 2025 |
+| Anywhere else | Nothing is held, and the report says so | | |
+
+**Review.** An independent review of the three parts found six faults before anything was
+committed: two tests of what is not held for a country no longer matched; a later year
+held at the founder's limit said it was held at year 1; the whole market shown as "the
+most"; "daily" taken as every day; the days question claiming the founder had not said
+the days when they had, in a form code does not count; and stale wording in the module.
+All six are fixed.
+
+What step 7 leaves open is in the list below, under 7.
+
 ## Open items, every step (as of 2026-12-10)
 
 One list, so that nothing is carried only in a paragraph. "By design" means it is the rule
@@ -817,7 +860,7 @@ working and is not planned to change.
 | 5 | The grid does not print the words each rival's answers were read from | Closed 2026-12-09. Printed under the grid, each with where it was read |
 | 5 | A group ("the local shops") named as a rival is not caught by code | Open |
 | 5 | The trade judge sees only a place's name and one type | Closed 2026-12-09. It is shown every kind the map gives the place and the name of its website |
-| 6 | Survival rates beside the forecast | Step 7 |
+| 6 | Survival rates beside the forecast | Closed 2026-12-10 (step 7) for the United States and the United Kingdom; other countries are told none is held |
 | 6 | National turnover tables by trade are not wired in | Open: step 11, sources |
 | 6 | A published count of sellers is never used for the split | By design: it is for a country, the split for the business's reach |
 | 6 | No chart for the share figures | Open |
@@ -876,7 +919,7 @@ working and is not planned to change.
 | Why holes | 22 rewordings change which questions are asked, none a figure | Closed 2026-12-10: 627 of 627 rewordings of 52 businesses hold |
 | Why holes | About one new made-up business in four still meets a cause not seen before | Open, and measured properly 2026-12-10 with businesses by a writer who had not seen the code: eight in ten at first, one in three after the rule "checked or asked", two in twelve after that set's own fixes. Add such sets until one arrives with none |
 | Unseen sets | Weeks the business is shut ("closed two weeks at Christmas") are not taken off the year | Open: step 7, with trading days and seasons |
-| Unseen sets | A rate by the day with no days said is a year of 365 days | Open: step 7 asks the days |
+| Unseen sets | A rate by the day with no days said is a year of 365 days | Closed 2026-12-10 (step 7): asked on the review page |
 | Unseen sets | A yearly stock the reader labels a ceiling with no period ("1,100 trees are ready each year") gives no capacity | Open: the reader's label; by the rule it should be asked, and is not |
 | Unseen sets | A period word before its figure ("fortnightly cleaner £60") is read as monthly | Open, found in review |
 | Unseen sets | A cost is asked when "a term" or "every season" in its sentence belongs to another figure | By design for now: a needless question, the safe side |
@@ -885,3 +928,8 @@ working and is not planned to change.
 | Unseen sets | A number word at the start of a sentence before a capital ("Seven Dials rent") is put in digits | Open, found in review |
 | Unseen sets | A trader who buys to resell is labelled a buyer of both kinds by the reader | Open: the reader's label, debatable |
 | Unseen sets | Decimal commas ("€ 32,50") are left for the founder to confirm | Open: step 11, language |
+| 7 | The United Kingdom's rates for one to four years | Open: they are in the bulletin's workbook, which has not been read |
+| 7 | Survival by trade | Open: both sources publish it; only the all-trades rate is held |
+| 7 | Weeks the business is shut are not taken off the year | Open: the days question asks for the weeks a year, and an answer in that form is read; "closed two weeks at Christmas" is still not |
+| 7 | A season given as months or dates with no number of days | Open: asked through the days question, not worked out by code |
+| 7 | The chart of revenue by year draws three bars of one height where nothing is known past year 1 | Open: true, and says little |

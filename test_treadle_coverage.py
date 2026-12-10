@@ -70,11 +70,12 @@ def test_a_business_over_the_uk_threshold_in_another_country_is_not_told_the_uk_
 
 def test_what_is_not_held_for_a_country_is_said_plainly():
     told = coverage.limits(business("DE", "EUR"))
-    assert len(told) == 2 and all("Germany" in t for t in told)
-    assert "households" in told[0] and "tax" in told[1].lower()
+    assert len(told) == 3 and all("Germany" in t for t in told)
+    assert "households" in told[0] and "tax" in told[1].lower() and "still trading" in told[2]
     assert chr(8212) not in " ".join(told)                  # no long dash in product copy
-    # A business that sells across the country has no area to count in: only the tax line.
-    assert len(coverage.limits(business("DE", "EUR", where="country", moves="goods"))) == 1
+    # A business that sells across the country has no area to count in: the tax line, and
+    # that no record of new businesses staying open is held (survival.py, 2026-12-10).
+    assert len(coverage.limits(business("DE", "EUR", where="country", moves="goods"))) == 2
     assert [("tax" in t.lower()) for t in coverage.limits(business("US", "USD"))] == [True]
     assert coverage.limits(business("GB", "GBP")) == [] and coverage.limits(business()) == [] and coverage.limits({}) == []
 

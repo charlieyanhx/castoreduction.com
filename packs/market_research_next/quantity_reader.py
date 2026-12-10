@@ -295,6 +295,29 @@ def _shown(key: str, value: Any, sign: str) -> str:
     return f"{sign}{value:,.2f}".replace(".00", "")
 
 
+#: The founder saying that a rate by the day is for every day: nothing is left to ask.
+#: "Daily" is a rate and says nothing of which days ("my daily capacity is 16").
+_EVERY_DAY = re.compile(r"\b(?:every\s+(?:single\s+)?day|each\s+day\s+of|(?:7|seven)\s+days|7\s*/\s*7|"
+                        r"(?:all\s+)?year[- ]round|365|never\s+clos\w+|(?:24|twenty[- ]four)\s*/\s*7)(?!\w)", re.I)
+
+
+def _a_day_and_no_days(numbers: FounderNumbers, answers: Mapping[str, str]) -> str | None:
+    """The capacity in use, as the founder said it, where it is a rate by the day and
+    nothing says on which days: no days a week, no days open in the year, no weeks, and no
+    word that it is every day."""
+    price = numbers.price()
+    cap = numbers.capacity(price.per if price is not None else None)
+    if not cap or cap.get("period") != "day" or cap.get("days_a_week") or cap.get("days_open_a_year"):
+        return None
+    line = next((q for q in numbers.of_kind("capacity") if q.said == cap.get("said")), None)
+    if line is None or line.weeks_a_year:
+        return None
+    # As typed: the plain form writes "every day" as the rate "a day".
+    # Outside the rate's own words: "16 cuts every day" is the rate said another way.
+    said = " ".join(str(answers.get(f) or "") for f in dict.fromkeys((*_ANSWERS_FOR["capacity"], line.field or "")))
+    return None if _EVERY_DAY.search(said.replace(str(cap["said"]), " ")) else f"\"{str(cap['said'])[:90]}\""
+
+
 def _settled(numbers: FounderNumbers, open_before: list[str] | None) -> set[str]:
     """The figures the founder has settled: the words reader still reads the old answer,
     and asking again would loop. Their answer to being asked for a figure settles it. So
@@ -480,6 +503,15 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             out.append({"key": key, "what": what, "unconfirmed": True,
                         "ask": (f"We read your {what} as {_shown(key, a, sign)} from the wording of your answer, "
                                 "and are not sure of it. If it is right, type it here; if not, type the right figure.")})
+            continue
+        if key == "capacity" and (daily := _a_day_and_no_days(numbers, answers)):
+            # A rate by the day with no days said was a year of 365 days, in silence: a
+            # barber's "16 cuts a day" was 5,840 cuts. Which days a business opens is the
+            # founder's to say (step 7, 2026-12-10); said as every day, it is every day.
+            out.append({"key": key, "what": what, "days": True,
+                        "ask": (f"We could not tell on how many days of the year you can do {daily}. Left as it "
+                                "is, that is every day of the year. Type it again with the days a week and the "
+                                "weeks a year you are open, in figures.")})
             continue
         untied = numbers.untied_cost() if key == "unit_cost" and b is None else None
         price = both.get("price")

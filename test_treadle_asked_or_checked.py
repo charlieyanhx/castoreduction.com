@@ -396,3 +396,29 @@ def test_per_cut_to_a_letter_is_a_period_and_not_pence():
     assert plain.plain("I give the lad £10 p/w cash.", "GBP") == "I give the lad £10 a week cash."
     assert plain.plain("Lease € 389,- p/m.", "EUR") == "Lease €389,- a month."
     assert set(said_amount.numbers_in("£10 p/w")) == {10.0} and set(said_amount.numbers_in("50p a go")) == {0.5}
+
+
+# --- step 7 (2026-12-10): which days a business opens is asked, never taken as every day
+def _asked_of_days(capacity_answer, items):
+    answers = {"business_model": "$35 a cut.", "service_capacity": capacity_answer}
+    price = {"kind": "price", "amount": 35, "currency": "USD", "per": "cut", "said": "$35 a cut", "field": "business_model"}
+    _, asked, _ = _read(answers, [price, *items])
+    return asked.get("capacity", "")
+
+
+def test_a_rate_by_the_day_with_no_days_said_is_asked():
+    rate = {"kind": "capacity", "amount": 16, "of": "cut", "period": "day", "said": "16 cuts a day", "field": "service_capacity"}
+    ask = _asked_of_days("I can do 16 cuts a day.", [rate])
+    assert "every day of the year" in ask and "16 cuts a day" in ask and "We could not tell" in ask
+    # Said with its days, or said to be every day, nothing is left to ask.
+    assert not _asked_of_days("I can do 16 cuts a day, Tuesday to Saturday.", [rate])
+    assert not _asked_of_days("I can do 16 cuts a day, five days a week.", [rate])
+    assert not _asked_of_days("I can do 16 cuts a day and we are open every day.", [rate])
+    assert not _asked_of_days("I can do 16 cuts a day, all year round.", [rate])
+    # "Daily" is the rate, and "every day" inside the rate's own words is the rate too.
+    daily = {**rate, "said": "16 cuts"}
+    assert _asked_of_days("My daily capacity is 16 cuts.", [daily])
+    assert _asked_of_days("I do 16 cuts every day.", [{**rate, "said": "16 cuts every day"}])
+    # A rate by the week or the month says its own days.
+    week = {**rate, "amount": 80, "period": "week", "said": "80 cuts a week"}
+    assert not _asked_of_days("I can do 80 cuts a week.", [week])

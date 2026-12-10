@@ -304,7 +304,7 @@ def key_figures(result: dict) -> str:
     """The figures this report rests on, once each: the founder's economics, the revenue
     years and the sourced market figures, each with where it came from."""
     revenue = (result.get("revenue") or {}).get("metrics") or {}
-    rows = (_economics_rows(revenue) + _year_rows(revenue, _currency(result, revenue))
+    rows = (_economics_rows(revenue) + _year_rows(revenue, _currency(result, revenue)) + _survival_rows(revenue)
             + _market_rows(result))
     if not rows:
         return ""
@@ -377,11 +377,27 @@ def _year_rows(revenue: dict, cur: str) -> list[_Row]:
         # "12,775 sale" read wrong, and a basis already saying "Assumed" got it twice.
         units = year.get("units")
         unit = unit + "s" if unit and not unit.endswith("s") and units != 1 and " " not in unit else unit
+        most = year.get("up_to") if isinstance(year.get("up_to"), dict) else None
+        # The two things known about a later year: held where year 1 leaves it, and the
+        # most there could be. No figure between them is given (revenue_plan._held).
+        top = (f", and at most {cur}{most['revenue']:,.0f} ({most['units']:,} {unit})"
+               if most and isinstance(most.get("revenue"), (int, float)) and isinstance(most.get("units"), (int, float)) else "")
         rows.append((f"Year {year.get('year')} revenue",
-                     f"{cur}{year.get('revenue'):,.0f} ({units:,} {unit} at {cur}{year.get('price'):g})",
+                     f"{cur}{year.get('revenue'):,.0f} ({units:,} {unit} at {cur}{year.get('price'):g}){top}",
                      _badge("Estimate" if basis.lower().startswith("assum") else "Worked out")
                      + escape(basis)))
     return rows
+
+
+def _survival_rows(revenue: dict) -> list[_Row]:
+    """The published record of new businesses staying open, under the years it bears on."""
+    held = revenue.get("survival")
+    if not isinstance(held, dict) or not isinstance(held.get("source"), dict):
+        return []
+    source = held["source"]
+    return [(str(held.get("label")), str(held.get("value")),
+             _badge("Sourced") + f"<a href='{escape(str(source.get('url')))}'>{escape(str(source.get('name')))}</a>, "
+             f"{escape(str(source.get('year')))}. {escape(str(held.get('note')))}")]
 
 
 def _market_rows(result: dict) -> list[_Row]:

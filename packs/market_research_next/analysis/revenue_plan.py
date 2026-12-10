@@ -2,8 +2,8 @@
 
 Left to the writer, one brief's first year was $12,000 in one run and $2.4B in the next,
 and briefs with no target got volumes nobody stated. Year 1 is now the founder's target at
-the founder's price. Later years climb to stated capacity, or follow a fixed multiple
-labelled as an assumption. No target means no rows, and a target bigger than the customers
+the founder's price. Later years hold where year 1 leaves them, with the most the business
+could do beside them where the founder gave a capacity or a limit (`_held`). No target means no rows, and a target bigger than the customers
 counted, or than stated capacity, is refused with the reason. None means the answers could
 not be read and the writer's rows stand.
 
@@ -13,6 +13,7 @@ unit-cost answer's "$6 per bay-hour" was taken for the price of a $45 hour. A co
 """
 from __future__ import annotations
 
+import math
 import re
 from typing import Any
 
@@ -474,28 +475,48 @@ def _market(context: dict) -> dict | None:
     return max(sizing.customer_base(figures, None, where)[0], key=lambda f: f["value"], default=None)
 
 
-def _row(year: int, units: float, unit: str, price: float, basis: str) -> dict[str, Any]:
+def _row(year: int, units: float, unit: str, price: float, basis: str, up_to: dict | None = None) -> dict[str, Any]:
     units = round(units)
     row = {"year": str(year), "units": units, "unit": unit, "price": price,
-           "revenue": round(units * price, 2), "basis": basis}
-    lineage.made(row, read=("goal", "capacity", "price"), helpers=("_row", "_multiples", "later"))
+           "revenue": round(units * price, 2), "basis": basis, **({"up_to": up_to} if up_to else {})}
+    lineage.made(row, read=("goal", "capacity", "price"), helpers=("_row", "_held", "later"))
     return row
 
 
-def _multiples(first: float, unit: str, price: float, basis: str, most: float | None,
-               limit: str = "the customers counted", of: str = "year 1") -> list[dict]:
-    """Year 1, then a fixed assumption, never past the customers counted or capacity.
-    Later years multiply year 1 as shown, so "twice year 1" is twice the row above it:
-    multiplying the unrounded volume gave 109 for twice 55 (2026-12-01)."""
+def _held(first: float, unit: str, price: float, basis: str, most: float | None,
+          limit: str = "the customers counted", of: str = "year 1", *, own: bool = False,
+          a_year: bool = True) -> list[dict]:
+    """Year 1, then years 2 and 3 as two things that are known: sales held where year 1
+    leaves them, and the most the business itself could do, where the founder gave one
+    (the stated capacity, or their own limit).
+
+    Until 2026-12-10 year 2 was "twice year 1" and year 3 "three times", or a climb to
+    capacity "by year 3": numbers nobody gave and nothing supports (step 7 of the spectrum
+    plan). Nothing the founder said or the research found says how sales change after the
+    first year, so no point between the two is picked. The row's own figure is the lower
+    one; the upper is kept beside it as `up_to`, and only when it is the business's `own`
+    limit: every customer counted in the market is a cap on the rows and no forecast of
+    them (a review, 2026-12-10: "at most" 50,883 clinics). `a_year` is whether the units
+    are sold in a year or are a count of customers held."""
+    from ..quantity import _plural
+
     first = round(first)
+    cap = math.floor(most) if most else None
+    level = min(first, cap) if cap else first
+    top = cap if own and cap and cap > level else None
+    if cap and first > cap:
+        # Year 1 is above the limit, so the later years are the limit and not year 1.
+        held = f"Assumed: sales hold at {limit}, which {of} is above, since nothing says how they change after that."
+    else:
+        held = f"Assumed: sales hold at {of}, since nothing says how they change after the first year."
+    if top:
+        held += f" The most they could be is {top:,} {_plural(unit, top)}{' a year' if a_year else ''}: {limit}."
 
-    def later(year: int, times: str) -> dict:
-        units, held = first * year, bool(most and first * year > most)
-        return _row(year, most if held else units, unit, price,
-                    f"Assumed for illustration: {times} {of}."
-                    + (f" Held at {limit}." if held else ""))
+    def later(year: int) -> dict:
+        return _row(year, level, unit, price, held,
+                    {"units": top, "unit": unit, "revenue": round(top * price, 2), "limit": limit} if top else None)
 
-    return [_row(1, first, unit, price, basis), later(2, "twice"), later(3, "three times")]
+    return [_row(1, first, unit, price, basis), later(2), later(3)]
 
 
 def _rate_met(goal: dict, price: float | None) -> dict:
@@ -522,13 +543,9 @@ def _from_rate(goal: dict, context: dict, money: str) -> dict | None:
              + (f" The founder's own target is {money}." if money else ""))
     first = goal["yearly"]
     if capacity is None:
-        return {"years": _multiples(first, unit, price, basis, None), "reason": None, "goal": met}
-    top = capacity["yearly"]
-    climb = (f"Assumed: a steady climb to the stated capacity of {capacity['amount']:,.0f} "
-             f"{capacity['noun']} a {capacity['period']} by year 3.")
-    return {"years": [_row(1, first, unit, price, basis),
-                      _row(2, (first + top) / 2, unit, price, climb),
-                      _row(3, top, unit, price, climb)], "reason": None, "goal": met}
+        return {"years": _held(first, unit, price, basis, None), "reason": None, "goal": met}
+    limit = (f"the stated capacity of {capacity['amount']:,.0f} {capacity['noun']} a {capacity['period']}")
+    return {"years": _held(first, unit, price, basis, capacity["yearly"], limit, own=True), "reason": None, "goal": met}
 
 
 def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | None:
@@ -565,17 +582,16 @@ def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | No
     floor = (f", at one {per} each, which is a floor" if per and per != unit and not mix and not each
              else "")
     basis = f"{goal['amount']:,.0f} {goal['noun']} paying for all twelve months{floor}{mix}."
-    # A count reached by year end is what later years multiply, not year 1's ramped average:
-    # "twice year 1" sat beside a year 2 four times year 1 (2026-12-01).
+    # A count reached by year end is where later years hold, not year 1's ramped average.
     of = (f"the {goal['amount']:,.0f} {goal['noun']} reached by the end of year 1"
           if goal.get("by_year_end") else "year 1")
-    most, limit = (market["value"] if market else None), "the customers counted"
+    most, limit, own = (market["value"] if market else None), "the customers counted", False
     ceiling = founder_numbers(context).ceiling()
     if ceiling is not None and ceiling.amount and ceiling.of == unit and (most is None or ceiling.amount < most):
         # "maybe 200 inspectors before we need to hire": later years stop at the founder's
         # own limit instead of passing it unremarked (2026-12-02).
-        most, limit = ceiling.amount, f"the founder's stated limit of {ceiling.amount:,.0f} {unit}s"
-    years = _multiples(goal["amount"], unit, annual, basis, most, limit, of=of)
+        most, limit, own = ceiling.amount, f"the founder's stated limit of {ceiling.amount:,.0f} {unit}s", True
+    years = _held(goal["amount"], unit, annual, basis, most, limit, of=of, own=own, a_year=False)
     if goal.get("by_year_two"):
         # Reached at the end of year two: read as month 12, year one was twice what the
         # founder's own goal gives (found 2026-12-07).
@@ -588,7 +604,7 @@ def _from_customers(goal: dict, context: dict, market: dict | None) -> dict | No
 
         years = [year(1, goal["amount"] / 4, f"{ramp} About {goal['amount'] / 4:,.0f} pay on average through year 1."),
                  year(2, goal["amount"] * 3 / 4, f"{ramp} About {goal['amount'] * 3 / 4:,.0f} pay on average through year 2."),
-                 year(3, goal["amount"], f"Assumed for illustration: the {reached} reached by the end of year 2, all year.")]
+                 year(3, goal["amount"], f"Assumed: sales hold at the {reached} reached by the end of year 2, all year.")]
     elif goal.get("by_year_end"):
         # The count is where year 1 ends, so a year at that count is a run rate, not year 1.
         average = goal["amount"] / 2
@@ -624,8 +640,9 @@ def _from_money(target: float, cur: str, context: dict, market: dict | None,
             else f"{cur}{target:,.0f}")
     basis = f"The founder's target of {said} at {cur}{price:g} each."
     most = capacity["yearly"] if capacity else market["value"] if market and annual else None
-    limit = "stated capacity" if capacity else "the customers counted"
-    return {"years": _multiples(units, unit, price, basis, most, limit), "reason": None, "goal": met}
+    limit = "the stated capacity" if capacity else "the customers counted"
+    return {"years": _held(units, unit, price, basis, most, limit, own=bool(capacity), a_year=not annual),
+            "reason": None, "goal": met}
 
 
 def _from_take_home(goal: dict, context: dict) -> dict:

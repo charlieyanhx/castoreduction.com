@@ -66,4 +66,10 @@ def limits(context) -> list[str]:
         told.append(f"Tax on sales (VAT, GST or sales tax) is not worked out for {name(where)}: the rules held "
                     f"are those of {held}. Prices, revenue and margins are as the founder gave them, and whether "
                     "they include tax is not checked.")
+    from . import survival
+
+    if where not in survival.HELD:
+        held = " and ".join(survival.HELD.values())
+        told.append(f"No published rate of how many new businesses are still trading after a year or more is "
+                    f"held for {name(where)}: these are held for {held} only.")
     return told
