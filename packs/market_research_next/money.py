@@ -177,12 +177,42 @@ def choices() -> dict[str, list]:
     return {"countries": countries, "currencies": [[c, named(c)] for c in used]}
 
 
+@lru_cache(maxsize=None)
+def _own_sign(currency: str) -> str:
+    """For a currency English at large writes as its code ("ZAR", "NGN"): the sign that is
+    its alone, as it goes before an amount, or empty when it has none. First as English is
+    written where the currency is used ("R480" in South Africa, "Ksh 500" in Kenya, spaced
+    as it is there), else a sign that is not letters ("₦"). "kr" is the crown of three
+    countries and is nobody's own. A founder who typed "R480" was shown "ZAR 480"
+    (fourteen new businesses, 2026-12-10)."""
+    for country in sorted(c for c in Locale("en").territories if len(c) == 2 and of_country(c) == currency):
+        local = _locale(country)
+        written = numbers.get_currency_symbol(currency, locale=local) if local else currency
+        if written != currency and could_be(written) == {currency}:
+            shown = numbers.format_currency(1, currency, locale=local)
+            return written if written + "1" in shown or not written[-1:].isalpha() else written + " "
+    marks = [s for s, codes in _by_sign().items() if codes == {currency} and not any(c.isalnum() for c in s)]
+    return marks[0] if len(marks) == 1 else ""
+
+
 def before(value: Any) -> str:
     """A currency's sign as it goes straight before an amount: "$" in "$4", "CHF " in
     "CHF 4". A sign made of letters stands apart from the number, so it brings its space,
     and every place that prints sign then amount is right without knowing which currency
     it has. Takes a code or a sign; empty for neither."""
     written = sign(value) or (value.strip() if isinstance(value, str) and value.strip() in signs() else "")
+    if written and code(value) is None and len(could_be(written)) == 1:
+        # A sign that is one currency's alone, and is how that currency is shown, is shown
+        # as that currency is: "R" and "ZAR" are the rand, one way. A sign the tables give
+        # to one currency that is shown another way ("C$" is filed under the córdoba) is
+        # left as the founder wrote it.
+        shown = before(next(iter(could_be(written))))
+        if shown.strip() == written:
+            return shown
+    if written.isalpha() and written == code(value):
+        own = _own_sign(written)
+        if own:
+            return own
     return written + " " if written[-1:].isalpha() else written
 
 

@@ -107,6 +107,11 @@ def gemini_model(system: str, user: str) -> dict | None:
     return ask_gemini(system, user)
 
 
+#: How long a throttled reader waits before asking the same model again, each try, before
+#: another model is asked. A minute in all: the free tier's limit is counted by the minute.
+#: Another model reads some answers another way, so it is the last resort and not the first.
+SAME_MODEL_WAITS = (5.0, 15.0, 40.0)
+
 #: The model that served the last reader's answer on this thread. The name asked for is
 #: not the model that answers: the provider serves a newer one under it, and a throttled
 #: call falls through to another. Two of them read the same words two ways (measured
@@ -131,7 +136,8 @@ def ask_gemini(system: str, user: str, reader: str = "quantity reader") -> dict 
         return None
     _SERVED.model = ""
     try:
-        text, _, _ = _call_gemini(system, user, MAX_TOKENS, GEMINI_MODEL, json_mode=True)
+        text, _, _ = _call_gemini(system, user, MAX_TOKENS, GEMINI_MODEL, json_mode=True,
+                                  same_model_waits=SAME_MODEL_WAITS)
     except Exception as exc:  # a throttle or an outage: the words are read as before
         _log.warning("%s: Gemini unavailable: %s", reader, type(exc).__name__)
         return None
@@ -361,6 +367,22 @@ def _own_word_gives(key: str, a: Any, b: Any, numbers: FounderNumbers, used: dic
     return False
 
 
+def _own_word_agrees(key: str, b: Any, numbers: FounderNumbers, used: dict) -> bool:
+    """Whether the founder's own summary of a figure agrees with the reading in use: a
+    figure of theirs that could not be checked line by line is checked by their own total."""
+    from .analysis import founder_costs
+
+    if not isinstance(b, (int, float)):
+        return False
+    if key == "fixed_costs":
+        own = founder_costs.stated_total(used)
+        return bool(own) and founder_costs.fits(b, own)
+    if key == "unit_cost":
+        own = numbers.own_unit_total()
+        return own is not None and abs(b - own) <= _CLOSE * max(abs(b), abs(own), 1.0)
+    return False
+
+
 def _one_phrase(a: tuple, b: tuple, typed: Any) -> bool:
     """Whether two readings of the price are one amount whose units are two words of one
     phrase in the founder's own quote: "$79 per inspector seat" is read per seat by one
@@ -380,8 +402,30 @@ def _ask_untied(what: str, mine: str, theirs: str) -> str:
 
 
 
+def _doubted(refused: Any) -> dict[str, tuple[str, bool]]:
+    """Each figure the reader gave and the gate refused: the words it was read from, and
+    whether it was refused as given for each of several with no count of them. The gate's
+    reasons begin with the kind refused ("goal_sales 50000 not in its quote: '...'"); a
+    reason that names no kind of figure (a count, a ratio) doubts none."""
+    import ast
+
+    kinds = {kind: key for key, group in _KINDS.items() for kind in group}
+    out: dict[str, tuple[str, bool]] = {}
+    for reason in refused or ():
+        head, _, tail = str(reason).partition(": ")
+        key = kinds.get(head.split(" ", 1)[0])
+        if not key or key in out:
+            continue
+        try:
+            quote = str(ast.literal_eval(tail))
+        except (ValueError, SyntaxError):
+            quote = tail.strip("'\"")
+        out[key] = (quote, " given for each " in head)
+    return out
+
+
 def questions(answers: Mapping[str, str], description: str, numbers: FounderNumbers,
-              open_before: list[str] | None = None) -> list[dict[str, str]]:
+              open_before: list[str] | None = None, refused: Any = ()) -> list[dict[str, str]]:
     """What the founder is asked on the review page: a figure the two readers disagree on,
     or an answer with a number in it that neither reader could read. Each is
     {"key", "what", "ask"}. Nothing is asked about a figure both readers agree on."""
@@ -393,6 +437,7 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
     # from that figure (quantity.not_known).
     settled = _settled(numbers, open_before) | {key for key in _WHAT if says_not_known(answers.get(ANSWER_PREFIX + key))}
     out: list[dict[str, str]] = []
+    doubted = _doubted(refused)
     for key, what in _WHAT.items():
         a, b = words.get(key), both.get(key)
         if (key in settled and key in _SUMS and not numbers.answered(*_KINDS[key])
@@ -403,6 +448,33 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
                                 "own words; if it is not, type the right one.")})
             continue
         if key in settled:
+            continue
+        if key in doubted and not _own_word_agrees(key, b, numbers, used) and (
+                key in _SUMS or not numbers.of_kind(*_KINDS[key])):
+            # The reader gave a figure and the gate could not find it in the founder's
+            # words ("fifty grand", "18 mil", "a tenner"). Until 2026-12-10 the figure was
+            # dropped and nothing was asked, so the wording's reading stood in its place
+            # in silence: a goal of fifty thousand became fifty customers. A figure nobody
+            # could check is the founder's to say, unless their own total has said it.
+            # A sum is short by any line refused; a single figure that was read and
+            # accepted needs no second one ("£50 a session", and a second, mistaken record
+            # of the same words, asked the founder about a price already read).
+            quote, for_each = doubted[key]
+            out.append({"key": key, "what": what, "doubted": True,
+                        "ask": (f"One of your costs is given for each of several (\"{quote[:90]}\"), and we "
+                                "could not tell how many there are. Type what your fixed costs come to "
+                                "in a month in all, in figures." if for_each else
+                                f"We could not check a figure for your {what} against your words: "
+                                f"\"{quote[:90]}\". Type it in figures, with what it is per and how often.")})
+            continue
+        if a is not None and b is not None and not numbers.of_kind(*_KINDS[key]) and not (
+                key == "capacity" and numbers.ceiling() is not None):
+            # Only the wording gives it: the reader read the same answers and gave no such
+            # figure. One reader's word is not two, and the older one is the weaker ("a
+            # mate gets $280 a night for his tents" was read as this business's price).
+            out.append({"key": key, "what": what, "unconfirmed": True,
+                        "ask": (f"We read your {what} as {_shown(key, a, sign)} from the wording of your answer, "
+                                "and are not sure of it. If it is right, type it here; if not, type the right figure.")})
             continue
         untied = numbers.untied_cost() if key == "unit_cost" and b is None else None
         price = both.get("price")
@@ -500,7 +572,7 @@ def payload(answers: Mapping[str, str], description: str, reading: Reading | Map
     shown = _as_used(readback(numbers), numbers, _context(facts, description, raw.get("quantities") or [], reach))
     return {"available": bool(raw.get("available", True)),
             "lines": [l for l in shown if l["what"] not in {u["what"] for u in unknown}] + unknown,
-            "questions": (questions(facts, description, numbers, open_before)
+            "questions": (questions(facts, description, numbers, open_before, raw.get("refused"))
                           if raw.get("available", True) else []),
             "refused": len(raw.get("refused") or []),
             "read": len(numbers.quantities) + len(numbers.ratios),

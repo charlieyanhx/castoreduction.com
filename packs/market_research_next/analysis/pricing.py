@@ -78,7 +78,7 @@ def _founder_price_text(context: Mapping[str, Any]) -> str | None:
     """Quoted as typed: the founder's words are reported, not parsed into a number. Only
     their own answers: the planner's summary of the pricing was quoted as the founder's
     words, remarks and all (2026-12-01)."""
-    facts = base.intake_facts(context)
+    facts = base.founder_words(context)
     inputs = ((context.get("prep") or {}).get("venture") or {}).get("customer_inputs") or {}
     said = " ".join(str(v) for v in [inputs.get("description"), *facts.values()] if v).casefold()
     # The planner's "pricing" is quoted only when it is the founder's wording, word for word.

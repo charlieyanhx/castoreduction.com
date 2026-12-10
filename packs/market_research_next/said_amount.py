@@ -39,11 +39,13 @@ _TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "sev
          "ninety": 90}
 #: What multiplies the number before it, in words. Lakh and crore are how amounts are said
 #: across South Asia: a hundred thousand and ten million.
-_SCALES = {"thousand": 1e3, "lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "lacs": 1e5, "million": 1e6,
+_SCALES = {"thousand": 1e3, "grand": 1e3, "lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "lacs": 1e5, "million": 1e6,
            "crore": 1e7, "crores": 1e7, "billion": 1e9}
 #: The same, as written against digits: "9.5k", "3 mn".
 _SHORT = {"k": 1e3, "mn": 1e6, "bn": 1e9}
 _FRACTIONS = {"half": 0.5, "quarter": 0.25, "third": 1 / 3}
+#: A banknote named for what it is worth: "a tenner a hurl" is ten of the business's money.
+_NOTES = {"fiver": 5.0, "tenner": 10.0}
 _MINOR = frozenset({"cent", "cents", "pence", "¢"})
 #: The money English says as "one pound fifty": a whole unit of a hundred parts, named. Not
 #: every currency's name: the table of them holds "units", "mark", "real" and "won", which
@@ -59,7 +61,12 @@ SCALE_WORDS = frozenset(_SCALES) | frozenset(_SHORT) | {"hundred", "dozen"}
 MONEY_WORDS = _MAJOR | _MINOR
 
 #: Digits with commas between them ("1,200", "4,50,000"), not after them: "£1,000, or" ends at the last nought.
-_TOKEN = re.compile(r"[0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?|[a-z]+|\S", re.I)
+#: And thousands set apart by a space, as much of the world writes them and the SI asks
+#: ("9 000 zł", "2 800"): groups of three after the first, and no digit either side.
+_SPACED = r"(?<![0-9])[0-9]{1,3}(?:[ \u00a0\u202f\u2009][0-9]{3})+(?![0-9])"
+_TOKEN = re.compile(_SPACED + r"|[0-9]+(?:,[0-9]+)*(?:\.[0-9]+)?|[a-z]+|\S", re.I)
+_NOT_DIGITS = re.compile(r"[, \u00a0\u202f\u2009]")
+_LETTER_SIGN = re.compile(r"(?<![A-Za-z])([A-Za-z]{1,3})$")
 Token = tuple[str, int, int]
 
 
@@ -91,9 +98,28 @@ def _after_hundred(value: float, tokens: list[Token], j: int) -> tuple[float, in
     return (value + rest[0], rest[1]) if rest else (value, j)
 
 
+#: What may follow "grand" when it is a thousand of money and not a word about size ("a
+#: grand opening", "2 grand pianos"): nothing, a mark, or a word that goes on about the amount.
+_AFTER_GRAND = _RATE | {"or", "in", "on", "of", "to", "and", "from", "by", "at", "is", "more", "less", "now", "then",
+                        "monthly", "weekly", "yearly", "daily", "max", "tops", "ish", "plus", "minus", "before",
+                        "after", "upfront", "down", "easy", "easily", "minimum", "maximum", "if", "when", "but", "so"}
+
+
+def _scale(tokens: list[Token], k: int) -> float | None:
+    """The scale the word at `k` puts on the number before it, or None."""
+    word = _word(tokens, k)
+    if word == "grand" and _word(tokens, k + 1).isalpha() and _word(tokens, k + 1) not in _AFTER_GRAND:
+        return None
+    return _SCALES.get(word)
+
+
 def _money_before(text: str, start: int) -> bool:
     before = text[max(0, start - 4):start]
-    return any(sign in before for sign in money.signs() if not any(c.isalnum() for c in sign))
+    if any(sign in before for sign in money.signs() if not any(c.isalnum() for c in sign)):
+        return True
+    # A sign made of letters, written against the number: "R3m" is three million rand.
+    letters = _LETTER_SIGN.search(before)
+    return bool(letters and money.could_be(letters.group(1)))
 
 
 def _group(tokens: list[Token], i: int, text: str) -> tuple[float, int] | None:
@@ -101,7 +127,7 @@ def _group(tokens: list[Token], i: int, text: str) -> tuple[float, int] | None:
     it: (its value, the token after it). None when no number starts here."""
     word, start, end = tokens[i]
     if "0" <= word[0] <= "9":                 # not isdigit(): "²" is a digit to it, and no number
-        value, j = float(word.replace(",", "")), i + 1
+        value, j = float(_NOT_DIGITS.sub("", word)), i + 1
         nxt, gap = _word(tokens, j), (tokens[j][1] - end if j < len(tokens) else 9)
         if nxt in _SHORT and gap <= 1:
             return value * _SHORT[nxt], j + 1
@@ -116,18 +142,22 @@ def _group(tokens: list[Token], i: int, text: str) -> tuple[float, int] | None:
         part, j = (0.5, i + 1) if word == "half" else (_FRACTIONS[_word(tokens, i + 1)], i + 2)
         k = j + 1 if _word(tokens, j) == "of" else j
         k = k + 1 if _word(tokens, k) in ("a", "an") else k
-        if _word(tokens, k) in _SCALES:
+        if _scale(tokens, k) is not None:
             return part, k                    # the scale is applied by whoever asked
         if _word(tokens, k) in ("hundred", "dozen"):
             return part * (100 if _word(tokens, k) == "hundred" else 12), k + 1
         return part, j
+    if word in _NOTES:
+        return _NOTES[word], i + 1
     if word in ("a", "an"):
         nxt = _word(tokens, i + 1)
+        if nxt in _NOTES:
+            return _NOTES[nxt], i + 2
         if nxt == "hundred":
             return _after_hundred(100.0, tokens, i + 2)
         if nxt == "dozen":
             return 12.0, i + 2
-        return (1.0, i + 1) if nxt in _SCALES or nxt in _MAJOR else None
+        return (1.0, i + 1) if _scale(tokens, i + 1) is not None or nxt in _MAJOR else None
     small = _below_a_hundred(tokens, i)
     if small is None:
         return None
@@ -155,7 +185,7 @@ def _number(tokens: list[Token], i: int, text: str) -> tuple[float, int] | None:
         if group is None:
             break
         value, k = group
-        scale = _SCALES.get(_word(tokens, k))
+        scale = _scale(tokens, k)
         if scale is not None and scale >= last:
             break                             # a second number, not the rest of this one
         if scale is None:
@@ -174,6 +204,11 @@ def _meant(value: float, tokens: list[Token], j: int, text: str) -> tuple[float,
     """What the number means given what follows it: hundredths, a share, or pounds and pence."""
     word = _word(tokens, j)
     if word in _MINOR or (word == "p" and text[tokens[j][2]:tokens[j][2] + 1] != "."):
+        return round(value / 100, 4), j + 1
+    if (word == "c" and tokens[j][1] == tokens[j - 1][2] and not text[tokens[j][2]:tokens[j][2] + 1].isalnum()
+            and (_word(tokens, j + 1) in _RATE or _word(tokens, j - 2) in ("+", "plus"))):
+        # "30c" written against its number is thirty cents where it is said as a rate
+        # ("30c a charge") or added to one ("2.9% + 30c"). "Room 30c" is a room.
         return round(value / 100, 4), j + 1
     if word in ("%", "percent"):
         return round(value / 100, 6), j + 1

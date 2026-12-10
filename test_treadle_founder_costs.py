@@ -30,8 +30,10 @@ def test_a_total_with_no_breakdown_is_one_line_beside_what_else_is_priced():
     # Summing only what is priced would leave out the two developers.
     facts = context(monthly_cost_estimate="About $9,000 a month: two developers and hosting.",
                     fixed_costs="Developer time and about $400 a month in subscriptions.")
+    # The name of a line is cut from the answer in its plain form (plain.py): a count said
+    # in words is in digits there. The amount is the founder's.
     assert [(l["name"], l["amount"]) for l in founder_costs.fixed_lines(facts)] == [
-        ("two developers and hosting", 9000), ("Developer time and", 400)]
+        ("2 developers and hosting", 9000), ("Developer time and", 400)]
 
 
 def test_lines_joined_by_and_are_read_apart():

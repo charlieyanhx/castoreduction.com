@@ -158,7 +158,7 @@ def test_a_reading_keeps_the_model_that_served_it(monkeypatch):
     from packs.market_research_next import reach_reader
     from treadle import llm
 
-    def call(system, user, max_tokens, model, json_mode=True):
+    def call(system, user, max_tokens, model, json_mode=True, **_):
         llm._note_served("flash-made-up-2", model)
         return '{"quantities": [], "ways": []}', 1, 1
 
@@ -183,3 +183,32 @@ def test_a_reader_asked_outside_a_report_run_still_has_a_time_limit():
 
     assert not llm.bounded_execution_active()
     assert llm._gemini_http_options() == {"http_options": {"timeout": 120_000}}
+
+
+def test_a_throttled_reader_asks_the_same_model_again_before_another(monkeypatch):
+    from unittest.mock import Mock
+    from treadle import llm
+
+    asked, slept = [], []
+
+    throttled = [2]
+
+    def answer(model, **_):
+        asked.append(model)
+        if len(asked) <= throttled[0]:
+            raise RuntimeError("429 RESOURCE_EXHAUSTED")
+        return Mock(text="{}", usage_metadata=None, model_version=model)
+
+    client = Mock()
+    client.models.generate_content.side_effect = answer
+    monkeypatch.setattr(llm, "_gemini_client", lambda: client)
+    monkeypatch.setattr(llm, "_gemini_rate_gate", lambda m: None)
+    monkeypatch.setattr(llm.time, "sleep", slept.append)
+    llm._call_gemini("s", "u", 10, "gemini-3.5-flash", same_model_waits=(5.0, 15.0))
+    assert asked == ["gemini-3.5-flash"] * 3 and slept == [5.0, 15.0]
+    # With its waits used up, and for every other caller, the next model is asked as before.
+    asked.clear(), slept.clear()
+    throttled[0] = 1
+    llm._call_gemini("s", "u", 10, "gemini-3.5-flash")
+    assert asked[0] == "gemini-3.5-flash" and asked[1] != "gemini-3.5-flash" and slept == []
+    assert quantity_reader.SAME_MODEL_WAITS and sum(quantity_reader.SAME_MODEL_WAITS) <= 60

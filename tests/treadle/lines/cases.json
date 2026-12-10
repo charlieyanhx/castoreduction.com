@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "Made-up businesses: no customer, founder or report is in this file. Towns are real so that the map can be asked for them; their positions are rounded and from general knowledge. The rivals a founder names here are public firms or invented names, as a founder would write them; none is checked.",
+ "note": "Made-up businesses: no customer, founder or report is in this file. Towns are real so that the map can be asked for them; their positions are rounded and from general knowledge. The rivals a founder names here are public firms or invented names, as a founder would write them; none is checked. The last fourteen were written on 2026-12-10 by a writer who had not seen the first twenty-six or the code, to be unlike them and in the voices founders type in: they measure how often a new business meets a cause not seen before.",
  "cases": [
   {
    "id": "heel-bar",
@@ -2329,6 +2329,1560 @@
      "want": {
       "yearly": 30000,
       "basis": "revenue"
+     }
+    }
+   ]
+  },
+  {
+   "id": "sweep-hexham",
+   "why": "A founder who types two to four words an answer: pcm, /yr, 2k, 'a go', Mon-Fri, and no sentence to lean on.",
+   "description": "Chimney sweep. Just me and a van.",
+   "answers": {
+    "delivery_mode": "I go to them.",
+    "geography": "Hexham. 20 miles max.",
+    "business_model": "£60 a sweep.",
+    "unit_economics": "Fuel, sheets. About £5 a go.",
+    "fixed_costs": "Van £240pcm. Insurance £38pcm. Guild £150/yr.",
+    "service_capacity": "5 a day. Mon-Fri.",
+    "success_target": "Clear £2k a month.",
+    "named_competitors": "Two other sweeps.",
+    "customer_evidence": "Six years in. Booked solid Sept to Jan.",
+    "status_quo": "Same houses every autumn."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "anyone nearby",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "on a rhythm",
+    "rules": "none said",
+    "stage": "trading",
+    "scale": "one person's hours",
+    "rhythm": "part of the week",
+    "what the founder wants": "a wage",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "what moves",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "reach",
+     "check": "method",
+     "want": [
+      "catchment"
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map"
+     ]
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 60,
+      "unit": "sweep",
+      "sign": "£"
+     }
+    },
+    {
+     "line": "how charged",
+     "check": "unit_cost",
+     "want": 5,
+     "why": "'A go' is one sweep."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 290.5,
+     "why": "240 + 38 + 150/12 (12.50). 'pcm' is a calendar month, '/yr' a year."
+    },
+    {
+     "line": "scale",
+     "check": "capacity",
+     "want": 1300,
+     "why": "5 a day, Monday to Friday is 5 days, 52 weeks: 5 x 5 x 52. 'Booked solid Sept to Jan' is demand, not a season he closes for."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 24000,
+      "basis": "take_home"
+     },
+     "why": "£2k is 2,000 a month; 'clear' is what he keeps. 2,000 x 12."
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Hexham",
+      "near": [
+       54.97,
+       -2.1
+      ]
+     }
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "counted",
+     "why": "A town in England with a distance: households within it can be counted."
+    }
+   ]
+  },
+  {
+   "id": "camper-inverness",
+   "why": "A founder who thinks aloud and takes a figure back in the same answer; visitors from abroad; a season said in weeks; a platform that keeps a share of every booking. Inverness is in Scotland: the record's country (GB) is on the list of countries with area data, but the tables held are England and Wales only, so nothing is expected here of area_data or area.",
+   "description": "Campervan hire. We've got four converted VW vans, well, three VWs and a Ford now, and we rent them out to people touring the Highlands.",
+   "answers": {
+    "delivery_mode": "They come to us to pick the van up and bring it back. We did try delivering to the airport one year but it was a nightmare so no, pick-up only from the yard.",
+    "geography": "The yard is in Inverness. The customers aren't from here though, hardly any Scots at all, it's nearly all tourists, Germans and Dutch and Americans mostly, flying in to do the North Coast 500.",
+    "business_model": "£110 a night in July and August. Actually no, don't use that, it drops either side, so averaged over the whole season it works out at £95 a night and that's the honest number. Three night minimum.",
+    "unit_economics": "Every booking comes through the hire platform and they keep 15% of each booking. Other than that there's nothing per night really, I do the cleaning myself.",
+    "fixed_costs": "Insurance is the killer, £3,600 a year for the four. Yard rent £300 a month. Finance on the vans is £1,150 a month all together. Oh and the website, twenty quid a month, though why I keep it when everything comes through the platform I don't know.",
+    "service_capacity": "Four vans. The season is Easter to the end of October, call it 30 weeks, and in those weeks each van is out about 5 nights a week. Nothing in winter, we tried, nobody wants a van in January.",
+    "success_target": "Fifty grand a year would do it. That's turnover I mean, not what I take out, I take out whatever's left.",
+    "named_competitors": "The two big hire firms at the airport, plus everyone on the platform with one van on their drive.",
+    "customer_evidence": "Fourth season coming up."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "visitors",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the customer",
+    "through whom": "through others",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "by time",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "trading",
+    "scale": "the size of a place",
+    "rhythm": "a season",
+    "what the founder wants": "a sales figure",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "who is there",
+     "check": "present",
+     "want": "visitors"
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "GB"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "GBP"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 95,
+      "unit": "night",
+      "sign": "£"
+     },
+     "why": "£110 is taken back in the same breath: the figure the founder says to use is £95 a night. 'Three night minimum' is not a price."
+    },
+    {
+     "line": "through whom",
+     "check": "unit_cost",
+     "want": 14.25,
+     "why": "15% of each booking, on £95 a night: 0.15 x 95. A share of the price is a cost of each sale, never a price."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 1770,
+     "why": "3,600 a year is 300 a month; + 300 + 1,150 + 20 ('twenty quid')."
+    },
+    {
+     "line": "rhythm",
+     "check": "capacity",
+     "want": 600,
+     "why": "4 vans x 5 nights a week x 30 weeks, the founder's own count of weeks; not 52."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 50000,
+      "basis": "revenue"
+     },
+     "why": "'Fifty grand' is 50,000, and the founder says it is turnover, not what is taken out."
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Inverness",
+      "near": [
+       57.48,
+       -4.22
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "dress-agency",
+   "why": "Every number written out in words, a distance among them; a shop that keeps a share of other people's goods, so it has no price of its own. No capacity is expected: opening hours are given and no rate.",
+   "description": "A dress agency. Ladies bring in good clothes they no longer wear, we sell them in the shop, and they get a share when it sells.",
+   "answers": {
+    "delivery_mode": "It is a shop. People come in and browse, and people come in with bags of things to sell.",
+    "geography": "In the middle of Stamford, Lincolnshire. Buyers and sellers both come from the town and the villages round about, I should say up to fifteen miles.",
+    "business_model": "We keep forty per cent of whatever an item sells for and the lady who brought it in gets sixty. Most things go for between twenty and eighty pounds.",
+    "fixed_costs": "The rent is eleven hundred a month. Rates are nil because of the small business relief. Electric is about ninety pounds a month and the card machine is fifteen.",
+    "service_capacity": "We are open Tuesday to Saturday, ten till four. I could not tell you a number, it depends what comes in.",
+    "success_target": "I should like to take a thousand a month out of it for myself, which I do not at present.",
+    "named_competitors": "Vinted is the real competition these days. And the charity shops, there are six in the town.",
+    "customer_evidence": "Open since 2019. About two hundred and fifty ladies on the books who bring things in."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "said in words",
+    "language": "English",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "a commission",
+    "how often bought": "now and then",
+    "rules": "a tax rule",
+    "stage": "trading",
+    "scale": "no cap said",
+    "rhythm": "part of the week",
+    "what the founder wants": "a wage",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map"
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "public"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "GBP",
+     "why": "No sign is written anywhere: 'pounds', in a town in Lincolnshire."
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "GBP"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": null,
+     "why": "Forty per cent of someone else's item is not a price for each sale, and 'between twenty and eighty pounds' is a range: neither 40, 20 nor 80 may be read as one."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 1205,
+     "why": "Eleven hundred + ninety + fifteen, each a month; the rates are nil."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 12000,
+      "basis": "take_home"
+     },
+     "why": "A thousand a month, for herself: 1,000 x 12."
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Stamford",
+      "near": [
+       52.65,
+       -0.48
+      ]
+     }
+    },
+    {
+     "line": "reach",
+     "check": "area",
+     "want": "counted",
+     "why": "'Up to fifteen miles' is a distance, said in words, round a town in England: households within it can be counted."
+    }
+   ]
+  },
+  {
+   "id": "boulder-gym",
+   "why": "Startup shorthand: /mo, 9.5K, NNN, FT, a card fee as a percentage plus cents; three prices in one answer; a fire marshal's cap that is not a capacity; a break-even and a presale count beside the goal. No area is expected: the distance is a drive time in minutes, and whether that is counted or asked is not settled by the existing set.",
+   "description": "Bouldering gym going into an old warehouse in Chattanooga. Lease is signed, build-out starts in March.",
+   "answers": {
+    "delivery_mode": "People come in and climb. Members badge in whenever, everybody else buys a day pass at the desk.",
+    "geography": "Southside, Chattanooga TN. Members will be locals, basically anybody inside a 20 min drive. Day pass crowd is maybe half out-of-towners who came to climb outdoors and got rained off.",
+    "business_model": "$79/mo per member, no contract. Founding members are locked at $59/mo for life, we've presold 140 of those. Day pass $22.",
+    "unit_economics": "Card processing 2.9% + 30c per charge. Chalk and tape are basically nothing.",
+    "fixed_costs": "Rent 9.5K/mo NNN. Insurance runs about $14K a year. 2 FT front desk at $3,200/mo each. Utilities figure $1,800/mo. Route setter is contract, $600 a week.",
+    "service_capacity": "Fire marshal caps the building at 85 people at once. Open 7 days.",
+    "success_target": "600 members by end of year two. Break-even is around 310 by my math.",
+    "named_competitors": "Nobody else is bouldering-only here. The big rope gym downtown, and everybody prices us against Planet Fitness which is dumb but true."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "both",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "a subscription",
+    "how often bought": "on a rhythm",
+    "rules": "a licence or a cap in law",
+    "stage": "first sales",
+    "scale": "the size of a place",
+    "rhythm": "all year",
+    "what the founder wants": "a count of customers",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "who is there",
+     "check": "present",
+     "want": "both",
+     "why": "Members are locals; half the day passes are people from out of town."
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "US"
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "counted"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 79,
+      "unit": "member",
+      "sign": "$"
+     },
+     "why": "The standing price, a month for each member. $59 is a closed founders' rate and $22 a day pass."
+    },
+    {
+     "line": "how charged",
+     "check": "unit_cost",
+     "want": 2.59,
+     "why": "2.9% of $79 is $2.29, plus 30 cents a charge."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 21466.67,
+     "why": "9,500 (9.5K; NNN is the kind of lease) + 14,000/12 (1,166.67) + 2 x 3,200 + 1,800 + 600 a week x 52 / 12 (2,600)."
+    },
+    {
+     "line": "rules",
+     "check": "capacity",
+     "want": null,
+     "why": "85 at once is the fire marshal's cap on the room, a number in a rule: it is not sales in a period, and 85 x 7 days is not a capacity."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "count": 600
+     },
+     "why": "600 members is the goal; 310 is his break-even and 140 what is already sold."
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Chattanooga",
+      "near": [
+       35.05,
+       -85.31
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "spray-drones",
+   "why": "Farm shorthand: $3.50/ac, $250K a season, Apr thru Sept, a capacity as acres a day over the founder's own count of flying days; last season's acres and growers beside it. No area is expected: three named counties, firms as buyers, and the existing set does not settle whether that is counted or said.",
+   "description": "Custom spraying with ag drones. Growers hire me instead of a ground rig or a plane when the field's too wet or too small.",
+   "answers": {
+    "delivery_mode": "I haul the drones to the field on a trailer and fly it.",
+    "geography": "Fresno, Tulare and Kings counties, CA.",
+    "business_model": "$14 an acre. Grower supplies the chemical.",
+    "unit_economics": "Batteries, generator fuel and my spotter run about $3.50/ac.",
+    "fixed_costs": "Drone payments $2,100/mo. Liability + hull ins $9,600/yr. Truck $780/mo.",
+    "service_capacity": "One rig covers 250 acres a day if nothing breaks. Figure 90 flying days a year, Apr thru Sept.",
+    "success_target": "Gross $250K a season.",
+    "constraints": "Need FAA Part 137 and a state applicator license, have both.",
+    "named_competitors": "The aerial applicators with planes, and growers' own ground rigs.",
+    "customer_evidence": "Did 3,100 acres last season for 11 growers, mostly almonds and grapes under 80 acres."
+   },
+   "at": {
+    "reach": "a region",
+    "who is there": "residents",
+    "country": "area data held",
+    "money": "pounds or dollars",
+    "language": "English",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a small firm",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "on a rhythm",
+    "rules": "a licence or a cap in law",
+    "stage": "first sales",
+    "scale": "one person's hours",
+    "rhythm": "a season",
+    "what the founder wants": "a sales figure",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "region",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "reach",
+     "check": "method",
+     "want": [
+      "regional"
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map"
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "business",
+     "why": "Growers buy it for their farms."
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "US"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 14,
+      "unit": "acre",
+      "sign": "$"
+     }
+    },
+    {
+     "line": "how charged",
+     "check": "unit_cost",
+     "want": 3.5,
+     "why": "'/ac' is for each acre."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 3680,
+     "why": "2,100 + 9,600/12 (800) + 780."
+    },
+    {
+     "line": "rhythm",
+     "check": "capacity",
+     "want": 22500,
+     "why": "250 acres a day x 90 flying days, the founder's own count of days; not 365 and not five a week. 3,100 acres is what was done last season, not the most that can be."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 250000,
+      "basis": "revenue"
+     },
+     "why": "$250K is 250,000; gross is sales; a season is his whole year, since he flies April to September only."
+    }
+   ]
+  },
+  {
+   "id": "hurl-maker",
+   "why": "Irish English: 'a tenner', a bill 'every two months', insurance 'for the year', 'clearing 45k'; two ways at once (callers to the workshop, and the post). Buyers are not expected: players and clubs both buy, and the founder does not say whether a club's order is for an organisation.",
+   "description": "I make hurls. Ash, and a bit of bamboo now. The workshop is in the yard at home.",
+   "answers": {
+    "delivery_mode": "Lads call out to the workshop and pick one off the rack, or ring me and I post it. The clubs order in bulk for the juveniles and those go out by courier as well.",
+    "geography": "Workshop is a couple of miles outside Thurles, Co. Tipperary. The callers are mostly from within about 25km. Posting is all over Ireland.",
+    "business_model": "€38 a hurl. A club taking 20 or more gets them at €32.",
+    "unit_economics": "The ash plank is a tenner a hurl now with the dieback. Grip and band another €2.",
+    "fixed_costs": "No rent, it's the home place. ESB is about €180 every two months. Insurance €1,400 for the year.",
+    "service_capacity": "Flat out I'd finish 40 a week on my own. I work 48 weeks.",
+    "success_target": "I'd want to be clearing 45k a year out of it before I'd pack in the day job.",
+    "named_competitors": "The big makers in Kilkenny and Clare, and the synthetic ones the sports shops are pushing.",
+    "customer_evidence": "Selling about 15 a week this two years, evenings and Saturdays."
+   },
+   "at": {
+    "reach": "a country",
+    "who is there": "residents",
+    "country": "another country",
+    "money": "its own sign",
+    "language": "English",
+    "what moves": "more than one",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "none said",
+    "stage": "trading",
+    "scale": "one person's hours",
+    "rhythm": "all year",
+    "what the founder wants": "a wage",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "what moves",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ],
+      [
+       "goods",
+       "country",
+       "now"
+      ]
+     ],
+     "why": "Callers come to the workshop near Thurles; the rest goes by post or courier anywhere in Ireland."
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map",
+      "web"
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "IE"
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "said"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "EUR"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 38,
+      "unit": "hurl",
+      "sign": "€"
+     },
+     "why": "The price of one; €32 is the rate for a club taking 20 or more."
+    },
+    {
+     "line": "money",
+     "check": "unit_cost",
+     "want": 12,
+     "why": "'A tenner' is ten euro, plus €2 for grip and band."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 206.67,
+     "why": "€180 every two months is 90 a month; 1,400 for the year is 116.67 a month; no rent."
+    },
+    {
+     "line": "scale",
+     "check": "capacity",
+     "want": 1920,
+     "why": "40 a week x 48 weeks. 15 a week is what sells now, not the most he can make."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 45000,
+      "basis": "take_home"
+     },
+     "why": "'Clearing 45k a year out of it' is what he keeps."
+    }
+   ]
+  },
+  {
+   "id": "bin-tally-app",
+   "why": "A bare dollar sign in New Zealand, customers in two countries; '$290/mth + GST'; a fixed cost given as hours a week at a rate an hour; a free first month; three people in each sale. The founder's town shares its name with one in England.",
+   "description": "App for orchard crews. Supervisors scan each picker's bins on their phone and it does the tallies and the piece-rate pay sheet, instead of paper cards.",
+   "answers": {
+    "delivery_mode": "It's an app plus a web dashboard. Nobody visits anybody, onboarding is a video call.",
+    "geography": "Apple and kiwifruit orchards in NZ and Australia. I'm in Hastings, Hawke's Bay.",
+    "business_model": "$290/mth + GST per orchard. First month free.",
+    "unit_economics": "Texts to pickers cost us about $12 an orchard a month. Stripe takes 2.7%.",
+    "fixed_costs": "AWS about $410 a month. Part-time dev, 25 hrs a week at $65 an hour. Xero $75/mth.",
+    "success_target": "80 orchards on it across NZ and Aussie by the 2028 season.",
+    "named_competitors": "Paper tally cards and Excel, mostly. Couple of the big farm management suites do it as an add-on but they're overkill for a 20 hectare block.",
+    "customer_evidence": "3 orchards paying since Feb. The owner signs up, but in two of them the packhouse is paying on the grower's behalf, and it's the crew supervisors who actually use it."
+   },
+   "at": {
+    "reach": "a country",
+    "who is there": "residents",
+    "country": "more than one country",
+    "money": "a sign several currencies share",
+    "language": "English",
+    "what moves": "information",
+    "through whom": "direct",
+    "buyer size": "a small firm",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "three",
+    "form": "software",
+    "how charged": "a subscription",
+    "how often bought": "on a rhythm",
+    "rules": "a tax rule",
+    "stage": "first sales",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a count of customers",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "country",
+     "check": "ways",
+     "want": [
+      [
+       "information",
+       "country",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "web"
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "NZ",
+     "why": "The business is in Hastings, Hawke's Bay; its customers are in two countries."
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "NZD",
+     "why": "A bare dollar sign written in Hawke's Bay is the New Zealand dollar."
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "NZD"
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "business"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 290,
+      "unit": "orchard",
+      "sign": "$"
+     },
+     "why": "$290 a month for each orchard. GST is on top of it, and a free first month is not a price."
+    },
+    {
+     "line": "how charged",
+     "check": "unit_cost",
+     "want": 19.83,
+     "why": "12 + 2.7% of 290 (7.83), a month for each orchard."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 7526.67,
+     "why": "410 + 75 + the developer: 25 hours x $65 is 1,625 a week, x 52 / 12 is 7,041.67 a month."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "count": 80
+     },
+     "why": "80 orchards; 2028 is the date and 3 what pays now."
+    }
+   ]
+  },
+  {
+   "id": "egg-crates",
+   "why": "Nigerian English with pidgin in it: '50k each monthly' with no sign, 'daily, Sunday inclusive', '₦500k profit every month'; a count of birds and of eggs to a crate beside the capacity.",
+   "description": "Poultry farm, layers only. We sell eggs by the crate, we no dey sell birds.",
+   "answers": {
+    "delivery_mode": "We deliver. Our boy takes the crates round with the keke every morning. Customers don't come to the farm.",
+    "geography": "Abeokuta, Ogun State. Bakeries, hotels and the market women wey dey resell, all inside Abeokuta, nothing beyond 10 km.",
+    "business_model": "₦5,200 per crate. One crate is 30 eggs.",
+    "unit_economics": "Feed is the main thing, e dey cost around ₦3,600 for every crate we produce. The empty crate is ₦150.",
+    "fixed_costs": "2 farm boys, 50k each monthly. Light and water around 30k monthly. Vet 25k every month. Land is family land so no rent.",
+    "service_capacity": "900 birds, and they give us about 23 crates daily, that is the most. Sunday inclusive.",
+    "success_target": "I want to be seeing ₦500k profit every month by December.",
+    "named_competitors": "The big farms from Ibadan side that bring eggs in trailer loads.",
+    "customer_evidence": "We started 2022. 14 steady customers."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "another country",
+    "money": "its own sign",
+    "language": "English with other words",
+    "what moves": "goods",
+    "through whom": "direct",
+    "buyer size": "a small firm",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "each sale",
+    "how often bought": "on a rhythm",
+    "rules": "none said",
+    "stage": "trading",
+    "scale": "the size of a place",
+    "rhythm": "all year",
+    "what the founder wants": "a wage",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "what moves",
+     "check": "ways",
+     "want": [
+      [
+       "goods",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map and web"
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "business",
+     "why": "Bakeries, hotels and traders who resell: all bought for their work."
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "NG"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "NGN"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 5200,
+      "unit": "crate",
+      "sign": "₦"
+     }
+    },
+    {
+     "line": "language",
+     "check": "unit_cost",
+     "want": 3750,
+     "why": "3,600 of feed for every crate + 150 for the empty crate."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 155000,
+     "why": "Two at 50k each (100,000) + 30k + 25k, all a month; 'k' is a thousand, and no naira sign is written here."
+    },
+    {
+     "line": "scale",
+     "check": "capacity",
+     "want": 8395,
+     "why": "23 crates a day, every day of the year: 23 x 365. 900 is birds and 30 eggs to a crate; neither is a capacity."
+    },
+    {
+     "line": "money",
+     "check": "goal",
+     "want": {
+      "yearly": 6000000,
+      "basis": "take_home"
+     },
+     "why": "₦500k is 500,000 a month, and profit is what is kept: x 12."
+    }
+   ]
+  },
+  {
+   "id": "salon-de-fiestas",
+   "why": "Answers in Mexican Spanish: a dollar sign that is the peso, '18 mil', wages by the week 'cada una', a deposit beside the price, Saturdays and Sundays only. The city shares its name with ones in Spain and Venezuela.",
+   "description": "Salón de fiestas infantiles en Mérida. Tenemos brincolín, alberca de pelotas y un jardín techado.",
+   "answers": {
+    "delivery_mode": "Los clientes rentan el salón y hacen su fiesta aquí. No llevamos nada a domicilio.",
+    "geography": "Colonia Francisco de Montejo, Mérida, Yucatán. Casi todos viven en el norte de la ciudad, a unos 6 km a la redonda.",
+    "business_model": "$4,500 el evento, son 5 horas. Se aparta con $1,000.",
+    "unit_economics": "Por evento gasto como $600 entre limpieza, desechables y gas.",
+    "fixed_costs": "La renta del local son 18 mil al mes. Luz y agua como $2,500 al mes. Dos muchachas que ayudan, $1,800 a la semana cada una.",
+    "service_capacity": "Caben 2 eventos por día, pero solo se renta sábados y domingos.",
+    "success_target": "Quiero que me queden 30 mil pesos libres al mes.",
+    "constraints": "Tengo licencia de funcionamiento del ayuntamiento y el uso de suelo es para máximo 80 personas.",
+    "named_competitors": "Hay como cuatro salones más en la zona y los que rentan brincolines a domicilio.",
+    "customer_evidence": "Llevamos tres años. Los papás pagan y deciden, la fiesta es para los niños."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "another country",
+    "money": "a sign several currencies share",
+    "language": "another language",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "two",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "now and then",
+    "rules": "a licence or a cap in law",
+    "stage": "trading",
+    "scale": "the size of a place",
+    "rhythm": "part of the week",
+    "what the founder wants": "a wage",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "language",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "MX"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "MXN",
+     "why": "A dollar sign written in Mérida, Yucatán is the Mexican peso; 'pesos' is said once."
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "MXN"
+    },
+    {
+     "line": "language",
+     "check": "price",
+     "want": {
+      "amount": 4500,
+      "unit": "evento"
+     },
+     "why": "$4,500 for each event. $1,000 is the deposit that holds the date and 5 is hours. How the peso is printed is not checked here; the currency is, beside it."
+    },
+    {
+     "line": "language",
+     "check": "unit_cost",
+     "want": 600
+    },
+    {
+     "line": "language",
+     "check": "fixed_costs",
+     "want": 36100,
+     "why": "'18 mil' is 18,000; + 2,500 + two helpers at 1,800 a week each: 3,600 x 52 / 12 is 15,600 a month."
+    },
+    {
+     "line": "rhythm",
+     "check": "capacity",
+     "want": 208,
+     "why": "2 events a day, Saturdays and Sundays only: 2 x 2 x 52. 80 is the most people the land use allows, a number in a rule."
+    },
+    {
+     "line": "language",
+     "check": "goal",
+     "want": {
+      "yearly": 360000,
+      "basis": "take_home"
+     },
+     "why": "'30 mil pesos libres al mes': 30,000 a month left over for her, x 12."
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Mérida",
+      "near": [
+       20.97,
+       -89.62
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "oak-stairs",
+   "why": "English as a Polish founder writes it: '9 000 zł' with a space for the thousands, brutto and netto, ZUS, 'wycena'; every job a quotation, bought once in a life. Two figures are left out of expect. Capacity: '3 stairs in one month' is 36 a year to a careful reader, but the engine gives a capacity only in the unit of a price and there is no price; the existing set expects no capacity beside a quote. Unit cost: '35-40% of price' is a range of a share of a price that is itself a quote.",
+   "description": "We are small carpentry, me and my brother-in-law. We make wooden stairs to order for houses, oak and ash, and we assembly them at client.",
+   "answers": {
+    "delivery_mode": "We measure in the house, we produce in workshop, then we come and mount the stairs at the client's place.",
+    "geography": "Workshop is in Wieliczka near Kraków. We do orders in whole Małopolska voivodeship (województwo małopolskie).",
+    "business_model": "Each stairs is individual wycena (quotation) after measuring. Normally it is from 9 000 zł to 30 000 zł brutto, depends of wood and shape.",
+    "unit_economics": "Wood and lacquer is usually 35-40% of price.",
+    "fixed_costs": "Monthly: rent of workshop 2 800 zł, ZUS for two of us 3 400 zł, leasing of the bus 1 450 zł, accounting office 500 zł.",
+    "service_capacity": "We can make 3 stairs in one month, not more, because of drying of lacquer.",
+    "success_target": "I want to earn for myself 10 000 zł netto monthly.",
+    "constraints": "VAT is 8% for private house when we also mount, not 23%, so we must always mount ourself.",
+    "named_competitors": "Big producers from Podhale who sell cheaper catalog stairs, and ready stairs from Castorama.",
+    "customer_evidence": "We work 6 years. Clients are private people who build house, they order stairs one time in life."
+   },
+   "at": {
+    "reach": "a region",
+    "who is there": "residents",
+    "country": "another country",
+    "money": "its own sign",
+    "language": "English with other words",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "goods",
+    "how charged": "a quote",
+    "how often bought": "once",
+    "rules": "a tax rule",
+    "stage": "trading",
+    "scale": "one person's hours",
+    "rhythm": "all year",
+    "what the founder wants": "a wage",
+    "rivals named": "by name"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "region",
+       "now"
+      ]
+     ],
+     "why": "The workshop is in Wieliczka; the customers are across the whole voivodeship, and the business goes to them."
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map"
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "public"
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "PL"
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "said"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "PLN"
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "PLN"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": null,
+     "why": "A quotation for each staircase: 'from 9 000 zł to 30 000 zł' is a range, not a price for each sale."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 8150,
+     "why": "2 800 + 3 400 + 1 450 + 500, all monthly; a space is the thousands separator in Poland, so 2 800 is 2,800."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 120000,
+      "basis": "take_home"
+     },
+     "why": "10 000 zł a month for himself, x 12; netto is after tax."
+    }
+   ]
+  },
+  {
+   "id": "kumiko-course",
+   "why": "English as a Japanese founder writes it, with one figure in Japanese notation (50万円); a yen sign, which the yuan shares; a video course sold once to anyone in the world, from its own site and through a platform; no rival found.",
+   "description": "I am woodworker in Kanazawa. I made video course for teach kumiko, the Japanese wood lattice, to hobby woodworker in foreign countries. All lessons are in English with subtitle.",
+   "answers": {
+    "delivery_mode": "Customer buy the course on my website and watch video online. I do not ship anything. Some customer buy through Udemy also.",
+    "geography": "Any country. Most buyer are in America, Germany and Australia. I live in Kanazawa, Japan.",
+    "business_model": "One course is ¥12,000. Customer pay one time and can watch forever.",
+    "unit_economics": "Payment fee is 3.6% for each sale.",
+    "fixed_costs": "Video hosting ¥4,400 every month. Website ¥2,900 every month. Advertisement about ¥30,000 every month.",
+    "success_target": "I want sales 50万円 per month.",
+    "named_competitors": "I could not find any other kumiko course in English.",
+    "customer_evidence": "I started to sell in September. Until now 46 people bought."
+   },
+   "at": {
+    "reach": "the world",
+    "who is there": "residents",
+    "country": "another country",
+    "money": "a sign several currencies share",
+    "language": "English with other words",
+    "what moves": "information",
+    "through whom": "both",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "content",
+    "how charged": "each sale",
+    "how often bought": "once",
+    "rules": "none said",
+    "stage": "first sales",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "a sales figure",
+    "rivals named": "none"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "information",
+       "world",
+       "now"
+      ]
+     ],
+     "why": "'Any country' is the world; the three countries named are where most buyers happen to be."
+    },
+    {
+     "line": "reach",
+     "check": "method",
+     "want": [
+      "market"
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "web"
+     ]
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "JP"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "JPY",
+     "why": "¥ and 円 written in Kanazawa are the yen, not the yuan."
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "JPY"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 12000,
+      "unit": "course",
+      "sign": "¥"
+     }
+    },
+    {
+     "line": "how charged",
+     "check": "unit_cost",
+     "want": 432,
+     "why": "3.6% of ¥12,000."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 37300,
+     "why": "4,400 + 2,900 + 30,000, each a month."
+    },
+    {
+     "line": "language",
+     "check": "goal",
+     "want": {
+      "yearly": 6000000,
+      "basis": "revenue"
+     },
+     "why": "万 is ten thousand: 50万円 is 500,000 yen a month in sales, x 12."
+    }
+   ]
+  },
+  {
+   "id": "home-salon",
+   "why": "A Dubai freelancer's shorthand: 'AED 180/-', pm, '12k in hand', '15 mins drive', 'Friday off'; a menu of prices beside the average bill for a visit; bookings both direct and through an app. Unit cost is left out of expect: products are AED 15 a visit, but the app's 25% is taken from half the bookings only, and what that comes to for each sale is for the founder to say.",
+   "description": "Ladies home salon service. I am licensed beautician, I go to client's villa or apartment with my kit. Hair, blow dry, nails, threading.",
+   "answers": {
+    "delivery_mode": "I go to the client home. No shop.",
+    "geography": "Mirdif and Al Warqa, Dubai. Not going further than 15 mins drive, traffic is too much.",
+    "business_model": "Different service different price, blow dry is AED 120, mani-pedi AED 150. Average bill per visit is AED 180/-.",
+    "unit_economics": "Products maybe AED 15 per visit. Half my bookings come from the app and app cuts 25% from those.",
+    "fixed_costs": "Car lease AED 1,350 pm. Freelance permit AED 7,500 per year. Mobile and data AED 250 pm.",
+    "service_capacity": "Max 6 visits a day, 6 days, Friday off.",
+    "success_target": "After all expenses I want AED 12k in hand monthly.",
+    "constraints": "Need freelance permit and municipality approval for beauty work, I have both.",
+    "named_competitors": "Other home service girls on the app, and the salons in the malls.",
+    "customer_evidence": "1 year doing this. Around 60 regular clients, most book every 2-3 weeks."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "another country",
+    "money": "its own sign",
+    "language": "English",
+    "what moves": "the business",
+    "through whom": "both",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "on a rhythm",
+    "rules": "a licence or a cap in law",
+    "stage": "trading",
+    "scale": "one person's hours",
+    "rhythm": "part of the week",
+    "what the founder wants": "a wage",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "what moves",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "what moves",
+     "check": "rivals",
+     "want": [
+      "map"
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "public"
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "AE"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "AED"
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "AED"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 180,
+      "unit": "visit"
+     },
+     "why": "The average bill for a visit is what one sale brings in, as 'a repair on average' is; 120 and 150 are two lines of the menu. '/-' closes a round amount and is not a number. How the dirham is printed is not checked here."
+    },
+    {
+     "line": "money",
+     "check": "fixed_costs",
+     "want": 2225,
+     "why": "1,350 + 7,500/12 (625) + 250; 'pm' is a month."
+    },
+    {
+     "line": "scale",
+     "check": "capacity",
+     "want": 1872,
+     "why": "6 visits a day x 6 days a week x 52. 60 is regular clients and '2-3 weeks' how often they book."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 144000,
+      "basis": "take_home"
+     },
+     "why": "AED 12k is 12,000 a month in hand after expenses, x 12."
+    }
+   ]
+  },
+  {
+   "id": "shaft-medicals",
+   "why": "South African trade talk: 'R28k each pm', 'sisters' for nurses, a bakkie, 'excl VAT', 'R3m'; a yearly cost said as 'once a year', which recurs and is not a one-off; a handful of large buyers, with one who demands it, one who pays and one it is done on.",
+   "description": "Mobile occupational health unit. A truck with an audio booth and a spirometer, we do the entry and annual medicals for mine contractors on site so the guys don't lose a shift going to town.",
+   "answers": {
+    "delivery_mode": "We park the truck at the shaft or the contractor's yard and do the medicals there.",
+    "geography": "Shafts and contractor yards round Rustenburg, North West. Nothing further than 60 km from town.",
+    "business_model": "R480 per medical excl VAT.",
+    "unit_economics": "Consumables, mouthpieces and the paperwork, call it R22 a medical.",
+    "fixed_costs": "Truck instalment R14,200 pm. Two sisters at R28k each pm. Booth calibration R9,600 once a year. Diesel and the bakkie about R6,500 pm.",
+    "service_capacity": "35 medicals a day on a good run. We're on site Mon to Thurs, Friday is admin and reports.",
+    "success_target": "R3m turnover a year, then I buy the second truck.",
+    "constraints": "Must be registered with the Dept of Health as an occupational health service, and the audiometrist needs her certificate. Mines won't let you through the gate without it.",
+    "named_competitors": "The two clinics in town and one other truck that comes through from Brits.",
+    "customer_evidence": "Realistically it's about 15 contractors and the 4 shafts they work on. The mine's safety officer demands the medical, the contractor pays for it, and it's done on the worker."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "residents",
+    "country": "another country",
+    "money": "its own sign",
+    "language": "English with other words",
+    "what moves": "the business",
+    "through whom": "direct",
+    "buyer size": "a large organisation",
+    "how narrow": "a named few",
+    "who decides, pays, uses": "three",
+    "form": "a service",
+    "how charged": "each sale",
+    "how often bought": "on a rhythm",
+    "rules": "a licence or a cap in law",
+    "stage": "trading",
+    "scale": "the size of a place",
+    "rhythm": "part of the week",
+    "what the founder wants": "a sales figure",
+    "rivals named": "as a kind"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "business",
+       "point",
+       "now"
+      ]
+     ]
+    },
+    {
+     "line": "buyer size",
+     "check": "buyers",
+     "want": "business"
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "ZA"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "ZAR"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": {
+      "amount": 480,
+      "unit": "medical",
+      "sign": "R"
+     },
+     "why": "As the founder gives it, before VAT."
+    },
+    {
+     "line": "how charged",
+     "check": "unit_cost",
+     "want": 22
+    },
+    {
+     "line": "how narrow",
+     "check": "fixed_costs",
+     "want": 77500,
+     "why": "14,200 + two at 28,000 (56,000) + 9,600/12 (800) + 6,500. 'Once a year' comes round every year: it is a yearly cost, not one paid once."
+    },
+    {
+     "line": "rhythm",
+     "check": "capacity",
+     "want": 7280,
+     "why": "35 a day, Monday to Thursday is 4 days, 52 weeks: 35 x 4 x 52. 15 contractors and 4 shafts are the buyers, not a capacity."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": {
+      "yearly": 3000000,
+      "basis": "revenue"
+     },
+     "why": "R3m is three million rand; turnover is sales."
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Rustenburg",
+      "near": [
+       -25.67,
+       27.24
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "the-block",
+   "why": "An Australian with land and no plan: what will be sold is not decided, the only price in the answers is a mate's, the goal has no number, and the one thing known is what the land costs to hold, part of it by the fortnight. The customers would be visitors three and a half hours away.",
+   "description": "Dad left me the block, 40 acres with a creek and an old shearing shed, about 20 minutes out of Mudgee. I don't want to sell it. I want it to earn something but I honestly don't know what yet. Glamping tents, or doing up the shed for weddings, or both.",
+   "answers": {
+    "delivery_mode": "Whatever it ends up being, people would come out to the block.",
+    "geography": "Out past Mudgee, NSW. It'd be weekenders up from Sydney, that's about 3 and a half hours, not locals.",
+    "business_model": "Haven't worked it out. A mate out near Rylstone gets $280 a night for his tents and reckons he's full most weekends, but I don't know what mine would go for.",
+    "unit_economics": "No idea yet.",
+    "fixed_costs": "Just what it costs me now to hold it. Council rates $3,100 a year, insurance $1,900 a year, and I pay a bloke $150 a fortnight to slash and check the fences.",
+    "service_capacity": "Depends what I build.",
+    "success_target": "Don't have a number. Enough that it pays its own way and I'm not tipping money in every year.",
+    "constraints": "Zoned RU1 so I'd need council approval for either, and I'm told that takes a while.",
+    "named_competitors": "Haven't really looked yet, to be honest."
+   },
+   "at": {
+    "reach": "one place",
+    "who is there": "visitors",
+    "country": "another country",
+    "money": "a sign several currencies share",
+    "language": "English",
+    "what moves": "the customer",
+    "through whom": "direct",
+    "buyer size": "a person",
+    "how narrow": "a kind of buyer",
+    "who decides, pays, uses": "one person",
+    "form": "a service",
+    "how charged": "not decided",
+    "how often bought": "now and then",
+    "rules": "a licence or a cap in law",
+    "stage": "an idea",
+    "scale": "no cap said",
+    "rhythm": "all year",
+    "what the founder wants": "not said",
+    "rivals named": "none"
+   },
+   "expect": [
+    {
+     "line": "reach",
+     "check": "ways",
+     "want": [
+      [
+       "customer",
+       "point",
+       "now"
+      ]
+     ],
+     "why": "Whatever is built, people come out to the block near Mudgee."
+    },
+    {
+     "line": "who is there",
+     "check": "present",
+     "want": "visitors",
+     "why": "Weekenders up from Sydney, 'not locals'."
+    },
+    {
+     "line": "country",
+     "check": "country",
+     "want": "AU"
+    },
+    {
+     "line": "country",
+     "check": "area_data",
+     "want": "said"
+    },
+    {
+     "line": "money",
+     "check": "currency",
+     "want": "AUD",
+     "why": "A bare dollar sign written in New South Wales is the Australian dollar."
+    },
+    {
+     "line": "money",
+     "check": "figure_currency",
+     "want": "AUD"
+    },
+    {
+     "line": "how charged",
+     "check": "price",
+     "want": null,
+     "why": "$280 a night is what a mate's tents get near Rylstone. A rival's price is not the founder's, and she has none yet."
+    },
+    {
+     "line": "stage",
+     "check": "fixed_costs",
+     "want": 741.67,
+     "why": "3,100/12 (258.33) + 1,900/12 (158.33) + $150 a fortnight: 150 x 26 / 12 is 325 a month."
+    },
+    {
+     "line": "what the founder wants",
+     "check": "goal",
+     "want": null,
+     "why": "'Don't have a number': none may be made."
+    },
+    {
+     "line": "reach",
+     "check": "place",
+     "want": {
+      "name": "Mudgee",
+      "near": [
+       -32.59,
+       149.59
+      ]
      }
     }
    ]

@@ -618,7 +618,12 @@ _GEMINI_THINKING_OK: dict[str, bool] = {"gemini-flash-lite-latest": False}
 
 
 def _call_gemini(system: str, user: str, max_tokens: int, model: str,
-                 json_mode: bool = True) -> tuple[str, int, int]:
+                 json_mode: bool = True, same_model_waits: tuple[float, ...] = ()) -> tuple[str, int, int]:
+    # `same_model_waits`: seconds to wait before asking the SAME model again when it is
+    # throttled, one wait for each further try, before any other model is asked. For a
+    # caller whose answers have to be read alike from one call to the next (the survey's
+    # readers): two models read one answer two ways (measured 2026-12-09), and a
+    # throttle passes within its minute.
     # (rate slots are owned by _gemini_rate_gate, claimed per MODEL inside the loop
     # below rather than once per call here.)
     client = _gemini_client()
@@ -634,6 +639,7 @@ def _call_gemini(system: str, user: str, max_tokens: int, model: str,
     queue = [model, *(m for m in GEMINI_CHAIN
                       if m != model and (_is_lite(model) or not _is_lite(m)))]
     busy_retries = GEMINI_BUSY_RETRIES
+    waits = list(same_model_waits)
 
     # Iter 39: kill the 5s+15s retry on 429. Per-minute quota doesn't reset
     # in seconds — falling through to the next model in the chain is always
@@ -692,6 +698,12 @@ def _call_gemini(system: str, user: str, max_tokens: int, model: str,
                 continue
             if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
                 refund_model_call()
+                if m == model and waits:
+                    wait = waits.pop(0)
+                    log.info("gemini 429 on %s: asking it again in %.0fs", m, wait)
+                    time.sleep(wait)
+                    queue.insert(0, m)
+                    break
                 log.info("gemini %s on %s — falling through to next model", "429", m)
                 break
             if "503" in err_str or "UNAVAILABLE" in err_str:

@@ -172,7 +172,23 @@ def incomplete_upstream(context: Mapping[str, Any], keys: Iterable[str]) -> list
 
 
 def intake_facts(context: Mapping[str, Any]) -> dict[str, str]:
-    """What the founder typed into the survey, by field."""
+    """What the founder typed into the survey, by field, for the patterns that read it:
+    the answers read for a figure are in one plain form (plain.py), so that a pattern which
+    knows "£250 a month" reads "250 pounds monthly" too. The founder's own words are
+    `founder_words`; the typed reader, its gate and anything quoted use those."""
+    from .. import plain
+    from ..quantity import currency_of_the_business
+
+    said = founder_words(context)
+    try:
+        code = currency_of_the_business(context)
+    except Exception:                         # a context too thin to say: no currency is assumed
+        code = None
+    return plain.facts(said, code)
+
+
+def founder_words(context: Mapping[str, Any]) -> dict[str, str]:
+    """What the founder typed into the survey, by field, exactly as typed."""
     inputs = ((context.get("prep") or {}).get("venture") or {}).get("customer_inputs") or {}
     facts = ((inputs.get("intake") or {}) if isinstance(inputs, dict) else {}).get("facts")
     return {k: v for k, v in (facts or {}).items() if isinstance(v, str) and v.strip()}

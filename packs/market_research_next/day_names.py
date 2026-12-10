@@ -75,16 +75,28 @@ def _day_words():
     return _sorted({w for w in found if w and (len(w) >= 3 or _unspaced(w)) and not w.startswith("/")})
 
 
-def _met(said: str, words) -> bool:
+def _met(said: str, words, plural: bool = False) -> bool:
+    """`plural`: a word that is one of the words with a short ending on it is met too
+    ("sábados", "samedis", "Samstage"): Babel gives each day's name for one day."""
     one, between, joined = words
-    return (any(w in one for w in _WORD.findall(said)) or bool(between and between.search(said))
-            or any(j in said for j in joined))
+    found = _WORD.findall(said)
+    if any(w in one for w in found) or bool(between and between.search(said)) or any(j in said for j in joined):
+        return True
+    if not plural:
+        return False
+    # A day's name with the ending that makes it many: "s", "es", "en", or "e". Any other
+    # ending makes another word ("marti" is Tuesday, "martial" and "martini" are not). An
+    # "e" alone is not enough for one word ("Montage" is Mondays, and "montage" a film):
+    # there a second day has to be named the same way.
+    met = {(w[:-len(end)], end) for w in found if len(w) >= 6
+           for end in ("es", "en", "s", "e") if w.endswith(end) and len(w) - len(end) >= 5 and w[:-len(end)] in one}
+    return any(end != "e" for _, end in met) or len({stem for stem, _ in met}) >= 2
 
 
 def named(text: str) -> bool:
     """Whether `text` names a day of the week in any language."""
     said = str(text or "").casefold()
-    return bool(said.strip()) and _met(said, _names())
+    return bool(said.strip()) and _met(said, _names(), plural=True)
 
 
 def counted(text: str, number: float) -> bool:
@@ -99,5 +111,9 @@ def counted(text: str, number: float) -> bool:
         word = _WORD.match(after)
         if (word and word.group(0) in one) or any(after.startswith(j) for j in joined) or (
                 between and (m := between.match(after)) and m.start() == 0):
+            return True
+        # One word that says what kind of days: "90 flying days", "200 trading days".
+        then = _WORD.match(after, word.end() + 1) if word and after[word.end():word.end() + 1] == " " else None
+        if then and then.group(0) in one:
             return True
     return False

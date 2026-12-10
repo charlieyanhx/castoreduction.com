@@ -37,7 +37,7 @@ def said(text):
     # money said in pounds and pence
     ("the jar and label cost about one pound fifty", [1.5]), ("two pounds fifty each", [2.5]),
     ("one pound fifty a jar", [1.5]), ("five dollars and twenty five cents", [5.25]),
-    ("three euros twenty", [3.2]), ("a tenner, well ten quid fifty", [10.5]), ("a pound fifty a jar", [1.5]),
+    ("three euros twenty", [3.2]), ("a tenner, well ten quid fifty", [10.0, 10.5]), ("a pound fifty a jar", [1.5]),
     ("1 pound 14 p", [1.14]), ("5 pounds 20 per kilo", [5.2]),
     # a fraction with what it is a fraction of
     ("half a million pounds", [500_000]), ("a quarter of a million", [250_000]),

@@ -1,0 +1,266 @@
+"""What fourteen unseen made-up businesses showed on 2026-12-10, each from its cause.
+
+One rule runs through them: a figure is used when code can check it against the founder's
+own words, and is asked of the founder when it cannot. Nothing is filled in silence.
+
+- more ways an amount is written are recognised ("7 500 zł", "R2m", "forty grand", "a
+  tenner", "45c"), so fewer figures have to be asked;
+- a count of weeks or days the reader gives stands where the answer says that number of
+  that unit ("I work 46 weeks", "80 spraying days");
+- a figure given for each of several is multiplied by the one count of them the founder
+  gives, and a cost with no such count is asked, never taken once;
+- a figure for several of its periods is that ("every two months", "a fortnight");
+- a price the founder calls the usual one is the price, whichever was listed first;
+- a figure the gate refused, or one only the older reader gives, is asked.
+"""
+import pytest
+
+from packs.market_research_next import day_names, plain, said_amount
+from packs.market_research_next.analysis import revenue_plan
+from packs.market_research_next.quantity import _spanned, accepted, founder_numbers, readback
+from test_treadle_days_and_each import context
+from test_treadle_quantity_reader import _cost, _read
+
+
+# --- how an amount is written
+@pytest.mark.parametrize("text, want", [
+    ("7 500 zł a month", [7500]), ("wood 1 250 + 3 400 zł", [1250, 3400]), ("R2m a year", [2e6]),
+    ("forty grand a year", [40000]), ("about a grand.", [1000]), ("2 grand in rent", [2000]),
+    ("a tenner a board", [10]), ("a fiver", [5]), ("45c a unit", [0.45]),
+    # and what is not one
+    ("a grand opening", []), ("3 grand pianos", [3]), ("a 5m walk", [5]), ("45cm wide", [45]),
+    ("in 2026 120 homes", [2026, 120]), ("6 days 100 cuts", [6, 100]), ("45 c", [45]),
+])
+def test_an_amount_is_read_as_founders_write_it(text, want):
+    assert [value for value, _, _ in said_amount.spans(text)] == pytest.approx(want)
+
+
+def test_a_short_period_after_a_slash_is_the_period():
+    assert plain.plain("$79/mo per member, $290/mth + GST, $9,600/yr, 20 a wk") == (
+        "$79 a month per member, $290 a month + GST, $9,600 a year, 20 a week")
+    # A day's name in another language is not a week in the gate's eyes: it is left alone there.
+    assert plain.periods("8 Inspektionen am Tag, Montag bis Freitag.") == "8 Inspektionen am Tag, Montag bis Freitag."
+
+
+# --- the reader's count of weeks and days, where the answer says it
+@pytest.mark.parametrize("text, weeks, said", [
+    ("Call it 30 weeks.", 30, True), ("I work 46 weeks", 46, True), ("46 working weeks", 46, True),
+    ("an invoice every 2 weeks", 2, False), ("booked 6 weeks ahead", 6, False), ("I take 4 weeks off", 4, False),
+    ("started 3 weeks ago", 3, False), ("130 weeks", 30, False), ("46 weeks", 30, False),
+])
+def test_weeks_said_without_a_year_are_weeks_worked_only_as_they_are_said(text, weeks, said):
+    assert revenue_plan.weeks_said(text, weeks) is said
+
+
+def _hours(answer, weeks):
+    item = {"kind": "capacity", "amount": 40, "of": "hour", "period": "week", "weeks_a_year": weeks, "field": "service_capacity",
+            "said": "About 40 hours a week"}
+    kept, _, _ = accepted([item], {"service_capacity": answer})
+    return kept[0].yearly()
+
+
+def test_the_readers_weeks_stand_only_where_the_answer_says_them():
+    assert _hours("About 40 hours a week. I work 46 weeks.", 46) == 40 * 46
+    # The reader's own guess, with nothing in the answer to rest on, is not taken.
+    assert _hours("About 40 hours a week.", 46) == 40 * 52
+    # Weeks off are not weeks worked: the reader's six is not the year.
+    assert _hours("About 40 hours a week. I take 6 weeks off.", 6) == 40 * 52
+
+
+def test_a_count_of_days_with_one_word_between_is_a_count_of_days():
+    assert day_names.counted("200 acres a day. Reckon on 80 spraying days a year", 80)
+    assert not day_names.counted("80 covers most days", 80)
+    assert not day_names.counted("80 seats", 80)
+
+
+@pytest.mark.parametrize("text, named", [("solo se renta sábados y domingos", True), ("samedis et dimanches", True),
+                                         ("Montag bis Freitag", True), ("we are ready for lunch", False)])
+def test_days_named_in_the_plural_in_another_language_are_days_named(text, named):
+    assert day_names.named(text) is named
+
+
+# --- a figure given for each of several
+def _costs(items, said):
+    numbers = founder_numbers(context(items, said))
+    return [line["amount"] for line in numbers.fixed_costs()[0]], numbers
+
+
+def test_a_cost_for_each_is_multiplied_by_the_one_thing_counted_in_its_own_sentence():
+    said = "3 kitchen hands, 40k each monthly. Gas around 20k monthly."
+    items = [{"kind": "count", "amount": 3, "of": "kitchen hand", "said": "3 kitchen hands"},
+             {"kind": "fixed_cost", "amount": 40000, "currency": "NGN", "period": "month", "said": "40k each monthly"},
+             {"kind": "fixed_cost", "amount": 20000, "currency": "NGN", "period": "month", "said": "Gas around 20k monthly"}]
+    amounts, numbers = _costs(items, said)
+    assert sorted(amounts) == [20000, 120000]
+    assert "3 at ₦40,000" in next(line["said"] for line in readback(numbers) if line["what"] == "Fixed costs")
+
+
+def test_a_count_in_another_sentence_multiplies_nothing_and_the_cost_is_refused():
+    said = "We have 3 ovens. Cleaners 40k each monthly."
+    items = [{"kind": "count", "amount": 3, "of": "oven", "said": "3 ovens"},
+             {"kind": "fixed_cost", "amount": 40000, "currency": "NGN", "period": "month", "said": "Cleaners 40k each monthly"}]
+    kept, _, refused = accepted(items, said)
+    assert [q.kind for q in kept] == ["count"]
+    assert refused == ["fixed_cost given for each of several, with no one count of them beside it: 'Cleaners 40k each monthly'"]
+
+
+def test_a_cost_by_the_hour_with_no_count_of_hours_is_not_a_cost_for_a_month():
+    said = "A bookkeeper 20 hrs a week at £30 an hour."
+    cost = {"kind": "fixed_cost", "amount": 30, "currency": "GBP", "per": "hour", "period": "month", "said": "£30 an hour"}
+    kept, _, refused = accepted([cost], said)
+    assert not kept and refused[0].startswith("fixed_cost given for each hour")
+    # And the founder is asked for the month's figure, in words that say why.
+    _, asked, _ = _read({"fixed_costs": said}, [cost])
+    assert "given for each of several" in asked["fixed_costs"] and "£30 an hour" in asked["fixed_costs"]
+
+
+def test_each_month_is_a_month_and_not_each_of_several():
+    amounts, _ = _costs([_cost(250, "Storage is £250 each month")], "Storage is £250 each month.")
+    assert amounts == [250]
+
+
+def test_a_capacity_for_each_of_several_is_that_for_all_of_them():
+    said = "Three boats. Each boat is out about 4 trips a week."
+    items = [{"kind": "count", "amount": 3, "of": "boat", "said": "Three boats"},
+             {"kind": "capacity", "amount": 4, "of": "trip", "per": "boat", "period": "week",
+              "said": "Each boat is out about 4 trips a week"}]
+    kept, _, refused = accepted(items, said)
+    capacity = next(q for q in kept if q.kind == "capacity")
+    assert not refused and capacity.times == 3 and capacity.yearly() == 3 * 4 * 52
+    # With no count of boats it stands as it is said: a capacity is not refused for it.
+    kept, _, refused = accepted(items[1:], "Each boat is out about 4 trips a week.")
+    assert not refused and kept[0].times == 1
+
+
+# --- a figure for several of its periods
+@pytest.mark.parametrize("words, span", [
+    ("the electric is about €180 every two months", ("month", 2)), ("every other week", ("week", 2)),
+    ("$150 a fortnight", ("week", 2)), ("paid fortnightly", ("week", 2)), ("rent £900 a quarter", ("month", 3)),
+    ("£900 quarterly", ("month", 3)), ("a quarter of the takings", None), ("£60 every month", None),
+])
+def test_the_words_say_when_a_figure_is_for_several_of_its_periods(words, span):
+    assert _spanned(words) == span
+
+
+@pytest.mark.parametrize("said, amount, month", [
+    ("The electric is about €180 every two months", 180, 90), ("Mowing is €150 a fortnight", 150, 325),
+    ("Rent is €900 a quarter", 900, 300),
+])
+def test_a_cost_for_several_periods_is_a_month_of_it(said, amount, month):
+    cost = {"kind": "fixed_cost", "amount": amount, "currency": "EUR", "period": "month", "said": said}
+    amounts, numbers = _costs([cost], said + ".")
+    assert amounts == pytest.approx([month])
+    assert f"€{month} a month, from €{amount} every" in next(l["said"] for l in readback(numbers) if l["what"] == "Fixed costs")
+
+
+# --- the price the founder calls the usual one
+def _prices(said, *items):
+    return founder_numbers(context([{"kind": "price", "currency": "GBP", **item} for item in items], said)).price().amount
+
+
+def test_the_price_called_the_usual_one_is_the_price_whichever_was_listed_first():
+    trim = {"amount": 18, "per": "trim", "said": "A trim is £18"}
+    colour = {"amount": 60, "per": "colour", "said": "a colour £60"}
+    usual = {"amount": 45, "per": "visit", "said": "A usual visit comes to £45"}
+    assert _prices("A trim is £18, a colour £60. A usual visit comes to £45.", trim, colour, usual) == 45
+    # None called the usual one: the first stands, as before.
+    assert _prices("A trim is £18, a colour £60.", trim, colour) == 18
+    # A figure the founder takes back for their own average.
+    peak = {"amount": 140, "per": "night", "said": "£140 a night in August"}
+    season = {"amount": 105, "per": "night", "said": "averaged over the season it is £105 a night"}
+    assert _prices("£140 a night in August. No, averaged over the season it is £105 a night.", peak, season) == 105
+
+
+# --- a figure nobody could check is asked
+def test_a_figure_the_gate_refused_is_asked_and_not_filled_from_the_wording():
+    # The reader understood it; code cannot find 40,000 in these words, and refuses it.
+    answers = {"success_target": "Forty big ones a year in sales, from 50 regulars."}
+    goal = {"kind": "goal_sales", "amount": 40000, "currency": "GBP", "period": "year", "said": "Forty big ones a year in sales"}
+    _, asked, _ = _read(answers, [goal])
+    assert asked["goal"].startswith("We could not check a figure for your") and "Forty big ones" in asked["goal"]
+
+
+def test_a_refused_cost_is_not_asked_when_the_founders_own_total_agrees():
+    answers = {"fixed_costs": "Two van leases at £420 each, wages £2,250, insurance £140",
+               "monthly_cost_estimate": "About £3,200 a month once both vans are going"}
+    read = [_cost(420, "Two van leases at £420 each"), _cost(2250, "wages £2,250"), _cost(140, "insurance £140")]
+    figures, asked, _ = _read(answers, read)
+    assert figures["fixed_costs"] == 3230 and "fixed_costs" not in asked
+    _, asked, _ = _read({**answers, "monthly_cost_estimate": ""}, read)
+    assert "given for each of several" in asked["fixed_costs"]
+
+
+def test_a_figure_only_the_older_reader_gives_is_asked():
+    # The typed reader read the same answer and gave no price: one reader's word is not two.
+    figures, asked, _ = _read({"business_model": "We charge £35 a visit."}, [])
+    assert figures["price"] and "from the wording of your answer" in asked["price"]
+
+
+# --- what an independent review of the batch found (2026-12-10)
+def test_a_goal_for_several_of_its_periods_is_a_year_of_that():
+    from packs.market_research_next.analysis import revenue_plan as plan
+
+    said = "£6,000 a quarter in sales"
+    goal = {"kind": "goal_sales", "amount": 6000, "currency": "GBP", "period": "month", "said": said, "field": "success_target"}
+    ctx = context([goal], said + ".")
+    ctx["prep"]["venture"]["customer_inputs"]["intake"]["facts"] = {"success_target": said + "."}
+    assert plan.goal_of(ctx)["yearly"] == 24000 and plan.money_target_of(ctx) == 24000
+    shown = next(line for line in readback(founder_numbers(ctx)) if line["what"] == "Goal")
+    assert "every 3 months" in shown["read"] and "£24,000 a year" in shown["read"]
+
+
+def test_a_price_by_the_fortnight_keeps_its_fortnight_as_its_unit():
+    # Only a cost of the month or a goal has a period that is always the calendar's.
+    price = {"kind": "price", "amount": 60, "currency": "GBP", "per": "dog", "said": "£60 a fortnight per dog"}
+    kept, _, _ = accepted([price], "£60 a fortnight per dog.")
+    assert kept[0].every == 1
+
+
+@pytest.mark.parametrize("words", ["£4 per quarter pound of sweets", "£20 per quarter hour", "every quarter-mile"])
+def test_a_quarter_of_something_is_not_a_quarter_of_the_year(words):
+    assert _spanned(words) is None
+
+
+@pytest.mark.parametrize("text, named", [
+    ("I teach 6 martial arts classes a day", False), ("3 montage edits a day", False), ("two martinis", False),
+    ("geschlossen montags", True), ("Samstage und Sonntage", True),
+])
+def test_a_plural_day_is_a_days_name_with_a_plural_ending_and_no_other_word(text, named):
+    assert day_names.named(text) is named
+
+
+def test_a_capacity_for_all_of_several_is_shown_back_as_that():
+    said = "Three boats. Each boat is out about 4 trips a week."
+    items = [{"kind": "price", "amount": 30, "currency": "GBP", "per": "trip", "said": "£30 a trip", "field": "business_model"},
+             {"kind": "count", "amount": 3, "of": "boat", "said": "Three boats"},
+             {"kind": "capacity", "amount": 4, "of": "trip", "per": "boat", "period": "week",
+              "said": "Each boat is out about 4 trips a week"}]
+    numbers = founder_numbers(context(items, "£30 a trip. " + said))
+    assert numbers.capacity("trip")["amount"] == 12 and numbers.capacity("trip")["yearly"] == 12 * 52
+    shown = next(line for line in readback(numbers) if line["what"] == "Capacity")
+    assert shown["read"].startswith("12 trips a week") and "3 boats at 4 each" in shown["read"]
+
+
+def test_a_second_mistaken_record_of_a_price_already_read_asks_nothing():
+    answers = {"business_model": "I charge £50 per session."}
+    read = [{"kind": "price", "amount": 50, "currency": "GBP", "per": "session", "said": "£50 per session"},
+            {"kind": "price", "amount": 99, "currency": "GBP", "per": "session", "said": "£50 per session"}]
+    figures, asked, _ = _read(answers, read)
+    assert figures["price"][0] == 50 and "price" not in asked
+
+
+@pytest.mark.parametrize("text, code, plain_form", [
+    ("I pay 500 on yearly insurance", "GBP", "I pay 500 on yearly insurance"),
+    ("Cost 20 for the daily coffee", "GBP", "Cost 20 for the daily coffee"),
+    ("Water around 30k monthly.", "NGN", "Water around 30000 a month."),
+    ("Room 30c", "USD", "Room 30c"), ("2.9% + 30c", "USD", "2.9% + $0.30"),
+    ("a fiver each", "GBP", "£5 each"), ("a fiver each", "AED", "a fiver each"),
+])
+def test_the_plain_form_leaves_what_is_not_a_rate_or_not_money(text, code, plain_form):
+    assert plain.plain(text, code) == plain_form
+
+
+def test_a_sign_filed_under_another_currency_is_left_as_the_founder_wrote_it():
+    from packs.market_research_next import money
+
+    assert money.before("C$") == "C$" and money.before("R") == money.before("ZAR") == "R"

@@ -53,6 +53,19 @@ def spelled(n: int) -> str:
     return str(n)
 
 
+#: A bare whole number that counts something: not money, a share, a decimal, a time of day,
+#: a year or a date, not one a scale word follows ("3 thousand"), and not part of a number
+#: written with a space for its thousands ("9 000 zł": spelling its "9" makes another number).
+_COUNTED = re.compile(r"(?<![£$€₹\w.,/:-])(?<!\d[ \u00a0\u202f])(\d{1,4})(?![\d.,]*\d|[ \u00a0\u202f]\d{3}(?!\d)|%|[:/-]\d|"
+                      r"\s?(?:am|pm|k|m|bn|st|nd|rd|th|percent|lakh|crore|"
+                      r"million|thousand|hundred)\b|[A-Za-z])", re.I)
+
+
+def _counted(m: re.Match) -> str:
+    n = int(m.group(1))
+    return m.group(0) if n < 2 or 1900 <= n <= 2100 else spelled(n)
+
+
 def _same_case(new: str, old: str) -> str:
     return new.capitalize() if old[:1].isupper() else new
 
@@ -96,6 +109,9 @@ REWORDINGS: dict[str, Callable[[str], str]] = {
     "code before": lambda t: _MONEY.sub(lambda m: m.group(0) if m.group(1) == "$" else
                                         f"{_SIGNS[m.group(1)][2]} {m.group(2)}{m.group(3) or ''}", t),
     "thousands as k": lambda t: _MONEY.sub(_thousands, t),
+    "counts in words": lambda t: _COUNTED.sub(_counted, t),
+    "per annum": lambda t: re.sub(r"(?<=\d)\s+(?:a|per)\s+year\b" + _NOT_A_RATE, " per annum", t, flags=re.I),
+    "pcm": lambda t: re.sub(r"([£$€₹]\d[\d,]*(?:\.\d\d)?)\s+(?:a|per)\s+month\b" + _NOT_A_RATE, r"\1 pcm", t, flags=re.I),
     "no commas": lambda t: _GROUPED.sub(lambda m: m.group(1).replace(",", ""), t),
     "space after sign": lambda t: re.sub(r"([£$€₹])(?=\d)", r"\1 ", t),
     "small letters": lambda t: t.lower(),

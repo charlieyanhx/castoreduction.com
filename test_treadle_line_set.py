@@ -134,13 +134,13 @@ def test_a_readers_miss_is_the_readers_and_a_refusal_by_code_is_a_rules():
     assert line_set.layer("figure_currency", "EUR", state, {"reach": REACH}, "money") == "reader"
     assert line_set.layer("figure_currency", "GBP", dollars, {"reach": REACH}, "money") == "rule"
     # The reader held the goal, written as another language writes a thousand, which code
-    # does not find in the answer: refused by a rule.
+    # does not find in the answer: refused by a rule, and so asked of the founder.
     worded = {"quantities": [*NUMBERS["quantities"][:3],
                              {"kind": "goal_sales", "amount": 2000, "currency": "GBP", "period": "month",
                               "said": "2.000 im Monat"}]}
     in_words = {**CASE, "answers": {**CASE["answers"], "success_target": "2.000 im Monat."}}
     got = verdicts(line_set.run(in_words, {"reach": REACH, "quantity": worded}))
-    assert got["what the founder wants / goal"][1] == "rule"
+    assert got["what the founder wants / goal"][0] == "asked"
     # Said in words, it is found: "two thousand pounds" was refused until 2026-12-09.
     worded["quantities"][-1]["said"] = "Two thousand pounds a month in sales"
     in_words = {**CASE, "answers": {**CASE["answers"], "success_target": "Two thousand pounds a month in sales."}}
@@ -212,7 +212,11 @@ def test_a_reader_that_could_not_be_reached_is_a_tools_fault_and_never_a_misread
     assert got["reach / ways"] == ("missing", "tool") and got["country / country"] == ("missing", "tool")
     # The figures are still read from the founder's words by code: right, with no reader.
     assert got["how charged / price"] == ("right", None)
-    silent = {**CASE, "answers": {**CASE["answers"], "business_model": "Four pounds a pie."}}
+    # In words too, since the patterns read every answer in its plain form (plain.py).
+    worded = {**CASE, "answers": {**CASE["answers"], "business_model": "Four pounds a pie."}}
+    assert verdicts(line_set.run(worded, {"reach": None, "quantity": None}))["how charged / price"] == ("right", None)
+    # Said in a way no pattern knows, and with no reader to read it: missing, and the tool's.
+    silent = {**CASE, "answers": {**CASE["answers"], "business_model": "A fiver a pie, give or take."}}
     assert verdicts(line_set.run(silent, {"reach": None, "quantity": None}))["how charged / price"] == ("missing", "tool")
 
 

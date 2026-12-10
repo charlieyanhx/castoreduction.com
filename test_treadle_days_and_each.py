@@ -180,22 +180,23 @@ def test_a_cost_for_each_sale_is_not_multiplied_by_a_count_of_sales():
     assert sorted(l["amount"] for l in numbers.fixed_costs()[0]) == [2, 900]
 
 
-def test_two_different_counts_of_the_thing_settle_nothing():
+def test_two_different_counts_of_the_thing_settle_nothing_and_the_cost_is_asked():
     said = "Three chairs now, six chairs by summer. The chair licence is £20 a month each."
     numbers = founder_numbers(context([
         {"kind": "count", "amount": 3, "of": "chair", "said": "Three chairs"},
         {"kind": "count", "amount": 6, "of": "chair", "said": "six chairs"},
         {"kind": "fixed_cost", "amount": 20, "currency": "GBP", "period": "month", "per": "chair", "label": "chair licence",
          "said": "The chair licence is £20 a month each"}], said))
-    assert [l["amount"] for l in numbers.fixed_costs()[0]] == [20]
+    # Sixty, a hundred and twenty or twenty: the founder's to say, not one of them in silence.
+    assert numbers.fixed_costs()[0] == []
 
 
-def test_a_cost_for_each_with_no_count_of_them_stands_once_and_a_count_of_something_else_changes_nothing():
+def test_a_cost_for_each_with_no_count_of_them_is_not_a_figure_and_a_count_of_something_else_changes_nothing():
     cost = {"kind": "fixed_cost", "amount": 15000, "currency": "INR", "period": "month", "per": "driver", "label": "drivers",
             "said": "drivers ₹15,000 a month each"}
     said = "Depot rent ₹30,000 a month, drivers ₹15,000 a month each. Three vans."
     numbers = founder_numbers(context([cost, {"kind": "count", "amount": 3, "of": "van", "said": "Three vans"}], said))
-    assert [l["amount"] for l in numbers.fixed_costs()[0]] == [15000]
+    assert numbers.fixed_costs()[0] == []
     # A cost with no "each" is the founder's whole figure, whatever is counted beside it.
     whole = {"kind": "fixed_cost", "amount": 30000, "currency": "INR", "period": "month", "label": "two drivers",
              "said": "two drivers ₹30,000 a month"}

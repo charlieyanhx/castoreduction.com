@@ -47,7 +47,10 @@ def test_a_written_sign_may_be_one_of_several_currencies():
 
 @pytest.mark.parametrize("amount,sign,shown", [
     (4, "$", "$4"), (4.5, "£", "£4.5"), (1500, "€", "€1,500"), (1234.5, "CA$", "CA$1,234"),
-    (1500, "CHF", "CHF 1,500"), (4, "kr", "kr 4"), (1500, "R", "R 1,500"), (0.65, "$", "$0.65")])
+    (1500, "CHF", "CHF 1,500"), (4, "kr", "kr 4"), (0.65, "$", "$0.65"),
+    # The rand's sign is its alone, and English in South Africa writes it against the number.
+    (1500, "R", "R1,500"), (1500, "ZAR", "R1,500"), (500, "KES", "Ksh500"), (5200, "NGN", "₦5,200"),
+    (2000, "SEK", "SEK 2,000"), (9000, "PLN", "PLN 9,000"), (120, "AED", "AED 120")])
 def test_an_amount_is_shown_with_its_sign_and_a_sign_made_of_letters_stands_apart(amount, sign, shown):
     assert money.show(amount, sign) == shown
 
@@ -85,7 +88,7 @@ def _cafe(sign_of, code, country, tag=None, reach=True):
 #: The sign the report shows is the one form that says whose currency it is.
 WRITTEN = [("USD", "US", "${}", "$"), ("GBP", "GB", "£{}", "£"), ("EUR", "DE", "{} €", "€"), ("EUR", "FR", "{} euros", "€"),
            ("CAD", "CA", "${}", "CA$"), ("AUD", "AU", "A${}", "A$"), ("INR", "IN", "₹{}", "₹"), ("INR", "IN", "Rs {}", "₹"),
-           ("JPY", "JP", "¥{}", "¥"), ("CHF", "CH", "CHF {}", "CHF"), ("SEK", "SE", "{} kr", "SEK"), ("ZAR", "ZA", "R{}", "ZAR"),
+           ("JPY", "JP", "¥{}", "¥"), ("CHF", "CH", "CHF {}", "CHF"), ("SEK", "SE", "{} kr", "SEK"), ("ZAR", "ZA", "R{}", "R"),
            ("MXN", "MX", "${} pesos", "MX$")]
 
 
@@ -188,7 +191,8 @@ def test_a_sign_goes_straight_before_the_amount_and_one_made_of_letters_brings_i
 @pytest.mark.parametrize("value,unit,shown", [
     (4, "$ per coffee", "$4 per coffee"), (4, "CA$ per coffee", "CA$4 per coffee"), (1500, "CHF per month", "CHF 1,500 per month"),
     (4.5, "₹ per coffee", "₹4.5 per coffee"), (534, "coffees", "534 coffees"), (0.25, "fraction", "25.0%"),
-    (2000, "SEK per month", "SEK 2,000 per month"), (12.5, "per week", "12.5 per week")])
+    (2000, "SEK per month", "SEK 2,000 per month"), (12.5, "per week", "12.5 per week"),
+    (480, "R per medical", "R480 per medical"), (500, "Ksh per month", "Ksh500 per month")])
 def test_a_figure_is_shown_with_its_sign_whatever_the_sign_is(value, unit, shown):
     assert render._amount(value, unit) == shown
 

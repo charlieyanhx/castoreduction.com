@@ -1,11 +1,13 @@
 {
  "totals": {
-  "right": 161,
-  "asked": 4,
+  "right": 281,
+  "asked": 14,
   "missing": 0,
-  "wrong": 0
+  "wrong": 1
  },
- "by_layer": {},
+ "by_layer": {
+  "reader": 1
+ },
  "verdicts": {
   "heel-bar": [
    {
@@ -273,6 +275,193 @@
     "through whom / buyers": "right",
     "through whom / unit_cost": "right",
     "through whom / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "sweep-hexham": [
+   {
+    "what moves / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "how charged / price": "right",
+    "how charged / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "scale / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "camper-inverness": [
+   {
+    "reach / ways": "right",
+    "who is there / present": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "how charged / price": "right",
+    "through whom / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "rhythm / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "dress-agency": [
+   {
+    "reach / ways": "right",
+    "what moves / rivals": "right",
+    "buyer size / buyers": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "right",
+    "money / fixed_costs": "right",
+    "what the founder wants / goal": "asked"
+   }
+  ],
+  "boulder-gym": [
+   {
+    "reach / ways": "right",
+    "who is there / present": "right",
+    "country / country": "right",
+    "country / area_data": "right",
+    "how charged / price": "right",
+    "how charged / unit_cost": "asked",
+    "money / fixed_costs": "asked",
+    "rules / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "spray-drones": [
+   {
+    "reach / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "how charged / price": "right",
+    "how charged / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "rhythm / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "hurl-maker": [
+   {
+    "what moves / ways": "right",
+    "what moves / rivals": "right",
+    "country / country": "right",
+    "country / area_data": "right",
+    "money / currency": "right",
+    "how charged / price": "right",
+    "money / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "scale / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "bin-tally-app": [
+   {
+    "country / ways": "right",
+    "what moves / rivals": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "buyer size / buyers": "right",
+    "how charged / price": "asked",
+    "how charged / unit_cost": "right",
+    "money / fixed_costs": "asked",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "egg-crates": [
+   {
+    "what moves / ways": "right",
+    "what moves / rivals": "right",
+    "buyer size / buyers": "wrong",
+    "country / country": "right",
+    "money / currency": "right",
+    "how charged / price": "right",
+    "language / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "scale / capacity": "right",
+    "money / goal": "right"
+   }
+  ],
+  "salon-de-fiestas": [
+   {
+    "language / ways": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "language / price": "right",
+    "language / unit_cost": "right",
+    "language / fixed_costs": "asked",
+    "rhythm / capacity": "right",
+    "language / goal": "asked"
+   }
+  ],
+  "oak-stairs": [
+   {
+    "reach / ways": "right",
+    "what moves / rivals": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "country / area_data": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "right",
+    "money / fixed_costs": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "kumiko-course": [
+   {
+    "reach / ways": "right",
+    "reach / method": "right",
+    "what moves / rivals": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "right",
+    "how charged / unit_cost": "right",
+    "money / fixed_costs": "right",
+    "language / goal": "asked"
+   }
+  ],
+  "home-salon": [
+   {
+    "what moves / ways": "right",
+    "what moves / rivals": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "right",
+    "money / fixed_costs": "right",
+    "scale / capacity": "right",
+    "what the founder wants / goal": "right"
+   }
+  ],
+  "shaft-medicals": [
+   {
+    "reach / ways": "right",
+    "buyer size / buyers": "right",
+    "country / country": "right",
+    "money / currency": "right",
+    "how charged / price": "right",
+    "how charged / unit_cost": "right",
+    "how narrow / fixed_costs": "right",
+    "rhythm / capacity": "right",
+    "what the founder wants / goal": "asked"
+   }
+  ],
+  "the-block": [
+   {
+    "reach / ways": "right",
+    "who is there / present": "right",
+    "country / country": "right",
+    "country / area_data": "right",
+    "money / currency": "right",
+    "money / figure_currency": "right",
+    "how charged / price": "asked",
+    "stage / fixed_costs": "right",
     "what the founder wants / goal": "right"
    }
   ]

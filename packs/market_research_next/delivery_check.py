@@ -170,7 +170,7 @@ _HOLDS_A_FIGURE = {"price": _MONEY_SAID, "cost of one sale": _MONEY_SAID, "month
 
 
 def coverage(result: dict, figures: dict, years: list[dict]) -> list[dict]:
-    from .analysis import founder_costs
+    from .analysis import base, founder_costs
     from .quantity import founder_numbers
 
     facts, out = _facts(result), []
@@ -191,7 +191,10 @@ def coverage(result: dict, figures: dict, years: list[dict]) -> list[dict]:
         # The founder's words are quoted when the printed report may carry them. They are
         # stored as typed, and a dash or an "n/a" in the quoted answer made the print
         # refuse a finished report (fourth review, 2026-12-06).
-        quoted = f"The founder's {what} answer (\"{_quote(_plain(said[1]))}\") could not be read as a figure, {so}."
+        # As typed: the patterns read the answer in its plain form, and the founder is
+        # shown their own words.
+        typed = base.founder_words(result).get(said[0]) or said[1]
+        quoted = f"The founder's {what} answer (\"{_quote(_plain(typed))}\") could not be read as a figure, {so}."
         plain = f"The founder's {what} answer could not be read as a figure, {so}."
         out.append(_finding(f"unread_{what.replace(' ', '_')}", severity,
                             quoted if _printable(quoted) else plain, f"field {said[0]}"))

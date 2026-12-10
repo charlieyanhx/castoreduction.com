@@ -248,6 +248,14 @@ def weeks_a_year(text: str) -> int | None:
     return None
 
 
+def weeks_said(text: str, weeks: int) -> bool:
+    """Whether `text` says `weeks` as a number of weeks, and not of weeks off: "call it 30
+    weeks", "I work 48 weeks". Not "every 2 weeks", "3 weeks ago" or "6 weeks ahead"."""
+    said = re.compile(rf"(?<![\d.,])(?<!every\s){int(weeks)}\s+(?:working\s+|full\s+)?weeks\b"
+                      r"(?!\s+(?:ago|ahead|before|later|after|notice|old|out|in\s+advance)\b|')", re.I)
+    return any(said.search(c.group(0)) and not _WEEKS_NOT_WORKED.search(c.group(0)) for c in _CLAUSE.finditer(text or ""))
+
+
 def _bounded(rate: dict, sentence: str) -> dict:
     """A daily or weekly rate over the days and weeks the sentence says it runs, instead
     of every day of the year (2026-11-19: "5 jobs a day, 5 days a week, 48 weeks a year"
@@ -641,10 +649,13 @@ def goal_of(context: dict) -> dict | None:
     q = founder_numbers(context).goal()
     if q is not None and q.kind in ("goal_sales", "goal_pay") and q.amount is not None:
         period = q.period or "year"
-        said = f"{q.sign}{q.amount:,.0f}" + (f" a {period}" if q.period else "")
-        lineage.read("goal", q.amount * _PER_YEAR[period], q)
+        # "£6,000 a quarter" is 6,000 for every three months: the goal's own count of its periods.
+        yearly = q.amount * _PER_YEAR[period] / q.every
+        said = f"{q.sign}{q.amount:,.0f}" + (
+            f" every {q.every:g} {period}s" if q.every != 1 else f" a {period}" if q.period else "")
+        lineage.read("goal", yearly, q)
         return {"amount": q.amount, "sign": q.sign or "$", "period": period,
-                "currency": q.currency, "yearly": q.amount * _PER_YEAR[period],
+                "currency": q.currency, "yearly": yearly,
                 "basis": "take_home" if q.kind == "goal_pay" else "revenue", "said": said}
     goal = read_target(answer_to(context, "success_target"))
     if goal:
@@ -663,7 +674,7 @@ def money_target_of(context: dict) -> float | None:
         return None
     q = founder_numbers(context).goal()
     if q is not None:
-        return q.amount * _PER_YEAR[q.period or "year"] if q.kind == "goal_sales" and q.amount else None
+        return q.amount * _PER_YEAR[q.period or "year"] / q.every if q.kind == "goal_sales" and q.amount else None
     return money_target(answer_to(context, "success_target"))
 
 

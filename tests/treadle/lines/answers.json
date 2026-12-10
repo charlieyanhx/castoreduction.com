@@ -1931,6 +1931,1665 @@
     "reach": "gemini-3.6-flash",
     "quantity": "gemini-3.6-flash"
    }
+  },
+  "sweep-hexham": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "point",
+      "names": [
+       "Hexham"
+      ],
+      "within": null,
+      "distance": {
+       "amount": 20,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "I go to them.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "chimney sweep",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 20,
+      "field": "geography",
+      "kind": "count",
+      "of": "mile",
+      "said": "20 miles"
+     },
+     {
+      "amount": 60,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "sweep",
+      "said": "£60 a sweep"
+     },
+     {
+      "amount": 5,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "sweep",
+      "said": "£5 a go"
+     },
+     {
+      "amount": 240,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Van",
+      "period": "month",
+      "said": "Van £240pcm"
+     },
+     {
+      "amount": 38,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Insurance",
+      "period": "month",
+      "said": "Insurance £38pcm"
+     },
+     {
+      "amount": 150,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Guild",
+      "period": "year",
+      "said": "Guild £150/yr"
+     },
+     {
+      "amount": 5,
+      "days_a_week": 5,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "sweep",
+      "period": "day",
+      "said": "5 a day. Mon-Fri"
+     },
+     {
+      "amount": 2000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "Clear £2k a month"
+     },
+     {
+      "amount": 2,
+      "field": "named_competitors",
+      "kind": "count",
+      "of": "other sweep",
+      "said": "Two other sweeps"
+     },
+     {
+      "amount": 6,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "year",
+      "said": "Six years"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "camper-inverness": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Inverness"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "visitors",
+      "said": "They come to us to pick the van up and bring it back.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "campervan hire",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 4,
+      "field": "description",
+      "kind": "count",
+      "of": "van",
+      "said": "four converted VW vans"
+     },
+     {
+      "amount": 110,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "night",
+      "said": "£110 a night in July and August"
+     },
+     {
+      "amount": 95,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "night",
+      "said": "averaged over the whole season it works out at £95 a night"
+     },
+     {
+      "amount": 3,
+      "field": "business_model",
+      "kind": "count",
+      "of": "night",
+      "said": "Three night minimum"
+     },
+     {
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "they keep 15% of each booking",
+      "share": 0.15
+     },
+     {
+      "amount": 3600,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "year",
+      "said": "Insurance is the killer, £3,600 a year for the four"
+     },
+     {
+      "amount": 300,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "yard rent",
+      "period": "month",
+      "said": "Yard rent £300 a month"
+     },
+     {
+      "amount": 1150,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "finance on the vans",
+      "period": "month",
+      "said": "Finance on the vans is £1,150 a month all together"
+     },
+     {
+      "amount": 20,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "website",
+      "period": "month",
+      "said": "website, twenty quid a month"
+     },
+     {
+      "amount": 4,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "van",
+      "said": "Four vans"
+     },
+     {
+      "amount": 5,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "night",
+      "per": "van",
+      "period": "week",
+      "said": "in those weeks each van is out about 5 nights a week",
+      "weeks_a_year": 30
+     },
+     {
+      "amount": 50000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "year",
+      "said": "Fifty grand a year would do it. That's turnover I mean"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "dress-agency": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Stamford"
+      ],
+      "within": "Lincolnshire",
+      "distance": {
+       "amount": 15,
+       "unit": "miles"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "It is a shop. People come in and browse, and people come in with bags of things to sell.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "clothes",
+    "currency": "GBP",
+    "country": "GB"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 15,
+      "field": "geography",
+      "kind": "count",
+      "of": "mile",
+      "said": "up to fifteen miles"
+     },
+     {
+      "field": "business_model",
+      "kind": "unit_cost",
+      "said": "forty per cent of whatever an item sells for",
+      "share": 0.6
+     },
+     {
+      "amount": 20,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "item",
+      "said": "twenty"
+     },
+     {
+      "amount": 80,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "item",
+      "said": "eighty pounds"
+     },
+     {
+      "amount": 1100,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "rent",
+      "period": "month",
+      "said": "eleven hundred a month"
+     },
+     {
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "rates",
+      "said": "Rates are nil"
+     },
+     {
+      "amount": 90,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "electric",
+      "period": "month",
+      "said": "ninety pounds a month"
+     },
+     {
+      "amount": 15,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "card machine",
+      "said": "card machine is fifteen"
+     },
+     {
+      "days_a_week": 5,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "day",
+      "said": "open Tuesday to Saturday"
+     },
+     {
+      "amount": 1000,
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "thousand a month out of it for myself"
+     },
+     {
+      "amount": 6,
+      "field": "named_competitors",
+      "kind": "count",
+      "of": "charity shop",
+      "said": "six in the town"
+     },
+     {
+      "amount": 250,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "lady",
+      "said": "two hundred and fifty ladies"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "boulder-gym": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Southside",
+       "Chattanooga"
+      ],
+      "within": "TN",
+      "distance": {
+       "amount": 20,
+       "unit": "minutes"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "both",
+      "said": "People come in and climb.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "bouldering gym",
+    "currency": "USD",
+    "country": "US"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 79,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "member",
+      "period": "month",
+      "said": "$79/mo per member"
+     },
+     {
+      "amount": 59,
+      "channel": "founding members",
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "member",
+      "period": "month",
+      "said": "$59/mo"
+     },
+     {
+      "amount": 140,
+      "field": "business_model",
+      "kind": "count",
+      "of": "member",
+      "said": "presold 140 of those"
+     },
+     {
+      "amount": 22,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "day pass",
+      "said": "Day pass $22"
+     },
+     {
+      "currency": "USD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "Card processing 2.9%",
+      "share": 0.029
+     },
+     {
+      "amount": 0.3,
+      "currency": "USD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "charge",
+      "said": "30c per charge"
+     },
+     {
+      "amount": 9500,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Rent",
+      "period": "month",
+      "said": "Rent 9.5K/mo"
+     },
+     {
+      "amount": 14000,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Insurance",
+      "period": "year",
+      "said": "Insurance runs about $14K a year"
+     },
+     {
+      "amount": 2,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "front desk",
+      "said": "2 FT front desk"
+     },
+     {
+      "amount": 3200,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "front desk",
+      "period": "month",
+      "said": "$3,200/mo"
+     },
+     {
+      "amount": 1800,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Utilities",
+      "period": "month",
+      "said": "Utilities figure $1,800/mo"
+     },
+     {
+      "amount": 600,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Route setter",
+      "period": "week",
+      "said": "Route setter is contract, $600 a week"
+     },
+     {
+      "amount": 85,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "people",
+      "said": "caps the building at 85 people at once"
+     },
+     {
+      "days_a_week": 7,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "day",
+      "said": "Open 7 days"
+     },
+     {
+      "amount": 600,
+      "by": "end of year two",
+      "field": "success_target",
+      "kind": "goal_count",
+      "of": "member",
+      "said": "600 members by end of year two"
+     },
+     {
+      "amount": 310,
+      "field": "success_target",
+      "kind": "goal_count",
+      "of": "member",
+      "said": "Break-even is around 310"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "spray-drones": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "region",
+      "names": [
+       "Fresno county",
+       "Tulare county",
+       "Kings county"
+      ],
+      "within": "CA",
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "I haul the drones to the field on a trailer and fly it.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "custom spraying with ag drones",
+    "currency": "USD",
+    "country": "US"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 14,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "acre",
+      "said": "$14 an acre"
+     },
+     {
+      "amount": 3.5,
+      "currency": "USD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "acre",
+      "said": "$3.50/ac"
+     },
+     {
+      "amount": 2100,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Drone payments",
+      "period": "month",
+      "said": "Drone payments $2,100/mo"
+     },
+     {
+      "amount": 9600,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Liability + hull ins",
+      "period": "year",
+      "said": "Liability + hull ins $9,600/yr"
+     },
+     {
+      "amount": 780,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Truck",
+      "period": "month",
+      "said": "Truck $780/mo"
+     },
+     {
+      "amount": 250,
+      "days_open_a_year": 90,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "acre",
+      "period": "day",
+      "said": "250 acres a day if nothing breaks. Figure 90 flying days a year"
+     },
+     {
+      "amount": 90,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "flying day",
+      "period": "year",
+      "said": "90 flying days a year"
+     },
+     {
+      "amount": 250000,
+      "currency": "USD",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "year",
+      "said": "Gross $250K a season"
+     },
+     {
+      "amount": 3100,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "acre",
+      "said": "3,100 acres last season"
+     },
+     {
+      "amount": 11,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "grower",
+      "said": "11 growers"
+     },
+     {
+      "amount": 80,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "acre",
+      "said": "under 80 acres"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "hurl-maker": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Thurles"
+      ],
+      "within": "Co. Tipperary",
+      "distance": {
+       "amount": 25,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Lads call out to the workshop and pick one off the rack",
+      "field": "delivery_mode"
+     },
+     {
+      "moves": "goods",
+      "where": "country",
+      "names": [
+       "Ireland"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "ring me and I post it.",
+      "field": "delivery_mode"
+     },
+     {
+      "moves": "goods",
+      "where": "country",
+      "names": [
+       "Ireland"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "The clubs order in bulk for the juveniles and those go out by courier as well.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "hurls",
+    "currency": "EUR",
+    "country": "IE"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 38,
+      "currency": "EUR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "hurl",
+      "said": "€38 a hurl"
+     },
+     {
+      "amount": 20,
+      "field": "business_model",
+      "kind": "count",
+      "of": "hurl",
+      "said": "20 or more"
+     },
+     {
+      "amount": 32,
+      "channel": "bulk",
+      "currency": "EUR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "hurl",
+      "said": "gets them at €32"
+     },
+     {
+      "amount": 10,
+      "currency": "EUR",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "hurl",
+      "said": "ash plank is a tenner a hurl"
+     },
+     {
+      "amount": 2,
+      "currency": "EUR",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "hurl",
+      "said": "Grip and band another €2"
+     },
+     {
+      "amount": 180,
+      "currency": "EUR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "ESB",
+      "period": "month",
+      "said": "ESB is about €180 every two months"
+     },
+     {
+      "amount": 1400,
+      "currency": "EUR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Insurance",
+      "period": "year",
+      "said": "Insurance €1,400 for the year"
+     },
+     {
+      "amount": 40,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "hurl",
+      "period": "week",
+      "said": "finish 40 a week"
+     },
+     {
+      "amount": 48,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "week",
+      "said": "I work 48 weeks",
+      "weeks_a_year": 48
+     },
+     {
+      "amount": 45000,
+      "currency": "EUR",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "year",
+      "said": "clearing 45k a year"
+     },
+     {
+      "amount": 15,
+      "field": "customer_evidence",
+      "kind": "capacity",
+      "of": "hurl",
+      "period": "week",
+      "said": "Selling about 15 a week"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "bin-tally-app": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "information",
+      "where": "country",
+      "names": [
+       "NZ",
+       "Australia"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "It's an app plus a web dashboard. Nobody visits anybody, onboarding is a video call.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "app for orchard crews",
+    "currency": "NZD",
+    "country": "NZ"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 290,
+      "currency": "NZD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "orchard",
+      "period": "month",
+      "said": "$290/mth + GST per orchard",
+      "vat": "excluded"
+     },
+     {
+      "amount": 12,
+      "currency": "NZD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "orchard",
+      "period": "month",
+      "said": "$12 an orchard a month"
+     },
+     {
+      "currency": "NZD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "Stripe takes 2.7%",
+      "share": 0.027
+     },
+     {
+      "amount": 410,
+      "currency": "NZD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "AWS",
+      "period": "month",
+      "said": "AWS about $410 a month"
+     },
+     {
+      "amount": 25,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "hour",
+      "period": "week",
+      "said": "25 hrs a week"
+     },
+     {
+      "amount": 65,
+      "currency": "NZD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Part-time dev",
+      "per": "hour",
+      "said": "$65 an hour"
+     },
+     {
+      "amount": 75,
+      "currency": "NZD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Xero",
+      "period": "month",
+      "said": "Xero $75/mth"
+     },
+     {
+      "amount": 80,
+      "by": "2028 season",
+      "field": "success_target",
+      "kind": "goal_count",
+      "of": "orchard",
+      "said": "80 orchards on it across NZ and Aussie by the 2028 season"
+     },
+     {
+      "amount": 3,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "orchard",
+      "said": "3 orchards paying since Feb"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "egg-crates": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "goods",
+      "where": "point",
+      "names": [
+       "Abeokuta"
+      ],
+      "within": "Ogun State",
+      "distance": {
+       "amount": 10,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "both",
+      "present": "residents",
+      "said": "We deliver. Our boy takes the crates round with the keke every morning.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "eggs by the crate",
+    "currency": "NGN",
+    "country": "NG"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 5200,
+      "currency": "NGN",
+      "field": "business_model",
+      "kind": "price",
+      "per": "crate",
+      "said": "₦5,200 per crate"
+     },
+     {
+      "amount": 30,
+      "field": "business_model",
+      "per": "crate",
+      "ratio": true,
+      "said": "One crate is 30 eggs",
+      "unit": "egg"
+     },
+     {
+      "amount": 3600,
+      "currency": "NGN",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "crate",
+      "said": "₦3,600 for every crate"
+     },
+     {
+      "amount": 150,
+      "currency": "NGN",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "crate",
+      "said": "The empty crate is ₦150"
+     },
+     {
+      "amount": 2,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "farm boy",
+      "said": "2 farm boys"
+     },
+     {
+      "amount": 50000,
+      "currency": "NGN",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "2 farm boys",
+      "period": "month",
+      "said": "50k each monthly"
+     },
+     {
+      "amount": 30000,
+      "currency": "NGN",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Light and water",
+      "period": "month",
+      "said": "Light and water around 30k monthly"
+     },
+     {
+      "amount": 25000,
+      "currency": "NGN",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Vet",
+      "period": "month",
+      "said": "Vet 25k every month"
+     },
+     {
+      "amount": 900,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "bird",
+      "said": "900 birds"
+     },
+     {
+      "amount": 23,
+      "days_a_week": 7,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "crate",
+      "period": "day",
+      "said": "23 crates daily, that is the most. Sunday inclusive"
+     },
+     {
+      "amount": 500000,
+      "by": "by December",
+      "currency": "NGN",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "₦500k profit every month by December"
+     },
+     {
+      "amount": 14,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "customer",
+      "said": "14 steady customers"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "salon-de-fiestas": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Colonia Francisco de Montejo"
+      ],
+      "within": "Mérida, Yucatán",
+      "distance": {
+       "amount": 6,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Los clientes rentan el salón y hacen su fiesta aquí.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "salón de fiestas infantiles",
+    "currency": "MXN",
+    "country": "MX"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 4500,
+      "currency": "MXN",
+      "field": "business_model",
+      "kind": "price",
+      "per": "evento",
+      "said": "$4,500 el evento"
+     },
+     {
+      "amount": 600,
+      "currency": "MXN",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "evento",
+      "said": "Por evento gasto como $600 entre limpieza, desechables y gas."
+     },
+     {
+      "amount": 18000,
+      "currency": "MXN",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "renta del local",
+      "period": "month",
+      "said": "La renta del local son 18 mil al mes"
+     },
+     {
+      "amount": 2500,
+      "currency": "MXN",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Luz y agua",
+      "period": "month",
+      "said": "Luz y agua como $2,500 al mes"
+     },
+     {
+      "amount": 2,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "muchachas",
+      "said": "Dos muchachas"
+     },
+     {
+      "amount": 1800,
+      "currency": "MXN",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "muchachas",
+      "per": "muchacha",
+      "period": "week",
+      "said": "$1,800 a la semana cada una"
+     },
+     {
+      "amount": 2,
+      "days_a_week": 2,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "eventos",
+      "period": "day",
+      "said": "Caben 2 eventos por día, pero solo se renta sábados y domingos"
+     },
+     {
+      "amount": 30000,
+      "currency": "MXN",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "Quiero que me queden 30 mil pesos libres al mes"
+     },
+     {
+      "amount": 80,
+      "field": "constraints",
+      "kind": "count",
+      "of": "personas",
+      "said": "máximo 80 personas"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "oak-stairs": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "region",
+      "names": [
+       "Małopolska voivodeship"
+      ],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "We measure in the house, we produce in workshop, then we come and mount the stairs at the client's place.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "wooden stairs",
+    "currency": "PLN",
+    "country": "PL"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 9000,
+      "currency": "PLN",
+      "field": "business_model",
+      "kind": "price",
+      "per": "stairs",
+      "said": "from 9 000 zł to 30 000 zł brutto",
+      "vat": "included"
+     },
+     {
+      "amount": 30000,
+      "currency": "PLN",
+      "field": "business_model",
+      "kind": "price",
+      "per": "stairs",
+      "said": "from 9 000 zł to 30 000 zł brutto",
+      "vat": "included"
+     },
+     {
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "Wood and lacquer is usually 35-40% of price",
+      "share": 0.35
+     },
+     {
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "Wood and lacquer is usually 35-40% of price",
+      "share": 0.4
+     },
+     {
+      "amount": 2800,
+      "currency": "PLN",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "rent of workshop",
+      "period": "month",
+      "said": "Monthly: rent of workshop 2 800 zł"
+     },
+     {
+      "amount": 3400,
+      "currency": "PLN",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "ZUS for two of us",
+      "period": "month",
+      "said": "ZUS for two of us 3 400 zł"
+     },
+     {
+      "amount": 1450,
+      "currency": "PLN",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "leasing of the bus",
+      "period": "month",
+      "said": "leasing of the bus 1 450 zł"
+     },
+     {
+      "amount": 500,
+      "currency": "PLN",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "accounting office",
+      "period": "month",
+      "said": "accounting office 500 zł"
+     },
+     {
+      "amount": 3,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "stairs",
+      "period": "month",
+      "said": "We can make 3 stairs in one month"
+     },
+     {
+      "amount": 10000,
+      "currency": "PLN",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "I want to earn for myself 10 000 zł netto monthly"
+     },
+     {
+      "amount": 6,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "year",
+      "said": "We work 6 years"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "kumiko-course": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "information",
+      "where": "world",
+      "names": [],
+      "within": null,
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "Customer buy the course on my website and watch video online. I do not ship anything. Some customer buy through Udemy also.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "kumiko video course",
+    "currency": "JPY",
+    "country": "JP"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 12000,
+      "currency": "JPY",
+      "field": "business_model",
+      "kind": "price",
+      "per": "course",
+      "said": "One course is ¥12,000"
+     },
+     {
+      "currency": "JPY",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "Payment fee is 3.6% for each sale.",
+      "share": 0.036
+     },
+     {
+      "amount": 4400,
+      "currency": "JPY",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Video hosting",
+      "period": "month",
+      "said": "Video hosting ¥4,400 every month"
+     },
+     {
+      "amount": 2900,
+      "currency": "JPY",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Website",
+      "period": "month",
+      "said": "Website ¥2,900 every month"
+     },
+     {
+      "amount": 30000,
+      "currency": "JPY",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Advertisement",
+      "period": "month",
+      "said": "Advertisement about ¥30,000 every month"
+     },
+     {
+      "amount": 500000,
+      "currency": "JPY",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "month",
+      "said": "sales 50万円 per month"
+     },
+     {
+      "amount": 46,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "people",
+      "said": "46 people bought"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "home-salon": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "point",
+      "names": [
+       "Mirdif",
+       "Al Warqa"
+      ],
+      "within": "Dubai",
+      "distance": {
+       "amount": 15,
+       "unit": "minutes"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "residents",
+      "said": "I go to the client home.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "home salon service",
+    "currency": "AED",
+    "country": "AE"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 120,
+      "currency": "AED",
+      "field": "business_model",
+      "kind": "price",
+      "per": "blow dry",
+      "said": "blow dry is AED 120"
+     },
+     {
+      "amount": 150,
+      "currency": "AED",
+      "field": "business_model",
+      "kind": "price",
+      "per": "mani-pedi",
+      "said": "mani-pedi AED 150"
+     },
+     {
+      "amount": 180,
+      "currency": "AED",
+      "field": "business_model",
+      "kind": "price",
+      "per": "visit",
+      "said": "Average bill per visit is AED 180/-"
+     },
+     {
+      "amount": 15,
+      "currency": "AED",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "visit",
+      "said": "Products maybe AED 15 per visit"
+     },
+     {
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "app cuts 25% from those",
+      "share": 0.25
+     },
+     {
+      "amount": 1350,
+      "currency": "AED",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Car lease",
+      "period": "month",
+      "said": "Car lease AED 1,350 pm"
+     },
+     {
+      "amount": 7500,
+      "currency": "AED",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Freelance permit",
+      "period": "year",
+      "said": "Freelance permit AED 7,500 per year"
+     },
+     {
+      "amount": 250,
+      "currency": "AED",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Mobile and data",
+      "period": "month",
+      "said": "Mobile and data AED 250 pm"
+     },
+     {
+      "amount": 6,
+      "days_a_week": 6,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "visit",
+      "period": "day",
+      "said": "Max 6 visits a day, 6 days"
+     },
+     {
+      "amount": 12000,
+      "currency": "AED",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "period": "month",
+      "said": "I want AED 12k in hand monthly"
+     },
+     {
+      "amount": 60,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "regular client",
+      "said": "Around 60 regular clients"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "shaft-medicals": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "business",
+      "where": "point",
+      "names": [
+       "Rustenburg"
+      ],
+      "within": "North West",
+      "distance": {
+       "amount": 60,
+       "unit": "km"
+      },
+      "when": "now",
+      "buyers": "business",
+      "present": "residents",
+      "said": "We park the truck at the shaft or the contractor's yard and do the medicals there.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "occupational health medicals",
+    "currency": "ZAR",
+    "country": "ZA"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 480,
+      "currency": "ZAR",
+      "field": "business_model",
+      "kind": "price",
+      "per": "medical",
+      "said": "R480 per medical excl VAT.",
+      "vat": "excluded"
+     },
+     {
+      "amount": 22,
+      "currency": "ZAR",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "medical",
+      "said": "R22 a medical"
+     },
+     {
+      "amount": 14200,
+      "currency": "ZAR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Truck instalment",
+      "period": "month",
+      "said": "Truck instalment R14,200 pm"
+     },
+     {
+      "amount": 2,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "sister",
+      "said": "Two sisters"
+     },
+     {
+      "amount": 28000,
+      "currency": "ZAR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Two sisters",
+      "per": "sister",
+      "period": "month",
+      "said": "Two sisters at R28k each pm"
+     },
+     {
+      "amount": 9600,
+      "currency": "ZAR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Booth calibration",
+      "period": "year",
+      "said": "Booth calibration R9,600 once a year"
+     },
+     {
+      "amount": 6500,
+      "currency": "ZAR",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Diesel and the bakkie",
+      "period": "month",
+      "said": "Diesel and the bakkie about R6,500 pm"
+     },
+     {
+      "amount": 35,
+      "days_a_week": 4,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "medical",
+      "period": "day",
+      "said": "35 medicals a day on a good run. We're on site Mon to Thurs"
+     },
+     {
+      "amount": 3000000,
+      "currency": "ZAR",
+      "field": "success_target",
+      "kind": "goal_sales",
+      "period": "year",
+      "said": "R3m turnover a year"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
+  },
+  "the-block": {
+   "reach": {
+    "ways": [
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Mudgee"
+      ],
+      "within": "NSW",
+      "distance": {
+       "amount": 20,
+       "unit": "minutes"
+      },
+      "when": "now",
+      "buyers": "public",
+      "present": "visitors",
+      "said": "Whatever it ends up being, people would come out to the block.",
+      "field": "delivery_mode"
+     }
+    ],
+    "sells": "Glamping tents, or doing up the shed for weddings",
+    "currency": "AUD",
+    "country": "AU"
+   },
+   "quantity": {
+    "quantities": [
+     {
+      "amount": 3100,
+      "currency": "AUD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Council rates",
+      "period": "year",
+      "said": "Council rates $3,100 a year"
+     },
+     {
+      "amount": 1900,
+      "currency": "AUD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "insurance",
+      "period": "year",
+      "said": "insurance $1,900 a year"
+     },
+     {
+      "amount": 150,
+      "currency": "AUD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "a bloke to slash and check the fences",
+      "period": "week",
+      "said": "$150 a fortnight to slash and check the fences"
+     }
+    ]
+   },
+   "read_by": {
+    "reach": "gemini-3.6-flash",
+    "quantity": "gemini-3.6-flash"
+   }
   }
  }
 }
