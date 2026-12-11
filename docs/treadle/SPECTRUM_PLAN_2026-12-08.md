@@ -835,7 +835,43 @@ All six are fixed.
 
 What step 7 leaves open is in the list below, under 7.
 
-## Open items, every step (as of 2026-12-10)
+## Step 10 (2026-12-11): evidence grades, and a verdict chosen from them
+
+The verdict was a model's pick from four labels, with no rule tying it to the evidence;
+source tiers were declared and moved nothing. Design: `docs/treadle/STEP10_DESIGN_2026-12-11.md`
+(and its "As built" section).
+
+**Grades.** `analysis/evidence.py` grades every sourced figure High, Moderate, Low or Very low
+by GRADE's levels and reasons for lowering one (Guyatt and others, BMJ 2008), adapted, from
+where it came from: a statistical table or code's own count, a page read in the run, the
+map's listing, a search result, a model's word. A figure read where its publisher prints it
+is the record itself, anywhere else one source only. The founder's plan figures are not
+graded. What is this report's own (where each source starts, the ranking of demand
+evidence, that rivals' prices are not what buyers would pay) is said in the legend. Grades
+show beside each sourced figure in the numbers table and in a table under the verdict.
+
+**Demand.** `evidence_reader.py`: the free reader reads the answer to the survey's demand
+question into a rung (money paid, deposits, a signed letter, people saying they would buy,
+the founder's expectation), twice, with quotes checked against the founder's words; the
+weaker reading and the most cautious "who bought" stand.
+
+**The verdict.** `verdict.py` chooses Proceed, Proceed with conditions, Do not proceed or Not
+enough evidence to judge from two things only: whether break-even fits within the founder's
+stated capacity, and whether demand is a commitment or words. Every test is a boundary of
+logic or an absence. Conditions each come with a step that would settle them. The model
+writes the words around the verdict and may not name another (`compose.py`); without a
+usable answer the verdict stands with code's words.
+
+**Seen on stored runs, free.** With no demand reading, the 24 stored test runs all read row 1
+(break-even not worked out) or row 4 (evidence not read). The four December test runs,
+read by the free reader: a tea subscription and a dog groomer from "Test before
+committing" and "Rework the plan" to Proceed with conditions (sales to friends and
+neighbours, fewer than break-even needs, the owner unpaid, no rival price confirmed); a
+barber kept Proceed with conditions (sales uncounted, buyers not said, rival prices thin);
+a swimming teacher from "Test before committing" to Not enough evidence to judge ("nobody
+has paid for a group yet"). The tea subscription's replayed report prints.
+
+## Open items, every step (as of 2026-12-11)
 
 One list, so that nothing is carried only in a paragraph. "By design" means it is the rule
 working and is not planned to change.
@@ -933,3 +969,15 @@ working and is not planned to change.
 | 7 | Weeks the business is shut are not taken off the year | Open: the days question asks for the weeks a year, and an answer in that form is read; "closed two weeks at Christmas" is still not |
 | 7 | A season given as months or dates with no number of days | Open: asked through the days question, not worked out by code |
 | 7 | The chart of revenue by year draws three bars of one height where nothing is known past year 1 | Open: true, and says little |
+| 10 | Asking the founder for the rung of demand evidence as ticks on the review page | Open: needs web/survey.js and intake.py (another piece of work). The stored reading already takes a tick |
+| 10 | Words around the verdict that argue the other way without naming a verdict ("the shop can open as planned" under Not enough evidence) | Open: only the last check could read for it; for phase 2, give the audit the rule's reasons as authoritative |
+| 10 | The last check reads every string in the result, the rule's code-written reasons among them, and could cut one | Open: keeping "rule" out of what it reads is a change to the audit's rules, not made in phase 1 |
+| 10 | A figure for another place or group (a national spend for a local shop) is not lowered as indirect | Open: only survival, rivals' prices and buyers the founder knows are |
+| 10 | A rival's record has no date, so a report stored before 2026-11-12 grades its rival prices as confirmed from a page | Open, a gap in the record |
+| 10 | research.py's stamp proves a page read only from 2026-11-14; a checkout that took the change later stamped search results for longer | Open, a gap in the record |
+| 10 | A business with fixed costs of nothing gets no break-even from the calculator, so the verdict reads Not enough evidence | Open: economics.py, another piece of work |
+| 10 | A capacity said in "classes" is not read by the calculator ("We can run 20 classes a month"); "sessions" is | Open: found while testing; revenue_plan.py, another piece of work |
+| 10 | The delivery check runs after the composing pass, so its critical findings do not reach the verdict | Open: verdict.of takes them; the pipeline does not yet pass them |
+| 10 | Steps and plan items left out for naming another verdict are not counted | Open, minor |
+| 10 | Disagreement between sizing methods is not read as inconsistency | Open: needs a tolerance, a convention to state |
+| 10 | No paid run has exercised any of this | Open until one is asked for |
