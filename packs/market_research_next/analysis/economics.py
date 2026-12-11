@@ -520,19 +520,21 @@ def _break_even(break_even: float | None, priced, days_a_year: int | None = None
         return [_figure("break_even_month", f"{noun.capitalize()} needed to break even{unpaid}",
                         break_even, noun, "monthly fixed costs / monthly margin per customer, rounded up",
                         uses=("fixed_costs_month", "unit_margin"))]
-    # Per day worked when the founder says which days; per calendar day otherwise. Capacity
-    # counted working days while break-even divided by 30 (2026-11-20).
-    days = days_a_year or 365
-    per = f"{days} working days" if days_a_year else "365 days"
-    return [_figure("break_even_month", "Break-even a month" + unpaid, break_even, many(unit),
+    # Per day worked, and only where the founder said which days. Divided by the 365 days of
+    # the calendar it was a figure for a business open every day, which nobody said (step 8,
+    # 2026-12-10); capacity counted working days while break-even divided by 30 (2026-11-20).
+    month = _figure("break_even_month", "Break-even a month" + unpaid, break_even, many(unit),
                     "monthly fixed costs / margin on one sale, rounded up to a whole sale",
-                    uses=("fixed_costs_month", "unit_margin")),
-            _figure("break_even_day", ("Break-even a working day" if days_a_year else
-                                       "Break-even a day") + unpaid,
-                    break_even * 12 / days, many(unit), f"monthly break-even x 12 / {per}",
+                    uses=("fixed_costs_month", "unit_margin"))
+    year = _figure("break_even_year", "Break-even a year" + unpaid, break_even * 12, many(unit),
+                   "monthly break-even x 12", uses=("break_even_month",))
+    if not days_a_year:
+        return [month, year]
+    return [month,
+            _figure("break_even_day", "Break-even a working day" + unpaid, break_even * 12 / days_a_year, many(unit),
+                    f"monthly break-even x 12 / {days_a_year} working days",
                     uses=("break_even_month",), read="capacity"),
-            _figure("break_even_year", "Break-even a year" + unpaid, break_even * 12, many(unit),
-                    "monthly break-even x 12", uses=("break_even_month",))]
+            year]
 
 
 #: A second channel's price beside the retail one: "Wholesale $17", "trade price £9".
@@ -655,8 +657,13 @@ def _capacity_rows(capacity: dict | None, priced, break_even: float | None) -> l
     if not capacity:
         return []
     top = capacity["yearly"]
+    # A rate by the day with no days said is counted as every day it could be: the most, and
+    # said so (step 8, 2026-12-10).
+    unsaid = capacity.get("period") == "day" and not capacity.get("days_a_year")
     out = [_figure("capacity_year", "Most that can be sold a year", top, many(priced[1]),
-                   "stated capacity over a year", read="capacity"),
+                   "stated capacity over a year" + (", counted as every day of the year or of the weeks "
+                                                    "given, since the days worked were not said" if unsaid else ""),
+                   read="capacity"),
            _figure("revenue_at_capacity_year", "Revenue at full capacity a year",
                    top * priced[0], f"{priced[2]} per year", "yearly capacity x price",
                    uses=("capacity_year", "price"))]

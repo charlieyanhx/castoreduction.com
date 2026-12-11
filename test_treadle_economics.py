@@ -56,7 +56,8 @@ def test_break_even_comes_from_fixed_costs_and_the_margin():
         fixed_costs="Rent $3,000, insurance $1,000.")))
     assert out["fixed_costs_month"] == 4000 and out["fixed_costs_year"] == 48000
     assert out["break_even_month"] == 100 and out["break_even_year"] == 1200
-    assert out["break_even_day"] == pytest.approx(100 * 12 / 365, rel=0.01)
+    # No days were said, so there is no break-even a day: 365 calendar days was nobody's figure.
+    assert "break_even_day" not in out
 
 
 def test_capacity_gives_the_most_revenue_and_the_share_break_even_needs():
@@ -239,12 +240,12 @@ def test_break_even_a_day_counts_the_days_worked():
     assert out["break_even_day"] == pytest.approx(40 * 12 / (4 * 46), rel=0.001)
 
 
-def test_without_working_days_a_day_is_a_calendar_day():
+def test_without_working_days_there_is_no_break_even_a_day():
     out = values(economics.figures(context(
         business_model="Juices at $8 per juice.",
         unit_economics="A juice costs about $3 in fruit and cup.",
         fixed_costs="Rent $3,000, staff $4,300.")))
-    assert out["break_even_day"] == pytest.approx(1460 * 12 / 365, rel=0.001)
+    assert "break_even_day" not in out and out["break_even_month"] == 1460
 
 
 def test_a_monthly_seat_price_has_no_daily_or_yearly_break_even():

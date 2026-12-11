@@ -414,7 +414,9 @@ def test_a_rate_by_the_day_with_no_days_said_is_asked():
     assert not _asked_of_days("I can do 16 cuts a day, Tuesday to Saturday.", [rate])
     assert not _asked_of_days("I can do 16 cuts a day, five days a week.", [rate])
     assert not _asked_of_days("I can do 16 cuts a day and we are open every day.", [rate])
-    assert not _asked_of_days("I can do 16 cuts a day, all year round.", [rate])
+    # "All year round" says the weeks, not the days of the week: still asked.
+    assert _asked_of_days("I can do 16 cuts a day, all year round.", [rate])
+    assert _asked_of_days("I can do 16 cuts a day. Dye takes 7 days to set.", [rate])
     # "Daily" is the rate, and "every day" inside the rate's own words is the rate too.
     daily = {**rate, "said": "16 cuts"}
     assert _asked_of_days("My daily capacity is 16 cuts.", [daily])
@@ -487,3 +489,54 @@ def test_a_reading_the_article_before_it_would_change_is_refused():
     # An article before an amount in digits changes nothing: "a 5 kW system" is still 5 kW.
     kept, _, _ = accepted([{"kind": "count", "amount": 5, "of": "kw", "said": "5 kW system"}], "It is a 5 kW system.")
     assert [q.amount for q in kept] == [5]
+
+
+# --- step 8, part 1 (2026-12-10): no day is assumed, by the week or by the year
+def test_weeks_alone_do_not_say_the_days():
+    from packs.market_research_next.quantity import Quantity
+
+    q = Quantity(kind="capacity", amount=6, of="repair", period="day", weeks_a_year=46, said="6 repairs a day")
+    assert q.days_a_year() is None                     # was 7 x 46
+    assert Quantity(kind="capacity", amount=6, of="repair", period="day", days_a_week=4, weeks_a_year=46,
+                    said="x").days_a_year() == 4 * 46
+    rate = {"kind": "capacity", "amount": 6, "of": "cut", "period": "day", "weeks_a_year": 46,
+            "said": "6 cuts a day", "field": "service_capacity"}
+    assert "every day of the year" in _asked_of_days("I can do 6 cuts a day, and I work 46 weeks a year.", [rate])
+
+
+def test_the_founder_saying_every_day_is_seven_days():
+    rate = {"kind": "capacity", "amount": 16, "of": "cut", "period": "day", "said": "16 cuts a day",
+            "field": "service_capacity"}
+    answers = {"service_capacity": "I can do 16 cuts a day and we are open every day, 50 weeks a year."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"description": "A barber.", "intake": {"facts": answers, "quantities": [rate]}}}}}
+    cap = founder_numbers(ctx).capacity("cut")
+    assert cap["days_a_week"] == 7 and cap["yearly"] == 16 * 7 * 50
+    # Said as the rate itself, "every day" is the rate and not the days: asked.
+    rate = {**rate, "said": "16 cuts every day"}
+    answers = {"service_capacity": "I do 16 cuts every day."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"description": "A barber.", "intake": {"facts": answers, "quantities": [rate]}}}}}
+    assert founder_numbers(ctx).capacity("cut")["days_a_week"] is None
+
+
+def test_the_review_of_step_8_part_1():
+    from packs.market_research_next.analysis import economics
+    from packs.market_research_next.quantity import every_day_said
+
+    # The weeks said and not the days: every day of those weeks, the most, and said so.
+    rate = {"kind": "capacity", "amount": 6, "of": "repair", "period": "day", "weeks_a_year": 46,
+            "said": "I can do 6 repairs a day, 46 weeks a year", "field": "service_capacity"}
+    price = {"kind": "price", "amount": 60, "currency": "GBP", "per": "repair", "said": "£60 per repair", "field": "business_model"}
+    answers = {"business_model": "Repairs at £60 per repair.", "service_capacity": "I can do 6 repairs a day, 46 weeks a year."}
+    ctx = {"prep": {"venture": {"customer_inputs": {"description": "Repairs.", "intake": {"facts": answers, "quantities": [price, rate]}}}}}
+    found = {f["key"]: f for f in economics.figures(ctx)["figures"]}
+    assert found["capacity_year"]["value"] == 6 * 7 * 46 and "were not said" in found["capacity_year"]["formula"]
+    assert "break_even_day" not in found
+    # The same from the wording alone.
+    ctx = {"prep": {"venture": {"customer_inputs": {"description": "Repairs.", "intake": {"facts": answers}}}}}
+    found = {f["key"]: f for f in economics.figures(ctx)["figures"]}
+    assert "break_even_day" not in found
+    # Every day, said of opening or working, in a sentence that takes no day away.
+    assert every_day_said("We are open every day.") and every_day_said("Open 7 days a week.") and every_day_said("open daily")
+    for no in ("Open every day except Sunday.", "We are not open every day.", "I post on Instagram every day.",
+               "Returns accepted within 365 days.", "I do 16 cuts every day.", "Open daily but closed Mondays."):
+        assert not every_day_said(no), no

@@ -126,3 +126,39 @@ def test_a_price_by_the_week_or_the_day_is_a_price_for_a_week_or_a_day_of_the_th
         {"kind": "price", "amount": 390, "currency": "USD", "per": "seat", "period": "year", "said": "$390 per seat per year"},
         {"kind": "unit_cost", "amount": 6, "currency": "USD", "per": "seat", "said": "$390 per seat per year"}])
     assert economics.price(yearly) == (32.5, "seat", "$")
+
+
+# --- step 8, part 1 (2026-12-10): charging by the hour, worked through, with no day assumed
+TUTOR = ("I charge $60 an hour for maths tutoring. Materials are about $2 an hour. Room hire $400 a month "
+         "and software $50 a month. I can teach 25 hours a week, 40 weeks a year. I want $45,000 a year in sales.")
+TUTOR_TYPED = [
+    {"kind": "price", "amount": 60, "currency": "USD", "per": "hour", "said": "$60 an hour"},
+    {"kind": "unit_cost", "amount": 2, "currency": "USD", "per": "hour", "said": "Materials are about $2 an hour"},
+    {"kind": "fixed_cost", "amount": 400, "currency": "USD", "period": "month", "label": "Room hire", "said": "Room hire $400 a month"},
+    {"kind": "fixed_cost", "amount": 50, "currency": "USD", "period": "month", "label": "software", "said": "software $50 a month"},
+    {"kind": "capacity", "amount": 25, "of": "hour", "period": "week", "weeks_a_year": 40,
+     "said": "I can teach 25 hours a week, 40 weeks a year"},
+    {"kind": "goal_sales", "amount": 45000, "currency": "USD", "period": "year", "said": "I want $45,000 a year in sales"},
+]
+
+
+def test_a_price_by_the_hour_gives_every_figure_in_hours():
+    found = figures(context(TUTOR, TUTOR_TYPED))
+    assert found["price"]["value"] == 60 and found["unit_margin"]["value"] == 58
+    assert found["fixed_costs_month"]["value"] == 450
+    assert found["break_even_month"]["value"] == 8                     # 450 / 58 = 7.8, a whole hour up
+    assert found["capacity_year"]["value"] == 25 * 40                  # the founder's own weeks
+    assert found["target_revenue"]["value"] == 45000
+    assert abs(found["target_share_of_capacity"]["value"] - 45000 / 60 / 1000) < 1e-9
+    # By the week there are no days, so there is no break-even a day.
+    assert "break_even_day" not in found
+    assert "hour" in found["break_even_month"]["unit"]
+
+
+def test_hours_a_day_with_the_days_said_give_a_working_day():
+    typed = [*TUTOR_TYPED[:4], {"kind": "capacity", "amount": 5, "of": "hour", "period": "day", "days_a_week": 5,
+                                "weeks_a_year": 40, "said": "5 hours a day, 5 days a week, 40 weeks a year"}]
+    said = TUTOR.replace("I can teach 25 hours a week, 40 weeks a year.", "5 hours a day, 5 days a week, 40 weeks a year.")
+    found = figures(context(said, typed))
+    assert found["capacity_year"]["value"] == 5 * 5 * 40
+    assert abs(found["break_even_day"]["value"] - 8 * 12 / 200) < 1e-9

@@ -34,6 +34,25 @@ KINDS = ("price", "unit_cost", "fixed_cost", "capacity", "ceiling", "goal_sales"
 PERIODS = ("day", "week", "month", "year")
 #: How many of each period a year holds, for a figure with no working days of its own.
 PER_YEAR = {"day": 365, "week": 52, "month": 12, "year": 1}
+#: The founder saying the business opens or works every day: seven days a week. Said of
+#: opening or working, so "I post on Instagram every day" and "returns within 365 days" are
+#: not the days; and "16 cuts every day" is the rate said another way (a review, 2026-12-10).
+EVERY_DAY = re.compile(r"\b(?:open|opens|work|works|working|trade|trades|trading|operate|operates|operating|run|"
+                       r"runs|running|available)\s+(?:\w+\s+){0,2}?(?:every\s+(?:single\s+)?day|daily|"
+                       r"(?:7|seven)\s+days(?:\s+(?:a|per|each|every)\s+week)?|7\s*/\s*7|24\s*/\s*7|"
+                       r"365\s+days(?:\s+a\s+year)?|all\s+week)(?!\w)", re.I)
+#: Words in the same sentence that take days away: "open every day except Sunday", "not open
+#: every day", "open daily but closed Mondays".
+_NOT_EVERY_DAY = re.compile(r"\b(?:not|never|except|excepting|but|apart\s+from|other\s+than|bar|save|closed|shut)\b|n't\b", re.I)
+
+
+def every_day_said(text: str) -> bool:
+    """Whether the founder's words say the business opens or works every day of the week,
+    in a sentence that takes no day away."""
+    return any(EVERY_DAY.search(part) and not _NOT_EVERY_DAY.search(part)
+               for part in re.split(r"(?<=[.!?;])\s+|\n", str(text or "")))
+
+
 _MONEY_KINDS = frozenset({"price", "unit_cost", "fixed_cost", "goal_sales", "goal_pay"})
 _COUNT_KINDS = frozenset({"capacity", "ceiling", "goal_count", "count"})
 #: The survey field a founder's correction is kept under, as their own words. A quantity
@@ -169,9 +188,11 @@ class Quantity:
         over one worked out from the week."""
         if self.days_open_a_year is not None:
             return self.days_open_a_year
-        if self.days_a_week is None and self.weeks_a_year is None:
+        if self.days_a_week is None:
+            # Weeks alone do not say the days: "46 weeks a year" was taken as seven days in
+            # each (step 8, 2026-12-10). The review page asks.
             return None
-        return (self.days_a_week or 7) * (self.weeks_a_year or 52)
+        return self.days_a_week * (self.weeks_a_year or 52)
 
     def yearly(self) -> float | None:
         """A year of this figure: a daily rate over the days worked, a monthly one twelve
@@ -180,6 +201,11 @@ class Quantity:
             return None
         if self.period == "day" and self.days_a_year():
             return self.amount * self.times * self.days_a_year() / self.every
+        if self.period == "day" and self.weeks_a_year:
+            # The weeks said and not the days: the most it could be is every day of those
+            # weeks, and it is counted so while the days are asked (a review, 2026-12-10:
+            # dropping the weeks made it every day of the year).
+            return self.amount * self.times * 7 * self.weeks_a_year / self.every
         if self.period == "week" and self.weeks_a_year:
             return self.amount * self.times * self.weeks_a_year / self.every
         return self.amount * self.times * PER_YEAR[self.period] / self.every
@@ -626,6 +652,8 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         # The days named in any language, not English alone.
         spoken = _DAYS_SAID.search(text) or day_names.named(text)
         days = (heard if heard is not None else days if spoken else None) if period == "day" else None
+        if period == "day" and days is None and every_day_said(text):
+            days = 7          # "open every day", "open seven days a week": the founder's own words
         weeks = revenue_plan.weeks_a_year(worded)
         if weeks is None:
             # Said without "a year" ("call it 30 weeks", "I work 48 weeks"): the reader's

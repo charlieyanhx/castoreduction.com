@@ -263,10 +263,14 @@ def _bounded(rate: dict, sentence: str) -> dict:
     was read as 5 x 365)."""
     days, weeks = _days_a_week(sentence), weeks_a_year(sentence)
     per_year = weeks or 52
-    if rate["period"] == "day" and (days or weeks):
-        worked = (days or 7) * per_year
+    if rate["period"] == "day" and days:
+        worked = days * per_year
         # The days worked a year, so a daily break-even is per working day (2026-11-20).
         return {**rate, "yearly": rate["amount"] * worked, "days_a_year": worked}
+    if rate["period"] == "day" and weeks:
+        # The weeks and not the days: the most is every day of those weeks, and there are no
+        # working days to divide a break-even by (step 8, 2026-12-10).
+        return {**rate, "yearly": rate["amount"] * 7 * weeks}
     elif rate["period"] == "week" and weeks:
         yearly = rate["amount"] * per_year
     else:

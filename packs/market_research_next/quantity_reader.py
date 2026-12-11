@@ -28,7 +28,7 @@ import threading
 from typing import Any, Callable, Mapping
 
 from . import quantity
-from .quantity import (ANSWER_PREFIX, CORRECTIONS_FIELD, UNITS_PREFIX, FounderNumbers, Quantity, Ratio, accepted,
+from .quantity import (ANSWER_PREFIX, CORRECTIONS_FIELD, UNITS_PREFIX, every_day_said, FounderNumbers, Quantity, Ratio, accepted,
                        correction_fields, founder_numbers, readback, same_unit_sentence, says_not_known)
 
 _log = logging.getLogger(__name__)
@@ -295,27 +295,24 @@ def _shown(key: str, value: Any, sign: str) -> str:
     return f"{sign}{value:,.2f}".replace(".00", "")
 
 
-#: The founder saying that a rate by the day is for every day: nothing is left to ask.
-#: "Daily" is a rate and says nothing of which days ("my daily capacity is 16").
-_EVERY_DAY = re.compile(r"\b(?:every\s+(?:single\s+)?day|each\s+day\s+of|(?:7|seven)\s+days|7\s*/\s*7|"
-                        r"(?:all\s+)?year[- ]round|365|never\s+clos\w+|(?:24|twenty[- ]four)\s*/\s*7)(?!\w)", re.I)
+
 
 
 def _a_day_and_no_days(numbers: FounderNumbers, answers: Mapping[str, str]) -> str | None:
     """The capacity in use, as the founder said it, where it is a rate by the day and
-    nothing says on which days: no days a week, no days open in the year, no weeks, and no
-    word that it is every day."""
+    nothing says on which days: no days a week, no days open in the year, and no word that
+    it is every day. Weeks alone do not say the days ("46 weeks a year" was 7 days in each)."""
     price = numbers.price()
     cap = numbers.capacity(price.per if price is not None else None)
     if not cap or cap.get("period") != "day" or cap.get("days_a_week") or cap.get("days_open_a_year"):
         return None
     line = next((q for q in numbers.of_kind("capacity") if q.said == cap.get("said")), None)
-    if line is None or line.weeks_a_year:
+    if line is None:
         return None
     # As typed: the plain form writes "every day" as the rate "a day".
     # Outside the rate's own words: "16 cuts every day" is the rate said another way.
     said = " ".join(str(answers.get(f) or "") for f in dict.fromkeys((*_ANSWERS_FOR["capacity"], line.field or "")))
-    return None if _EVERY_DAY.search(said.replace(str(cap["said"]), " ")) else f"\"{str(cap['said'])[:90]}\""
+    return None if every_day_said(said) else f"\"{str(cap['said'])[:90]}\""
 
 
 def _settled(numbers: FounderNumbers, open_before: list[str] | None) -> set[str]:
