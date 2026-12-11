@@ -32,7 +32,10 @@ from . import day_names, money, said_amount
 #: customers; a ceiling is the most customers the founder can serve, not a rate.
 #: A start-up cost is paid once, before opening: never a month's cost (step 8, 2026-12-10).
 KINDS = ("price", "unit_cost", "fixed_cost", "capacity", "ceiling", "goal_sales", "goal_pay",
-         "goal_count", "count", "startup_cost")
+         "goal_count", "count", "startup_cost", "churn", "retention", "acquisition_cost")
+#: A share of the customers each period: those who leave (churn) or those who stay (retention),
+#: as the founder said it. Code turns one into the other; the reader never does (step 8).
+_RATE_KINDS = frozenset({"churn", "retention"})
 PERIODS = ("day", "week", "month", "year")
 #: How many of each period a year holds, for a figure with no working days of its own.
 PER_YEAR = {"day": 365, "week": 52, "month": 12, "year": 1}
@@ -48,6 +51,7 @@ EVERY_DAY = re.compile(r"\b(?:open|opens|work|works|working|trade|trades|trading
 _NOT_EVERY_DAY = re.compile(r"\b(?:not|never|except|excepting|but|apart\s+from|other\s+than|bar|save|closed|shut)\b|n't\b", re.I)
 
 
+
 def every_day_said(text: str) -> bool:
     """Whether the founder's words say the business opens or works every day of the week,
     in a sentence that takes no day away."""
@@ -55,7 +59,8 @@ def every_day_said(text: str) -> bool:
                for part in re.split(r"(?<=[.!?;])\s+|\n", str(text or "")))
 
 
-_MONEY_KINDS = frozenset({"price", "unit_cost", "fixed_cost", "goal_sales", "goal_pay", "startup_cost"})
+_MONEY_KINDS = frozenset({"price", "unit_cost", "fixed_cost", "goal_sales", "goal_pay", "startup_cost",
+                          "acquisition_cost"})
 _COUNT_KINDS = frozenset({"capacity", "ceiling", "goal_count", "count"})
 #: The survey field a founder's correction is kept under, as their own words. A quantity
 #: found there is the founder's later word on that figure and outranks an earlier one.
@@ -64,10 +69,11 @@ CORRECTIONS_FIELD = "number_corrections"
 #: to "what is your cost of each sale?" is kept under ANSWER_PREFIX + "unit_cost", and is
 #: that figure whole: it stands in place of everything read for it before. A correction
 #: typed without being asked is one line put right, and replaces only the line it names.
-ASKED = ("price", "unit_cost", "fixed_costs", "capacity", "goal", "startup_costs")
+ASKED = ("price", "unit_cost", "fixed_costs", "capacity", "goal", "startup_costs", "churn", "acquisition_cost")
 ANSWER_PREFIX = "number_answer_"
 _ASKED_AS = {"price": "price", "unit_cost": "unit_cost", "fixed_cost": "fixed_costs", "capacity": "capacity",
-             "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal", "startup_cost": "startup_costs"}
+             "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal", "startup_cost": "startup_costs",
+             "churn": "churn", "retention": "churn", "acquisition_cost": "acquisition_cost"}
 #: The kind of figure each survey answer is asked for: what a figure the reader gave no
 #: kind is refused as, so the founder is asked for that figure. "One zirconia disc is $90",
 #: given no kind, was refused as a "figure", matched no question, and the cost of a sale
@@ -199,8 +205,10 @@ class Quantity:
             raise ValueError(f"unknown kind {self.kind!r}")
         if self.amount is not None and (isinstance(self.amount, bool) or not isinstance(self.amount, (int, float))):
             raise ValueError("an amount is a number")
-        if self.share is not None and (self.kind != "unit_cost" or self.amount is not None):
-            raise ValueError("a share of the price is a cost of one sale, with no amount of its own")
+        if self.share is not None and (self.kind not in ("unit_cost", *_RATE_KINDS) or self.amount is not None):
+            raise ValueError("a share is a cost of one sale or a share of customers, with no amount of its own")
+        if self.kind in _RATE_KINDS and self.share is None:
+            raise ValueError(f"a {self.kind} is a share of customers")
         if self.amount is None and self.share is None and self.kind != "fixed_cost":
             raise ValueError(f"a {self.kind} needs its amount")
         if self.period is not None and self.period not in PERIODS:
@@ -458,7 +466,10 @@ def _numbers_in(text: str) -> set[float]:
 
 
 def _amount_said(value: float, said: str) -> bool:
-    return any(abs(value - n) <= max(0.005, 0.001 * abs(n)) for n in _numbers_in(said))
+    # A share below one is matched within 2% of itself: 0.01 is not "0.5%", and 0.33 is "a
+    # third" (two reviews, 2026-12-11).
+    return any(abs(value - n) <= (0.02 * max(abs(value), abs(n)) if 0 < value < 1 else max(0.005, 0.001 * abs(n)))
+               for n in _numbers_in(said))
 
 
 def _find(quote: str, text: str) -> int | None:
@@ -710,6 +721,25 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         # Begun with its kind, as every refusal is, so the review page asks: begun "a cost
         # paid once", wages of R56,000 a month left the sum with no question (2026-12-10).
         return "fixed_cost paid once is not a monthly cost"     # "£60 once a week" is a weekly cost
+    own_periods = _periods_said(_own_words(clause, quote), None)
+    if q.kind in _RATE_KINDS:
+        # A share of customers each period, with its period in its own words: "we lose 5% a
+        # month". With none, or with one borrowed from the price beside it, it is asked; read
+        # as monthly, "annual churn 20%" was a lifetime of five months (step 8, 2026-12-11).
+        if len(own_periods) != 1 or len(said_amount.spans(_own_words(clause, quote))) > 1:
+            # Another figure in the same words may own the period ("£20 a month and churn is
+            # about 6%"): code cannot tell, so the founder is asked.
+            return f"{q.kind} with no one period in its own words"
+        q = dataclasses.replace(q, period=_only(own_periods))
+    if q.kind == "acquisition_cost" and own_periods:
+        # The cost of winning one customer has no period: "£600 a month on ads for about 20
+        # new customers" is a running cost and a count, which code does not divide.
+        return "acquisition_cost said with a period, which is a running cost and not the cost of one customer"
+    if q.kind == "acquisition_cost" and len(said_amount.spans(_own_words(clause, quote))) > 1:
+        # No other figure to divide by: "£600 on ads got me 20 customers" is asked. What one
+        # amount is for ("a lead", "a click") is the reader's to say and the founder's to
+        # confirm on the review page: word lists for it were wrong both ways (two reviews).
+        return "acquisition_cost beside another figure in its own words"
     if q.kind == "startup_cost":
         # Paid once, before opening: the founder's words say so, or they are the answer to
         # being asked for those costs. A cost with a period of its own is not paid once.
@@ -1566,6 +1596,31 @@ class FounderNumbers:
         named = [(q.label or q.said, float(q.amount) * q.times) for q in lines]
         return {"lines": named, "total": sum(a for _, a in named), "none": False, "read": tuple(lines)}
 
+    def churns(self) -> set[tuple[float, str]]:
+        """Each different share lost a period the founder gave, as (share lost, period)."""
+        return {(round(q.share if q.kind == "churn" else 1 - q.share, 6), q.period)
+                for q in self.of_kind("churn", "retention") if q.share is not None and not _is_correction(q)}
+
+    def churn(self) -> Quantity | None:
+        """The share of customers lost each period, as said, or worked out from the share
+        said to stay (1 - retention); the founder's answer when asked, else the one share
+        given. Two different shares ("5% a month, 12% in winter") are no one rate: None."""
+        answered = self.answered("churn", "retention")
+        if not answered and len(self.churns()) > 1:
+            return None
+        q = _latest(answered or self.of_kind("churn", "retention"))
+        if q is None or q.share is None:
+            return None
+        return q if q.kind == "churn" else dataclasses.replace(q, kind="churn", share=round(1 - q.share, 6))
+
+    def said_churn(self) -> bool:
+        """Whether the share used was said as customers lost, not worked out from those kept."""
+        q = _latest(self.of_kind("churn", "retention"))
+        return q is not None and q.kind == "churn"
+
+    def acquisition_cost(self) -> Quantity | None:
+        return _latest([q for q in self.of_kind("acquisition_cost") if q.amount is not None])
+
     def goal(self) -> Quantity | None:
         return _latest(self.of_kind("goal_sales", "goal_pay", "goal_count"))
 
@@ -1838,6 +1893,13 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
             when = (f" every {q.every:g} {q.period}s" if q.every != 1 else f" a {q.period}") if q.period else ""
             read = f"{_money(q)}{when} {what}{year}"
         line("Goal", read, q.said)
+    churn = numbers.churn()
+    if churn is not None:
+        line("Customers lost each " + str(churn.period),
+             f"{churn.share * 100:g}% lost each {churn.period}, {(1 - churn.share) * 100:g}% stay", churn.said)
+    won = numbers.acquisition_cost()
+    if won is not None:
+        line("Cost to win a customer", f"{_money(won)} for each new customer won", won.said)
     own = [(q, name) for q, name in numbers.fixed_cost_lines() if q.owner_pay and q.amount is not None]
     if own:
         line("Your own pay", f"{own[0][0].sign}{sum(q.month() for q, _ in own):,.0f} a month, read as your own pay "

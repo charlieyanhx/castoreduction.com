@@ -1,7 +1,7 @@
 {
  "totals": {
-  "right": 374,
-  "asked": 34,
+  "right": 368,
+  "asked": 40,
   "missing": 0,
   "wrong": 1
  },
@@ -121,9 +121,9 @@
     "country / country": "right",
     "country / area_data": "right",
     "money / currency": "right",
-    "language / price": "right",
+    "language / price": "asked",
     "language / fixed_costs": "right",
-    "language / capacity": "right",
+    "language / capacity": "asked",
     "language / goal": "asked"
    }
   ],
@@ -296,8 +296,8 @@
     "who is there / present": "right",
     "country / country": "right",
     "money / currency": "right",
-    "how charged / price": "right",
-    "through whom / unit_cost": "right",
+    "how charged / price": "asked",
+    "through whom / unit_cost": "asked",
     "money / fixed_costs": "right",
     "rhythm / capacity": "asked",
     "what the founder wants / goal": "right"
@@ -351,8 +351,8 @@
     "money / currency": "right",
     "how charged / price": "right",
     "money / unit_cost": "right",
-    "money / fixed_costs": "right",
-    "scale / capacity": "right",
+    "money / fixed_costs": "asked",
+    "scale / capacity": "asked",
     "what the founder wants / goal": "right"
    }
   ],
@@ -419,8 +419,8 @@
     "country / country": "right",
     "money / currency": "right",
     "money / figure_currency": "right",
-    "how charged / price": "right",
-    "how charged / unit_cost": "right",
+    "how charged / price": "asked",
+    "how charged / unit_cost": "asked",
     "money / fixed_costs": "right",
     "language / goal": "asked"
    }
@@ -447,7 +447,7 @@
     "money / currency": "right",
     "how charged / price": "right",
     "how charged / unit_cost": "right",
-    "how narrow / fixed_costs": "right",
+    "how narrow / fixed_costs": "asked",
     "rhythm / capacity": "right",
     "what the founder wants / goal": "asked"
    }
@@ -512,7 +512,7 @@
     "country / area_data": "right",
     "money / price": "right",
     "money / unit_cost": "right",
-    "money / fixed_costs": "asked",
+    "money / fixed_costs": "right",
     "rhythm / capacity": "wrong",
     "what the founder wants / goal": "right"
    }
@@ -566,7 +566,7 @@
     "money / currency": "right",
     "money / figure_currency": "right",
     "how charged / price": "asked",
-    "money / fixed_costs": "asked",
+    "money / fixed_costs": "right",
     "money / goal": "right"
    }
   ],
@@ -579,7 +579,7 @@
     "money / currency": "right",
     "how charged / price": "asked",
     "how charged / unit_cost": "asked",
-    "money / fixed_costs": "asked",
+    "money / fixed_costs": "right",
     "scale / capacity": "right",
     "what the founder wants / goal": "asked"
    }

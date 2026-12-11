@@ -42,7 +42,7 @@ SYSTEM = """You read a founder's survey answers and list every number they give,
 
 Return one JSON object {"quantities": [...]} where each item is a figure or a conversion the founder stated. Fields (leave out any that do not apply):
 
-- kind: one of price, unit_cost, fixed_cost, capacity, ceiling, goal_sales, goal_pay, goal_count, count, startup_cost. For a conversion between two units, give ratio: true instead of kind.
+- kind: one of price, unit_cost, fixed_cost, capacity, ceiling, goal_sales, goal_pay, goal_count, count, startup_cost, churn, retention, acquisition_cost. For a conversion between two units, give ratio: true instead of kind.
 - amount: the number exactly as the founder gave it. "£9.5k" is 9500, "65 cents" is 0.65, "five" is 5. Leave it out when the founder names a cost but gives no figure ("rates, I don't know yet"): the cost is still listed, with its label, and nothing is invented.
 - currency: the three-letter code of the currency (USD, GBP, EUR, CAD, INR, CHF and so on), from the symbol or words and from where the business is: a bare "$" is the dollar of the country the business is in. Required for any amount of money.
 - per: what one amount is for, as one or two words: "visit", "guest night", "seat". For a price per use, this is the thing used, never a time word. For a share of the price (see share), leave it out.
@@ -69,6 +69,8 @@ Kinds:
 - A number in a rule or a condition ("a certificate is needed for more than six beds", "the licence allows 20 at once") is a count, never a capacity or a ceiling. A ceiling is only what the founder says they themselves can handle.
 - A figure someone else states ("my cousin clears about $8k") is not the founder's goal: leave it out. A rival's price, or what customers pay somewhere else today, is not the founder's price: leave it out. When the business is paid only a share of what someone else charges the customer (a commission or a cut it keeps), that charge is not its price: leave the charge out and give no price. A share that a platform, an agent or a card company takes of the business's own price is a unit_cost with share.
 - A cost paid once (a deposit, a piece of kit bought outright, setting up, fitting out) is not a fixed_cost: it is a startup_cost, with a label and no period.
+- churn: the share of the founder's own customers who leave each period, as a decimal in share, with the period said ("we lose about 5% a month" is share 0.05, period month). retention: the share who stay or renew each period, the same way ("95% renew each month" is retention 0.95). Give the one the founder said; never work one out from the other. Another business's rate is not the founder's: leave it out.
+- acquisition_cost: what the founder pays to win one new customer, with no period ("it costs me £30 in ads to get a customer").
 - The input may hold number_corrections: the founder's later corrections. List each figure a correction gives as its own item, quoting the correction as said, with field "number_corrections". A correction replaces the earlier reading of the same figure. A total the founder gives in a correction ("fixed costs are £1,740 a month in total") is one fixed_cost labelled "all costs".
 
 List every figure, one item each, even when you are unsure of the kind; code checks each quote against the answers and drops what it cannot verify. Output only the JSON object."""
@@ -259,12 +261,15 @@ def _same(a: Any, b: Any) -> bool:
     return a == b
 
 
+#: The figures behind lifetime value, asked about only when one could not be checked.
+_LIFE_WHAT = {"churn": "share of customers lost each period", "acquisition_cost": "cost to win a customer"}
 _WHAT = {"price": "price", "unit_cost": "cost of each sale", "fixed_costs": "fixed costs a month",
          "capacity": "capacity", "goal": "goal", "startup_costs": "costs paid once before opening"}
 #: The kinds of quantity each figure rests on, for the "already corrected" rule.
 _KINDS = {"price": ("price",), "unit_cost": ("unit_cost",), "fixed_costs": ("fixed_cost",),
           "capacity": ("capacity",), "goal": ("goal_sales", "goal_pay", "goal_count"),
-          "startup_costs": ("startup_cost",)}
+          "startup_costs": ("startup_cost",), "churn": ("churn", "retention"),
+          "acquisition_cost": ("acquisition_cost",)}
 #: The answers each figure is read from, for the "could not read" question.
 _ANSWERS_FOR = {"price": ("business_model",), "unit_cost": ("unit_economics",),
                 "fixed_costs": ("fixed_costs", "monthly_cost_estimate"),
@@ -659,6 +664,22 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
                 out.append({"key": key, "what": what,
                             "ask": (f"We could not read a figure for your {what} from \"{str(said)[:90]}\". "
                                     f"Type it in your own words, with what it is per and how often.")})
+    # The figures behind lifetime value: asked only when the reader gave one the gate could not
+    # check against the founder's words (no period of its own, a running cost read as the
+    # cost of one customer). Nothing is asked of a founder who said nothing of either.
+    for key, ask in (("churn", "We could not tell what share of your customers you lose, and over what period, "
+                      "from \"{quote}\". Type it as a percentage with its period, for example \"5% a month\"."),
+                     ("acquisition_cost", "We could not tell what it costs you to win one new customer from "
+                      "\"{quote}\". Type that one figure, for example \"£30 a customer\".")):
+        two = key == "churn" and len(numbers.churns()) > 1 and not numbers.answered("churn", "retention")
+        if two and not says_not_known(answers.get(ANSWER_PREFIX + key)):
+            out.append({"key": key, "what": _LIFE_WHAT[key],
+                        "ask": ("You gave more than one share of customers you lose. Type the one share for a "
+                                "usual period, for example \"5% a month\".")})
+            continue
+        if key in doubted and key not in settled and not says_not_known(answers.get(ANSWER_PREFIX + key)):
+            out.append({"key": key, "what": _LIFE_WHAT[key], "doubted": True,
+                        "ask": ask.format(quote=doubted[key][0][:90])})
     return _about_the_unit(out, answers)
 
 
@@ -708,6 +729,8 @@ def payload(answers: Mapping[str, str], description: str, reading: Reading | Map
     unknown = [{"what": _READ_AS[key], "read": "Not known yet, as you said. The report works nothing out from it.",
                 "said": ""} for key in _WHAT if says_not_known(facts.get(ANSWER_PREFIX + key))]
     shown = _as_used(readback(numbers), numbers, _context(facts, description, raw.get("quantities") or [], reach))
+    if says_not_known(facts.get(ANSWER_PREFIX + "churn")):
+        shown = [l for l in shown if not l["what"].startswith("Customers lost each")]
     return {"available": bool(raw.get("available", True)),
             "lines": [l for l in shown if l["what"] not in {u["what"] for u in unknown}] + unknown,
             "questions": (questions(facts, description, numbers, open_before, raw.get("refused"))

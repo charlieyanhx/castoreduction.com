@@ -308,6 +308,14 @@ def checks(context: dict) -> list[str]:
 
     goal = goal_of(context)
     used = fixed_lines(context)
+    numbers = founder_numbers(context)
+    price = numbers.price()
+    tied = [r for r in numbers.ratios if price is not None and price.per and r.unit == price.per]
+    if tied and numbers.churn() is not None:
+        r = tied[0]
+        told.append(f"No customer lifetime is worked out: the price is per {r.unit.replace('-', ' ')}, and "
+                    f"{r.amount:g} of them make one {r.per.replace('-', ' ')}, so a lifetime per "
+                    f"{r.unit.replace('-', ' ')} would not be one per customer.")
     if goal and goal["basis"] == "take_home" and any(line.get("own") for line in used):
         told.append(f"The fixed costs include the founder's own pay, and the founder's goal is {goal['said']}. "
                     "Whether that goal is on top of the pay is not said, so no sales are worked out for it.")

@@ -84,15 +84,16 @@ def test_a_revenue_target_is_set_against_capacity_and_fixed_costs():
     assert "target_below_fixed_costs" not in out
 
 
-def test_churn_and_acquisition_cost_give_lifetime_margin_and_its_gap():
+def test_churn_and_acquisition_cost_in_words_alone_give_no_lifetime():
+    # The word-pattern reader is gone (step 8): it took "annual churn 20%" as monthly and a
+    # rival's rate as the founder's. Lifetime figures come from the typed reading only
+    # (test_treadle_lifetime.py).
     out = values(economics.figures(context(
         business_model="Subscription, $30 a month.",
         unit_economics="Each box costs $22 to make and ship.",
         acquisition_channels="Paid social; about $50 per new subscriber.",
         constraints="Monthly churn is about 10%.")))
-    assert out["unit_margin"] == 8 and out["lifetime_months"] == pytest.approx(10)
-    assert out["lifetime_margin"] == pytest.approx(80)
-    assert out["acquisition_cost"] == 50 and out["lifetime_margin_less_acquisition"] == pytest.approx(30)
+    assert "lifetime_margin" not in out and "acquisition_cost" not in out
 
 
 def test_every_figure_says_how_it_was_worked_out():

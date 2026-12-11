@@ -23,15 +23,6 @@ _COSTS = re.compile(r"\bcosts?\b(?:\s+\w+){0,3}?\s+(?:about\s+|around\s+|roughly
 _AMOUNT = re.compile(r"([$£€])(\d[\d,]*(?:\.\d+)?)")
 _BARE_CHARGE = re.compile(r"\bcharges?\s+(?:about\s+|around\s+)?([$£€])(\d[\d,]*(?:\.\d+)?)", re.I)
 _CHARGE_SENTENCE = re.compile(r"[^.]*\b(?:we\s+)?charges?\b[^.]*\.?", re.I)
-_CHURN = re.compile(r"churn[^.%\d]{0,40}?(\d+(?:\.\d+)?)\s?%", re.I)
-#: "£12 a client a month" is a running cost, not the cost of winning the client
-#: (read as one on 2026-11-18).
-_ACQUISITION = re.compile(r"([$£€])(\d[\d,]*(?:\.\d+)?)\s+(?:per|a|an|each|for\s+each)\s+(?:new\s+)?"
-                          r"(?:paying\s+)?(?:subscriber|customer|user|client|signup|sign-up|member|buyer)s?"
-                          r"\b(?!\s+(?:a|per|each|every)\s+(?:month|week|year|day)\b)",
-                          re.I)
-_ACQUISITION_NAMED = re.compile(r"\b(?:CAC|acquisition cost|cost to acquire)\b[^.$£€]{0,30}([$£€])"
-                                r"(\d[\d,]*(?:\.\d+)?)", re.I)
 #: A price given as an average: "the average session is about $30".
 #: "comes out around £75" and "works out at £75" too (2026-11-19: a mobile service's price
 #: went unread, so its break-even fell to the writer).
@@ -868,31 +859,90 @@ def _startup(context: dict, margin: float | None, cur: str) -> list[dict[str, An
     return out
 
 
+def _unit_key(word: str | None) -> str:
+    from ..quantity import _unit
+    return _unit(word) or ""
+
+
+def _margin_for(margin: float | None, billed: str | None, period: str | None) -> float | None:
+    """The margin on one sale restated for a period of the calendar. The calculator states a
+    price billed by the month or the year as a month's (`_price`), so a yearly plan's margin is
+    twelve of them; a weekly or daily one is a price per use. Only a restatement of the same
+    money; None where the price is not billed by the month or the year."""
+    from ..quantity import PER_YEAR
+
+    if margin is None or billed not in ("month", "year") or period not in ("month", "year"):
+        return None
+    return margin * PER_YEAR["month"] / PER_YEAR[period]
+
+
+#: The form a customer's lifetime margin is worked out by, and where it is from.
+LIFETIME = {"form": "margin a period / share of customers lost a period",
+            "source": "Gupta and Lehmann (2003), Customers as assets, Journal of Interactive Marketing 17(1): "
+                      "lifetime value with the margin at the start of each period and no discount rate"}
+
+
 def _lifetime(context: dict, priced, margin, cur: str) -> list[dict[str, Any]]:
-    """A subscriber's lifetime and its margin, set against what winning one costs."""
-    answers = _all_answers(context)
-    churn = _CHURN.search(answers)
-    acquired = _ACQUISITION.search(answers) or _ACQUISITION_NAMED.search(answers)
-    out = []
+    """A subscriber's lifetime and its margin, set against what winning one costs (step 8).
+
+    From the founder's typed figures only: the share of customers lost each period (said, or
+    worked out from the share said to stay) and the cost to win one. A customer pays at the
+    start of each period and leaves with the share lost, so the margin over a lifetime is
+    the margin of a period over that share, undiscounted (`LIFETIME`). Shown only where the
+    share is for the period the price is billed by: "20% a year" beside "£20 a month" would
+    need a rate the founder did not give, and per-use sales have no period at all."""
+    from ..quantity import founder_numbers
+
+    from ..quantity import not_known
+
+    numbers = founder_numbers(context)
+    churn = None if not_known(context, "churn") else numbers.churn()
+    won = None if not_known(context, "acquisition_cost") else numbers.acquisition_cost()
+    price = numbers.price()
+    seats = price is not None and price.per and any(
+        _unit_key(r.unit) == _unit_key(price.per) for r in numbers.ratios)
+    if seats or _per_client(context, priced):
+        # One customer is several of what the price is per ("6 practitioners a clinic"), or a
+        # client's bill: a lifetime per seat is not one per customer (a review, 2026-12-11).
+        # Each figure is still shown as said.
+        price = None
+    from . import vat as vat_rules
+
+    if (priced and margin is not None and vat_rules.basis(context) == "included" and priced[2] == "£"
+            and vat_rules.registered(context)):
+        # The margin kept once VAT is charged, only where the business charges it (a review,
+        # 2026-12-11: "all in, not VAT registered" lost a sixth of its margin).
+        margin = margin - priced[0] * vat_rules.VAT_SHARE_OF_GROSS
+    billed = price.period if price is not None else None
+    out: list[dict[str, Any]] = []
     lifetime_margin = None
-    if churn and _number(churn.group(1)) > 0 and priced and priced[1] == "month" and margin:
-        months = 100 / _number(churn.group(1))
-        lifetime_margin = margin * months
-        out += [_figure("monthly_churn", "Monthly churn", _number(churn.group(1)) / 100, "fraction",
-                        "stated", "founder", read=churn),
-                _figure("lifetime_months", "Average customer lifetime", months, "months",
-                        "1 / monthly churn", uses=("monthly_churn",)),
-                _figure("lifetime_margin", "Margin over a customer's lifetime", lifetime_margin,
-                        f"{cur} per customer", "monthly margin x lifetime",
-                        uses=("unit_margin", "lifetime_months"))]
-    if acquired:
-        cost = _number(acquired.group(2))
-        out.append(_figure("acquisition_cost", "Cost to win a customer", cost,
-                           f"{acquired.group(1)} per customer", "stated", "founder", read=acquired))
-        if lifetime_margin is not None:
+    if churn is not None:
+        out.append(_figure("churn", f"Customers lost each {churn.period}", churn.share, "fraction",
+                           "stated" if numbers.said_churn() else "1 - the share said to stay",
+                           "founder", read=churn))
+        a_period = _margin_for(margin, billed, churn.period)
+        if billed and churn.period == billed and a_period and a_period > 0 and churn.share > 0:
+            periods = 1 / churn.share
+            lifetime_margin = a_period * periods
+            out += [_figure("lifetime_periods", f"Average customer lifetime, in {billed}s", periods, f"{billed}s",
+                            "1 / share of customers lost each " + billed, uses=("churn",)),
+                    _figure("lifetime_margin", "Margin over a customer's lifetime, undiscounted", lifetime_margin,
+                            f"{cur} per customer", LIFETIME["form"] + "; " + LIFETIME["source"],
+                            uses=("unit_margin", "churn"))]
+    if won is not None:
+        out.append(_figure("acquisition_cost", "Cost to win a customer", won.amount, f"{won.sign} per customer",
+                           "stated", "founder", read=won))
+        same = price is not None and won.currency == price.currency
+        a_period = _margin_for(margin, billed, billed)
+        if same and a_period and a_period > 0:
+            out.append(_figure("acquisition_payback", f"{billed.capitalize()}s of margin that repay it",
+                               math.ceil(won.amount / a_period - 1e-9), f"{billed}s",
+                               f"cost to win a customer / margin a {billed}, rounded up",
+                               uses=("acquisition_cost", "unit_margin")))
+        if same and lifetime_margin is not None:
             out.append(_figure("lifetime_margin_less_acquisition",
                                "Lifetime margin less the cost to win the customer",
-                               lifetime_margin - cost, f"{cur} per customer",
+                               lifetime_margin - won.amount, f"{cur} per customer",
                                "lifetime margin - cost to win a customer",
                                uses=("lifetime_margin", "acquisition_cost")))
     return out
