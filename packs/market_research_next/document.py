@@ -48,7 +48,8 @@ PLAIN_TITLES = {
     "competitor_count": "Rivals nearby",
     "community_discovery": "Where customers talk",
     "go_to_market": "The 4 Ps: product, price, place and promotion",
-    "target_personas": "Target customers (personas)",
+    # Step 9: a persona is a hypothesis, not evidence (Chapman and Milham 2006), and says so.
+    "target_personas": "Target customers (personas, hypotheses not yet tested)",
 }
 #: What each label on a figure means, shown once at the top of the report.
 LEGEND = (("Founder", "from the founder's answers, not independently checked"),
@@ -97,7 +98,8 @@ def _engine_note(text: str) -> bool:
     from .business_object.integration import ENGINE_NOTE_STARTS
     from .business_object.readiness import ENGINE_NOTES
 
-    return (text in ENGINE_NOTES or text in (UNVERIFIED_SHARING, ARCHIVE_FAILED)
+    return (text in ENGINE_NOTES or text in (UNVERIFIED_SHARING, strategy_legacy.ANALOG_UNVERIFIED_SHARING,
+                                             ARCHIVE_FAILED)
             or text.startswith(ENGINE_NOTE_STARTS))
 
 

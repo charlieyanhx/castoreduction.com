@@ -111,21 +111,30 @@ def _legacy_strategy_data(rec="differentiation", basis=None, flags_true=0):
                                     "likely_stuck": flags_true >= old.STUCK_THRESHOLD}}
 
 
-def _analog(name, shared=("business_model", "network_effects", "customer_acquisition")):
+def _analog(name, resembles=(("how_sold", "Its customers come to it, as cafe-goers did."),)):
     return {"name": name, "period": "2010s", "vertical": "dental software",
-            "shared_characteristics": list(shared), "trajectory": "grew",
+            "resembles": [{"fact": f, "how": how} for f, how in resembles], "trajectory": "grew",
             "inflection_points": ["cloud"], "winner_traits": ["focus"],
             "failure_modes": ["sprawl"], "sources": ["<script>alert(1)</script>"]}
 
 
 def _analogs_answer(count=3):
     names = [f"Analog {i}" for i in range(count)]
-    return {**PROSE, "target_profile": {k: v[0] for k, v in analog_markets.CHARACTERISTICS.items()},
-            "analogs": [_analog(n) for n in names],
+    return {**PROSE, "analogs": [_analog(n) for n in names],
             "lessons": [{"lesson": "In X, Y showed Z.", "analog": n,
-                         "implication": "For this venture, this suggests W.",
-                         "confidence": "Low"} for n in names],
+                         "implication": "For this venture, this suggests W."} for n in names],
             "non_transferable": ["Local density."]}
+
+
+def _analog_context():
+    """The shared context with a survey record of how the business sells, so code holds
+    facts an analog may resemble."""
+    context = _context()
+    intake = context["prep"]["venture"]["customer_inputs"]["intake"]
+    intake["reach"] = {"ways": [{"moves": "customer", "where": "point", "names": ["Marlow Cross"],
+                                 "source": "ticked"}], "currency": "USD", "country": "US"}
+    intake["facts"] = {**intake["facts"], "pricing": "$49 a month"}
+    return context
 
 
 PROOF = "the only rota app built for a single site"
@@ -227,14 +236,21 @@ def test_generic_strategy_no_longer_needs_the_five_forces():
 
 def test_analog_markets_happy_path_discloses_and_marks_sources_unverified():
     fake = Fake(_analogs_answer(4))
-    section = analog_markets.produce(_context(), model=fake)
+    section = analog_markets.produce(_analog_context(), model=fake)
     _assert_section(analog_markets, section, fake)
     assert section["narrative"].startswith(analog_markets.DISCLOSURE)
     assert "model analyses" in analog_markets.DISCLOSURE and "not independently verified" in \
         analog_markets.DISCLOSURE
     assert analog_markets.UNVERIFIED_SHARING in section["uncertainties"]
-    html = analog_markets.render_data(section["data"])
+    data = section["data"]
+    assert data["version"] == 2 and "target_profile" not in data
+    assert {f["id"] for f in data["facts"]} == {"how_sold", "price"}
+    assert {f["id"] for f in fake.calls[0]["user"]["facts"]} == {"how_sold", "price"}
+    html = analog_markets.render_data(data)
     assert "(unverified)" in html and "&lt;script&gt;" in html
+    assert "What is known of the business" in html and "<td>Its price</td><td>$49 a month</td>" in html
+    assert "Resembles the business in how it sells (Its customers come to it" in html
+    assert "Confidence" not in html and "Characteristic" not in html
 
 
 def test_positioning_happy_path_assembles_statement_exactly():
@@ -368,40 +384,59 @@ def test_prose_that_names_a_strategy_is_asked_again_then_taken_out():
 
 
 # --------------------------------------------------------------------------- analogs
-@pytest.mark.parametrize("shared", [
-    ("business_model", "network_effects"),
-    ("business_model", "network_effects", "moat_depth"),
-    ("business_model", "business_model", "network_effects"),
+@pytest.mark.parametrize("resembles", [
+    (("network_effects", "It has a network."),),            # an old characteristic, no fact
+    (("rivals", "Its rivals are alike."),),                  # a fact this run does not hold
+    (("how_sold", " "),),                                    # no words
+    (("how_sold", "Both are fragmented markets."),),         # a label, not a likeness
 ])
-def test_analogs_need_three_real_shared_characteristics(shared):
+def test_an_analog_resembling_no_fact_code_holds_is_dropped_with_its_lessons(resembles):
     answer = _analogs_answer()
-    answer["analogs"][1] = _analog("Analog 1", shared)
-    with pytest.raises(base.AnalysisError, match="characteristic"):
-        analog_markets.produce(_context(), model=Fake(answer))
+    answer["analogs"][1] = _analog("Analog 1", resembles)
+    data = analog_markets.produce(_analog_context(), model=Fake(answer))["data"]
+    assert [a["name"] for a in data["analogs"]] == ["Analog 0", "Analog 2"]
+    assert {x["analog"] for x in data["lessons"]} == {"Analog 0", "Analog 2"}
 
 
-@pytest.mark.parametrize("count", [2, 6])
-def test_analogs_count_must_be_three_to_five(count):
-    with pytest.raises(base.AnalysisError, match="analogs must hold"):
-        analog_markets.produce(_context(), model=Fake(_analogs_answer(count)))
+def test_no_analog_at_all_is_a_valid_answer_and_says_so():
+    answer = {**_analogs_answer(0), "non_transferable": []}
+    section = analog_markets.produce(_analog_context(), model=Fake(answer))
+    assert section["data"]["analogs"] == []
+    assert analog_markets.render_data(section["data"]).endswith(f"<p>{analog_markets.NONE_OFFERED}</p>")
+    six = analog_markets.produce(_analog_context(), model=Fake(_analogs_answer(6)))["data"]
+    assert len(six["analogs"]) == analog_markets.MAX_ANALOGS
 
 
-def test_analog_lessons_must_name_an_analog_and_cover_each():
+def test_with_no_fact_held_every_analog_is_dropped():
+    data = analog_markets.produce(_context(), model=Fake(_analogs_answer()))["data"]
+    assert data["facts"] == [] and data["analogs"] == []
+    assert analog_markets.NO_FACTS in analog_markets.render_data(data)
+
+
+def test_an_analog_left_without_a_lesson_is_dropped():
     answer = _analogs_answer()
-    answer["lessons"][0]["analog"] = "Somewhere else"
-    with pytest.raises(base.AnalysisError, match="lesson"):
-        analog_markets.produce(_context(), model=Fake(answer))
-    answer = _analogs_answer()
-    answer["lessons"].pop()
-    with pytest.raises(base.AnalysisError, match="at least one lesson"):
-        analog_markets.produce(_context(), model=Fake(answer))
+    answer["lessons"][0]["analog"] = "Somewhere else"         # a lesson for no analog goes too
+    data = analog_markets.produce(_analog_context(), model=Fake(answer))["data"]
+    assert [a["name"] for a in data["analogs"]] == ["Analog 1", "Analog 2"]
 
 
-def test_analog_profile_values_are_checked():
-    answer = _analogs_answer()
-    answer["target_profile"]["network_effects"] = "huge"
-    with pytest.raises(base.AnalysisError, match="network_effects"):
-        analog_markets.produce(_context(), model=Fake(answer))
+def test_analog_markets_stored_before_step_9_still_check_and_show_as_they_did():
+    from packs.market_research_next.analysis import strategy_legacy as old
+
+    names = ["Analog 0", "Analog 1", "Analog 2"]
+    data = {"target_profile": {k: v[0] for k, v in old.ANALOG_CHARACTERISTICS.items()},
+            "analogs": [{**_analog(n), "shared_characteristics": ["business_model", "network_effects",
+                                                                  "customer_acquisition"]} for n in names],
+            "lessons": [{"lesson": "In X, Y showed Z.", "analog": n, "implication": "W.", "confidence": "Low"}
+                        for n in names],
+            "non_transferable": ["Local density."]}
+    for analog in data["analogs"]:
+        del analog["resembles"]
+    analog_markets.validate_data(data)
+    html = analog_markets.render_data(data)
+    assert "<h4>The venture's structure</h4>" in html and "Confidence" in html
+    with pytest.raises(ValueError, match="network_effects"):
+        analog_markets.validate_data({**data, "target_profile": {**data["target_profile"], "network_effects": "huge"}})
 
 
 # --------------------------------------------------------------------------- positioning
@@ -498,7 +533,7 @@ def test_go_to_market_may_cite_competitor_prices_and_needs_actions():
 MODULES = {
     five_forces: (_context, _forces_answer),
     generic_strategy: (_context, _strategy_answer),
-    analog_markets: (_context, _analogs_answer),
+    analog_markets: (_analog_context, _analogs_answer),
     positioning: (_full_context, _positioning_answer),
     go_to_market: (_full_context, _gtm_answer),
 }
@@ -590,18 +625,6 @@ def test_an_unproven_differentiator_says_so_in_the_statement():
 
 
 # --------------------------------------------------------------------------- scorecard 2026-11-02
-def test_an_analog_naming_a_characteristic_value_is_read_as_its_key():
-    answer = _analogs_answer()
-    answer["analogs"][0] = _analog("Analog 0", ("business_model", "Network effects", "fragmented"))
-    data = analog_markets.produce(_context(), model=Fake(answer))["data"]
-    assert data["analogs"][0]["shared_characteristics"] == [
-        "business_model", "network_effects", "competitive_structure"]
-    # "platform" is a value of two characteristics, so it stays unreadable.
-    answer["analogs"][0] = _analog("Analog 0", ("business_model", "network_effects", "platform"))
-    with pytest.raises(base.AnalysisError, match="characteristic"):
-        analog_markets.produce(_context(), model=Fake(answer))
-
-
 def _per_walk_context():
     context = _full_context()
     pricing = context["pricing"]["data"]
@@ -714,7 +737,7 @@ def test_a_second_rejection_still_fails_the_section():
 
 def test_an_unusable_reply_is_asked_again_too():
     fake = Sequence({"error": "overloaded"}, _analogs_answer())
-    analog_markets.produce(_context(), model=fake)
+    analog_markets.produce(_analog_context(), model=fake)
     assert "no usable JSON" in fake.calls[1]["user"]["previous_answer_rejected"]
 
 
@@ -763,3 +786,131 @@ def test_a_driver_id_left_in_the_prose_after_the_re_ask_is_taken_out():
     named = {**_forces_answer(), "narrative": "Sellers are many (rivalry.sellers). Prices are public."}
     section = five_forces.produce(_context(), model=Sequence(named, named))
     assert section["narrative"] == "Prices are public."
+
+
+# --------------------------------------------------------------------------- review, part 4
+LABELS = "In a fragmented market, cost leadership won and avoided being stuck in the middle."
+
+
+def _labelled_analog(name="Analog 0", **fields):
+    return {**_analog(name), **fields}
+
+
+@pytest.mark.parametrize("field,value", [
+    ("trajectory", "Grew. The market is fragmented and highly attractive."),
+    ("winner_traits", ["Focus.", "Cost leadership."]),
+    ("failure_modes", ["Stuck in the middle."]),
+])
+def test_a_label_in_an_analogs_own_fields_is_asked_again_then_taken_out(field, value):
+    answer = _analogs_answer(1)
+    answer["analogs"][0] = _labelled_analog(**{field: value})
+    fake = Sequence(answer, answer)
+    data = analog_markets.produce(_analog_context(), model=fake)["data"]
+    assert len(fake.calls) == 2
+    html = analog_markets.render_data(data)
+    assert not re.search(r"fragmented|cost leadership|stuck in the middle|attractive", html, re.I)
+
+
+def test_a_label_in_a_lesson_or_what_does_not_transfer_is_taken_out():
+    answer = _analogs_answer(1)
+    answer["lessons"].append({"lesson": LABELS, "analog": "Analog 0", "implication": "Price below rivals."})
+    answer["non_transferable"] = ["The market is commoditised.", "Local density."]
+    data = analog_markets.produce(_analog_context(), model=Sequence(answer, answer))["data"]
+    assert [x["lesson"] for x in data["lessons"]] == ["In X, Y showed Z."]
+    assert data["non_transferable"] == ["Local density."]
+
+
+def test_who_buys_is_a_fact_only_where_the_survey_says_so():
+    data = analog_markets.produce(_analog_context(), model=Fake(_analogs_answer()))["data"]
+    assert "buyers" not in {f["id"] for f in data["facts"]}       # nothing said: not "households"
+    firms = _analog_context()
+    ways = firms["prep"]["venture"]["customer_inputs"]["intake"]["reach"]["ways"]
+    ways[0]["buyers"] = "business"
+    ways.append({"moves": "goods", "where": "country", "names": ["US"], "source": "ticked", "buyers": "public"})
+    facts = {f["id"]: f["value"] for f in analog_markets.facts(firms)}
+    assert facts["buyers"] == "Firms for one way it sells; for the others the survey does not say"
+
+
+def test_how_it_sells_is_said_in_the_third_person_once_for_each_way_and_only_for_now():
+    context = _analog_context()
+    ways = context["prep"]["venture"]["customer_inputs"]["intake"]["reach"]["ways"]
+    ways += [dict(ways[0], names=["Halden"]), {"moves": "goods", "where": "country", "names": ["US"],
+                                               "source": "ticked", "when": "planned"}]
+    sold = {f["id"]: f["value"] for f in analog_markets.facts(context)}["how_sold"]
+    assert sold == "Customers come to the business"
+
+
+def test_an_answer_whose_analogs_all_go_is_asked_again_and_then_says_none_is_offered():
+    old = {**PROSE, "target_profile": {"network_effects": "none"},
+           "analogs": [{**_analog("Analog 0"), "resembles": [], "shared_characteristics": ["business_model"]}],
+           "lessons": [{"lesson": "In X, Y showed Z.", "analog": "Analog 0", "implication": "W."}],
+           "non_transferable": ["Local density."]}
+    fake = Sequence(old, old)
+    section = analog_markets.produce(_analog_context(), model=fake)
+    assert len(fake.calls) == 2 and "resembles none" in fake.calls[1]["user"]["previous_answer_rejected"]
+    assert section["data"]["analogs"] == []
+    assert section["narrative"] == analog_markets.NONE_OFFERED
+    assert section["findings"] == [analog_markets.NONE_OFFERED]
+
+
+def test_a_lesson_named_in_other_case_counts_and_an_analog_with_no_lesson_goes():
+    answer = _analogs_answer(2)
+    answer["lessons"][0]["analog"] = "analog 0"
+    answer["lessons"].pop()                                    # Analog 1 has no lesson
+    data = analog_markets.produce(_analog_context(), model=Fake(answer))["data"]
+    assert [a["name"] for a in data["analogs"]] == ["Analog 0"]
+    assert data["lessons"][0]["analog"] == "Analog 0"
+
+
+def test_a_likeness_named_twice_and_a_name_given_twice_are_kept_once():
+    answer = _analogs_answer(2)
+    answer["analogs"][0]["resembles"] *= 3
+    answer["analogs"][1]["name"] = "Analog 0"
+    answer["lessons"][1]["analog"] = "Analog 0"
+    data = analog_markets.produce(_analog_context(), model=Fake(answer))["data"]
+    assert [a["name"] for a in data["analogs"]] == ["Analog 0"]
+    assert len(data["analogs"][0]["resembles"]) == 1
+
+
+def test_stored_facts_without_a_label_fail_the_check_not_the_render():
+    data = analog_markets.produce(_analog_context(), model=Fake(_analogs_answer()))["data"]
+    broken = {**data, "facts": [{"id": "price", "value": "$49 a month"}]}
+    with pytest.raises(ValueError, match="facts"):
+        analog_markets.validate_data(broken)
+
+
+def test_sellers_found_by_search_are_not_called_sellers_within_reach():
+    context = _analog_context()
+    context["competitive_landscape"] = {**context["competitive_landscape"], "metrics": {"competitors": [
+        {"name": "Ledgerly", "channel": "online", "need": "same", "offer": "same", "buyers": "same"}]}}
+    labelled = {f["id"]: f["label"] for f in analog_markets.facts(context)}
+    assert labelled.get("sellers") == "Rivals found by search"
+
+
+@pytest.mark.parametrize("where,text", [("summary", "Sell direct in a fragmented market with low rivalry."),
+                                        ("actions", ["Pursue cost leadership.", "Visit markets weekly."])])
+def test_go_to_market_takes_a_label_out_of_its_four_ps(where, text):
+    answer = _gtm_answer()
+    answer["place"] = {**answer["place"], where: text,
+                       **({"actions": ["Pursue cost leadership.", "Visit markets weekly.", "Hand out cards."]}
+                          if where == "actions" else {})}
+    fake = Sequence(answer, answer)
+    data = go_to_market.produce(_full_context(), model=fake)["data"]
+    assert len(fake.calls) == 2
+    shown = json.dumps(data["place"])
+    assert not re.search(r"fragmented|low rivalry|cost leadership", shown, re.I)
+
+
+def test_an_analog_whose_vertical_is_a_label_is_dropped():
+    answer = _analogs_answer(2)
+    answer["analogs"][0]["vertical"] = "a fragmented market"
+    data = analog_markets.produce(_analog_context(), model=Fake(answer))["data"]
+    assert [a["name"] for a in data["analogs"]] == ["Analog 1"]
+
+
+def test_a_p_left_short_of_actions_by_the_cut_keeps_the_section_and_says_so():
+    answer = _gtm_answer()
+    answer["promotion"] = {**answer["promotion"], "actions": ["Use cost leadership to win.", "Second."]}
+    data = go_to_market.produce(_full_context(), model=Sequence(answer, answer))["data"]
+    assert data["promotion"]["actions"] == [go_to_market.ACTION_REMOVED, "Second."]
+    assert "cost leadership" not in json.dumps(data).lower()

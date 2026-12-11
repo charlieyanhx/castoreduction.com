@@ -127,22 +127,26 @@ high with ≥2 independent registered domains all ≤180 days old, otherwise med
 founder's own input never counts as a domain (upstream counts it; we do not). A method
 missing an input is not computed and says which input is missing.
 
+Replaced by step 9 (2026-12-11, `SPECTRUM_PLAN_2026-12-08.md`, `STEP9_DESIGN_2026-12-11.md`):
+the three sections below are as first built; reports stored then still show them so.
+
 **five_forces.** The 32 sub-factors by name (entry 8, rivalry 8, buyer 7, supplier 6,
 substitutes 3), each High/Medium/Low with a one-sentence justification; each force
 High/Medium/Low; governing forces; profit potential; 2 to 3 implications. Government and
 technology are read through the five forces, not added as a sixth. The validator rejects
-a missing, renamed or extra sub-factor.
+a missing, renamed or extra sub-factor. Since step 9: the measured drivers, no rating.
 
 **generic_strategy.** Cost leadership, differentiation or focus, with confidence; the
 requirements fit table (requirement, met/partial/unmet, gap); the strategy's risks; the
 six stuck-in-the-middle flags, where three or more flags is "likely stuck", counted in
-code.
+code. Since step 9: no pick; price, cost and the founder's stated difference.
 
 **analog_markets.** Characterise the venture on the seven structural characteristics;
 3 to 5 analogs from other verticals, each sharing at least 3 named characteristics;
 per analog: period, trajectory, inflection points, winner traits, failure modes; 2 to 3
 lessons each, "In X, Y showed Z. For this venture, this suggests W.", with confidence.
-Labelled as model analysis; sources are listed when known and marked unverified.
+Labelled as model analysis; sources are listed when known and marked unverified. Since
+step 9: no characteristics and no confidence; each analog names the facts it resembles.
 
 **positioning.** The model fills the frame's fields, each naming the section it came
 from; code assembles "For [target customer] who [need], [product] is a [category] that

@@ -305,3 +305,99 @@ def _check_positioning(fields: Any, allowed: set[str] | frozenset[str], recommen
         raise ValueError("strategy must be cost_leadership, differentiation or focus")
     if recommendation is not None and strategy != recommendation:
         raise ValueError("strategy must equal the generic strategy recommendation")
+
+
+# --------------------------------------------------------------------------- analog markets
+ANALOG_CHARACTERISTICS: dict[str, tuple[str, ...]] = {
+    "adoption_curve_stage": ("early", "mainstream", "commoditized"),
+    "disruption_mechanism": ("low_end", "new_market", "platform", "sustaining"),
+    "business_model": ("saas", "marketplace", "platform", "hardware_software", "retail",
+                       "service", "other"),
+    "customer_acquisition": ("plg", "enterprise_sales", "channel", "viral", "local", "other"),
+    "network_effects": ("none", "single_sided", "multi_sided", "data"),
+    "competitive_structure": ("winner_take_all", "duopoly", "fragmented", "monopoly"),
+    "regulatory_environment": ("regulated", "emerging", "unregulated"),
+}
+ANALOG_MIN, ANALOG_MAX, ANALOG_MIN_SHARED = 3, 5, 3
+ANALOG_DISCLOSURE = ("These analogs are model analyses drawn from the model's general knowledge; "
+                     "their histories and sources are not independently verified.")
+#: Said under a stored report's analogs; still kept out of its open questions (document.py).
+ANALOG_UNVERIFIED_SHARING = ("Code checks that each analog names real structural characteristics, "
+                             "not that the analog actually has them; that match is the model's claim.")
+_ANALOG_LISTS = ("inflection_points", "winner_traits", "failure_modes")
+
+
+def validate_analogs(data: dict) -> None:
+    if not isinstance(data, dict):
+        raise ValueError("data must be an object")
+    profile = data.get("target_profile")
+    if not isinstance(profile, dict) or set(profile) != set(ANALOG_CHARACTERISTICS):
+        raise ValueError("target_profile needs exactly the seven characteristics")
+    for key, allowed in ANALOG_CHARACTERISTICS.items():
+        if profile[key] not in allowed:
+            raise ValueError(f"target_profile {key} must be one of {', '.join(allowed)}")
+    analogs = data.get("analogs")
+    if not isinstance(analogs, list) or not ANALOG_MIN <= len(analogs) <= ANALOG_MAX:
+        raise ValueError(f"analogs must hold {ANALOG_MIN} to {ANALOG_MAX} markets")
+    names = []
+    for analog in analogs:
+        if not isinstance(analog, dict):
+            raise ValueError("each analog must be an object")
+        for field in ("name", "period", "vertical", "trajectory"):
+            _text(analog.get(field), f"analog {field}")
+        shared = analog.get("shared_characteristics")
+        if (not isinstance(shared, list) or len(set(shared)) != len(shared)
+                or any(k not in ANALOG_CHARACTERISTICS for k in shared)):
+            raise ValueError("shared_characteristics must be distinct characteristic keys")
+        if len(shared) < ANALOG_MIN_SHARED:
+            raise ValueError(f"each analog must share at least {ANALOG_MIN_SHARED} characteristics")
+        for field in _ANALOG_LISTS:
+            _analog_texts(analog.get(field), f"analog {field}", nonempty=True)
+        _analog_texts(analog.get("sources"), "analog sources")
+        names.append(analog["name"])
+    if len(set(names)) != len(names):
+        raise ValueError("analog names must be distinct")
+    lessons = data.get("lessons")
+    if not isinstance(lessons, list):
+        raise ValueError("lessons must be a list")
+    for lesson in lessons:
+        if not isinstance(lesson, dict) or lesson.get("analog") not in names:
+            raise ValueError("each lesson must name one of the analogs")
+        _text(lesson.get("lesson"), "lesson")
+        _text(lesson.get("implication"), "lesson implication")
+        if lesson.get("confidence") not in RATINGS:
+            raise ValueError("lesson confidence must be High, Medium or Low")
+    if {lesson["analog"] for lesson in lessons} != set(names):
+        raise ValueError("every analog needs at least one lesson")
+    _analog_texts(data.get("non_transferable"), "non_transferable", nonempty=True)
+
+
+def render_analogs(data: dict) -> str:
+    parts = [f"<p>{base.esc(ANALOG_DISCLOSURE)}</p>", "<h4>The venture's structure</h4>",
+             base.render_table(("Characteristic", "Value"),
+                               ((k.replace("_", " "), v.replace("_", " "))
+                                for k, v in data["target_profile"].items()))]
+    for analog in data["analogs"]:
+        shared = ", ".join(k.replace("_", " ") for k in analog["shared_characteristics"])
+        parts.append(f"<h4>{base.esc(analog['name'])} ({base.esc(analog['vertical'])}, "
+                     f"{base.esc(analog['period'])})</h4>")
+        parts.append(f"<p>Shares: {base.esc(shared)}. {base.esc(analog['trajectory'])}</p>")
+        for field in _ANALOG_LISTS:
+            parts.append(f"<p>{base.esc(field.replace('_', ' ').capitalize())}:</p>"
+                         + base.render_list(analog[field]))
+        if analog["sources"]:
+            parts.append("<p>Sources (unverified):</p>"
+                         + base.render_list(f"{s} (unverified)" for s in analog["sources"]))
+    parts.append("<h4>Lessons</h4>")
+    parts.append(base.render_table(("Analog", "Lesson", "Implication", "Confidence"),
+                                   ((x["analog"], x["lesson"], x["implication"], x["confidence"])
+                                    for x in data["lessons"])))
+    parts.append("<h4>What does not transfer</h4>" + base.render_list(data["non_transferable"]))
+    return "".join(parts)
+
+
+def _analog_texts(value: Any, what: str, *, nonempty: bool = False) -> None:
+    if not isinstance(value, list) or (nonempty and not value):
+        raise ValueError(f"{what} requires a list{' with at least one item' if nonempty else ''}")
+    for item in value:
+        _text(item, what)

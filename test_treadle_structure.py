@@ -306,7 +306,7 @@ def test_no_word_is_a_rating_a_second_person_or_a_dash():
     text = " ".join(structure.said(r) for r in structure.drivers(ctx)
                     + structure.drivers(context(facts={}, country="FR", currency="EUR")))
     assert not re.search(r"\b(?:High|Medium|Low|you|your|yours|you're)\b", text, re.I)
-    assert "—" not in text and "_" not in text
+    assert "\u2014" not in text and "_" not in text
 
 
 # --------------------------------------------------------------------------- review, part 1

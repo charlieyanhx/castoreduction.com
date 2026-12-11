@@ -74,7 +74,8 @@ The lines:
 8. **Unit economics.** Lifetime value by the standard form; break-even with and without the
    owner's pay; start-up costs shown; commission, hourly and quoted work as ways to charge.
 9. **Strategy frameworks.** Measured drivers for the five forces; no forced generic
-   strategy; positioning from real prices; personas as hypotheses.
+   strategy; positioning from real prices; personas as hypotheses. Done 2026-12-11, see
+   below (personas by their heading only: their prompts are prose, phase 2).
 10. **Evidence grades and verdict.** Four graded levels for each claim; the verdict derived
     from them; "not enough evidence to judge" allowed.
 11. **Sources and language.** Sources chosen by who buys and where; unused research tools
@@ -835,6 +836,66 @@ All six are fixed.
 
 What step 7 leaves open is in the list below, under 7.
 
+## Step 9 (2026-12-11): strategy, measured drivers and no forced labels
+
+Design: `STEP9_DESIGN_2026-12-11.md`. The audit counted 28 numbers and labels in the
+strategy sections: 14 a model's free call, 6 arbitrary. Porter gives no High, Medium or Low
+scale and asks for quantities; the studies of generic strategies find cost and
+differentiation useful as dimensions, not a type to pick, and none supports a cut-off for
+"stuck in the middle". So nothing is rated or picked any more, and what is printed is worked
+out in code.
+
+**The drivers (`analysis/structure.py`).** For each of the five forces, what the run holds:
+the sellers within reach and how they were had (counted on the map, or found by search, "at
+least"), the direct and close rivals, customers for each seller (a yardstick), the spread of
+rivals' prices, the founder's fixed costs (their own, not what the trade needs to enter), the
+published survival rate (every trade), the customers counted, how many rivals publish a
+price, the cost of each sale as a share of its price, the substitutes and what customers do
+now, and the substitutes' prices beside the founder's. Each row says where its value comes
+from. Every other sub-factor is named as not measured, with why (the survey does not ask it,
+or no published source for it is used). Concentration and the capital to start are never
+measured.
+
+**The price (`structure.price_position`).** The founder's price beside each rival's
+confirmed price, on one footing: a month (a plan billed yearly is a twelfth and says its
+yearly price) or the same unit, in the same currency. A rival priced any other way is listed
+as not compared, with the reason; nothing is converted. An add-on is never a price. A
+substitute is set beside the price and not counted among the rivals.
+
+**The sections.** Five forces: the drivers force by force, no rating, no governing force, no
+profit potential; the model gives at most three implications, each resting on measured
+drivers, labelled the report's judgement. Price and difference (the old generic strategy
+section): the price ladder, the founder's cost figures and that rivals' costs are not known,
+and the founder's own sentence on what sets the business apart, quoted only where an answer
+describing the business holds the stated difference word for word. Positioning: no strategy
+field, Moore credited, code's price sentence, and a differentiator proven only by a quote
+from one statement of the differentiators section that does not call it unverified.
+Go-to-market: handed the statement and the price, never a strategy. Analog markets: no
+seven-characteristic profile and no lesson confidence; each analog names the facts the
+report holds that it resembles (how the business sells today, who buys only where the survey
+says so, the sellers or rivals found, its price, the rivals named), an analog resting on
+none or left with no lesson is dropped, and none at all is a valid answer. Personas are
+headed as hypotheses not yet tested.
+
+**Prose.** The prose is still a model's until one author writes it. `labels.py` finds a
+rating next to a force or a framework's verdict by name, in the prose and in every text a
+section prints (implications, analogs' histories and lessons, each of the four Ps); such an
+answer is asked again once, and a sentence still carrying one is taken out (a go-to-market
+action is replaced by a note that it was, where the P would fall short of its actions, and a
+fault is entered). A guard test
+(`test_treadle_strategy_prints_no_underived_label.py`) answers every section twice with the
+old labels added to every string the model writes, except ids, names, an analog's vertical
+and period (a label there drops the analog, tested apart) and the price P's summary (it holds
+the quoted figures), and checks the page carries none of them.
+
+**Stored reports.** Data from before (no "version": 2) is checked and shown as it was
+(`strategy_legacy.py`), under its old heading.
+
+**Checked.** Each of the four parts was reviewed by an independent reviewer, and again after
+its fixes for parts 1 to 3. Every critical, high and medium finding was fixed and tested;
+what is left is in the list below, under 9. Part 4's fixes were written as failing tests
+first.
+
 ## Open items, every step (as of 2026-12-10)
 
 One list, so that nothing is carried only in a paragraph. "By design" means it is the rule
@@ -933,3 +994,15 @@ working and is not planned to change.
 | 7 | Weeks the business is shut are not taken off the year | Open: the days question asks for the weeks a year, and an answer in that form is read; "closed two weeks at Christmas" is still not |
 | 7 | A season given as months or dates with no number of days | Open: asked through the days question, not worked out by code |
 | 7 | The chart of revenue by year draws three bars of one height where nothing is known past year 1 | Open: true, and says little |
+| 9 | The capital needed to start is never measured | Open: needs a public reader of the one-off costs in quantity.py, a file this step may not edit |
+| 9 | Whether the business is the low-cost seller | By design: rivals' costs are not known, and the report says so |
+| 9 | A stored report's text that cites the strategy section by its key now reads "(Price and difference)" under the old heading | Open: render.py replaces a key with one name for every report; the stored heading is kept |
+| 9 | The survey asks no question on what sets the business apart; a difference is shown only where the founder's answers hold the extracted words | Open: a question in the survey (web/survey.js, another session's file) would ask it |
+| 9 | A positioning field that still names a strategy after the re-ask fails the section (its statement cannot be cut) | By design for now; not seen on a run |
+| 9 | The label check is a shape check: a rating in other words ("customers have a lot of power") passes | Open until one author writes the prose (phase 2) |
+| 9 | Positioning's "proven" rests on the differentiators section, which is model research | Open: step 10, evidence grades |
+| 9 | No second positioning axis (breadth of range): nothing about a rival's range is measured | Open |
+| 9 | The sections' own OPTIONAL lists lack competitor_count; only the registry, which runs read, holds it | Open, tidy only |
+| 9 | A go-to-market price P whose labelled sentence also held its quoted figures fails the section once the sentence is cut | By design for now: the price P must quote them, and it was asked again first |
+| 9 | When some analogs are dropped and others kept, the prose may still tell of a dropped one | Open: a fault is entered only when every analog goes; the one author (phase 2) writes the prose from the kept data |
+| 9 | Found in passing: one fixed cost on its own ("Pitch fee £300 a month") gave no fixed costs, and a total typed beside its items was added to them (£720 for £360) | Open: the older wording reader (analysis/founder_costs.py, another session's file); typed figures are read first |
