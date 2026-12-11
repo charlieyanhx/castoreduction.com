@@ -19,6 +19,10 @@ PS = ("product", "price", "place", "promotion")
 MIN_ACTIONS, MAX_ACTIONS = 2, 5
 REQUIRED = ("positioning", "target_personas")
 LINK_FALLBACK = "Each of the four follows the positioning statement above."
+#: A P's summary left with nothing once a label it carried is taken out.
+SUMMARY_FALLBACK = "The actions below set this out."
+#: An action taken out for a label it carried, where the P would fall short without a line.
+ACTION_REMOVED = "An action that named a label this report does not measure was taken out."
 OPTIONAL = ("pricing",)
 KNOWN_SOURCES = frozenset((*REQUIRED, *OPTIONAL, "prep"))
 # The statement and where the price sits; never a generic strategy, since none is picked
@@ -119,18 +123,54 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
 
     try:
         prose, data = base.ask(_SYSTEM, payload, parse, model=model, max_tokens=8000,
-                               also=lambda raw: labels.problem(raw, (*labels.PROSE_FIELDS, "positioning_link")))
+                               also=_wording)
     except ValueError as exc:
         raise base.AnalysisError(f"{KEY}: {exc}") from None
     # No generic strategy is picked (step 9): a sentence still naming one, after the re-ask,
-    # is taken out of what the founder reads.
-    data = {**data, "positioning_link": labels.strip(data["positioning_link"]) or LINK_FALLBACK}
+    # is taken out of what the founder reads. A P left with too few actions, or a price P that
+    # loses its quoted figures, fails the section as any such P would.
+    data = {**data, **{p: _unlabelled(data[p]) for p in PS},
+            "positioning_link": labels.strip(data["positioning_link"]) or LINK_FALLBACK}
+    try:
+        validate_data(data)
+    except ValueError as exc:
+        raise base.AnalysisError(f"{KEY}: {exc}, once a label the report does not measure was taken out") from None
     narrative = labels.strip(prose["narrative"]) or data["positioning_link"]
     return base.envelope(LABEL, narrative, data=data,
                          findings=labels.stripped(prose["findings"]) or [data["positioning_link"]],
                          assumptions=labels.stripped(prose["assumptions"]),
                          uncertainties=[*labels.stripped(prose["uncertainties"]), *_limits(context)],
                          status="derived")
+
+
+def _p_texts(raw: Mapping[str, Any]) -> list[str]:
+    out = []
+    for p in PS:
+        block = raw.get(p) if isinstance(raw.get(p), dict) else {}
+        out += [block.get("summary"), *(block.get("actions") if isinstance(block.get("actions"), list) else [])]
+    return [t for t in out if isinstance(t, str)]
+
+
+def _wording(raw: Mapping[str, Any]) -> str | None:
+    """A label the report does not measure in the prose, the link or any P's words."""
+    findings = raw.get("findings") if isinstance(raw.get("findings"), list) else []
+    link = [raw["positioning_link"]] if isinstance(raw.get("positioning_link"), str) else []
+    return labels.problem({**raw, "findings": [*findings, *link, *_p_texts(raw)]})
+
+
+def _unlabelled(block: Mapping[str, Any]) -> dict:
+    """A P without a sentence or action carrying a forced label. An action left empty is
+    said to have been taken out when the P would otherwise fall short of its actions: one
+    phrase does not cost the founder the four Ps, and a fault is entered."""
+    actions = [labels.strip(a) for a in block["actions"]]
+    if sum(bool(a) for a in actions) < MIN_ACTIONS:
+        from treadle import run_files
+        run_files.fault(run_files.TOOL, "a go-to-market action named a label this report does not measure "
+                        "after the re-ask; it was taken out and said to be", tool="model",
+                        effect="one action replaced by a note")
+        actions = [a or ACTION_REMOVED for a in actions]
+    return {**block, "summary": labels.strip(block["summary"]) or SUMMARY_FALLBACK,
+            "actions": [a for a in actions if a]}
 
 
 def validate_data(data: dict) -> None:

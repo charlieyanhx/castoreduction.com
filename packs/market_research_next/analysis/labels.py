@@ -58,11 +58,11 @@ FORCED = re.compile(
     r"|\bcost\s+leadership\b|\bstuck\s+in\s+the\s+middle\b"
     r"|\b(?:focus|differentiation|generic)\s+strateg(?:y|ies)\b"
     # a verdict on the market as a whole
-    r"|\b(?:market|industry|trade|sector|field|competition)(?:\s+[\w'-]+){0,4}?\s+"
+    r"|\b(?:markets?|industry|industries|trades?|sectors?|fields?|competition)(?:\s+[\w'-]+){0,4}?\s+"
     rf"{_VERB}\s+{_DEGREE}(?:un)?(?:attractive|concentrated|fragmented|saturated|consolidated|crowded|"
     r"commoditi[sz]ed)\b"
     r"|\b(?:highly\s+)?(?:un)?(?:attractive|concentrated|fragmented|saturated|consolidated|"
-    r"commoditi[sz]ed)\s+(?:market|industry|trade|sector|field)\b"
+    r"commoditi[sz]ed)\s+(?:markets?|industry|industries|trades?|sectors?|fields?)\b"
     r"|\b(?:a|an|the|near|local)\s+(?:monopoly|duopoly)\b|\bmonopolistic\b|\bduopolies\b"
     r"|\bwinner[\s-]takes?[\s-]all\b",
     re.I)

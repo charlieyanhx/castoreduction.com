@@ -203,3 +203,27 @@ upstream). So `validate_data` and `render_data` send data without `"version": 2`
 ## Builder's notes
 
 Filled in while building; each part's commit says the same.
+
+- **Four parts, as planned**: structure.py (8111d5e); five forces and the legacy module
+  (15ca3f2); price and difference, positioning, go-to-market, registry and headings
+  (97100e7); analog markets, the guard test and the documents (the fourth commit).
+- **Rows of drivers**: `buyer.choice` (sellers plus one) was left out: it repeats the sellers
+  row and reads as a claim about switching. Rows hold their basis key and the words are made
+  at render time; the review of part 1 made the words follow share.py's two bases (counted on
+  the map, or found by search) and say "at most" where the sellers are a floor.
+- **Prose check** (`labels.py`, not in the design as a module): the re-ask goes through
+  `base.ask(also=...)`, and an answer asked again only for its wording is kept, with a fault
+  entered, when the re-ask comes back unusable. Porter's sub-factor names, place names and a
+  label that a "not measured" governs are left alone; a sub-factor rated by name is caught.
+- **Price section**: no "where it sells" block (the reach record is shown elsewhere). The
+  founder's difference is the founder's own sentence, quoted only where an answer describing
+  the business holds the extracted words, four words at least, as whole words, with no denial
+  before them: the attribute is a model's reading, and a reading is not the founder's words.
+- **Positioning**: a field carrying a label is asked again, then fails the section; the
+  proof quote must sit inside one statement that does not call the claim unverified.
+- **Headings**: a stored strategy section keeps its old heading. Its text that cites the
+  section by key now reads the new name: the key replacement in render.py is global.
+- **competitor_count** is optional for all four strategy sections, so the rival grades they
+  read match the competitor pages'.
+- **Personas**: headed "hypotheses not yet tested"; their prompts are prose and wait for
+  phase 2.
