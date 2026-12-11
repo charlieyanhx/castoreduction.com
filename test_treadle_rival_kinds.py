@@ -207,3 +207,46 @@ def test_a_writers_kind_sharing_one_word_with_a_founders_business_is_not_that_bu
 
 def test_one_lowercase_plural_word_from_a_writer_is_a_kind():
     assert rival_names.is_kind("supermarkets") and not rival_names.is_kind("Fresh Greens Ltd")
+
+
+# --------------------------------------------------------------------------- the line set
+@pytest.mark.parametrize("name,shape", [
+    ("Geek Squad for the really small jobs", "firm"), ("Veolia do bins but they chase big sites", "firm"),
+    ("Hago do not want small offices", "firm"), ("Big producers from up north who sell cheaper", "kind"),
+    ("The boarding kennels out on the bypass", "kind"), ("Two other sweeps", "kind"),
+    ("mostly", "unsure"), ("to be honest", "unsure"), ("Haven't really looked yet", "unsure"),
+])
+def test_a_name_and_what_the_founder_says_of_it_is_still_a_name(name, shape):
+    assert rival_names.shape(name, True) == shape
+
+
+def _line_cases():
+    import json
+    from pathlib import Path
+
+    data = json.loads((Path(__file__).parent / "tests/treadle/lines/cases.json").read_text(encoding="utf-8"))
+    return data["cases"] if isinstance(data, dict) else data
+
+
+def _context_of(case):
+    return {"prep": {"venture": {"customer_inputs": {"intake": {"facts": dict(case["answers"])}}}}}
+
+
+def test_on_the_line_set_a_business_that_names_a_rival_still_has_one_looked_up():
+    lost = [c["id"] for c in _line_cases() if c["at"]["rivals named"] == "by name"
+            and not competitor_count.named_rivals(_context_of(c))]
+    # "every sitter on Rover": the rival is the sitters, a kind; the name is where they are.
+    assert lost == ["dog-sleepover"]
+
+
+def test_on_the_line_set_the_reading_of_named_rivals_mostly_meets_each_businesss_point():
+    # Measured 2026-12-10: 40 of 52 meet the point, 4 are asked, and 8 are answers that
+    # name a business and a kind together, which one point on the line cannot say.
+    right = 0
+    for case in _line_cases():
+        named = competitor_count.named(_context_of(case))
+        shapes = [n["shape"] for n in named]
+        got = ("none" if not named else "by name" if "firm" in shapes
+               else "as a kind" if "kind" in shapes else "asked")
+        right += got == case["at"]["rivals named"]
+    assert right >= 40

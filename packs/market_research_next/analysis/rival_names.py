@@ -22,7 +22,15 @@ import re
 FIRM, KIND, UNSURE, NONE = "firm", "kind", "unsure", "none"
 
 #: Words that say where, after which a name says no more of what the thing is.
-_PLACE_WORDS = frozenset("in on near at by around along off opposite outside inside across".split())
+_PLACE_WORDS = frozenset("in on near at by around along off opposite outside inside across out".split())
+#: Words after which a name is being described, not named: "Geek Squad for the small
+#: jobs", "Big producers from up north who", "Veolia do bins but".
+_DESCRIBED = frozenset("for from who that which with like but is are was were do does did "
+                       "have has can will".split())
+#: Words that open a sentence about the market, not a name: asked, never decided.
+_SAID = frozenset("i we they there it i'm we're they're there's it's haven't hasn't "
+                  "havent couldn't cant can't don't dont not plus also mostly maybe probably "
+                  "just only even to".split())
 #: Words for how many, which open a kind and never a name.
 _HOW_MANY = frozenset("all any each every most many some several various other others a an "
                       "few lots lot plenty loads".split())
@@ -48,9 +56,9 @@ def _plural(word: str) -> bool:
 
 
 def _head(words: list[str]) -> str:
-    """The last word before a word of place: what the thing is."""
+    """The last word before a word of place or of description: what the thing is."""
     for i, word in enumerate(words[1:], 1):
-        if word.casefold() in _PLACE_WORDS:
+        if word.casefold() in _PLACE_WORDS | _DESCRIBED:
             return words[i - 1]
     return words[-1]
 
@@ -72,13 +80,21 @@ def shape(name: str, typed_capitals: bool = True) -> str:
         return NONE
     head = _head(words)
     first = words[0].casefold()
+    if first in _SAID:
+        return UNSURE
     if len(words) == 1:
-        return UNSURE if _plural(head) and head[:1].isupper() else FIRM
+        # One word in capitals is a name ("Halfords"), unless a plural ("Supermarkets");
+        # one lowercase word among names in capitals is not how a name was typed.
+        if _plural(head) and head[:1].isupper():
+            return UNSURE
+        return UNSURE if head.islower() and typed_capitals else FIRM
     if not head.islower():
         return FIRM
-    if first in _HOW_MANY:
+    if first in _HOW_MANY or words[1].casefold() in _HOW_MANY:
         return KIND
-    opened = words[0][:1].isupper() and typed_capitals
+    # "Etsy sellers": a short name would carry its capital to its end. Longer words are
+    # more likely a name and what the founder says of it.
+    opened = words[0][:1].isupper() and typed_capitals and len(words) <= 3
     if _plural(head) and (first in _WHICH or opened):
         return KIND
     if _plural(head) or first in _WHICH or first in _MINE:
