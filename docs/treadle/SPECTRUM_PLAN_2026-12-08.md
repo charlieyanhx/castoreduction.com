@@ -907,7 +907,7 @@ working and is not planned to change.
 | Line set | Days of the week and numbers written as another language writes them are not read | Days closed 2026-12-09: the names of the days are the published ones for every language, so the reader's count stands. The older wording reader still counts 365, so the review page asks which is right. Numbers ("2.500 €", "8,50") stay open: step 11, language |
 | Line set | A season is not read: capacity is for every day of the year | Closed 2026-12-09 where the founder gives the number of days: the reader has a field for it, kept only where the answer says that number as a count of days. Still 365: a season given as months or dates with no number of days; nothing is asked. Step 7 |
 | Line set | A wider area in its own language, and a venue within "a town, a county", are refused on the map | Closed in code 2026-12-10. A country is known also by its names in its own languages from the standard locale data ("Deutschland", "Schweiz", "Suisse"); a venue within "a town, a county" is held by the town listed and the county's rectangle, as in the "Newport, Shropshire" row |
-| Line set | Ten of the nineteen lines seen in a survey have no place in the record | Open: steps 7 to 11 |
+| Line set | Ten of the nineteen lines seen in a survey have no place in the record | Two now in the record (rhythm, rivals named) and eight with the reason, 2026-12-10: see "The ten lines with no place" below |
 | Line set | The set stops before the research: no business of the 26 has been through a report | Open: a free run of the research alone is not built; a paid run needs a yes |
 | Line set | Asked a second time, the reader of where a business works read two on-site services differently: the business going to the customer became goods being sent | Closed 2026-12-09: the definition of what moves was sharpened and tested on both serving models before use (ten of ten) |
 | Why holes | A reader's call falls through to another model when throttled, and the two read differently | Reduced 2026-12-10: a throttled call asks the same model again after 5, 15 and 40 seconds before another is tried, and each reading still keeps the model that served it. Not prevented when the throttle outlasts the waits |
@@ -933,3 +933,24 @@ working and is not planned to change.
 | 7 | Weeks the business is shut are not taken off the year | Open: the days question asks for the weeks a year, and an answer in that form is read; "closed two weeks at Christmas" is still not |
 | 7 | A season given as months or dates with no number of days | Open: asked through the days question, not worked out by code |
 | 7 | The chart of revenue by year draws three bars of one height where nothing is known past year 1 | Open: true, and says little |
+
+## The ten lines with no place in the record (2026-12-10)
+
+Each of the ten survey lines the record held nothing for, where it stands now. A field is
+added only where code can fill it from the founder's own words, or ask, and something reads
+it; a field nothing reads, or one a model fills with no quote to check it against, would be
+a label the code trusts, which is what the plan removes.
+
+| Line | Now | Why not more here, and what would close it |
+|---|---|---|
+| rhythm | Held in the record: the days a week, weeks a year and days open in a year a capacity is read with (steps 7 and 8, quantity.py), which the line set's capacity check works through | The line set still lists it as holding nothing: marking it held moves one known failure (a barber's two weeks shut) from the rule layer to the reader's, which changes the line set's recorded baseline (tests/treadle/lines, another session's files), so that is left to its owner. A season given as months or dates with no count of days, and weeks shut, are still asked, not worked out (step 7 rows) |
+| rivals named | Read by code: each name the founder gave is a business, a kind of business, not sure which, or none (`analysis/rival_names.py`, `competitor_count.named`), and decides what is looked up, priced and counted | Not a line-set check: that needs expectations in tests/treadle/lines, another session's files. Measured instead over the 52 line businesses (test_treadle_rival_kinds.py): 40 meet the business's point, 4 are asked, 8 name a business and a kind together |
+| stage | Not held. The prep's stage is a model's guess when the founder skipped it, and nothing branches on it | Typed from the answer about customer feedback by the survey's reach reader, with a quote checked against the founder's words; its instructions must first be tested on both serving models (the two-model rule of 2026-12-09). Its consumer is the survival note beside the forecast (revenue_rows.py) |
+| language | Not held | No quote can check a language label, only the script of the words; its consumers are the map's language and decimal commas, which are step 11 and quantity.py |
+| through whom | Not held | Its consumer is a trade price against a retail one in the economics (analysis/economics.py, another session's file); with no consumer a field would be dead |
+| how narrow | Not held; the size of the buyer is (`Way.buyers`) | Its consumer is the serviceable market built from narrower buyer groups, the open step 6 row |
+| who decides, pays, uses | Not held | No survey question asks it (web/survey.js, another session's file); it belongs with the strategy work of step 9 |
+| form | Not held as a label; the founder's words for what is sold are (`Reach.sells`) | A label for goods, service, software or content has no consumer outside the economics, so it would be dead |
+| how often bought | Held only for a subscription (its period) | Repeat buying outside a subscription needs a survey question and a consumer in the economics (lifetime value): another session's files |
+| rules | The founder's words on rules go to the writers as words | A cap in law is a ceiling on sales, which belongs to the reader of figures (quantity.py, quantity_reader.py, another session's files); its instructions read a number in a rule ("the licence allows 20 at once") as a count, never a capacity, so a legal cap is not a limit on the forecast today |
+
