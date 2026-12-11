@@ -29,7 +29,7 @@ Give one record for each way the business sells today or says it plans to:
   "goods": a physical thing is sent or delivered to the customer, and that is the whole of it: no work is done at the customer's place.
   "information": nothing physical moves; it is delivered over a screen or a line.
 - where: where the customers of this way are.
-  "point": around one or more named towns, neighbourhoods, addresses or venues. A wider area named only to say where those places are does not change this.
+  "point": around one or more named towns, neighbourhoods, addresses or venues. A wider area named only to say where those places are does not change this. Where the business, its goods or its information go to the customer, places named only as where most customers are ("mainly", "mostly", "most of them") do not set where: when the founder says those customers can be anywhere in a wider area they name (a region or a country), where is that named area. Where the customer comes to the business, where they come from never sets where.
   "region": across the whole of a named wider area that holds many towns (a county, a state, a province), with no town in it singled out as where the customers are.
   "country": anywhere in one or more named countries.
   "world": anywhere.
