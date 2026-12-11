@@ -382,12 +382,16 @@ def test_the_readers_count_of_days_is_not_taken_from_a_record_of_its_own():
     assert founder_numbers(ctx).capacity("cut")["days_a_week"] is None
 
 
-def test_the_capacity_answer_does_not_stand_first_on_a_day_rate_with_no_days():
+def test_the_capacity_answer_stands_on_a_day_rate_with_no_days_and_its_days_are_asked():
+    # Set C (2026-12-11): passed over, a figure from another answer stood in for the founder's
+    # own capacity in silence. Since step 7 its days are asked on the review page instead.
     items = [{"kind": "capacity", "amount": 8, "of": "cut", "period": "day", "said": "About 8 a day", "field": "service_capacity"},
              {"kind": "capacity", "amount": 40, "of": "cut", "period": "week", "said": "40 cuts a week", "field": "customer_evidence"}]
     answers = {"service_capacity": "About 8 a day.", "customer_evidence": "I do 40 cuts a week, 3 days."}
     ctx = {"prep": {"venture": {"customer_inputs": {"description": "A barber.", "intake": {"facts": answers, "quantities": items}}}}}
-    assert founder_numbers(ctx).capacity("cut")["yearly"] == 40 * 52
+    numbers = founder_numbers(ctx)
+    assert numbers.capacity("cut")["said"] == "About 8 a day"
+    assert _asked_of_days("About 8 a day.", [items[0]])
 
 
 def test_per_cut_to_a_letter_is_a_period_and_not_pence():

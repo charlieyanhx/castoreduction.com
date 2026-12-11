@@ -1634,9 +1634,11 @@ class FounderNumbers:
             # The answer to how much can be served stands over a rate read from another
             # answer: "I do about 60 cuts a week" under what has been sold is what is done
             # now, and it hid "16 cuts on a full day" (third unseen set, 2026-12-10).
-            # Not a rate by the day with no days said: that one is a year of 365 days.
-            usable = [pair for pair in usable if pair[0].field == _CAPACITY_FIELD and (
-                pair[0].period != "day" or pair[0].days_a_week or pair[0].days_open_a_year)] or usable
+            # A rate by the day with no days said is still the founder's answer: the review
+            # page asks its days (step 7). Passed over, a yearly figure from the price answer
+            # stood in for it in silence ("2 kitchens a night" lost to "about 5 a year" for
+            # the big kitchens, set C, 2026-12-11).
+            usable = [pair for pair in usable if pair[0].field == _CAPACITY_FIELD] or usable
         last = _latest([q for q, _ in usable if _is_correction(q)])
         q, k = (next(pair for pair in usable if pair[0] is last) if last is not None else
                 max(usable, key=lambda pair: (PERIODS.index(pair[0].period), (pair[0].yearly() or 0.0) * pair[1])))
