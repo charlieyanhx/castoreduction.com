@@ -165,6 +165,19 @@ def classify(source: Optional[str]) -> Tier:
     return Tier.UNKNOWN
 
 
+#: Official statistics served from a host outside a government's own namespace.
+_STATISTICS_SERVICES = frozenset({"nomisweb.co.uk", "europa.eu"})
+
+
+def official(source: Optional[str]) -> bool:
+    """A government's own site, or an official statistics service: where an official figure
+    is published, so a figure read there is the record itself (analysis/evidence.py). Not
+    every primary source is: an issuer's relations page is a company's own claim, a filing
+    is a company's statement, and the map is edited by its users."""
+    host = _host(source.strip()) if isinstance(source, str) else None
+    return bool(host) and (_government(host) or _matches(host, _STATISTICS_SERVICES))
+
+
 def _government(host: str) -> bool:
     """A host in a government's own namespace, in any country. Only ".gov" was recognised:
     the Census of England and Wales and the ONS reached founders as "a web page" twelve
