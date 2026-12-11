@@ -1,11 +1,12 @@
 {
  "totals": {
-  "right": 373,
-  "asked": 35,
+  "right": 375,
+  "asked": 32,
   "missing": 0,
-  "wrong": 1
+  "wrong": 2
  },
  "by_layer": {
+  "reader": 1,
   "rule": 1
  },
  "verdicts": {
@@ -260,7 +261,7 @@
   ],
   "alp-days": [
    {
-    "reach / ways": "right",
+    "reach / ways": "wrong",
     "who is there / present": "right",
     "country / country": "right",
     "money / currency": "right",
@@ -296,8 +297,8 @@
     "who is there / present": "right",
     "country / country": "right",
     "money / currency": "right",
-    "how charged / price": "asked",
-    "through whom / unit_cost": "asked",
+    "how charged / price": "right",
+    "through whom / unit_cost": "right",
     "money / fixed_costs": "right",
     "rhythm / capacity": "asked",
     "what the founder wants / goal": "right"
@@ -323,7 +324,7 @@
     "country / area_data": "right",
     "how charged / price": "right",
     "how charged / unit_cost": "asked",
-    "money / fixed_costs": "right",
+    "money / fixed_costs": "asked",
     "rules / capacity": "right",
     "what the founder wants / goal": "right"
    }
@@ -447,7 +448,7 @@
     "money / currency": "right",
     "how charged / price": "right",
     "how charged / unit_cost": "right",
-    "how narrow / fixed_costs": "asked",
+    "how narrow / fixed_costs": "right",
     "rhythm / capacity": "right",
     "what the founder wants / goal": "asked"
    }
@@ -500,7 +501,7 @@
     "how charged / price": "right",
     "how charged / unit_cost": "right",
     "rhythm / fixed_costs": "asked",
-    "scale / capacity": "asked",
+    "scale / capacity": "right",
     "what the founder wants / goal": "right"
    }
   ],
