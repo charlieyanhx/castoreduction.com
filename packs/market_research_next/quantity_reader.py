@@ -565,6 +565,17 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
                                 "own words; if it is not, type the right one.")})
             continue
         if key in settled:
+            # Not after the founder's own answer to being asked: an answer in their language
+            # that code cannot read the days of would be asked again and again.
+            daily = (_a_day_and_no_days(numbers, answers)
+                     if key == "capacity" and not numbers.answered(*_KINDS[key]) else None)
+            if daily and not says_not_known(answers.get(ANSWER_PREFIX + key)):
+                # A settled capacity still has its days asked when they are not said: "actually
+                # 10 a day" settles the rate and says nothing of the days (a review, 2026-12-11).
+                out.append({"key": key, "what": what, "days": True,
+                            "ask": (f"We could not tell on how many days of the year you can do {daily}. Left as "
+                                    "it is, that is every day of the year. Type it again with the days a week and "
+                                    "the weeks a year you are open, in figures.")})
             continue
         if key in doubted and not _own_word_agrees(key, b, numbers, used):
             # The reader gave a figure and the gate could not find it in the founder's

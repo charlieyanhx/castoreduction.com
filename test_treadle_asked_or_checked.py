@@ -709,3 +709,22 @@ def test_each_after_a_quote_naming_a_counted_thing_is_asked_never_multiplied():
                 {"amount": amount, "currency": "GBP", "field": "f", "kind": "fixed_cost", "period": "month", "said": quote}]
         kept, _, _ = accepted(recs, {"f": text})
         assert [(q.amount, q.times) for q in kept if q.kind == "fixed_cost"] == [(amount, 1.0)], text
+
+
+def test_a_corrected_daily_capacity_still_has_its_days_asked_and_never_borrows_another_answers():
+    from packs.market_research_next import quantity_reader as qr
+
+    items = [{"kind": "price", "amount": 35, "currency": "USD", "per": "cut", "said": "$35 a cut", "field": "business_model"},
+             {"kind": "capacity", "amount": 8, "of": "cut", "period": "day", "said": "About 8 a day", "field": "service_capacity"},
+             {"kind": "capacity", "amount": 6, "of": "cut", "period": "day", "days_a_week": 3,
+              "said": "I do 6 a day, 3 days a week now", "field": "customer_evidence"},
+             {"kind": "capacity", "amount": 10, "of": "cut", "period": "day", "said": "actually 10 a day",
+              "field": "number_corrections"}]
+    answers = {"business_model": "$35 a cut.", "service_capacity": "About 8 a day.",
+               "customer_evidence": "I do 6 a day, 3 days a week now.", "number_corrections": "actually 10 a day"}
+    ctx = {"prep": {"venture": {"customer_inputs": {"description": "A barber.", "intake": {"facts": answers, "quantities": items}}}}}
+    numbers = founder_numbers(ctx)
+    cap = numbers.capacity("cut")
+    assert cap["amount"] == 10 and cap["days_a_week"] is None          # not the 3 days of what is done now
+    asked = qr.questions(answers, "A barber.", numbers)
+    assert [q for q in asked if q["key"] == "capacity" and q.get("days")]

@@ -1646,13 +1646,17 @@ class FounderNumbers:
             # A corrected rate keeps the days of the line it corrects: "actually 8 a day"
             # after "6 a day, 5 days a week" is still a five-day week. Dropped, the
             # corrected capacity ran every day of the year (fourth review, 2026-12-06).
-            before = next((o for o, _ in usable if not _is_correction(o) and o.days_a_week), None)
+            # Only the capacity answer's days: "6 a day, 3 days a week now" in another answer
+            # is what is done now, not the days of the capacity (a review, 2026-12-11).
+            before = next((o for o, _ in usable if not _is_correction(o) and o.days_a_week
+                           and o.field == _CAPACITY_FIELD), None)
             if before is not None:
                 q = dataclasses.replace(q, days_a_week=before.days_a_week,
                                         weeks_a_year=q.weeks_a_year or before.weeks_a_year)
         if _is_correction(q) and q.period == "day" and q.days_open_a_year is None:
             # And the days of the year it is open, for the same reason.
-            season = next((o for o, _ in usable if not _is_correction(o) and o.days_open_a_year), None)
+            season = next((o for o, _ in usable if not _is_correction(o) and o.days_open_a_year
+                           and o.field == _CAPACITY_FIELD), None)
             if season is not None:
                 q = dataclasses.replace(q, days_open_a_year=season.days_open_a_year)
         yearly = (q.yearly() or 0.0) * k
