@@ -28,6 +28,13 @@ MIN_COMPETITORS_FOR_MEDIAN = 2
 _URL_KEYS = frozenset({"url", "link", "href"})
 #: Charges on top of a service, not the price of the service.
 _ADD_ON = re.compile(r"add[- ]?on|addition|surcharge|supplement|deposit|\bextra\b|\bfee\b", re.I)
+
+
+def is_add_on(tier: Any) -> bool:
+    """Whether a tier is something bought on top of a plan, by its kind or by its name: an
+    add-on is never a price to set beside another (2026-11-19)."""
+    return isinstance(tier, dict) and (tier.get("kind") == "add_on"
+                                       or bool(_ADD_ON.search(str(tier.get("name") or ""))))
 _URL = re.compile(r"https?://\S+")
 #: An archived copy counts as its original site, or every Wayback citation would collapse
 #: into one archive.org domain.

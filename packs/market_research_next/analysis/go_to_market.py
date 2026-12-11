@@ -11,16 +11,19 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from . import base
+from . import base, labels
 
 KEY = "go_to_market"
 LABEL = "Go to market"
 PS = ("product", "price", "place", "promotion")
 MIN_ACTIONS, MAX_ACTIONS = 2, 5
 REQUIRED = ("positioning", "target_personas")
+LINK_FALLBACK = "Each of the four follows the positioning statement above."
 OPTIONAL = ("pricing",)
 KNOWN_SOURCES = frozenset((*REQUIRED, *OPTIONAL, "prep"))
-_DATA_FIELDS = {"positioning": ("statement", "strategy"),
+# The statement and where the price sits; never a generic strategy, since none is picked
+# (step 9). A positioning stored before step 9 still carries one, and it is not passed on.
+_DATA_FIELDS = {"positioning": ("statement", "price_position"),
                 "pricing": ("category_median_monthly", "category_median_per_unit",
                             "competitors")}
 _VENTURE = ("product", "target_customer", "buyer", "business_model", "geography", "stage",
@@ -43,7 +46,7 @@ statistics, companies, quotes, sources or research activity.
 
 Each P (product, price, place, promotion) has a summary, 2 to 5 concrete actions, and
 rests_on: the keys of the sections it rests on, chosen only from allowed_sources ("prep"
-means the venture attributes). Tie every P to the positioning statement and its strategy.
+means the venture attributes). Tie every P to the positioning statement.
 The price P quotes price_quotes.category_median_monthly when it is not null; when it is
 null and price_quotes.category_median_per_unit is not null, it quotes that median with
 its unit (for example "$20 per walk"). It quotes price_quotes.founder_price when it is
@@ -115,12 +118,18 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
         return _prose(raw), data
 
     try:
-        prose, data = base.ask(_SYSTEM, payload, parse, model=model, max_tokens=8000)
+        prose, data = base.ask(_SYSTEM, payload, parse, model=model, max_tokens=8000,
+                               also=lambda raw: labels.problem(raw, (*labels.PROSE_FIELDS, "positioning_link")))
     except ValueError as exc:
         raise base.AnalysisError(f"{KEY}: {exc}") from None
-    return base.envelope(LABEL, prose["narrative"], data=data, findings=prose["findings"],
-                         assumptions=prose["assumptions"],
-                         uncertainties=[*prose["uncertainties"], *_limits(context)],
+    # No generic strategy is picked (step 9): a sentence still naming one, after the re-ask,
+    # is taken out of what the founder reads.
+    data = {**data, "positioning_link": labels.strip(data["positioning_link"]) or LINK_FALLBACK}
+    narrative = labels.strip(prose["narrative"]) or data["positioning_link"]
+    return base.envelope(LABEL, narrative, data=data,
+                         findings=labels.stripped(prose["findings"]) or [data["positioning_link"]],
+                         assumptions=labels.stripped(prose["assumptions"]),
+                         uncertainties=[*labels.stripped(prose["uncertainties"]), *_limits(context)],
                          status="derived")
 
 

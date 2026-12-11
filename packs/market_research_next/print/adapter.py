@@ -337,6 +337,8 @@ class _Build:
         return []
 
     def forces_chart(self) -> list:
+        # A dot for each rating: only a report stored before step 9 has ratings. Since then the
+        # forces are measured drivers with no rating (analysis/structure.py), and no chart is drawn.
         forces = ((self.result.get("five_forces") or {}).get("data") or {}).get("forces") or {}
         rows = [(name, str((forces.get(k) or {}).get("rating") or ""),
                  [str(s.get("rating") or "") for s in (forces.get(k) or {}).get("subfactors") or []])

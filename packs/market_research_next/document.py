@@ -18,6 +18,7 @@ from treadle.run import Report
 
 from . import FULL_ORDER
 from .analysis import registry as analysis_registry
+from .analysis import strategy_legacy
 from .prep import REPORT_SECTIONS
 
 #: The template's parts, in the order a founder reads them, and the sections in each.
@@ -39,8 +40,8 @@ PLAIN_TITLES = {
     "summary": "In brief",
     "revenue": "Revenue and break-even",
     "five_forces": "Pressures in this market (Porter's five forces)",
-    "generic_strategy": "How to compete (Porter's generic strategies)",
-    "positioning": "Positioning (where the business sits against rivals)",
+    "generic_strategy": "Price and difference (where the business sits against rivals)",
+    "positioning": "Positioning statement",
     "sizing": "Sizing the market",
     "analog_markets": "Lessons from similar markets (analog markets)",
     "multi_perspective": "Three points of view (simulated, not evidence)",
@@ -133,6 +134,9 @@ def _section_block(key: str, block: dict, verdict: dict,
         from .analysis import sizing
         # A sizing stored before 2026-12-08 holds a winnable figure, and its heading says so.
         title = sizing.STORED_TITLE if sizing.is_stored(data) else title
+    elif data is not None and key in strategy_legacy.STORED_TITLES and not strategy_legacy.is_current(data):
+        # A strategy section stored before step 9 holds a picked strategy: its old heading.
+        title = strategy_legacy.STORED_TITLES[key]
     return {"key": key, "title": title, "narrative": str(block.get("narrative") or ""),
             "data": data if key in analysis_registry.ANALYSIS else None,
             "findings": _texts(block.get("findings")),

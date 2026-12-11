@@ -589,9 +589,15 @@ def test_the_planner_no_longer_asks_for_a_winnable_market():
     assert any("SOM" in d for earlier in spec["earlier_deliverables"] for d in earlier)
 
 
-@pytest.mark.parametrize("module", [five_forces, positioning, generic_strategy, analog_markets])
+@pytest.mark.parametrize("module", [five_forces, positioning, analog_markets])
 def test_the_strategy_sections_are_handed_the_share_figures(module):
     assert "share" in module._DATA_FIELDS["sizing"]
+
+
+def test_the_price_section_reads_no_sizing():
+    # Step 9: the price and difference section sets prices side by side; the sizing is the
+    # five forces' business (structure.py reads the share block for them).
+    assert "sizing" not in generic_strategy.OPTIONAL
 
 
 def test_the_plan_says_what_the_goal_is_when_it_is_met():
