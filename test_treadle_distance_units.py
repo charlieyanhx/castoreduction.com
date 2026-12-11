@@ -188,3 +188,15 @@ def test_the_maps_scale_bar_is_in_the_founders_unit(unit, said):
            **({"unit": unit} if unit else {})}
     svg = charts.rival_map([{"lat": 51.5, "lng": -0.7, "reviews": 3}], geo)
     assert re.findall(r">([0-9.]+ (?:km|miles?))<", svg) == [said]
+
+
+def test_the_composing_pass_is_given_distances_in_the_founders_unit():
+    # 1d's follow-up: the composing pass saw bare kilometres for a founder who works in miles.
+    from packs.market_research_next import compose
+
+    ctx = {"prep": {"venture": {"customer_inputs": {"intake": {"reach": {"ways": [
+               {"moves": "customer", "where": "point", "km": 4.828032, "unit": "mi", "said": "3 miles around"}]}}}}},
+           "competitive_landscape": {"data": {"competitors": [{"name": "A Barber", "distance_km": 2.7}]}}}
+    out = compose.payload(ctx)
+    text = repr(out["founder_answers"])
+    assert "4.828032" not in text and "mile" in text

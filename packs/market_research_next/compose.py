@@ -156,12 +156,17 @@ def _base(context: dict) -> dict | None:
 
 
 def payload(context: dict) -> dict:
-    from .analysis import economics
+    from . import reach
+    from .analysis import competitor_count, economics
 
     prep = context.get("prep") or {}
+    # The founder's answers with every distance as words in the founder's unit, as the writers
+    # and the author are given them (1d). The sections' excerpts are their own prose, already
+    # written from distances in that unit.
+    unit = competitor_count.stated_unit(context)
     sections = {key: _excerpt(value) for key, value in context.items()
                 if key not in ("prep", "brief", "author") and isinstance(value, dict)}
-    return {"founder_answers": (prep.get("venture") or {}).get("customer_inputs"),
+    return {"founder_answers": reach.for_writer((prep.get("venture") or {}).get("customer_inputs"), unit),
             "sections": sections,
             "worked_out_figures": [{k: f.get(k) for k in ("label", "value", "unit")}
                                    for f in economics.figures(context).get("figures") or []],

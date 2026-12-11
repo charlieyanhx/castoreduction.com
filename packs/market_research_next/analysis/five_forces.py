@@ -59,8 +59,9 @@ Government and technology are read through the five forces, never as a sixth for
 When the data holds rivals, code has worked out which part each named seller plays: rivalry
 is the names under rivals.rivalry and substitutes the names under rivals.substitutes; a name
 under rivals.left_out is not a competitor.
-upstream.sizing.share, when present, is counted: customers within reach, the sellers they
-could buy from, and an even split among them. It is a yardstick and never a forecast of
+upstream.sizing.share, when present, is counted: customers within reach, the sellers the
+map counted that they could buy from, and an even split among those counted sellers only. It
+is a yardstick and never a forecast of
 what the venture will win; state no share of your own.
 
 implications: none to three things the measured drivers may mean for the venture, each
