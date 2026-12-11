@@ -368,7 +368,7 @@ because no number that produced one had a source (`analysis/share.py`). In its p
 | Shown | From |
 |---|---|
 | Customers for each seller | customers counted within reach, divided among the sellers counted there and this business |
-| An even split | 1 in (sellers + 1): the neutral baseline of the retail gravity models, a yardstick and said to be one. "At most" when the sellers are only those found, or the map count was cut short |
+| An even split | 1 in (sellers + 1): the neutral baseline of the retail gravity models, a yardstick and said to be one. "At most" when the map count was cut short. Since 2026-12-10 none is made over rivals a search only found |
 | What the founder's goal takes | the goal as customers or sales a year, against the customers counted, the even split, and the market or the wider-category upper limit |
 | Capacity | the most the founder says the business can serve, and how much of it the goal uses |
 | The outside view | a published figure for what one business in the trade takes in a year, and a published count of sellers |
@@ -888,7 +888,7 @@ working and is not planned to change.
 | Paid run | A total typed with its parts was added to them | Closed 2026-12-09 |
 | Paid run | "Including postage" was shown back as "VAT included" | Closed 2026-12-09 |
 | Paid run | A goal counted in customers was worded in the singular | Closed 2026-12-09 |
-| Paid run | For an online business the even split was made over rivals merely found (two found gave "at most 1 in 3") | Open. Recommended: an even split only where sellers were counted over an area, never over a list of names found |
+| Paid run | For an online business the even split was made over rivals merely found (two found gave "at most 1 in 3") | Closed 2026-12-10. An even split is made only where sellers were counted over an area. Rivals a search found are said as a list, with the sentence that they are not a count of every seller and so no split is shown; a goal is set against no split over them. A split stored before over rivals only found is not shown (share.even, share.lines) |
 | Paid run | Pricing spent three of its five places on kinds of alternative with no website ("supermarket own brands") | Open: the same gap as the step 5 row on a group named as a rival |
 | Paid run | Two named rivals found for a country-wide online market | Closed in code 2026-12-09, not yet seen on a paid run. The search had found six sellers and the researcher, a model with eight steps, opened one. Code now opens every seller the search found and hands the pages to the writer |
 | Paid run | A rival's page was said not to show its prices, so no price was confirmed | Closed in code 2026-12-09, not yet seen on a paid run. Two causes found. A stylesheet whose name holds "menu" was taken for one shop's price page: only links to pages are followed now. The other shop's address answered with its shop in another country and a general listing: the page now records where its address led and the report says so |
