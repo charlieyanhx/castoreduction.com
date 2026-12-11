@@ -617,8 +617,9 @@ def test_each_after_the_figure_does_not_multiply_it():
     read = [{"kind": "count", "amount": 3, "of": "van", "said": "3 vans", "field": "service_capacity"},
             {"kind": "capacity", "amount": 12, "of": "job", "period": "day", "said": "12 jobs a day across all of them",
              "field": "service_capacity"}]
-    kept, _, _ = accepted(read, {"service_capacity": said})
-    assert [q.times for q in kept if q.kind == "capacity"] == [1.0]
+    kept, _, refused = accepted(read, {"service_capacity": said})
+    # Never multiplied: the "each van" after the quote may be the 4's, so the founder is asked.
+    assert not [q for q in kept if q.kind == "capacity"] and refused[0].startswith("capacity may be for each van")
     kept, _, refused = accepted([_cost(900, "Rent £900 a month")], "Rent £900 a month for the unit where I see each customer.")
     assert [q.amount for q in kept] == [900] and not refused
 
@@ -683,3 +684,24 @@ def test_the_second_review_of_start_up_costs():
     # Times, after any kind of word.
     for time in ("5.30 pm", "9-5 pm", "9am-5pm", "Last orders SUN 4 pm"):
         assert plain.periods(time) == time
+
+def test_each_after_a_quote_naming_a_counted_thing_is_asked_never_multiplied():
+    # Three reviews (2026-12-10 and 11): read from words outside the quote, "each" made rent a
+    # cost for each of 30 clients; ignored, it left "2 techs at $62K/yr each" counted once.
+    for text, recs in [
+            ("2 techs at $62K/yr each. Office $1,850/mo.",
+             [{"amount": 2, "field": "f", "kind": "count", "of": "tech", "said": "2 techs"},
+              {"amount": 62000, "currency": "USD", "field": "f", "kind": "fixed_cost", "period": "year", "said": "$62K/yr"}]),
+            ("Rent £1,200 a month and I see each client at home. I have 30 clients.",
+             [{"amount": 30, "field": "f", "kind": "count", "of": "client", "said": "30 clients"},
+              {"amount": 1200, "currency": "GBP", "field": "f", "kind": "fixed_cost", "period": "month", "said": "Rent £1,200 a month"}])]:
+        kept, _, refused = accepted(recs, {"f": text})
+        assert not [q for q in kept if q.kind == "fixed_cost"] and refused, text
+    # With nothing counted, or another figure's words, the figure stands as said.
+    for text, quote in [("We run 3 vans, lease 1,500 a month each, office 500 a month.", "500 a month"),
+                        ("Rent £900 a month and each cleaner gets £12 an hour.", "Rent £900 a month")]:
+        amount = 500 if quote.startswith("500") else 900
+        recs = [{"amount": 3, "field": "f", "kind": "count", "of": "van", "said": "3 vans"},
+                {"amount": amount, "currency": "GBP", "field": "f", "kind": "fixed_cost", "period": "month", "said": quote}]
+        kept, _, _ = accepted(recs, {"f": text})
+        assert [(q.amount, q.times) for q in kept if q.kind == "fixed_cost"] == [(amount, 1.0)], text

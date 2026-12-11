@@ -42,7 +42,7 @@ SYSTEM = """You read a founder's survey answers and list every number they give,
 
 Return one JSON object {"quantities": [...]} where each item is a figure or a conversion the founder stated. Fields (leave out any that do not apply):
 
-- kind: one of price, unit_cost, fixed_cost, capacity, ceiling, goal_sales, goal_pay, goal_count, count, startup_cost, churn, retention, acquisition_cost. For a conversion between two units, give ratio: true instead of kind.
+- kind: one of price, unit_cost, fixed_cost, capacity, ceiling, goal_sales, goal_pay, goal_count, count, startup_cost, churn, retention, acquisition_cost, commission, sale_value. For a conversion between two units, give ratio: true instead of kind.
 - amount: the number exactly as the founder gave it. "£9.5k" is 9500, "65 cents" is 0.65, "five" is 5. Leave it out when the founder names a cost but gives no figure ("rates, I don't know yet"): the cost is still listed, with its label, and nothing is invented.
 - currency: the three-letter code of the currency (USD, GBP, EUR, CAD, INR, CHF and so on), from the symbol or words and from where the business is: a bare "$" is the dollar of the country the business is in. Required for any amount of money.
 - per: what one amount is for, as one or two words: "visit", "guest night", "seat". For a price per use, this is the thing used, never a time word. For a share of the price (see share), leave it out.
@@ -67,7 +67,7 @@ Kinds:
 - A number of rooms, beds, chairs, vans or staff is a count of things, not a capacity: give it kind count. Capacity is how many of the thing sold can be served in a period ("about 400 guest nights a month"). "8 beds, open Friday to Sunday" is a count of 8 beds (with days_a_week 3), and the capacity is whatever total the founder gives.
 - The founder's overall estimate of their monthly costs ("about £1,300 a month all told") is not a cost line: when they also list the items, list the items only; when it is the only cost figure they give, list it as one fixed_cost labelled "all costs".
 - A number in a rule or a condition ("a certificate is needed for more than six beds", "the licence allows 20 at once") is a count, never a capacity or a ceiling. A ceiling is only what the founder says they themselves can handle.
-- A figure someone else states ("my cousin clears about $8k") is not the founder's goal: leave it out. A rival's price, or what customers pay somewhere else today, is not the founder's price: leave it out. When the business is paid only a share of what someone else charges the customer (a commission or a cut it keeps), that charge is not its price: leave the charge out and give no price. A share that a platform, an agent or a card company takes of the business's own price is a unit_cost with share.
+- A figure someone else states ("my cousin clears about $8k") is not the founder's goal: leave it out. A rival's price, or what customers pay somewhere else today, is not the founder's price: leave it out. When the business is paid only a share of what someone else charges the customer (a commission or a cut it keeps), that charge is not its price: give the share as kind commission (share, and per: what it is a share of, "booking"), and what one such sale usually comes to as kind sale_value (amount and per), and give no price. A share that a platform, an agent or a card company takes of the business's own price is a unit_cost with share.
 - A cost paid once (a deposit, a piece of kit bought outright, setting up, fitting out) is not a fixed_cost: it is a startup_cost, with a label and no period.
 - churn: the share of the founder's own customers who leave each period, as a decimal in share, with the period said ("we lose about 5% a month" is share 0.05, period month). retention: the share who stay or renew each period, the same way ("95% renew each month" is retention 0.95). Give the one the founder said; never work one out from the other. Another business's rate is not the founder's: leave it out.
 - acquisition_cost: what the founder pays to win one new customer, with no period ("it costs me £30 in ads to get a customer").
@@ -667,6 +667,26 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
     # The figures behind lifetime value: asked only when the reader gave one the gate could not
     # check against the founder's words (no period of its own, a running cost read as the
     # cost of one customer). Nothing is asked of a founder who said nothing of either.
+    if numbers.paid_by_commission():
+        # A price question from the wording reads the whole sale as the price: not asked of
+        # a business paid a commission (a review, 2026-12-11).
+        out = [q for q in out if q["key"] != "price"]
+    if (numbers.commission() is not None and numbers.price() is None and "price" not in settled
+            and not says_not_known(answers.get(ANSWER_PREFIX + "price"))):
+        # A business paid a commission with no one value of a sale to take it from: asked,
+        # never the whole sale taken as its price (a pre-review, 2026-12-11). It stands in
+        # place of "we could not read your price", which its share is not.
+        c = numbers.commission()
+        out.append({"key": "price", "what": "price", "commission": True,
+                    "ask": (f"You keep {c.share * 100:g}% of each {(c.per or 'sale').replace('-', ' ')}. Type what you "
+                            "keep from one, in figures, for example \"£80 a booking\".")})
+    elif (numbers.price() is None and words.get("price") is None and both.get("price") is None
+          and "price" not in settled and not any(q["key"] == "price" for q in out)
+          and not says_not_known(answers.get(ANSWER_PREFIX + "price")) and str(answers.get("business_model") or "").strip()):
+        # No price in any answer ("it depends, I quote each one"): asked, not left out.
+        out.append({"key": "price", "what": "price",
+                    "ask": ("We could not find a price in your answers. Type what a customer usually pays you for "
+                            "one sale, in figures, for example \"£1,200 a job\".")})
     for key, ask in (("churn", "We could not tell what share of your customers you lose, and over what period, "
                       "from \"{quote}\". Type it as a percentage with its period, for example \"5% a month\"."),
                      ("acquisition_cost", "We could not tell what it costs you to win one new customer from "

@@ -241,6 +241,13 @@ def _price(context: dict) -> tuple[float, str, str] | None:
         return None
     numbers = founder_numbers(context)
     typed = numbers.price()
+    if numbers.paid_by_commission():
+        # A commission business: the typed price or none, never the words, which hold the
+        # whole sale. A price the founder typed with no unit is a price per sale (a review).
+        if typed is None:
+            return None
+        lineage.read("price", float(numbers.sale_amount(typed)), typed)
+        return float(numbers.sale_amount(typed)), typed.per or "sale", typed.sign or "$"
     if typed is not None and typed.per:
         # Read once in the survey and checked against the founder's words (quantity.py). A
         # price billed by the week or the year is a month of it: every cost here is monthly.
@@ -505,9 +512,14 @@ def _unit(context: dict, priced) -> tuple[list[dict[str, Any]], float | None]:
     typed = founder_numbers(context).price()
     # A price billed by the year is shown as the month of it the costs are set against,
     # and says so: "32.5, stated" beside "$390 a year" read as another price.
+    from ..quantity import WORKED_OUT
+
     stated = (f"stated as {cur}{typed.amount:,.0f} a year, shown as a month of it"
               if typed is not None and typed.per and typed.period == "year" else "stated")
-    out = [_figure("price", "Price", price, f"{cur} per {unit}", stated, "founder", read="price")]
+    made = typed is not None and typed.label == WORKED_OUT
+    out = [_figure("price", "Price", price, f"{cur} per {unit}",
+                   "the founder's commission x what one sale usually comes to" if made else stated,
+                   "calculated" if made else "founder", read="price")]
     cost = unit_cost(context, unit if unit not in ("month", "sale") else None, price)
     if cost is None or cost >= price:
         # A sale that costs what it sells for, or more, is a misreading far more often than

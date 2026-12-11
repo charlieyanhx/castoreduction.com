@@ -425,6 +425,12 @@ def item_price(context: dict) -> tuple[float, str, str] | None:
         return None
     numbers = founder_numbers(context)
     typed = numbers.price()
+    if numbers.paid_by_commission():
+        # A commission business: the typed price or none, never the words (a review).
+        if typed is None:
+            return None
+        lineage.read("price", float(typed.amount), typed)
+        return float(typed.amount), typed.per or "sale", typed.sign or "$"
     if typed is not None and typed.per and not typed.period:
         lineage.read("price", float(typed.amount), typed)
         return float(typed.amount), typed.per, typed.sign or "$"

@@ -5,7 +5,7 @@
     "quantities": [
      {
       "amount": 6000,
-      "by": "next summer",
+      "by": "by next summer",
       "currency": "GBP",
       "field": "success_target",
       "kind": "goal_sales",
@@ -82,7 +82,7 @@
       "field": "constraints",
       "kind": "count",
       "of": "bed",
-      "said": "fire certificate for more than six beds"
+      "said": "more than six beds"
      }
     ]
    },
@@ -90,12 +90,12 @@
     "quantities": [
      {
       "amount": 6000,
-      "by": "by next summer",
       "currency": "GBP",
       "field": "success_target",
       "kind": "goal_sales",
       "period": "month",
-      "said": "want £6k a month coming in by next summer"
+      "said": "want £6k a month coming in",
+      "vat": null
      },
      {
       "amount": 30,
@@ -103,7 +103,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "guest night",
-      "said": "£30 a night per guest, that's what people pay, all in.",
+      "said": "£30 a night per guest",
       "vat": "included"
      },
      {
@@ -168,7 +168,7 @@
       "field": "constraints",
       "kind": "count",
       "of": "bed",
-      "said": "fire certificate for more than six beds"
+      "said": "more than six beds"
      },
      {
       "amount": 35,
@@ -176,7 +176,7 @@
       "field": "number_corrections",
       "kind": "price",
       "per": "guest night",
-      "said": "£35 a night per guest from next season"
+      "said": "£35 a night per guest"
      }
     ]
    }
@@ -190,6 +190,7 @@
       "currency": "GBP",
       "field": "success_target",
       "kind": "goal_pay",
+      "owner_pay": true,
       "period": "month",
       "said": "clear £1,500 a month for myself by the end of 2027"
      },
@@ -199,20 +200,22 @@
       "field": "business_model",
       "kind": "price",
       "per": "litre",
-      "said": "£3.20 a litre",
+      "said": "£3.20 a litre, and that's the price people pay",
       "vat": "included"
      },
      {
       "amount": 90,
+      "currency": null,
       "days_a_week": 2,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "litre",
       "period": "day",
-      "said": "about 90 litres a market day, two days a week"
+      "said": "90 litres a market day, two days a week"
      },
      {
       "amount": 780,
+      "currency": null,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "litre",
@@ -225,7 +228,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "litre",
-      "said": "liquid costs me £1.10 a litre"
+      "said": "the liquid costs me £1.10 a litre"
      },
      {
       "amount": 0.05,
@@ -240,6 +243,14 @@
       "kind": "unit_cost",
       "said": "card fees 1.75%",
       "share": 0.0175
+     },
+     {
+      "amount": 1.2,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "litre",
+      "said": "about £1.20 all in"
      },
      {
       "amount": 220,
@@ -282,145 +293,33 @@
       "field": "constraints",
       "kind": "count",
       "of": "cover",
-      "said": "£5 million cover"
+      "said": "about £5 million cover"
      }
     ]
    },
    {
     "quantities": [
-     {
-      "amount": 4,
-      "kind": "count",
-      "of": "saturday",
-      "said": "4 saturdays",
-      "field": "customer_evidence"
-     },
      {
       "amount": 60,
+      "field": "customer_evidence",
       "kind": "count",
       "of": "people",
-      "said": "60 people bought each time",
-      "field": "customer_evidence"
+      "said": "60 people bought each time"
      },
      {
-      "amount": 1500,
-      "by": "by the end of 2027",
-      "currency": "GBP",
-      "kind": "goal_pay",
-      "period": "month",
-      "said": "clear £1,500 a month for myself by the end of 2027",
-      "field": "success_target"
-     },
-     {
-      "amount": 3.2,
-      "currency": "GBP",
-      "kind": "price",
-      "per": "litre",
-      "said": "£3.20 a litre, and that's the price people pay",
-      "vat": "included",
-      "field": "business_model"
-     },
-     {
-      "amount": 90,
-      "days_a_week": 2,
-      "kind": "capacity",
-      "of": "litre",
-      "period": "day",
-      "said": "90 litres a market day, two days a week",
-      "field": "service_capacity"
-     },
-     {
-      "amount": 780,
-      "kind": "capacity",
-      "of": "litre",
-      "period": "month",
-      "said": "roughly 780 litres a month",
-      "field": "service_capacity"
-     },
-     {
-      "amount": 1.1,
-      "currency": "GBP",
-      "kind": "unit_cost",
-      "per": "litre",
-      "said": "liquid costs me £1.10 a litre",
-      "field": "unit_economics"
-     },
-     {
-      "amount": 0.05,
-      "currency": "GBP",
-      "kind": "unit_cost",
-      "per": "litre",
-      "said": "labels 5p",
-      "field": "unit_economics"
-     },
-     {
-      "kind": "unit_cost",
-      "share": 0.0175,
-      "said": "card fees 1.75%",
-      "field": "unit_economics"
-     },
-     {
-      "amount": 220,
-      "currency": "GBP",
-      "kind": "fixed_cost",
-      "label": "pitch fees",
-      "period": "month",
-      "said": "pitch fees £220 a month",
-      "field": "fixed_costs"
-     },
-     {
-      "amount": 480,
-      "currency": "GBP",
-      "kind": "fixed_cost",
-      "label": "van insurance",
-      "period": "year",
-      "said": "van insurance £480 a year",
-      "field": "fixed_costs"
-     },
-     {
-      "amount": 90,
-      "currency": "GBP",
-      "kind": "fixed_cost",
-      "label": "storage unit",
-      "period": "month",
-      "said": "storage unit £90 a month",
-      "field": "fixed_costs"
-     },
-     {
-      "amount": 300,
-      "currency": "GBP",
-      "kind": "startup_cost",
-      "label": "gazebo",
-      "said": "gazebo £300 one-off",
-      "field": "fixed_costs"
-     },
-     {
-      "amount": 5000000,
-      "currency": "GBP",
+      "amount": 4,
+      "field": "customer_evidence",
       "kind": "count",
-      "of": "cover",
-      "said": "£5 million cover",
-      "field": "constraints"
+      "of": "saturdays",
+      "said": " trial stall for 4 saturdays"
      },
-     {
-      "amount": 110,
-      "currency": "GBP",
-      "kind": "fixed_cost",
-      "label": "storage unit",
-      "period": "month",
-      "said": "the unit is £110 a month now",
-      "field": "number_corrections"
-     }
-    ]
-   },
-   {
-    "quantities": [
      {
       "amount": 1500,
       "by": "by the end of 2027",
       "currency": "GBP",
       "field": "success_target",
       "kind": "goal_pay",
+      "owner_pay": true,
       "period": "month",
       "said": "clear £1,500 a month for myself by the end of 2027"
      },
@@ -430,18 +329,17 @@
       "field": "business_model",
       "kind": "price",
       "per": "litre",
-      "said": "£3.20 a litre",
+      "said": "£3.20 a litre, and that's the price people pay",
       "vat": "included"
      },
      {
       "amount": 90,
-      "currency": "GBP",
       "days_a_week": 2,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "litre",
       "period": "day",
-      "said": "about 90 litres a market day, two days a week"
+      "said": "90 litres a market day, two days a week"
      },
      {
       "amount": 780,
@@ -457,7 +355,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "litre",
-      "said": "the liquid costs me £1.10 a litre"
+      "said": "liquid costs me £1.10 a litre"
      },
      {
       "amount": 0.05,
@@ -523,14 +421,128 @@
       "field": "constraints",
       "kind": "count",
       "of": "cover",
-      "said": "£5 million cover"
+      "said": "public liability insurance, about £5 million cover"
      },
      {
       "amount": 110,
       "currency": "GBP",
       "field": "number_corrections",
       "kind": "fixed_cost",
-      "label": "unit",
+      "label": "storage unit",
+      "period": "month",
+      "said": "unit is £110 a month now"
+     }
+    ]
+   },
+   {
+    "quantities": [
+     {
+      "amount": 1500,
+      "by": "by the end of 2027",
+      "currency": "GBP",
+      "field": "success_target",
+      "kind": "goal_pay",
+      "owner_pay": true,
+      "period": "month",
+      "said": "clear £1,500 a month for myself by the end of 2027"
+     },
+     {
+      "amount": 3.2,
+      "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
+      "per": "litre",
+      "said": "£3.20 a litre, and that's the price people pay",
+      "vat": "included"
+     },
+     {
+      "amount": 90,
+      "days_a_week": 2,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "litre",
+      "period": "day",
+      "said": "about 90 litres a market day, two days a week"
+     },
+     {
+      "amount": 780,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "litre",
+      "period": "month",
+      "said": "roughly 780 litres a month"
+     },
+     {
+      "amount": 1.1,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "litre",
+      "said": "the liquid costs me £1.10 a litre"
+     },
+     {
+      "amount": 0.05,
+      "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "litre",
+      "said": "labels 5p"
+     },
+     {
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "card fees 1.75%",
+      "share": 0.0175
+     },
+     {
+      "amount": 220,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "pitch fees",
+      "period": "month",
+      "said": "pitch fees £220 a month"
+     },
+     {
+      "amount": 480,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "van insurance",
+      "period": "year",
+      "said": "van insurance £480 a year"
+     },
+     {
+      "amount": 90,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "storage unit",
+      "period": "month",
+      "said": "storage unit £90 a month"
+     },
+     {
+      "amount": 300,
+      "currency": "GBP",
+      "field": "fixed_costs",
+      "kind": "startup_cost",
+      "label": "gazebo",
+      "said": "gazebo £300 one-off"
+     },
+     {
+      "amount": 5000000,
+      "currency": "GBP",
+      "field": "constraints",
+      "kind": "count",
+      "of": "cover",
+      "said": "public liability insurance, about £5 million cover"
+     },
+     {
+      "amount": 110,
+      "currency": "GBP",
+      "field": "number_corrections",
+      "kind": "fixed_cost",
+      "label": "storage unit",
       "period": "month",
       "said": "the unit is £110 a month now"
      },
@@ -540,123 +552,12 @@
       "field": "number_corrections",
       "kind": "unit_cost",
       "per": "litre",
-      "said": "about £1.20 a litre all in"
+      "said": "it works out about £1.20 a litre all in"
      }
     ]
    }
   ],
   "diary-app": [
-   {
-    "quantities": [
-     {
-      "amount": 1700,
-      "currency": "USD",
-      "field": "monthly_cost_estimate",
-      "kind": "fixed_cost",
-      "label": "all costs",
-      "period": "month",
-      "said": "around $1,700"
-     },
-     {
-      "amount": 11,
-      "field": "customer_evidence",
-      "kind": "count",
-      "of": "instructor",
-      "said": "11 instructors"
-     },
-     {
-      "amount": 4,
-      "field": "customer_evidence",
-      "kind": "count",
-      "of": "instructor",
-      "said": "4 said"
-     },
-     {
-      "amount": 300,
-      "by": "by the end of next year",
-      "field": "success_target",
-      "kind": "goal_count",
-      "of": "instructor",
-      "said": "300 paying instructors by the end of next year"
-     },
-     {
-      "amount": 19,
-      "currency": "USD",
-      "field": "business_model",
-      "kind": "price",
-      "per": "instructor",
-      "period": "month",
-      "said": "$19 a month per instructor"
-     },
-     {
-      "amount": 190,
-      "channel": "annual",
-      "currency": "USD",
-      "field": "business_model",
-      "kind": "price",
-      "per": "instructor",
-      "period": "year",
-      "said": "$190 if they pay for the year"
-     },
-     {
-      "amount": 15,
-      "field": "service_capacity",
-      "kind": "capacity",
-      "of": "instructor",
-      "period": "week",
-      "said": "15 instructors a week"
-     },
-     {
-      "amount": 400,
-      "field": "scalability",
-      "kind": "ceiling",
-      "of": "instructor",
-      "said": "about 400 instructors"
-     },
-     {
-      "amount": 2.5,
-      "currency": "USD",
-      "field": "unit_economics",
-      "kind": "unit_cost",
-      "per": "instructor",
-      "period": "month",
-      "said": "$2.50 per instructor a month"
-     },
-     {
-      "field": "unit_economics",
-      "kind": "unit_cost",
-      "said": "stripe takes 2.9%",
-      "share": 0.029
-     },
-     {
-      "amount": 1500,
-      "currency": "USD",
-      "field": "fixed_costs",
-      "kind": "fixed_cost",
-      "label": "contractor",
-      "period": "month",
-      "said": "my contractor $1,500 a month"
-     },
-     {
-      "amount": 120,
-      "currency": "USD",
-      "field": "fixed_costs",
-      "kind": "fixed_cost",
-      "label": "tools",
-      "period": "month",
-      "said": "tools about $120 monthly"
-     },
-     {
-      "amount": 900,
-      "currency": "USD",
-      "field": "fixed_costs",
-      "kind": "fixed_cost",
-      "label": "accountant",
-      "period": "year",
-      "said": "accountant $900 a year"
-     }
-    ]
-   },
    {
     "quantities": [
      {
@@ -672,16 +573,15 @@
       "currency": null,
       "field": "customer_evidence",
       "kind": "count",
-      "of": "instructor",
       "said": "4 said they'd pay"
      },
      {
       "amount": 300,
-      "by": "by the end of next year",
+      "by": "end of next year",
       "currency": null,
       "field": "success_target",
       "kind": "goal_count",
-      "of": "instructor",
+      "of": "paying instructor",
       "said": "300 paying instructors by the end of next year"
      },
      {
@@ -710,7 +610,7 @@
       "kind": "capacity",
       "of": "instructor",
       "period": "week",
-      "said": "onboard maybe 15 instructors a week"
+      "said": "15 instructors a week"
      },
      {
       "amount": 400,
@@ -718,7 +618,7 @@
       "field": "scalability",
       "kind": "ceiling",
       "of": "instructor",
-      "said": "support gets hard past about 400 instructors unless I hire"
+      "said": "400 instructors"
      },
      {
       "amount": 2.5,
@@ -762,6 +662,108 @@
       "label": "accountant",
       "period": "year",
       "said": "accountant $900 a year"
+     }
+    ]
+   },
+   {
+    "quantities": [
+     {
+      "amount": 11,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "instructor",
+      "said": "11 instructors near me use the beta"
+     },
+     {
+      "amount": 4,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "instructor",
+      "said": "4 said they'd pay"
+     },
+     {
+      "amount": 300,
+      "by": "the end of next year",
+      "field": "success_target",
+      "kind": "goal_count",
+      "of": "instructor",
+      "said": "300 paying instructors by the end of next year"
+     },
+     {
+      "amount": 19,
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "instructor",
+      "period": "month",
+      "said": "$19 a month per instructor"
+     },
+     {
+      "amount": 190,
+      "channel": "annual",
+      "currency": "USD",
+      "field": "business_model",
+      "kind": "price",
+      "per": "instructor",
+      "period": "year",
+      "said": "$190 if they pay for the year"
+     },
+     {
+      "amount": 15,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "instructor",
+      "period": "week",
+      "said": "onboard maybe 15 instructors a week"
+     },
+     {
+      "amount": 400,
+      "field": "scalability",
+      "kind": "ceiling",
+      "of": "instructor",
+      "said": "hard past about 400 instructors unless I hire"
+     },
+     {
+      "amount": 2.5,
+      "currency": "USD",
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "per": "instructor",
+      "period": "month",
+      "said": "hosting and texts work out about $2.50 per instructor a month"
+     },
+     {
+      "field": "unit_economics",
+      "kind": "unit_cost",
+      "said": "stripe takes 2.9%",
+      "share": 0.029
+     },
+     {
+      "amount": 1500,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "contractor",
+      "period": "month",
+      "said": "my contractor $1,500 a month"
+     },
+     {
+      "amount": 120,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "tools",
+      "period": "month",
+      "said": "tools about $120 monthly"
+     },
+     {
+      "amount": 900,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "accountant",
+      "period": "year",
+      "said": "accountant $900 a year"
      },
      {
       "amount": 1800,
@@ -770,7 +772,7 @@
       "kind": "fixed_cost",
       "label": "contractor",
       "period": "month",
-      "said": "the contractor is $1,800 a month"
+      "said": "the contractor is $1,800 a month from January"
      }
     ]
    }
@@ -780,7 +782,7 @@
     "quantities": [
      {
       "amount": 3000,
-      "by": "by next autumn",
+      "by": "next autumn",
       "currency": "GBP",
       "field": "success_target",
       "kind": "goal_sales",
@@ -792,7 +794,7 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "session",
+      "per": "person session",
       "said": "£18 a session per person"
      },
      {
@@ -801,9 +803,9 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "regular",
+      "per": "person",
       "period": "month",
-      "said": "regulars can pay £60 a month for unlimited"
+      "said": "£60 a month for unlimited"
      },
      {
       "amount": 12,
@@ -813,10 +815,20 @@
       "of": "person",
       "per": "session",
       "period": "day",
-      "said": "12 people a session, two sessions a day, weekdays only"
+      "said": "12 people a session"
+     },
+     {
+      "amount": 2,
+      "days_a_week": 5,
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "session",
+      "period": "day",
+      "said": "two sessions a day, weekdays only"
      },
      {
       "amount": 480,
+      "days_a_week": 5,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "person session",
@@ -877,9 +889,9 @@
       "amount": 1200,
       "currency": "GBP",
       "field": "fixed_costs",
-      "label": "kiln",
-      "said": "a kiln £1,200 up front",
-      "startup_cost": null
+      "kind": "startup_cost",
+      "label": "a kiln",
+      "said": "a kiln £1,200 up front"
      }
     ]
    },
@@ -899,7 +911,7 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "person",
+      "per": "person session",
       "said": "£18 a session per person"
      },
      {
@@ -908,7 +920,7 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "regular",
+      "per": "person",
       "period": "month",
       "said": "£60 a month for unlimited"
      },
@@ -919,7 +931,8 @@
       "kind": "capacity",
       "of": "person",
       "per": "session",
-      "said": "12 people a session, two sessions a day, weekdays only"
+      "period": "day",
+      "said": "12 people a session"
      },
      {
       "amount": 2,
@@ -932,6 +945,7 @@
      },
      {
       "amount": 480,
+      "days_a_week": 5,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "person session",
@@ -951,11 +965,10 @@
       "currency": "GBP",
       "field": "unit_economics",
       "kind": "unit_cost",
-      "per": "person",
+      "per": "person session",
       "said": "materials are about £4 per person a session"
      },
      {
-      "currency": "GBP",
       "field": "unit_economics",
       "kind": "unit_cost",
       "said": "card fees 1.7%",
@@ -993,7 +1006,7 @@
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "startup_cost",
-      "label": "a kiln",
+      "label": "kiln",
       "said": "a kiln £1,200 up front"
      },
      {
@@ -1012,20 +1025,11 @@
    {
     "quantities": [
      {
-      "amount": 50,
-      "currency": "GBP",
-      "field": "monthly_cost_estimate",
-      "kind": "fixed_cost",
-      "label": "all costs",
-      "period": "month",
-      "said": "under £50"
-     },
-     {
       "amount": 6,
       "field": "customer_evidence",
       "kind": "count",
       "of": "student",
-      "said": "six students"
+      "said": "I tutor six students"
      },
      {
       "amount": 4,
@@ -1036,7 +1040,7 @@
      },
      {
       "amount": 2000,
-      "by": "by September",
+      "by": "September",
       "currency": "GBP",
       "field": "success_target",
       "kind": "goal_pay",
@@ -1048,7 +1052,7 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "lesson",
+      "per": "hour",
       "said": "£35 an hour per student"
      },
      {
@@ -1073,7 +1077,7 @@
      {
       "field": "unit_economics",
       "kind": "unit_cost",
-      "said": "the booking platform takes 8%",
+      "said": "booking platform takes 8%",
       "share": 0.08
      },
      {
@@ -1116,34 +1120,26 @@
    {
     "quantities": [
      {
-      "amount": 50,
-      "currency": "GBP",
-      "field": "monthly_cost_estimate",
-      "kind": "fixed_cost",
-      "label": "all costs",
-      "period": "month",
-      "said": "under £50"
-     },
-     {
       "amount": 6,
       "field": "customer_evidence",
       "kind": "count",
       "of": "student",
-      "said": "six students"
+      "said": "I tutor six students now",
+      "unit": null
      },
      {
       "amount": 4,
       "field": "customer_evidence",
       "kind": "count",
       "of": "student",
-      "said": "four came by word of mouth"
+      "said": "four came by word of mouth",
+      "unit": null
      },
      {
       "amount": 2000,
       "by": "September",
       "currency": "GBP",
       "field": "success_target",
-      "goal_pay": true,
       "kind": "goal_pay",
       "period": "month",
       "said": "take home £2,000 a month by September"
@@ -1158,11 +1154,11 @@
      },
      {
       "amount": 120,
-      "channel": "monthly",
+      "channel": "weekly slot",
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "weekly slot",
+      "per": "student",
       "period": "month",
       "said": "£120 a month for a weekly slot"
      },
@@ -1173,9 +1169,10 @@
       "kind": "capacity",
       "of": "lesson",
       "period": "day",
-      "said": "5 lessons a day, Monday to Thursday"
+      "said": "5 lessons a day, Monday to Thursday, no weekends"
      },
      {
+      "currency": "GBP",
       "field": "unit_economics",
       "kind": "unit_cost",
       "said": "the booking platform takes 8%",
@@ -1266,12 +1263,13 @@
      },
      {
       "amount": 9,
+      "currency": null,
       "days_a_week": 5,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "house",
       "period": "day",
-      "said": "9 houses a day, 5 days a week",
+      "said": "9 houses a day, 5 days a week, 48 weeks a year",
       "weeks_a_year": 48
      },
      {
@@ -1319,8 +1317,7 @@
       "field": "customer_evidence",
       "kind": "count",
       "of": "neighbour",
-      "said": "14 neighbours",
-      "unit": null
+      "said": "14 neighbours on my street already pay me"
      },
      {
       "amount": 4500,
@@ -1328,7 +1325,7 @@
       "field": "success_target",
       "kind": "goal_pay",
       "period": "month",
-      "said": "$4,500 a month"
+      "said": "take home $4,500 a month"
      },
      {
       "amount": 45,
@@ -1349,7 +1346,6 @@
      },
      {
       "amount": 9,
-      "currency": null,
       "days_a_week": 5,
       "field": "service_capacity",
       "kind": "capacity",
@@ -1410,7 +1406,7 @@
     "quantities": [
      {
       "amount": 3000,
-      "by": "by the end of the year",
+      "by": "end of the year",
       "currency": "USD",
       "field": "success_target",
       "kind": "goal_sales",
@@ -1423,7 +1419,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "jar",
-      "said": "$9 a jar"
+      "said": "$9 a jar at the market"
      },
      {
       "amount": 6,
@@ -1432,12 +1428,11 @@
       "field": "business_model",
       "kind": "price",
       "per": "jar",
-      "said": "$6 a jar wholesale"
+      "said": "$6 a jar wholesale to the delis"
      },
      {
       "amount": 48,
       "field": "service_capacity",
-      "of": "jar",
       "per": "batch",
       "ratio": true,
       "said": "one batch is 48 jars",
@@ -1465,7 +1460,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "jar",
-      "said": "jar and lid 70 cents"
+      "said": "the jar and lid 70 cents"
      },
      {
       "amount": 0.15,
@@ -1508,7 +1503,7 @@
     "quantities": [
      {
       "amount": 3000,
-      "by": "by the end of the year",
+      "by": "the end of the year",
       "currency": "USD",
       "field": "success_target",
       "kind": "goal_sales",
@@ -1521,7 +1516,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "jar",
-      "said": "$9 a jar"
+      "said": "$9 a jar at the market"
      },
      {
       "amount": 6,
@@ -1546,7 +1541,7 @@
       "kind": "capacity",
       "of": "batch",
       "period": "week",
-      "said": "3 batches a week"
+      "said": "I can do 3 batches a week"
      },
      {
       "amount": 1.8,
@@ -1562,7 +1557,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "jar",
-      "said": "jar and lid 70 cents"
+      "said": "the jar and lid 70 cents"
      },
      {
       "amount": 0.15,
@@ -1606,7 +1601,7 @@
       "kind": "fixed_cost",
       "label": "card reader",
       "period": "month",
-      "said": "card reader, that's $25 a month"
+      "said": "the card reader, that's $25 a month"
      }
     ]
    }
@@ -1619,21 +1614,21 @@
       "field": "customer_evidence",
       "kind": "count",
       "of": "office",
-      "said": "6 offices are trialling it"
+      "said": "6 offices"
      },
      {
       "amount": 40,
       "field": "customer_evidence",
       "kind": "count",
       "of": "desk",
-      "said": "about 40 desks"
+      "said": "40 desks"
      },
      {
       "amount": 150,
       "by": "by the end of 2027",
       "field": "success_target",
       "kind": "goal_count",
-      "of": "office",
+      "of": "paying office",
       "said": "150 paying offices by the end of 2027"
      },
      {
@@ -1668,7 +1663,7 @@
       "field": "scalability",
       "kind": "ceiling",
       "of": "office",
-      "said": "about 300 offices"
+      "said": "300 offices"
      },
      {
       "amount": 0.3,
@@ -1682,7 +1677,7 @@
      {
       "field": "unit_economics",
       "kind": "unit_cost",
-      "said": "the payment processor takes 2.9%",
+      "said": "payment processor takes 2.9%",
       "share": 0.029
      },
      {
@@ -1738,20 +1733,21 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "child",
-      "period": "day",
+      "per": "child day",
       "said": "£45 a day per child"
      },
      {
       "amount": 24,
       "days_a_week": 5,
       "field": "service_capacity",
-      "kind": "count",
+      "kind": "capacity",
       "of": "child",
+      "period": "day",
       "said": "licensed for 24 children, monday to friday"
      },
      {
       "amount": 480,
+      "days_a_week": 5,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "child day",
@@ -1763,8 +1759,7 @@
       "currency": "GBP",
       "field": "unit_economics",
       "kind": "unit_cost",
-      "per": "child",
-      "period": "day",
+      "per": "child day",
       "said": "snacks and craft stuff about £3 a child a day"
      },
      {
@@ -1810,7 +1805,7 @@
       "field": "customer_evidence",
       "kind": "count",
       "of": "parent",
-      "said": "30 parents"
+      "said": "30 parents at the school said they'd book"
      },
      {
       "amount": 12000,
@@ -1818,7 +1813,7 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "month",
-      "said": "£12k a month"
+      "said": "want £12k a month coming in"
      },
      {
       "amount": 45,
@@ -1836,15 +1831,16 @@
       "kind": "capacity",
       "of": "child",
       "period": "day",
-      "said": "24 children, monday to friday"
+      "said": "licensed for 24 children, monday to friday"
      },
      {
       "amount": 480,
+      "days_a_week": 5,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "child day",
       "period": "month",
-      "said": "480 child days a month"
+      "said": "about 480 child days a month"
      },
      {
       "amount": 3,
@@ -1853,7 +1849,7 @@
       "kind": "unit_cost",
       "per": "child",
       "period": "day",
-      "said": "£3 a child a day"
+      "said": "snacks and craft stuff about £3 a child a day"
      },
      {
       "amount": 1400,
@@ -1916,8 +1912,8 @@
       "amount": 40000,
       "currency": "GBP",
       "field": "success_target",
+      "goal_pay": true,
       "kind": "goal_pay",
-      "owner_pay": true,
       "period": "year",
       "said": "£40k a year for myself after costs"
      },
@@ -1985,18 +1981,9 @@
    {
     "quantities": [
      {
-      "amount": 9,
-      "currency": "GBP",
-      "field": "customer_evidence",
-      "kind": "count",
-      "of": "wedding",
-      "said": "9 weddings booked for next summer"
-     },
-     {
       "amount": 40000,
       "currency": "GBP",
       "field": "success_target",
-      "goal_pay": true,
       "kind": "goal_pay",
       "owner_pay": true,
       "period": "year",
@@ -2012,7 +1999,6 @@
      },
      {
       "amount": 3,
-      "currency": "GBP",
       "field": "service_capacity",
       "kind": "capacity",
       "of": "wedding",
@@ -2021,12 +2007,11 @@
      },
      {
       "amount": 20,
-      "currency": "GBP",
       "field": "service_capacity",
       "kind": "capacity",
       "of": "wedding",
       "period": "year",
-      "said": "about 20 a year"
+      "said": "20 a year"
      },
      {
       "amount": 650,
@@ -2080,11 +2065,11 @@
     "quantities": [
      {
       "amount": 180,
-      "currency": "GBP",
+      "currency": null,
       "field": "customer_evidence",
       "kind": "count",
       "of": "pie",
-      "said": "sold 180 pies at the Christmas market"
+      "said": "sold 180 pies"
      },
      {
       "amount": 300,
@@ -2112,11 +2097,12 @@
      },
      {
       "amount": 10,
+      "days_a_week": 1,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "tray",
       "period": "week",
-      "said": "bake 10 trays a week"
+      "said": "10 trays a week"
      },
      {
       "amount": 1.2,
@@ -2169,84 +2155,84 @@
     "quantities": [
      {
       "amount": 22,
+      "currency": null,
+      "field": "customer_evidence",
       "kind": "count",
-      "of": "people",
-      "said": "22 people on the waiting list",
-      "field": "customer_evidence"
+      "of": "person",
+      "said": "22 people on the waiting list"
      },
      {
       "amount": 2500,
       "currency": "GBP",
+      "field": "success_target",
       "kind": "goal_sales",
       "period": "month",
-      "said": "£2,500 a month in sales",
-      "field": "success_target"
+      "said": "£2,500 a month in sales"
      },
      {
       "amount": 12,
       "currency": "GBP",
+      "field": "business_model",
       "kind": "price",
-      "per": "student",
-      "said": "£12 a class per student",
-      "field": "business_model"
+      "per": "student class",
+      "said": "£12 a class per student"
      },
      {
       "amount": 4,
+      "field": "service_capacity",
       "kind": "capacity",
-      "of": "classes",
+      "of": "class",
       "period": "week",
-      "said": "4 classes a week",
-      "field": "service_capacity"
+      "said": "4 classes a week"
      },
      {
       "amount": 8,
+      "field": "service_capacity",
       "kind": "count",
-      "of": "students",
-      "per": "class",
-      "said": "up to 8 students each",
-      "field": "service_capacity"
+      "of": "student",
+      "said": "up to 8 students each"
      },
      {
       "amount": 32,
+      "field": "service_capacity",
       "kind": "capacity",
-      "of": "student classes",
+      "of": "student class",
       "period": "week",
-      "said": "32 student classes a week",
-      "field": "service_capacity"
+      "said": "32 student classes a week"
      },
      {
       "amount": 1,
       "currency": "GBP",
+      "field": "unit_economics",
       "kind": "unit_cost",
       "per": "student class",
-      "said": "£1 a student a class",
-      "field": "unit_economics"
+      "said": "zoom and materials work out about £1 a student a class"
      },
      {
       "amount": 15,
       "currency": "GBP",
+      "field": "fixed_costs",
       "kind": "fixed_cost",
       "label": "website",
       "period": "month",
-      "said": "website £15 a month",
-      "field": "fixed_costs"
+      "said": "website £15 a month"
      },
      {
       "amount": 100,
       "currency": "GBP",
+      "field": "fixed_costs",
       "kind": "fixed_cost",
       "label": "advertising",
       "period": "month",
-      "said": "advertising about £100 a month",
-      "field": "fixed_costs"
+      "said": "advertising about £100 a month"
      },
      {
       "amount": 900,
       "currency": "GBP",
+      "field": "fixed_costs",
       "kind": "startup_cost",
-      "label": "new laptop",
-      "said": "a new laptop £900 one-off",
-      "field": "fixed_costs"
+      "label": "a new laptop",
+      "said": "a new laptop £900 one-off"
      }
     ]
    }

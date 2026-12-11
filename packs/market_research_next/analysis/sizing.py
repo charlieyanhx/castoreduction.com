@@ -377,7 +377,12 @@ def founder_price(context: dict, currency: str = "USD") -> tuple[float | None, d
 
     if not_known(context, "price"):
         return None, None, "The founder was asked for the price and said it is not settled yet."
-    typed = founder_numbers(context).price()
+    numbers = founder_numbers(context)
+    typed = numbers.price()
+    if numbers.paid_by_commission():
+        # What the founder keeps of a sale is not what customers spend in the market, and the
+        # whole sale in the words is not theirs: no founder price is used for the market size.
+        return None, None, "The business is paid a commission, so no price of its own sizes the market."
     if typed is not None and typed.period and (typed.currency or "USD") == currency:
         annual = typed.yearly()
         lineage.read("price", annual, typed, note="a year of the price")

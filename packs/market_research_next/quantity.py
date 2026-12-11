@@ -32,10 +32,13 @@ from . import day_names, money, said_amount
 #: customers; a ceiling is the most customers the founder can serve, not a rate.
 #: A start-up cost is paid once, before opening: never a month's cost (step 8, 2026-12-10).
 KINDS = ("price", "unit_cost", "fixed_cost", "capacity", "ceiling", "goal_sales", "goal_pay",
-         "goal_count", "count", "startup_cost", "churn", "retention", "acquisition_cost")
+         "goal_count", "count", "startup_cost", "churn", "retention", "acquisition_cost", "commission",
+         "sale_value")
 #: A share of the customers each period: those who leave (churn) or those who stay (retention),
 #: as the founder said it. Code turns one into the other; the reader never does (step 8).
 _RATE_KINDS = frozenset({"churn", "retention"})
+#: The label of a price code worked out (a commission's share of one sale), not one said.
+WORKED_OUT = "worked out from the commission"
 PERIODS = ("day", "week", "month", "year")
 #: How many of each period a year holds, for a figure with no working days of its own.
 PER_YEAR = {"day": 365, "week": 52, "month": 12, "year": 1}
@@ -60,7 +63,7 @@ def every_day_said(text: str) -> bool:
 
 
 _MONEY_KINDS = frozenset({"price", "unit_cost", "fixed_cost", "goal_sales", "goal_pay", "startup_cost",
-                          "acquisition_cost"})
+                          "acquisition_cost", "sale_value"})
 _COUNT_KINDS = frozenset({"capacity", "ceiling", "goal_count", "count"})
 #: The survey field a founder's correction is kept under, as their own words. A quantity
 #: found there is the founder's later word on that figure and outranks an earlier one.
@@ -205,10 +208,12 @@ class Quantity:
             raise ValueError(f"unknown kind {self.kind!r}")
         if self.amount is not None and (isinstance(self.amount, bool) or not isinstance(self.amount, (int, float))):
             raise ValueError("an amount is a number")
-        if self.share is not None and (self.kind not in ("unit_cost", *_RATE_KINDS) or self.amount is not None):
+        if self.share is not None and (self.kind not in ("unit_cost", "commission", *_RATE_KINDS) or self.amount is not None):
             raise ValueError("a share is a cost of one sale or a share of customers, with no amount of its own")
         if self.kind in _RATE_KINDS and self.share is None:
             raise ValueError(f"a {self.kind} is a share of customers")
+        if self.kind == "commission" and self.share is None:
+            raise ValueError("a commission is a share of a sale")
         if self.amount is None and self.share is None and self.kind != "fixed_cost":
             raise ValueError(f"a {self.kind} needs its amount")
         if self.period is not None and self.period not in PERIODS:
@@ -534,6 +539,24 @@ def _billing(text: str, end: int) -> str:
 def plain_periods(text: str) -> str:
     from . import plain
     return plain.periods(text)
+
+
+def _words_after(q: "Quantity", sentences: Mapping[tuple[str, str], str] | None) -> str:
+    """The founder's words just after a quote: from its end to the next number or clause
+    break, found as whole words (`_find`), never another figure's."""
+    sentence = after_sentence(q, sentences)
+    quote = _norm(q.said or "")
+    at = _find(quote, sentence) if quote and sentence else None
+    if at is None:
+        return ""
+    rest = sentence[at + len(quote):]
+    stop = min([m.start() for m in _CLAUSE_END.finditer(rest)][:1] + [m[1] for m in said_amount.spans(rest)][:1]
+               + [len(rest)])
+    return rest[:stop]
+
+
+def after_sentence(q: "Quantity", sentences: Mapping[tuple[str, str], str] | None) -> str:
+    return _norm((sentences or {}).get((q.field, q.said)) or "")
 
 
 def _upto_next_number(words: str, amount: float | None) -> str:
@@ -1042,6 +1065,8 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
     return kept, ratios, refused
 
 
+#: "each bin", "per rider": the thing a figure is for each of, in its own words.
+_EACH_OF = re.compile(r"\b(?:each|every|per)\s+([a-z]+)\b", re.I)
 #: Words of the calendar, left to a figure's period and never made a unit of it.
 _CALENDAR = frozenset({*PERIODS, "annum", "fortnight", "quarter", "yr", "mo", "mth", "wk", "term", "season", "semester",
                        "daily", "weekly", "monthly", "yearly", "annually", "annual", "quarterly", "fortnightly", "nightly"})
@@ -1142,6 +1167,10 @@ def _each(q: Quantity, quantities: list[Quantity], sentences: Mapping[tuple[str,
     whole = _own_clause(q) or q.said
     own = _upto_next_number(whole, q.amount)
     per = q.per if q.per and _unit(q.per) not in PERIODS else None
+    named = next((m for m in _EACH_OF.finditer(plain_periods(own))
+                  if _unit(m.group(1)) not in _CALENDAR | _NOT_A_THING), None)
+    if per is None and named:
+        per = _unit(named.group(1))       # "each bin": the thing it is for, in its own words
     if own != whole and _EACH_SAID.search(plain_periods(own)):
         # Another number follows in the same words, and the "each" may be its own ("12 jobs
         # a day across all of them with each van doing 4"): code cannot tell, so a capacity
@@ -1149,14 +1178,31 @@ def _each(q: Quantity, quantities: list[Quantity], sentences: Mapping[tuple[str,
         if q.kind == "capacity":
             return q
         return f"{q.kind} given for each of several, beside another figure in the same words"
+    if not _EACH_SAID.search(plain_periods(own)) and not (q.kind == "fixed_cost" and per and _unit(per) == "hour"):
+        # No "each" in the figure's own words. One just after the quote, naming a thing the
+        # same answer counts ("2 techs at $62K/yr each" quoted as "$62K/yr"), may make it a
+        # figure for each of them, or belong to another clause ("rent £1,200 a month and I see
+        # each client"): code cannot tell, so the founder is asked; never multiplied, never
+        # dropped in silence (three reviews, 2026-12-10 and 11).
+        after = _words_after(q, sentences)
+        m = next((m for m in _EACH_OF.finditer(plain_periods(after)) if _unit(m.group(1)) not in _CALENDAR | _NOT_A_THING),
+                 None)
+        if m and any(o.kind == "count" and o.of and o.field == q.field and _key(o.of) == _key(_unit(m.group(1)))
+                     for o in quantities):
+            return f"{q.kind} may be for each {_unit(m.group(1))}, said after its own words"
+        if after and _EACH_SAID.search(plain_periods(after)) and not m and any(
+                o.kind == "count" and o.field == q.field and _norm(o.said) in _norm(after_sentence(q, sentences))
+                for o in quantities):
+            return f"{q.kind} may be for each of several, said after its own words"
+        return q
     hourly = q.kind == "fixed_cost" and bool(per) and _unit(per) == "hour"
     from . import plain
 
     # With periods said one way: "£250 each month" is a month's cost, not one for each of several.
     if not hourly and not _EACH_SAID.search(plain.periods(own)):
         return q
-    if per and any(o.kind == "price" and o.per and _key(o.per) == _key(per) for o in quantities):
-        return q
+    if q.kind == "fixed_cost" and per and any(o.kind == "price" and o.per and _key(o.per) == _key(per) for o in quantities):
+        return q          # a cost for each sale is a cost of each sale, not of each of several
     beside = [o for o in quantities if o.kind == "count" and o.amount and not o.period and o.field == q.field
               and o.of and o.amount >= 1 and o.amount == int(o.amount)]
     if per:
@@ -1359,7 +1405,13 @@ class FounderNumbers:
 
     def price(self, channel: str | None = None) -> Quantity | None:
         """The main price (the one with no channel; the corrected one when the founder
-        corrected it), or a channel's."""
+        corrected it), or a channel's. A business paid a commission has the price its share
+        of one sale comes to; a price read beside a commission is not used unless the founder
+        typed it when asked (it may be the whole sale, which is not theirs)."""
+        if channel is None and self.commission() is not None:
+            # The founder's answer or correction is their price; else the worked-out one.
+            given = [q for q in self.prices() if _is_correction(q)]
+            return _latest(given) if given else self.commission_price()
         prices = self.prices()
         if channel is not None:
             return _latest([q for q in prices if q.channel == channel])
@@ -1383,6 +1435,34 @@ class FounderNumbers:
 
     def prices(self) -> list[Quantity]:
         return [q for q in self.of_kind("price") if q.amount is not None]
+
+    def commission(self) -> Quantity | None:
+        """The share of each sale the founder earns, when the business is paid a commission."""
+        return _latest([q for q in self.of_kind("commission") if q.share is not None])
+
+    def sale_value(self) -> Quantity | None:
+        """What one sale the commission is a share of usually comes to: the founder's answer
+        when asked, else the one such figure given. Two different ones are no one value."""
+        values = [q for q in self.of_kind("sale_value") if q.amount is not None]
+        answered = [q for q in values if _is_correction(q)]
+        if answered:
+            return _latest(answered)
+        return values[0] if len({(q.amount, q.currency) for q in values}) == 1 else None
+
+    def commission_price(self) -> Quantity | None:
+        """The price of a business paid a commission: its share of one sale's usual value,
+        worked out by code (step 8). None where either is not given once."""
+        c, value = self.commission(), self.sale_value()
+        if c is None or value is None:
+            return None
+        return Quantity(kind="price", amount=round(c.share * value.amount, 2), currency=value.currency,
+                        per=value.per or c.per or "sale", period=value.period, label=WORKED_OUT,
+                        said=f"{c.said}; {value.said}", field="", order=max(c.order, value.order))
+
+    def paid_by_commission(self) -> bool:
+        """Whether the business is paid a share of each sale: then the price is the typed
+        one or none, never a whole sale read from the wording (a review, 2026-12-11)."""
+        return self.commission() is not None
 
     def sale_amount(self, price: Quantity | None = None) -> float | None:
         """What one customer pays in the calculator's month: the price itself for a price
@@ -1893,6 +1973,14 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
             when = (f" every {q.every:g} {q.period}s" if q.every != 1 else f" a {q.period}") if q.period else ""
             read = f"{_money(q)}{when} {what}{year}"
         line("Goal", read, q.said)
+    c = numbers.commission()
+    if c is not None:
+        line("Your commission", f"{c.share * 100:g}% of each {(c.per or 'sale').replace('-', ' ')}, what you keep "
+             "(not a cost)", c.said)
+        made = numbers.commission_price()
+        if made is not None and not numbers.answered("price"):
+            line("Price, worked out", f"{_money(made)} a {(made.per or 'sale').replace('-', ' ')}: "
+                 f"{c.share * 100:g}% of {_money(numbers.sale_value())}", made.said[:160])
     churn = numbers.churn()
     if churn is not None:
         line("Customers lost each " + str(churn.period),

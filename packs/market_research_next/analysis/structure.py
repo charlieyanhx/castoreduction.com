@@ -167,6 +167,9 @@ def _founder_price(context: Mapping[str, Any]) -> dict | None:
     from .. import quantity
     from . import economics, revenue_plan
 
+    if quantity.founder_numbers(context).paid_by_commission():
+        # The founder's share of a sale is not a price customers compare with a rival's.
+        return None
     priced = economics.price(dict(context))
     # The founder said on the review page that the price is not known yet: then no plan
     # read from the words stands in for it either.
