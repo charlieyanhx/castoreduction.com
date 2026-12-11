@@ -28,7 +28,7 @@ import threading
 from typing import Any, Callable, Mapping
 
 from . import quantity
-from .quantity import (ANSWER_PREFIX, CORRECTIONS_FIELD, UNITS_PREFIX, every_day_said, FounderNumbers, Quantity, Ratio, accepted,
+from .quantity import (_key, ANSWER_PREFIX, CORRECTIONS_FIELD, UNITS_PREFIX, every_day_said, FounderNumbers, Quantity, Ratio, accepted,
                        correction_fields, founder_numbers, readback, same_unit_sentence, says_not_known)
 
 _log = logging.getLogger(__name__)
@@ -237,7 +237,9 @@ def _figures(ctx: dict) -> dict[str, Any]:
 def _refines(a: str, b: str) -> bool:
     """One unit is the other said more fully: "night" and "guest night" are one unit; the
     words reader stops at the first noun, the typed reading keeps both."""
-    x, y = set(re.findall(r"[a-z]+", a.lower())), set(re.findall(r"[a-z]+", b.lower()))
+    from .quantity import _words
+
+    x, y = set(_words(a)), set(_words(b))
     return bool(x and y) and (x <= y or y <= x)
 
 
@@ -437,7 +439,12 @@ def _ask_untied(what: str, mine: str, theirs: str) -> str:
 
 
 
-def _doubted(refused: Any, numbers: FounderNumbers | None = None) -> dict[str, tuple[str, bool]]:
+#: The kinds of cost a refused line may be, whatever the reader called it.
+_COST_KINDS = frozenset({"unit_cost", "fixed_cost", "startup_cost"})
+
+
+def _doubted(refused: Any, numbers: FounderNumbers | None = None,
+             answers: Mapping[str, str] | None = None) -> dict[str, tuple[str, bool, str]]:
     """Each figure the reader gave and the gate refused: the words it was read from, and
     whether it was refused as given for each of several with no count of them. The gate's
     reasons begin with the kind refused ("goal_sales 50000 not in its quote: '...'"); a
@@ -445,28 +452,86 @@ def _doubted(refused: Any, numbers: FounderNumbers | None = None) -> dict[str, t
     import ast
 
     kinds = {kind: key for key, group in _KINDS.items() for kind in group}
-    out: dict[str, tuple[str, bool]] = {}
+    out: dict[str, tuple[str, bool, str]] = {}
+    also: dict[str, tuple[str, bool, str]] = {}
     for reason in refused or ():
         # The quote is the reason's last part, written as a Python string: found from the
         # end, so a reason that holds ": " itself does not garble it (a review, 2026-12-10).
         reason = str(reason)
         cut = max(reason.rfind(": '"), reason.rfind(': "'))
         head, tail = (reason[:cut], reason[cut + 2:]) if cut >= 0 else reason.partition(": ")[::2]
-        key = kinds.get(head.split(" ", 1)[0])
-        if not key or key in out:
-            continue
+        kind = head.split(" ", 1)[0]
+        key = kinds.get(kind)
+        why = "months" if "some months" in head else "weeks" if "weeks said in words" in head else ""
         try:
             quote = str(ast.literal_eval(tail))
         except (ValueError, SyntaxError):
             quote = tail.strip("'\"")
+        if kind in _COST_KINDS and quote.strip() and answers:
+            # A cost refused in the answer about another sum leaves that sum short, whatever
+            # kind the reader gave it: "One zirconia disc is $90", read as a cost paid once
+            # and refused, left the cost of a crown at its glaze alone (the unseen sets). Not
+            # a sum read from the same answer as its own: that one is asked already.
+            words = " ".join(quote.casefold().split())
+            own = set(_ANSWERS_FOR.get(key or "", ()))
+            for other in _SUMS:
+                if other != key and not own & set(_ANSWERS_FOR[other]) and any(
+                        words in " ".join(str(answers.get(f) or "").casefold().split()) for f in _ANSWERS_FOR[other]):
+                    also.setdefault(other, (quote, False, why))
+        if not key or key in out:
+            continue
         if key not in _SUMS and numbers is not None and quote.strip() and any(
                 " ".join(str(q.said)[:80].split()) == " ".join(quote.split()) for q in numbers.of_kind(*_KINDS[key])):
             # A second, mistaken record of words a figure was already read from is the
             # reader's slip, and asks nothing. A sum is short by any line refused; and a
             # refusal of other words (a range beside the price read) is still the founder's.
             continue
-        out[key] = (quote, " given for each " in head)
-    return out
+        out[key] = (quote, " given for each " in head, why)
+    # A sum's own refusal says more than another's line found in its answer.
+    return {**also, **out}
+
+
+def _rival_figures(key: str, numbers: FounderNumbers) -> str:
+    """Two or more figures of the survey's own answers for one thing, with different
+    amounts and nothing to say which is meant, as the founder said them ("9,500 a box",
+    "8,000"); empty when there are none. One thing is one unit, one period and, for a
+    price, one currency and no channel ("wholesale" is another price, not a rival). A
+    price the founder calls the usual or the average one, a figure given for each of
+    several and multiplied out, and anything typed on the review page settle it."""
+    if key == "price":
+        if numbers.average is not None or any(q.usual for q in numbers.prices()):
+            return ""
+        lines = [q for q in numbers.prices() if not q.channel and q.field == "business_model"]
+        group = lambda q: (_key(q.per), q.currency, q.period, q.vat)           # noqa: E731
+    else:
+        lines = [q for q in numbers.of_kind("capacity") if q.amount is not None and q.period
+                 and q.field == "service_capacity"]
+        group = lambda q: (_key(q.of), q.period)                               # noqa: E731
+    if any(q.field.startswith(ANSWER_PREFIX) or q.field == CORRECTIONS_FIELD for q in numbers.of_kind(*_KINDS[key])):
+        return ""
+    groups: dict[tuple, list] = {}
+    for q in lines:
+        groups.setdefault(group(q), []).append(q)
+    for same in groups.values():
+        if len({round(float(q.amount) * q.times, 6) for q in same}) > 1:
+            return ", ".join(f'"{q.said[:60]}"' for q in same[:3])
+    if key == "capacity":
+        # A rate by the day and one by the week agree when they come to about the same
+        # year ("10 a day, 5 days a week, so 50 a week"). Rates that do not are two parts
+        # or two capacities: "12 crowns a day" and "6 on Saturday", read as 6 a week, kept
+        # the week's 312 a year (the unseen sets). A month or a year is the founder's own
+        # count of the days they work and stands, as `capacity` keeps it ("3 weddings a
+        # month in season, about 20 a year"). A rate by the day with no days said has no
+        # year to compare, and is asked about its days.
+        by_unit: dict[str, list] = {}
+        for q in lines:
+            if q.period == "week" or (q.period == "day" and (q.days_a_week or q.days_open_a_year)):
+                by_unit.setdefault(_key(q.of), []).append(q)
+        for same in by_unit.values():
+            years = [(q.yearly() or 0.0) * q.times for q in same]
+            if years and min(years) < (1 - _FAR) * max(years):
+                return ", ".join(f'"{q.said[:60]}"' for q in same[:3])
+    return ""
 
 
 def questions(answers: Mapping[str, str], description: str, numbers: FounderNumbers,
@@ -482,7 +547,7 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
     # from that figure (quantity.not_known).
     settled = _settled(numbers, open_before) | {key for key in _WHAT if says_not_known(answers.get(ANSWER_PREFIX + key))}
     out: list[dict[str, str]] = []
-    doubted = _doubted(refused, numbers)
+    doubted = _doubted(refused, numbers, answers)
     for key, what in _WHAT.items():
         a, b = words.get(key), both.get(key)
         if (key in settled and key in _SUMS and not numbers.answered(*_KINDS[key])
@@ -503,13 +568,27 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             # A sum is short by any line refused; a single figure that was read and
             # accepted needs no second one ("£50 a session", and a second, mistaken record
             # of the same words, asked the founder about a price already read).
-            quote, for_each = doubted[key]
+            quote, for_each, why = doubted[key]
             out.append({"key": key, "what": what, "doubted": True,
                         "ask": (f"One of your costs is given for each of several (\"{quote[:90]}\"), and we "
                                 "could not tell how many there are. Type what your fixed costs come to "
                                 "in a month in all, in figures." if for_each else
+                                f"One of your costs is paid in some months of the year only (\"{quote[:90]}\"). "
+                                "Type each cost with the months a year you pay it, in figures." if why == "months" else
+                                f"We could not tell how many weeks a year \"{quote[:90]}\" is for. Type it again "
+                                "with the days a week and the weeks a year you are open, in figures." if why == "weeks" else
                                 f"We could not check a figure for your {what} against your words: "
                                 f"\"{quote[:90]}\". Type it in figures, with what it is per and how often.")})
+            continue
+        if key in ("price", "capacity") and (rival := _rival_figures(key, numbers)):
+            # Two figures for the same thing and nothing in the founder's words says which
+            # is meant: "last crop 9,500 a box, this crop 8,000"; "12 crowns a day, 6 on
+            # Saturday". One was kept, the first or the largest, in silence (the unseen
+            # sets, 2026-12-10). Which is the founder's to say.
+            out.append({"key": key, "what": what, "rival": True,
+                        "ask": (f"We read more than one {what} for the same thing: {rival}. Type the one to use, "
+                                + ("the price a sale comes to now, in your own words." if key == "price" else
+                                   "with the days a week and the weeks a year it is for, in figures."))})
             continue
         if a is not None and b is not None and not numbers.of_kind(*_KINDS[key]) and not (
                 key == "capacity" and numbers.ceiling() is not None):

@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import unicodedata
 from typing import Any, Iterable, Mapping
 
 from . import day_names, money, said_amount
@@ -67,6 +68,22 @@ ASKED = ("price", "unit_cost", "fixed_costs", "capacity", "goal", "startup_costs
 ANSWER_PREFIX = "number_answer_"
 _ASKED_AS = {"price": "price", "unit_cost": "unit_cost", "fixed_cost": "fixed_costs", "capacity": "capacity",
              "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal", "startup_cost": "startup_costs"}
+#: The kind of figure each survey answer is asked for: what a figure the reader gave no
+#: kind is refused as, so the founder is asked for that figure. "One zirconia disc is $90",
+#: given no kind, was refused as a "figure", matched no question, and the cost of a sale
+#: stood at the one line left (the unseen sets, 2026-12-10).
+_KIND_OF_ANSWER = {"business_model": "price", "unit_economics": "unit_cost", "fixed_costs": "fixed_cost",
+                   "monthly_cost_estimate": "fixed_cost", "service_capacity": "capacity",
+                   "success_target": "goal_sales"}
+
+
+def _kind_given(item: Mapping[str, Any], field: str) -> str:
+    """The kind a refused figure is named by: the reader's, else that of the answer it is in."""
+    kind = str(item.get("kind") or "")
+    if kind:
+        return kind
+    asked = next((k for k, key in _ASKED_AS.items() if field == ANSWER_PREFIX + key), None)
+    return asked or _KIND_OF_ANSWER.get(field, "figure")
 #: Fields code sets from where and how the quote sits in the founder's words. A reader's
 #: value for them is never used.
 CODE_OWNED = ("total", "context", "order", "added", "times", "every", "usual")
@@ -77,11 +94,31 @@ _IRREGULAR = {"children": "child", "people": "person", "men": "man", "women": "w
 _IE = frozenset({"cook", "brown", "smooth", "mov", "hood", "calor", "zomb", "freeb", "vegg", "pix", "good"})
 
 
+#: A word of letters in any script: "колеса", "kazán" and "dog" are each one word. Units
+#: were Latin letters alone until 2026-12-10, and a count of "поста" had no unit at all:
+#: the gate then raised on it and the founder's figures were lost with nothing asked (the
+#: unseen sets of 2026-12-10).
+_LETTERS = re.compile(r"[^\W\d_]+")
+
+
+def _words(text: Any) -> list[str]:
+    """The words of `text`, lower case, in any script, each with its vowel signs and other
+    marks: "किलो" is one word, and not "क" and "ल" (a review, 2026-12-10)."""
+    out, word = [], ""
+    for c in str(text or "").lower():
+        if c.isalpha() or (word and unicodedata.category(c).startswith("M")):
+            word += c
+        elif word:
+            out.append(word)
+            word = ""
+    return out + ([word] if word else [])
+
+
 def _unit(word: Any) -> str | None:
     """A unit as one lower-case singular noun phrase: "Dog days" -> "dog-day"."""
     if not isinstance(word, str) or not word.strip():
         return None
-    parts = re.findall(r"[a-z]+", word.lower())
+    parts = _words(word)
     if not parts:
         return None
     last = parts[-1]
@@ -120,6 +157,11 @@ class Quantity:
     #: The days of the year a business open part of the year is open, when the founder
     #: says the number ("open 120 days a year"). A daily rate runs over these.
     days_open_a_year: int | None = None
+    #: The months of the year a cost by the month or the week is paid in, when the founder
+    #: says it is paid in some months only ("£80 a month from April to October"). Kept only
+    #: from what the founder typed on the review page; in the survey's answers such a cost
+    #: is asked (`accepted`).
+    months_a_year: float | None = None
     channel: str | None = None
     vat: str | None = None
     by: str | None = None
@@ -173,14 +215,18 @@ class Quantity:
             raise ValueError("weeks a year are 1 to 52")
         if self.days_open_a_year is not None and not 1 <= self.days_open_a_year <= 366:
             raise ValueError("days open a year are 1 to 366")
+        if self.months_a_year is not None and (self.kind != "fixed_cost" or not 1 <= self.months_a_year < 12):
+            raise ValueError("months a year are 1 to 11, for a cost")
         if self.vat is not None and self.vat not in ("included", "excluded"):
             raise ValueError("vat is included or excluded")
         if self.kind in _MONEY_KINDS and self.amount is not None and self.share is None and self.currency is None:
             raise ValueError(f"a {self.kind} in money needs its currency")
-        if self.kind in _COUNT_KINDS and self.of is None:
-            raise ValueError(f"a {self.kind} needs what it counts (of)")
+        # Each unit as it is kept, before it is checked: a unit with no word in it ("×")
+        # is no unit, and is refused here rather than met as None later in the gate.
         object.__setattr__(self, "per", _unit(self.per))
         object.__setattr__(self, "of", _unit(self.of))
+        if self.kind in _COUNT_KINDS and self.of is None:
+            raise ValueError(f"a {self.kind} needs what it counts (of)")
 
     # ----------------------------------------------------------------- periods
     def days_a_year(self) -> int | None:
@@ -209,7 +255,8 @@ class Quantity:
             return self.amount * self.times * 7 * self.weeks_a_year / self.every
         if self.period == "week" and self.weeks_a_year:
             return self.amount * self.times * self.weeks_a_year / self.every
-        return self.amount * self.times * PER_YEAR[self.period] / self.every
+        part = self.months_a_year / 12 if self.months_a_year and self.period in ("week", "month") else 1.0
+        return self.amount * self.times * PER_YEAR[self.period] * part / self.every
 
     def monthly(self) -> float | None:
         year = self.yearly()
@@ -578,14 +625,24 @@ _PERIOD_OF = {"daily": "day", "weekly": "week", "monthly": "month", "yearly": "y
 
 def _vocabulary(parts: list[tuple[str, str]]) -> set[str]:
     """Every word the founder used, as units are compared. "weekly" is also their "week"."""
-    words = {_key(w) for _, text in parts for w in re.findall(r"[a-z]+", text)}
+    words = {_key(w) for _, text in parts for w in _words(text)}
     return words | {_PERIOD_OF[w] for w in words if w in _PERIOD_OF}
 
 
 def _in_words(unit: str | None, vocabulary: set[str]) -> bool:
     """Whether a unit is made of the founder's own words. "sale" always is: it is what the
     calculator itself calls one of whatever is sold when the founder says "£30 each"."""
-    return all(w == "sale" or _key(w) in vocabulary for w in (unit or "").split("-") if w)
+    return all(w == "sale" or _key(w) in vocabulary or _stem_in(w, vocabulary) for w in (unit or "").split("-") if w)
+
+
+def _stem_in(word: str, vocabulary: set[str]) -> bool:
+    """A word outside English letters met with another ending: the reader writes the
+    dictionary form ("человек", "άτομο") of the founder's "за человека", "ανά άτομα". English
+    words are met whole, as `_key` makes them (a review, 2026-12-10)."""
+    if word.isascii() or len(word) < 4:
+        return False
+    stem = max(4, len(word) - 2)
+    return any(not v.isascii() and v[:stem] == word[:stem] for v in vocabulary if v and len(v) >= stem)
 
 
 def _only(periods: set[str]) -> str | None:
@@ -619,7 +676,7 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         # and the lessons a day fit a price they were never said of (answer set, 2026-12-06).
         # A correction may lean on the answer it corrects, so this is asked of answers only.
         return f"price per {q.per.replace('-', ' ')}, which its own answer does not say"
-    label = q.label if q.label and _in_words(_unit(q.label), {_key(w) for w in re.findall(r"[a-z]+", clause)}
+    label = q.label if q.label and _in_words(_unit(q.label), {_key(w) for w in _words(clause)}
                                              - {"sale"}) else None
     # What is counted, without the words that only say they pay: "300 paying instructors"
     # counts instructors, the unit the price is per.
@@ -717,6 +774,22 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
             said = {n for n in weeks_given | ({q.weeks_a_year} if q.weeks_a_year else set())
                     if revenue_plan.weeks_said(worded, n)}
             weeks = said.pop() if len(said) == 1 else None
+        if weeks is None and period in ("day", "week") and not _later(field) and (
+                other := day_names.weeks_in_other_words(text)):
+            # Weeks counted in another language ("socotim 30 de saptamani"): whether they
+            # are worked, shut ("cierro 3 semanas"), every other one ("cada 2 semanas") or a
+            # course's length is said in the words around them, which code reads in English
+            # only. Left unread the rate ran 52 weeks, in silence (the unseen sets,
+            # 2026-12-10). The founder is asked; what they type in answer is their word, and
+            # stands.
+            return f"capacity over {other[0]:g} weeks said in words read in English only"
+        if weeks is None and period in ("day", "week") and not _later(field) and (
+                placed := [v for v, _, _ in said_amount.spans(worded) if 1 <= v <= 52 and v == int(v)
+                           and revenue_plan.weeks_said(worded, int(v))]):
+            # Weeks said as worked ("which I count as 30 weeks") that no reading placed: the
+            # reader gave none, so the rate ran 52 weeks in silence (a fourth reading of the
+            # unseen sets, 2026-12-10). Asked, as weeks said in another language are.
+            return f"capacity over {placed[0]:g} weeks said in words read in English only"
     # The days open in the year are the founder's own number or none: one the answer never
     # says is the reader's sum of a season, and is dropped as an unsaid amount is refused.
     # It is said as a number of days ("120 seats" is not days open), and is no more than
@@ -736,6 +809,29 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
 
 #: Room for a position inside one part of what the founder typed (`Quantity.order`).
 _PART = 1_000_000
+
+
+def _part_of_the_year(months: Any) -> float | None:
+    """The months a year the reader says a cost is paid in, when fewer than twelve; given
+    as a number or as text ("3")."""
+    try:
+        value = float(str(months).strip()) if not isinstance(months, bool) and months is not None else None
+    except ValueError:
+        return None
+    return value if value is not None and 1 <= value < 12 else None
+
+
+def _after_amount(text: str, at: int, quote: str, figure: float | None) -> str:
+    """The founder's words after a figure's amount, to the next amount or the end of its
+    sentence: where they say what the amount is for ("a month from April to October"). Not
+    the words of the figures beside it ("Rent £600, plus the pitch £80 from April")."""
+    place = _amount_place(figure, text, at, quote)
+    start = place[1] if place else at + len(quote)
+    end = _NEXT_AMOUNT.search(text, start)
+    return text[start:end.start() if end else len(text)]
+
+
+_NEXT_AMOUNT = re.compile(r"\d|(?<!\d)[.!?;](?!\d)|\n")
 
 
 def _later(field: str) -> int:
@@ -785,7 +881,7 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
         found = [(order, field, text, _find(quote, text)) for order, (field, text) in enumerate(parts)] if quote else []
         found = [f for f in found if f[3] is not None]
         if not found:
-            refused.append(f"{item.get('kind') or 'figure'} quote not in the founder's answers: {said[:80]!r}")
+            refused.append(f"{_kind_given(item, hint)} quote not in the founder's answers: {said[:80]!r}")
             continue
         # Which part the quote is from, when it is in several. The answer to being asked
         # for this very figure claims it. A correction claims it only when the reader says
@@ -804,7 +900,7 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
                     continue
                 if ratio.amount == 1:
                     # No number to check, so the two units must both be in the quote.
-                    words = {_key(w) for w in re.findall(r"[a-z]+", quote)}
+                    words = {_key(w) for w in _words(quote)}
                     if not {_key(w) for w in f"{ratio.unit}-{ratio.per}".split("-")} <= words:
                         refused.append(f"ratio of one, but its units are not in its quote: {said[:80]!r}")
                         continue
@@ -813,9 +909,11 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
                     continue
                 ratios.append(ratio)
                 continue
-            q = Quantity.from_dict({k: v for k, v in item.items() if k not in CODE_OWNED})
+            months = _part_of_the_year(item.get("months_a_year")) if item.get("kind") == "fixed_cost" else None
+            q = Quantity.from_dict({**{k: v for k, v in item.items() if k not in CODE_OWNED and k != "months_a_year"},
+                                    "months_a_year": months})
         except (TypeError, ValueError) as exc:
-            refused.append(f"{item.get('kind') or 'figure'} could not be read ({exc}): {said[:80]!r}")
+            refused.append(f"{_kind_given(item, field)} could not be read ({exc}): {said[:80]!r}")
             continue
         figure = q.share if q.share is not None else q.amount
         article = _ARTICLE_BEFORE.search(text, max(0, at - 4), at) if figure is not None else None
@@ -858,6 +956,17 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
                            weeks_given.get(field, frozenset()))
         if isinstance(checked, str):
             refused.append(f"{checked}: {said[:80]!r}")
+            continue
+        if checked.kind == "fixed_cost" and checked.period in ("week", "month") and not _later(field) and (
+                checked.months_a_year or day_names.part_of_the_year(_after_amount(text, at, quote, figure))):
+            # A cost by the month paid in some months only ("FB ads 15k a month during the
+            # season, Feb to May and Aug to Nov") was counted for twelve (the unseen sets,
+            # 2026-12-10). How many months is in words code cannot check in every language
+            # ("только летом"), so the reader says when the founder limits it, code looks
+            # for months named after the amount, and either way the founder is asked.
+            # What the founder types on the review page is their answer, and stands with
+            # its months (`months_a_year`).
+            refused.append(f"fixed_cost paid in some months of the year only: {said[:80]!r}")
             continue
         same = (checked.kind, figure, quote, field, checked.per, checked.of)
         if same in seen:
@@ -1073,7 +1182,7 @@ _STOP = frozenset({"the", "and", "for", "now", "has", "have", "are", "was", "per
 def _content(text: str | None, *units: str | None) -> set[str]:
     """The words of a phrase that say what it is about, as units are compared."""
     skip = {_key(w) for unit in units for w in (unit or "").split("-") if w}
-    return {_key(w) for w in re.findall(r"[a-z]{3,}", (text or "").lower())} - _STOP - skip
+    return {_key(w) for w in _words(text) if len(w) >= 3} - _STOP - skip
 
 
 def _settle(items: list[Quantity]) -> tuple[list[Quantity], dict[int, Quantity]]:
@@ -1628,6 +1737,7 @@ SCHEMA = {
             "days_a_week": {"type": ["integer", "null"]},
             "weeks_a_year": {"type": ["integer", "null"]},
             "days_open_a_year": {"type": ["integer", "null"]},
+            "months_a_year": {"type": ["number", "null"]},
             "channel": {"type": ["string", "null"]},
             "vat": {"type": ["string", "null"], "enum": ["included", "excluded", None]},
             "by": {"type": ["string", "null"]},
