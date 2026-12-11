@@ -104,7 +104,7 @@ WHY_NOT = {
     "no_customer_count": "no count of customers was made",
     "no_substitute_price": "no substitute's price could be set beside the founder's",
     "not_asked": "the survey does not ask it",
-    "no_source": "no source for it is wired in",
+    "no_source": "no published source for it is used in this report",
 }
 
 #: Porter's sub-factors code has nothing to measure with, and why.

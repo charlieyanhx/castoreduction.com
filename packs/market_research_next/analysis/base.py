@@ -247,11 +247,14 @@ _REASK_RULE = ("\n\nWhen the input holds previous_answer_rejected, your last ans
 
 def ask(system: str, payload: Mapping[str, Any], parse: Callable[[dict], Any], *,
         model: Callable[..., dict] | None = None, max_tokens: int = 4000,
-        tier: str = "reasoning", attempts: int = 2) -> Any:
+        tier: str = "reasoning", attempts: int = 2,
+        also: Callable[[dict], str | None] | None = None) -> Any:
     """parse() of the model's answer, re-asking once with the reason it was rejected.
 
     Internal words in reader text earn the re-ask too, but never fail the section: a
-    plainly worded report is worth one call, not the loss of the section.
+    plainly worded report is worth one call, not the loss of the section. `also` is a
+    section's own check of the same kind (a message, or None when the answer keeps it):
+    it earns the re-ask and never fails the section either.
 
     The re-ask pattern of instructor (MIT, jxnl/instructor): a structured answer that
     fails validation goes back to the model with the validation message. Before this a
@@ -260,20 +263,34 @@ def ask(system: str, payload: Mapping[str, Any], parse: Callable[[dict], Any], *
     2026-11-02). The message is this pack's own check text, never provider output.
     """
     problem: str | None = None
+    # An answer that parsed and was asked again only for its wording: if the answer to that
+    # re-ask does not parse, this one is used, since a wording check never fails a section.
+    worded: Any = _NONE
     for attempt in range(attempts):
         body = payload if problem is None else {**payload, "previous_answer_rejected": problem}
         try:
             raw = call_model(system if problem is None else system + _REASK_RULE, body,
                              model=model, max_tokens=max_tokens, tier=tier)
             answer = parse(raw)
-            problem = reader_problem(raw) if attempt < attempts - 1 else None
+            problem = (reader_problem(raw) or (also(raw) if also else None)) \
+                if attempt < attempts - 1 else None
             if problem is None:
                 return answer
+            worded = answer
         except (ValueError, KeyError) as exc:
+            if worded is not _NONE:
+                from treadle import run_files
+                run_files.fault(run_files.TOOL, f"an answer asked again for its wording ({problem}) "
+                                f"came back unusable ({exc}); the first answer was kept",
+                                tool="model", effect="the first answer's wording stands")
+                return worded
             if attempt == attempts - 1:
                 raise
             problem = str(exc)
     raise AnalysisError("no attempts were allowed")
+
+
+_NONE = object()
 
 
 def http_json(method: str, url: str, *, headers: Mapping[str, str] | None = None,

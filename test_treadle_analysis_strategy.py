@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 
 import pytest
 
 from packs.market_research_next.analysis import (
-    analog_markets, base, five_forces, generic_strategy, go_to_market, positioning)
+    analog_markets, base, five_forces, generic_strategy, go_to_market, positioning, structure)
 from packs.market_research_next.contracts import validate_section_output
 
 RAW_BRIEF = "RAW-BRIEF-TEXT the founder typed, which must never reach these prompts"
@@ -71,12 +72,21 @@ def _keys(value):
 
 
 # --------------------------------------------------------------------------- answers
-def _forces_answer():
+def _forces_answer(*implications):
+    """The model's part of the five forces since step 9: implications naming the measured
+    drivers they rest on, and prose. The ratings it used to give are gone."""
+    return {**PROSE, "implications": list(implications) or [
+        {"text": "Prices are public, so buyers can compare <x> before choosing.",
+         "rests_on": ["buyer.prices_public"]}]}
+
+
+def _legacy_forces_data():
+    """Five forces data as it was stored before step 9."""
     forces = {name: {"rating": "Medium", "subfactors": [
-        {"factor": f, "rating": "Low", "justification": f"{f} <x> per competitive_landscape."}
+        {"factor": f, "rating": "Low", "justification": f"{f} per competitive_landscape."}
         for f in factors]} for name, factors in five_forces.SUBFACTORS.items()}
-    return {**PROSE, "forces": forces, "governing_forces": ["rivalry"],
-            "profit_potential": "Medium", "implications": ["One.", "Two."]}
+    return {"forces": forces, "governing_forces": ["rivalry"], "profit_potential": "Medium",
+            "implications": ["One.", "Two."]}
 
 
 def _strategy_answer(rec="differentiation", basis=None, flags_true=0):
@@ -137,6 +147,9 @@ def _gtm_answer(price_summary="Start at $49 per month against a category median 
             "positioning_link": "Every P serves the positioning statement."}
 
 
+JUDGEMENT_HEADING = "What this may mean (the report's judgement)"
+
+
 # --------------------------------------------------------------------------- happy paths
 def _assert_section(module, section, fake):
     validate_section_output(section)
@@ -150,19 +163,31 @@ def _assert_section(module, section, fake):
     assert "<b>" not in html and "<script>" not in html and "<x>" not in html
 
 
-def test_five_forces_happy_path_orders_and_rates_every_factor():
+def test_five_forces_happy_path_shows_the_drivers_and_rates_nothing():
     context, fake = _context(), Fake(_forces_answer())
-    fake.answer["forces"]["entry"]["subfactors"].reverse()
-    fake.answer["forces"]["entry"]["subfactors"][0]["factor"] = "expected  RETALIATION"
     section = five_forces.produce(context, model=fake)
     _assert_section(five_forces, section, fake)
-    entry = section["data"]["forces"]["entry"]["subfactors"]
-    assert [r["factor"] for r in entry] == list(five_forces.SUBFACTORS["entry"])
-    assert sum(len(f) for f in five_forces.SUBFACTORS.values()) == 32
-    assert "not a sixth" in fake.calls[0]["system"] or "never as a sixth" in fake.calls[0]["system"]
-    assert set(fake.calls[0]["user"]["upstream"]) == {"competitive_landscape", "pricing", "sizing"}
-    assert fake.calls[0]["user"]["upstream"]["pricing"]["data"] == context["pricing"]["data"]
-    assert "&lt;x&gt;" in five_forces.render_data(section["data"])
+    data = section["data"]
+    assert data["version"] == 2 and set(data) == {"version", "drivers", "implications"}
+    assert {r["id"] for r in data["drivers"]} == set(structure.DRIVERS)
+    assert data["implications"] == [{"text": "Prices are public, so buyers can compare <x> before choosing.",
+                                     "rests_on": ["buyer.prices_public"]}]
+    assert "never as a sixth" in fake.calls[0]["system"]
+    user = fake.calls[0]["user"]
+    assert set(user["upstream"]) == {"competitive_landscape", "pricing", "sizing"}
+    assert user["upstream"]["pricing"]["data"] == context["pricing"]["data"]
+    assert {d["id"] for d in user["drivers"]} == set(structure.DRIVERS)
+    html = five_forces.render_data(data)
+    for label in five_forces.FORCE_LABELS.values():
+        assert f"<h4>{label}</h4>" in html
+    assert "&lt;x&gt;" in html and "Rests on: rivals that publish a price." in html
+    assert ("<p>Not measured: Economies of scale, Cost disadvantages independent of scale, Expected "
+            "retaliation (no published source for it is used in this report); Product differentiation") in html
+    # Porter's own sub-factor names ("High exit barriers") are names, not ratings.
+    names = [f for factors in five_forces.SUBFACTORS.values() for f in factors]
+    bare = re.sub("|".join(re.escape(base.esc(n)) for n in names), "", html)
+    assert not re.search(r"\b(High|Medium|Low)\b", bare)
+    assert "Profit potential" not in html and "Governing" not in html
 
 
 def test_generic_strategy_happy_path_and_flags_counted_in_code():
@@ -176,7 +201,7 @@ def test_generic_strategy_happy_path_and_flags_counted_in_code():
     assert set(stuck["flags"]) == set(generic_strategy.FLAGS)
     assert any("lower bound" in u for u in section["uncertainties"])
     upstream = fake.calls[0]["user"]["upstream"]["five_forces"]["data"]
-    assert upstream["profit_potential"] == "Medium"
+    assert "profit_potential" not in upstream and "forces" not in upstream
 
 
 def test_analog_markets_happy_path_discloses_and_marks_sources_unverified():
@@ -222,44 +247,71 @@ def test_go_to_market_prices_carry_their_currency_and_the_founder_amounts_count(
 
 
 # --------------------------------------------------------------------------- five forces
-@pytest.mark.parametrize("change", ["missing", "renamed", "extra", "duplicate"])
-def test_five_forces_rejects_a_wrong_sub_factor(change):
-    answer = _forces_answer()
-    rows = answer["forces"]["buyer"]["subfactors"]
-    if change == "missing":
-        rows.pop()
-    elif change == "renamed":
-        rows[0]["factor"] = "Buyer size"
-    elif change == "extra":
-        rows.append({"factor": "Technology", "rating": "Low", "justification": "x"})
-    else:
-        rows.append(dict(rows[0]))
-    with pytest.raises(base.AnalysisError, match="buyer sub-factors"):
-        five_forces.produce(_context(), model=Fake(answer))
+def test_five_forces_keeps_no_rating_the_model_still_gives():
+    answer = {**_forces_answer(), **{k: v for k, v in _legacy_forces_data().items() if k != "implications"}}
+    section = five_forces.produce(_context(), model=Fake(answer))
+    assert set(section["data"]) == {"version", "drivers", "implications"}
+    html = five_forces.render_data(section["data"])
+    assert "Medium" not in html and "Profit potential" not in html
 
 
-@pytest.mark.parametrize("where", ["subfactor", "force", "profit"])
-def test_five_forces_rejects_bad_ratings(where):
-    answer = _forces_answer()
-    if where == "subfactor":
-        answer["forces"]["rivalry"]["subfactors"][0]["rating"] = "Very high"
-    elif where == "force":
-        answer["forces"]["rivalry"]["rating"] = 3
-    else:
-        answer["profit_potential"] = "Unknown"
-    with pytest.raises(base.AnalysisError):
-        five_forces.produce(_context(), model=Fake(answer))
+@pytest.mark.parametrize("rests_on", [["rivalry.made_up"], ["rivalry.concentration"], [], "buyer.prices_public"])
+def test_an_implication_resting_on_no_measured_driver_is_dropped(rests_on):
+    # rivalry.concentration is never measured; a made-up id is no driver at all.
+    answer = _forces_answer({"text": "Rivals will cut prices.", "rests_on": rests_on})
+    section = five_forces.produce(_context(), model=Fake(answer))
+    assert section["data"]["implications"] == []
+    assert JUDGEMENT_HEADING not in five_forces.render_data(section["data"])
 
 
-def test_five_forces_rejects_a_sixth_force_and_bad_governing_forces():
-    answer = _forces_answer()
-    answer["forces"]["government"] = answer["forces"]["entry"]
-    with pytest.raises(base.AnalysisError):
-        five_forces.produce(_context(), model=Fake(answer))
-    answer = _forces_answer()
-    answer["governing_forces"] = ["rivalry", "buyer", "entry"]
-    with pytest.raises(base.AnalysisError, match="governing_forces"):
-        five_forces.produce(_context(), model=Fake(answer))
+def test_implications_keep_only_their_measured_drivers_and_at_most_three():
+    keep = {"text": "Buyers see prices.", "rests_on": ["buyer.prices_public", "rivalry.concentration"]}
+    answer = _forces_answer(*[keep] * 5, {"text": " ", "rests_on": ["buyer.prices_public"]}, "not an object")
+    data = five_forces.produce(_context(), model=Fake(answer))["data"]
+    assert data["implications"] == [{"text": "Buyers see prices.", "rests_on": ["buyer.prices_public"]}] * 3
+
+
+def test_validate_refuses_a_driver_row_or_implication_code_did_not_make():
+    data = five_forces.produce(_context(), model=Fake(_forces_answer()))["data"]
+    for broken in (
+            {**data, "drivers": [{**data["drivers"][0], "id": "rivalry.vibes"}]},
+            {**data, "drivers": [{**data["drivers"][0], "state": "guessed"}]},
+            {**data, "implications": [{"text": "x", "rests_on": ["rivalry.concentration"]}]},
+            {**data, "implications": [{"text": "x", "rests_on": []}] * 4}):
+        with pytest.raises(ValueError):
+            five_forces.validate_data(broken)
+
+
+def test_five_forces_stored_before_step_9_still_check_and_show_as_they_did():
+    old = _legacy_forces_data()
+    five_forces.validate_data(old)
+    html = five_forces.render_data(old)
+    assert "<h4>Threat of entry: Medium</h4>" in html and "Profit potential: Medium" in html
+    assert base.esc(five_forces.JUDGEMENT_NOTE) in html
+    broken = {**old, "profit_potential": "Unknown"}
+    with pytest.raises(ValueError, match="profit_potential"):
+        five_forces.validate_data(broken)
+
+
+def test_a_rating_in_the_prose_is_asked_again_then_taken_out():
+    rated = {**_forces_answer(), "narrative": "Rivalry is high here. Prices are public.",
+             "findings": ["Low barriers to entry. Two rivals publish prices."]}
+    fake = Sequence(rated, rated)
+    section = five_forces.produce(_context(), model=fake)
+    assert len(fake.calls) == 2
+    assert "rivalry is high" in fake.calls[1]["user"]["previous_answer_rejected"]
+    assert section["narrative"] == "Prices are public."
+    assert section["findings"] == ["Two rivals publish prices."]
+    clean = Sequence({**_forces_answer(), "narrative": "Profit potential is low."}, _forces_answer())
+    assert five_forces.produce(_context(), model=clean)["narrative"].startswith("Narrative")
+
+
+def test_prose_left_empty_by_the_check_says_what_was_measured():
+    rated = {**_forces_answer(), "narrative": "Buyer power is strong.", "findings": ["Threat is low."]}
+    section = five_forces.produce(_context(), model=Sequence(rated, rated))
+    assert section["narrative"].startswith("The tables show what this run measured")
+    assert section["findings"][0].endswith("are measured in this run.") or \
+        section["findings"] == ["None of the drivers looked for is measured in this run."]
 
 
 # --------------------------------------------------------------------------- generic strategy
@@ -489,10 +541,10 @@ def test_a_requirement_that_does_not_fit_the_business_is_set_aside():
 
 
 def test_unsupported_judgements_are_marked_briefly():
-    for module in (five_forces, generic_strategy):
-        assert "(judgement)" in module._SYSTEM
-        assert "judgement without supplied evidence" not in module._SYSTEM
-    assert "why the barrier is low" in five_forces._SYSTEM
+    assert "(judgement)" in generic_strategy._SYSTEM
+    assert "judgement without supplied evidence" not in generic_strategy._SYSTEM
+    # The five forces ask no rating at all: an implication rests on measured drivers.
+    assert "Do not rate any force" in five_forces._SYSTEM and "rests_on" in five_forces._SYSTEM
 
 
 def test_the_differentiator_comes_from_the_differentiators_section():
@@ -520,17 +572,6 @@ def test_an_unproven_differentiator_says_so_in_the_statement():
 
 
 # --------------------------------------------------------------------------- scorecard 2026-11-02
-def test_five_forces_reads_fields_left_inside_an_unclosed_forces_object():
-    # The model sometimes never closes "forces", so the repaired JSON nests the rest in it.
-    answer = _forces_answer()
-    top = {k: answer.pop(k) for k in list(answer) if k != "forces"}
-    answer["forces"].update(top)
-    section = five_forces.produce(_context(), model=Fake(answer))
-    assert section["narrative"].startswith("Narrative")
-    assert set(section["data"]["forces"]) == set(five_forces.SUBFACTORS)
-    assert section["data"]["governing_forces"] == ["rivalry"]
-
-
 def test_an_analog_naming_a_characteristic_value_is_read_as_its_key():
     answer = _analogs_answer()
     answer["analogs"][0] = _analog("Analog 0", ("business_model", "Network effects", "fragmented"))
@@ -636,13 +677,12 @@ def test_the_prompt_keeps_quoted_figures_in_digits_and_only_counts_in_words():
 
 def test_a_rejected_answer_is_asked_again_once_with_the_reason():
     # Measured 2026-11-02: a failed section cost a whole correction round 13 times.
-    bad = _forces_answer()
-    bad["forces"]["entry"]["subfactors"].pop()
+    bad = {**_forces_answer(), "findings": []}
     fake = Sequence(bad, _forces_answer())
     section = five_forces.produce(_context(), model=fake)
     assert section["research_status"] == "derived" and len(fake.calls) == 2
     assert "previous_answer_rejected" not in fake.calls[0]["user"]
-    assert "entry sub-factors" in fake.calls[1]["user"]["previous_answer_rejected"]
+    assert "findings" in fake.calls[1]["user"]["previous_answer_rejected"]
     assert "previous_answer_rejected" in fake.calls[1]["system"]
 
 
@@ -723,9 +763,32 @@ def test_a_count_of_warning_signs_is_shown_without_a_verdict_no_study_supports()
     assert "Warning signs of being stuck in the middle" in html and "a count, not a test" in html
 
 
-def test_the_forces_ratings_are_said_to_be_judgement():
-    # Each force's overall rating is a model's separate call: code only checks the label is
-    # High, Medium or Low, and Porter gives no such scale.
+def test_the_forces_say_why_no_force_is_rated():
     context = _context()
     html = five_forces.render_data(five_forces.produce(context, model=Fake(_forces_answer()))["data"])
-    assert "judgement" in html and "not measured" in html
+    assert "No force is rated high or low: Porter gives no such scale" in html
+    assert "judgement" in html            # the implications are labelled as the report's judgement
+
+
+@pytest.mark.parametrize("text", ["Buyers see prices (buyer.prices_public).", "You should publish prices.",
+                                  "Upstream sections show prices.", "Buyers compare \u2014 then choose."])
+def test_an_implication_a_founder_may_not_read_is_asked_again_then_dropped(text):
+    unfit = _forces_answer({"text": text, "rests_on": ["buyer.prices_public"]})
+    fake = Sequence(unfit, unfit)
+    section = five_forces.produce(_context(), model=fake)
+    assert len(fake.calls) == 2 and section["data"]["implications"] == []
+
+
+def test_an_implication_ends_once_and_a_driver_gone_from_the_table_is_not_named():
+    data = five_forces.produce(_context(), model=Fake(_forces_answer(
+        {"text": "Will buyers compare prices?", "rests_on": ["buyer.prices_public"]})))["data"]
+    html = five_forces.render_data(data)
+    assert "Will buyers compare prices? Rests on: rivals that publish a price." in html
+    cut = {**data, "drivers": [r for r in data["drivers"] if r["id"] != "buyer.prices_public"]}
+    assert "<li>Will buyers compare prices?</li>" in five_forces.render_data(cut)
+
+
+def test_a_driver_id_left_in_the_prose_after_the_re_ask_is_taken_out():
+    named = {**_forces_answer(), "narrative": "Sellers are many (rivalry.sellers). Prices are public."}
+    section = five_forces.produce(_context(), model=Sequence(named, named))
+    assert section["narrative"] == "Prices are public."
