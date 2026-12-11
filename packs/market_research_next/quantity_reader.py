@@ -42,7 +42,7 @@ SYSTEM = """You read a founder's survey answers and list every number they give,
 
 Return one JSON object {"quantities": [...]} where each item is a figure or a conversion the founder stated. Fields (leave out any that do not apply):
 
-- kind: one of price, unit_cost, fixed_cost, capacity, ceiling, goal_sales, goal_pay, goal_count, count. For a conversion between two units, give ratio: true instead of kind.
+- kind: one of price, unit_cost, fixed_cost, capacity, ceiling, goal_sales, goal_pay, goal_count, count, startup_cost. For a conversion between two units, give ratio: true instead of kind.
 - amount: the number exactly as the founder gave it. "£9.5k" is 9500, "65 cents" is 0.65, "five" is 5. Leave it out when the founder names a cost but gives no figure ("rates, I don't know yet"): the cost is still listed, with its label, and nothing is invented.
 - currency: the three-letter code of the currency (USD, GBP, EUR, CAD, INR, CHF and so on), from the symbol or words and from where the business is: a bare "$" is the dollar of the country the business is in. Required for any amount of money.
 - per: what one amount is for, as one or two words: "visit", "guest night", "seat". For a price per use, this is the thing used, never a time word. For a share of the price (see share), leave it out.
@@ -66,7 +66,7 @@ Kinds:
 - The founder's overall estimate of their monthly costs ("about £1,300 a month all told") is not a cost line: when they also list the items, list the items only; when it is the only cost figure they give, list it as one fixed_cost labelled "all costs".
 - A number in a rule or a condition ("a certificate is needed for more than six beds", "the licence allows 20 at once") is a count, never a capacity or a ceiling. A ceiling is only what the founder says they themselves can handle.
 - A figure someone else states ("my cousin clears about $8k") is not the founder's goal: leave it out. A rival's price, or what customers pay somewhere else today, is not the founder's price: leave it out.
-- A cost paid once (a deposit, a piece of kit bought outright, setting up) is not a fixed_cost: leave it out.
+- A cost paid once (a deposit, a piece of kit bought outright, setting up, fitting out) is not a fixed_cost: it is a startup_cost, with a label and no period.
 - The input may hold number_corrections: the founder's later corrections. List each figure a correction gives as its own item, quoting the correction as said, with field "number_corrections". A correction replaces the earlier reading of the same figure. A total the founder gives in a correction ("fixed costs are £1,740 a month in total") is one fixed_cost labelled "all costs".
 
 List every figure, one item each, even when you are unsure of the kind; code checks each quote against the answers and drops what it cannot verify. Output only the JSON object."""
@@ -256,14 +256,16 @@ def _same(a: Any, b: Any) -> bool:
 
 
 _WHAT = {"price": "price", "unit_cost": "cost of each sale", "fixed_costs": "fixed costs a month",
-         "capacity": "capacity", "goal": "goal"}
+         "capacity": "capacity", "goal": "goal", "startup_costs": "costs paid once before opening"}
 #: The kinds of quantity each figure rests on, for the "already corrected" rule.
 _KINDS = {"price": ("price",), "unit_cost": ("unit_cost",), "fixed_costs": ("fixed_cost",),
-          "capacity": ("capacity",), "goal": ("goal_sales", "goal_pay", "goal_count")}
+          "capacity": ("capacity",), "goal": ("goal_sales", "goal_pay", "goal_count"),
+          "startup_costs": ("startup_cost",)}
 #: The answers each figure is read from, for the "could not read" question.
 _ANSWERS_FOR = {"price": ("business_model",), "unit_cost": ("unit_economics",),
                 "fixed_costs": ("fixed_costs", "monthly_cost_estimate"),
-                "capacity": ("service_capacity",), "goal": ("success_target",)}
+                "capacity": ("service_capacity",), "goal": ("success_target",),
+                "startup_costs": ("fixed_costs", "monthly_cost_estimate", "constraints")}
 _HAS_NUMBER = re.compile(r"\d")
 
 
@@ -278,7 +280,20 @@ def _has_number(text: str) -> bool:
     return bool(_HAS_NUMBER.search(text)) or any(text[a:b].strip().lower() != "one" for _, a, b in spans(text))
 #: The read-back line each figure is shown under (quantity.readback).
 _READ_AS = {"price": "Price", "unit_cost": "Cost of each sale", "fixed_costs": "Fixed costs",
-            "capacity": "Capacity", "goal": "Goal"}
+            "capacity": "Capacity", "goal": "Goal", "startup_costs": "Costs paid once"}
+
+
+def invited(answers: Mapping[str, str], numbers: FounderNumbers) -> list[dict[str, str]]:
+    """What the review page asks for and does not wait on: a figure no answer gave, and the
+    report can do without. Today only what is paid once before opening: never read means
+    never said, so the founder is asked once, and "none" or "I don't know yet" is an answer
+    (step 8, 2026-12-10). Left blank, the report shows no such figure."""
+    key = "startup_costs"
+    if numbers.of_kind("startup_cost") or str(answers.get(ANSWER_PREFIX + key) or "").strip():
+        return []
+    return [{"key": key, "what": _WHAT[key], "optional": True,
+             "ask": ("What will you pay once, before opening: a deposit, equipment bought outright, fitting out? "
+                     "List each with its amount, or type none. You can leave this blank.")}]
 
 
 def _shown(key: str, value: Any, sign: str) -> str:
@@ -339,7 +354,7 @@ def _settled(numbers: FounderNumbers, open_before: list[str] | None) -> set[str]
 #: overall" is the whole figure or one more line is read from its words, and read wrongly
 #: it trebles or wipes a total; a move this large is put to the founder either way
 #: (fifth review, 2026-12-06).
-_SUMS = ("fixed_costs", "unit_cost")
+_SUMS = ("fixed_costs", "unit_cost", "startup_costs")
 _FAR = 0.25
 
 
@@ -432,7 +447,11 @@ def _doubted(refused: Any, numbers: FounderNumbers | None = None) -> dict[str, t
     kinds = {kind: key for key, group in _KINDS.items() for kind in group}
     out: dict[str, tuple[str, bool]] = {}
     for reason in refused or ():
-        head, _, tail = str(reason).partition(": ")
+        # The quote is the reason's last part, written as a Python string: found from the
+        # end, so a reason that holds ": " itself does not garble it (a review, 2026-12-10).
+        reason = str(reason)
+        cut = max(reason.rfind(": '"), reason.rfind(': "'))
+        head, tail = (reason[:cut], reason[cut + 2:]) if cut >= 0 else reason.partition(": ")[::2]
         key = kinds.get(head.split(" ", 1)[0])
         if not key or key in out:
             continue
@@ -500,6 +519,10 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             out.append({"key": key, "what": what, "unconfirmed": True,
                         "ask": (f"We read your {what} as {_shown(key, a, sign)} from the wording of your answer, "
                                 "and are not sure of it. If it is right, type it here; if not, type the right figure.")})
+            continue
+        if key == "startup_costs":
+            # A line read and refused is asked above, as any figure in doubt. One never read
+            # is no figure in doubt: it is invited, and does not hold the report (`invited`).
             continue
         if key == "capacity" and (daily := _a_day_and_no_days(numbers, answers)):
             # A rate by the day with no days said was a year of 365 days, in silence: a
@@ -608,6 +631,7 @@ def payload(answers: Mapping[str, str], description: str, reading: Reading | Map
             "lines": [l for l in shown if l["what"] not in {u["what"] for u in unknown}] + unknown,
             "questions": (questions(facts, description, numbers, open_before, raw.get("refused"))
                           if raw.get("available", True) else []),
+            "invited": invited(facts, numbers) if raw.get("available", True) else [],
             "refused": len(raw.get("refused") or []),
             "read": len(numbers.quantities) + len(numbers.ratios),
             "corrections": list(corrections) + [v for k, v in later.items() if k != CORRECTIONS_FIELD]}

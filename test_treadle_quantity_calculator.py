@@ -162,3 +162,68 @@ def test_hours_a_day_with_the_days_said_give_a_working_day():
     found = figures(context(said, typed))
     assert found["capacity_year"]["value"] == 5 * 5 * 40
     assert abs(found["break_even_day"]["value"] - 8 * 12 / 200) < 1e-9
+
+
+# --- step 8, part 2 (2026-12-10): what is paid once before opening
+VAN = ("£90 a clean. Supplies about £6 a clean. Van lease £300 a month, insurance £80 a month. "
+       "To get going I need the pressure washer, £1,800 bought outright, and a £500 deposit on the van.")
+VAN_TYPED = [
+    {"kind": "price", "amount": 90, "currency": "GBP", "per": "clean", "said": "£90 a clean"},
+    {"kind": "unit_cost", "amount": 6, "currency": "GBP", "per": "clean", "said": "Supplies about £6 a clean"},
+    {"kind": "fixed_cost", "amount": 300, "currency": "GBP", "period": "month", "label": "Van lease", "said": "Van lease £300 a month"},
+    {"kind": "fixed_cost", "amount": 80, "currency": "GBP", "period": "month", "label": "insurance", "said": "insurance £80 a month"},
+    {"kind": "startup_cost", "amount": 1800, "currency": "GBP", "label": "pressure washer", "said": "the pressure washer, £1,800 bought outright"},
+    {"kind": "startup_cost", "amount": 500, "currency": "GBP", "label": "van deposit", "said": "a £500 deposit on the van"},
+]
+
+
+def test_costs_paid_once_are_shown_and_never_spread_over_the_months():
+    found = figures(context(VAN, VAN_TYPED))
+    assert found["startup_costs"]["value"] == 2300 and found["startup_costs"]["basis"] == "calculated"
+    assert found["sales_to_repay_startup"]["value"] == 28            # 2,300 / 84 = 27.4, a whole clean up
+    assert found["fixed_costs_month"]["value"] == 380                 # the one-off costs are not in it
+
+
+def test_a_cost_paid_once_needs_words_that_say_so_or_a_question_that_asked_for_it():
+    from packs.market_research_next.quantity import ANSWER_PREFIX, accepted
+
+    rec = {"kind": "startup_cost", "amount": 1200, "currency": "GBP", "label": "chairs", "said": "chairs £1,200"}
+    kept, _, refused = accepted([rec], "Chairs £1,200.")
+    assert not kept and refused == ["startup_cost not said to be paid once: 'chairs £1,200'"]
+    kept, _, _ = accepted([{**rec, "field": ANSWER_PREFIX + "startup_costs"}], {ANSWER_PREFIX + "startup_costs": "Chairs £1,200."})
+    assert [q.amount for q in kept] == [1200] and kept[0].period is None
+    # A cost with a period of its own is not paid once.
+    kept, _, refused = accepted([{**rec, "amount": 50, "said": "set-up fee £50 a month"}], "A set-up fee £50 a month.")
+    assert not kept and refused[0].startswith("startup_cost said with a period")
+
+
+def test_none_is_an_answer_and_blank_shows_nothing():
+    from packs.market_research_next.quantity import ANSWER_PREFIX
+
+    plain = VAN_TYPED[:4]
+    assert "startup_costs" not in figures(context(VAN, plain))
+    found = figures(context(VAN, plain, **{ANSWER_PREFIX + "startup_costs": "none"}))
+    assert found["startup_costs"]["value"] == 0 and found["startup_costs"]["formula"] == "stated: none"
+    assert "sales_to_repay_startup" not in found
+
+
+def test_the_review_page_invites_costs_paid_once_and_does_not_wait_on_them():
+    from packs.market_research_next import quantity_reader as qr
+    from packs.market_research_next.quantity import ANSWER_PREFIX, founder_numbers
+
+    answers = {"business_model": "£90 a clean."}
+    numbers = founder_numbers(context(VAN, VAN_TYPED[:1], **answers))
+    asked = qr.invited(answers, numbers)
+    assert [q["key"] for q in asked] == ["startup_costs"] and asked[0]["optional"]
+    assert "startup_costs" not in {q["key"] for q in qr.questions(answers, VAN, numbers)}
+    # Once answered, or once a cost paid once is read, it is not invited again.
+    assert qr.invited({**answers, ANSWER_PREFIX + "startup_costs": "none"}, numbers) == []
+    assert qr.invited(answers, founder_numbers(context(VAN, VAN_TYPED, **answers))) == []
+
+
+def test_not_knowing_the_costs_paid_once_is_told_to_the_reader():
+    from packs.market_research_next.analysis import founder_costs
+    from packs.market_research_next.quantity import ANSWER_PREFIX
+
+    told = founder_costs.checks(context(VAN, VAN_TYPED[:4], **{ANSWER_PREFIX + "startup_costs": "I don't know yet"}))
+    assert any("paid once before opening" in t for t in told)

@@ -29,8 +29,9 @@ from . import day_names, money, said_amount
 
 #: What a figure is. A goal is sales coming in, pay the founder keeps, or a count of
 #: customers; a ceiling is the most customers the founder can serve, not a rate.
+#: A start-up cost is paid once, before opening: never a month's cost (step 8, 2026-12-10).
 KINDS = ("price", "unit_cost", "fixed_cost", "capacity", "ceiling", "goal_sales", "goal_pay",
-         "goal_count", "count")
+         "goal_count", "count", "startup_cost")
 PERIODS = ("day", "week", "month", "year")
 #: How many of each period a year holds, for a figure with no working days of its own.
 PER_YEAR = {"day": 365, "week": 52, "month": 12, "year": 1}
@@ -53,7 +54,7 @@ def every_day_said(text: str) -> bool:
                for part in re.split(r"(?<=[.!?;])\s+|\n", str(text or "")))
 
 
-_MONEY_KINDS = frozenset({"price", "unit_cost", "fixed_cost", "goal_sales", "goal_pay"})
+_MONEY_KINDS = frozenset({"price", "unit_cost", "fixed_cost", "goal_sales", "goal_pay", "startup_cost"})
 _COUNT_KINDS = frozenset({"capacity", "ceiling", "goal_count", "count"})
 #: The survey field a founder's correction is kept under, as their own words. A quantity
 #: found there is the founder's later word on that figure and outranks an earlier one.
@@ -62,10 +63,10 @@ CORRECTIONS_FIELD = "number_corrections"
 #: to "what is your cost of each sale?" is kept under ANSWER_PREFIX + "unit_cost", and is
 #: that figure whole: it stands in place of everything read for it before. A correction
 #: typed without being asked is one line put right, and replaces only the line it names.
-ASKED = ("price", "unit_cost", "fixed_costs", "capacity", "goal")
+ASKED = ("price", "unit_cost", "fixed_costs", "capacity", "goal", "startup_costs")
 ANSWER_PREFIX = "number_answer_"
 _ASKED_AS = {"price": "price", "unit_cost": "unit_cost", "fixed_cost": "fixed_costs", "capacity": "capacity",
-             "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal"}
+             "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal", "startup_cost": "startup_costs"}
 #: Fields code sets from where and how the quote sits in the founder's words. A reader's
 #: value for them is never used.
 CODE_OWNED = ("total", "context", "order", "added", "times", "every", "usual")
@@ -328,6 +329,11 @@ _ADDS = re.compile(r"\b(?:forgot|forgotten|also|another|plus|as\s+well|on\s+top|
 _BILLED = re.compile(r"\s*(?:and\s+)?(?:is\s+|it'?s\s+|that'?s\s+)?(?:billed|paid|charged|invoiced|payable|due)\b", re.I)
 #: A cost paid once is not a cost of every month.
 _ONE_OFF = re.compile(r"\bone[\s-]?(?:time|off)\b|\bonce\b|\bup[\s-]?front\b", re.I)
+#: The words that say a cost is paid once to open: "a £2,000 deposit", "bought outright",
+#: "fitting out the shop", "to set up", "before opening".
+_STARTING = re.compile(r"\b(?:one[\s-]?(?:time|off)|once|up[\s-]?front|deposit|outright|set(?:ting)?[\s-]?up|"
+                       r"start(?:ing)?[\s-]?up|fit(?:ting)?[\s-]?out|to\s+(?:open|start|launch|get\s+(?:started|going))|"
+                       r"before\s+(?:opening|launch|we\s+open|i\s+open|we\s+start|i\s+start))\b", re.I)
 _PAID = r"[$£€]\s?[\d,.]+k?\s?"
 _PERIOD_SAID = {
     "day": re.compile(r"\b(?:day|daily)\b|/\s?day\b", re.I),
@@ -463,6 +469,30 @@ def _billing(text: str, end: int) -> str:
     return said if _BILLED.match(said) and not _NUMBER.search(said) else ""
 
 
+def plain_periods(text: str) -> str:
+    from . import plain
+    return plain.periods(text)
+
+
+def _upto_next_number(words: str, amount: float | None) -> str:
+    """`words` up to the first number after the one that is `amount`."""
+    spans = said_amount.spans(words)
+    mine = next((i for i, (v, _, _) in enumerate(spans) if amount is not None
+                 and abs(v - amount) <= max(0.005, 0.001 * abs(v))), None)
+    if mine is None or mine + 1 >= len(spans):
+        return words
+    return words[:spans[mine + 1][1]]
+
+
+def _lead(text: str, start: int) -> str:
+    """The words in a figure's own clause that lead into it: since the last number or the
+    last break of a clause. "₹15,000 a month each, so ₹60,000 in all": "so" leads to the
+    total, and the "each" belongs to the figure before it (2026-12-10)."""
+    before = text[:start]
+    cut = max([m.end() for m in _NUMBER.finditer(before)] + [m.end() for m in _CLAUSE_END.finditer(before)] + [0])
+    return before[cut:]
+
+
 def _led_by(text: str, start: int) -> str:
     """The words that lead up to a figure and belong to it: since the figure before it, or
     the start of its sentence. "Small £30 and large £60 and the usual is £45": "the usual"
@@ -574,11 +604,11 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     if q.kind == "capacity" and (starting := _AT_FIRST.search(clause)):
         # What the founder expects to sell to begin with is not the most they can serve:
         # the figure's own clause says which it is (the wording reader leaves it out too).
-        return f"a capacity said as a start, not a limit ({starting.group(0)})"
+        return f"{q.kind} said as a start, not a limit ({starting.group(0)})"
     if q.kind in ("goal_sales", "goal_pay") and q.per and _unit(q.per) not in PERIODS:
         # "I keep about £6 a sale" is a margin. Read as the goal it stood as £6 a year
         # (found 2026-12-06). A goal is an amount for a period.
-        return f"a goal per {q.per.replace('-', ' ')}: an amount for each sale is not a goal"
+        return f"{q.kind} per {q.per.replace('-', ' ')}, an amount for each sale and not a goal"
     if not _in_words(q.per, vocabulary) or not _in_words(q.of, vocabulary):
         # A unit is the founder's word for what they sell or count: one they never used
         # cannot be matched to their other figures, and is the reader's invention.
@@ -608,8 +638,25 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     # each period that was used.
     said = _periods_said(_own_words(clause, quote), q.per or q.of) or _periods_said(
         _billing(text, at + len(quote)), q.per or q.of)
-    if q.kind == "fixed_cost" and _ONE_OFF.search(clause) and not said:
-        return "a cost paid once is not a monthly cost"     # "£60 once a week" is a weekly cost
+    # Whether a cost is paid once is read in its own words and the words leading into them,
+    # never the rest of the sentence: "Rent is £900, and the deposit is £1,800 up front" made
+    # the rent a cost paid once (a review, 2026-12-10).
+    # Refused as a monthly cost on the wider words (since the last number, the reader's
+    # label): a wrong refusal is a question. Accepted as paid once only on the narrow ones.
+    its_words = _lead(text, at) + " " + _own_words(clause, quote)
+    wide = _led_by(text, at) + " " + _own_words(clause, quote) + " " + (q.label or "")
+    if q.kind == "fixed_cost" and _STARTING.search(wide) and not said:
+        # Begun with its kind, as every refusal is, so the review page asks: begun "a cost
+        # paid once", wages of R56,000 a month left the sum with no question (2026-12-10).
+        return "fixed_cost paid once is not a monthly cost"     # "£60 once a week" is a weekly cost
+    if q.kind == "startup_cost":
+        # Paid once, before opening: the founder's words say so, or they are the answer to
+        # being asked for those costs. A cost with a period of its own is not paid once.
+        if said:
+            return "startup_cost said with a period of its own"
+        if not (field == ANSWER_PREFIX + "startup_costs" or _STARTING.search(its_words)):
+            return "startup_cost not said to be paid once"
+        q = dataclasses.replace(q, period=None)
     period, per = q.period, q.per
     span = _spanned(_own_words(clause, quote))
     if span and q.kind in ("fixed_cost", "goal_sales", "goal_pay"):
@@ -631,6 +678,14 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         # A price is billed by the calendar only when its own words say so: a period the
         # reader adds to a price per use changes every figure after it.
         period = None
+    if q.kind == "price" and per and (two := _TWO_UNITS.search(_own_words(clause, quote))):
+        # "£35 an hour per student", "£30 a night per guest": the price is for one of each,
+        # a student-hour. Read as "per hour" alone, two students in an hour were one sale
+        # (the quantity set, 2026-12-10). Periods of the calendar are left to the period.
+        first, second = _unit(two.group(1)), _unit(two.group(2))
+        if (per in (first, second) and first in _SERVED and second not in _CALENDAR | _SERVED | _NOT_A_THING
+                and first != second):
+            per = f"{second}-{first}"
     if q.kind == "price" and period in ("day", "week"):
         # A price by the day or the week is a price for a day or a week of the thing: what
         # is sold is the dog-day. Kept as a billing period it was made a month of 30 days
@@ -721,13 +776,16 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
             # `_given` and checked against the words; the days are counted from the words
             # by code or not at all.
             continue
-        said = str(item.get("said") or "")
+        # A quote's closing stop is not its words: kept, the words read around it ran on into
+        # the next sentence, and "once a year" there made a monthly wage a cost paid once
+        # (the line set, 2026-12-10).
+        said = str(item.get("said") or "").strip().rstrip(".!?;:").rstrip()
         quote = _norm(said)
         hint = str(item.get("field") or "")
         found = [(order, field, text, _find(quote, text)) for order, (field, text) in enumerate(parts)] if quote else []
         found = [f for f in found if f[3] is not None]
         if not found:
-            refused.append(f"quote not in the founder's answers: {said[:80]!r}")
+            refused.append(f"{item.get('kind') or 'figure'} quote not in the founder's answers: {said[:80]!r}")
             continue
         # Which part the quote is from, when it is in several. The answer to being asked
         # for this very figure claims it. A correction claims it only when the reader says
@@ -757,7 +815,7 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
                 continue
             q = Quantity.from_dict({k: v for k, v in item.items() if k not in CODE_OWNED})
         except (TypeError, ValueError) as exc:
-            refused.append(f"{exc}: {said[:80]!r}")
+            refused.append(f"{item.get('kind') or 'figure'} could not be read ({exc}): {said[:80]!r}")
             continue
         figure = q.share if q.share is not None else q.amount
         article = _ARTICLE_BEFORE.search(text, max(0, at - 4), at) if figure is not None else None
@@ -841,6 +899,16 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
     return kept, ratios, refused
 
 
+#: Words of the calendar, left to a figure's period and never made a unit of it.
+_CALENDAR = frozenset({*PERIODS, "annum", "fortnight", "quarter", "yr", "mo", "mth", "wk", "term", "season", "semester",
+                       "daily", "weekly", "monthly", "yearly", "annually", "annual", "quarterly", "fortnightly", "nightly"})
+#: Words after "each" that are no thing: "each of them", "each one", "each time".
+_NOT_A_THING = frozenset({"of", "the", "a", "an", "one", "other", "time", "times", "and", "or", "to", "in", "at",
+                          "for", "with", "is", "was", "way", "pay", "paid"})
+#: The units a stretch of service is sold in, which a price can be for each person of.
+_SERVED = frozenset({"hour", "hr", "night", "minute", "min", "session", "lesson", "class", "shift", "visit"})
+#: A price for one of each of two things: "an hour per student", "a night per guest".
+_TWO_UNITS = re.compile(r"\b(?:a|an|per|each)\s+([a-z]+)\s+(?:per|a|an|each|for\s+each)\s+([a-z]+)\b", re.I)
 #: The article an amount said in words begins with: "a hundred", "a buck fifty", "an eighth".
 _ARTICLE_BEFORE = re.compile(r"\b(a|an)\s+$", re.I)
 
@@ -921,8 +989,23 @@ def _each(q: Quantity, quantities: list[Quantity], sentences: Mapping[tuple[str,
     a month). A capacity with no such count stands as it is said."""
     if q.kind not in ("fixed_cost", "capacity") or q.amount is None:
         return q
-    own = _own_clause(q) or q.said
+    # The founder's clause around the quote, not the quote alone: "5 nights a week" quoted
+    # from "each van is out about 5 nights a week" lost the vans (2026-12-10).
+    # The figure's own words, up to the next number: "12 jobs a day across all of them with
+    # each van doing 4" is a total, and the "each" belongs to the 4. Words leading into the
+    # quote are not read: reading them made "fuel £300 a month" after "£400 a month each" a
+    # cost for each van (two reviews, 2026-12-10). Where the reader quotes too little, the
+    # two readers disagree and the founder is asked.
+    whole = _own_clause(q) or q.said
+    own = _upto_next_number(whole, q.amount)
     per = q.per if q.per and _unit(q.per) not in PERIODS else None
+    if own != whole and _EACH_SAID.search(plain_periods(own)):
+        # Another number follows in the same words, and the "each" may be its own ("12 jobs
+        # a day across all of them with each van doing 4"): code cannot tell, so a capacity
+        # stands as said and a cost for each is asked (two reviews, 2026-12-10).
+        if q.kind == "capacity":
+            return q
+        return f"{q.kind} given for each of several, beside another figure in the same words"
     hourly = q.kind == "fixed_cost" and bool(per) and _unit(per) == "hour"
     from . import plain
 
@@ -1350,6 +1433,21 @@ class FounderNumbers:
     def ceiling(self) -> Quantity | None:
         return _latest(self.of_kind("ceiling"))
 
+    def startup_costs(self, answers: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+        """What the founder pays once, before opening: {"lines": [(name, amount)], "total",
+        "none"}. The answer to being asked stands over what was read elsewhere; "none" in
+        that answer is a total of nothing, said by the founder; nothing read and nothing
+        said is None, and no figure is shown."""
+        said = str((answers or {}).get(ANSWER_PREFIX + "startup_costs") or "")
+        found = [q for q in self.of_kind("startup_cost") if q.amount is not None]
+        answered = [q for q in found if _is_answer(q)]
+        lines = answered or found
+        if not lines:
+            none = _NONE_SAID.match(said)
+            return {"lines": [], "total": 0.0, "none": True, "read": (none,)} if none else None
+        named = [(q.label or q.said, float(q.amount) * q.times) for q in lines]
+        return {"lines": named, "total": sum(a for _, a in named), "none": False, "read": tuple(lines)}
+
     def goal(self) -> Quantity | None:
         return _latest(self.of_kind("goal_sales", "goal_pay", "goal_count"))
 
@@ -1389,6 +1487,13 @@ NOT_KNOWN = "I don't know yet"
 _NOT_KNOWN = re.compile(r"\b(?:don'?t\s+know|do\s+not\s+know|not\s+sure|unsure|no\s+idea|unknown|tbd|n/?a|"
                         r"not\s+(?:yet\s+)?(?:known|worked\s+out|figured\s+out|decided|settled)|"
                         r"haven'?t\s+(?:worked|figured|decided))\b", re.I)
+
+
+#: An answer that there is none: "none", "nothing", "no start-up costs", "zero", "0".
+#: The whole answer, and nothing more: "no more than £5,000" and "nothing much, maybe £2k" give
+#: figures, and "no idea" is not knowing (a review, 2026-12-10).
+_NONE_SAID = re.compile(r"^\s*(?:none|nothing|nil|zero|0|no(?:\s+(?:start[\s-]?up\s+)?costs?)?|none\s+at\s+all|"
+                        r"there\s+are\s+none|we\s+have\s+none)\s*[.!]?\s*$", re.I)
 
 
 def says_not_known(text: Any) -> bool:
@@ -1613,4 +1718,10 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
             when = (f" every {q.every:g} {q.period}s" if q.every != 1 else f" a {q.period}") if q.period else ""
             read = f"{_money(q)}{when} {what}{year}"
         line("Goal", read, q.said)
+    start = numbers.startup_costs()
+    if start and start["lines"]:
+        sign = next((q.sign for q in numbers.of_kind("startup_cost") if q.sign), "")
+        line("Costs paid once", f"{sign}{start['total']:,.0f} before opening, across {len(start['lines'])} "
+             f"item{'s' if len(start['lines']) != 1 else ''}",
+             "; ".join(str(name) for name, _ in start["lines"])[:160])
     return out

@@ -139,6 +139,12 @@ _CUT = {"wk": "week", "mo": "month", "mth": "month", "mnth": "month", "yr": "yea
 _P_CUT = {"h": "hour", "hr": "hour", "d": "day", "w": "week", "wk": "week", "m": "month", "mo": "month", "mth": "month",
           "y": "year", "yr": "year", "a": "year"}
 _P_SLASH = re.compile(r"(?<![a-z])p\s?/\s?(" + "|".join(sorted(_P_CUT, key=len, reverse=True)) + r")\b", re.I)
+#: "R28k each pm", "R100k pa": per month and per year, after an amount of money only: a
+#: sign, letters written against the number ("r28k" once lowercased) or a code. After a time
+#: ("closes at 5 pm") it is the afternoon.
+_PM_PA = re.compile(r"((?:[£$€¥₹₦₱₩₪₫₴₸₺₼₽₾₵]\s?|\b[A-Za-z]{1,3}(?=\d)|\b[A-Z]{3}\s)[0-9][0-9,.]*(?:\s?(?i:k|m|bn)\b)?"
+                    r"(?:\s+(?i:each|a\s+head|per\s+head))?)\s+((?i:pm|pa|p\.m\.|p\.a\.))(?!\w)(?!\.\w)")
+_PM_PA_WORD = {"pm": "a month", "p.m.": "a month", "pa": "a year", "p.a.": "a year"}
 _CUT_SHORT = re.compile(r"(?:(?<=[0-9a-z])\s*/\s*|\s+(?:per|a|each|every)\s+)(wk|mo|mth|mnth|yr)\b\.?", re.I)
 #: "monthly" after a number and what it counts ("£250 monthly", "20 clients weekly"), which
 #: is a rate. Before it ("monthly rent £900") it is a kind of cost, and is left.
@@ -153,15 +159,25 @@ _NUMBER_LY = re.compile(r"([0-9][0-9,.]*k?(?:\s+(?!(?:the|a|an|on|of|for|my|our|
 _SHORT = {"pcm": "month", "pm": "month", "p/m": "month", "pw": "week", "p/w": "week", "pa": "year",
           "p.a.": "year", "p/a": "year"}
 #: After money only, and never "pm" after a bare number, which is a time of day.
-_NUMBER_SHORT = re.compile(r"((?:[^\w\s][0-9][0-9,.]*k?)|(?:[0-9][0-9,.]*k))\s?(pcm|p/m|pm|pw|p/w|pa|p\.a\.|p/a)(?![\w/])",
+_NUMBER_SHORT = re.compile(r"((?:[£$€¥₹₦₱₩₪₫₴₸₺₼₽₾₵][0-9][0-9,.]*k?)|(?:[0-9][0-9,.]*k))\s?(pcm|p/m|pm|pw|p/w|pa|p\.a\.|p/a)(?![\w/])",
                            re.I)
 _BARE_SHORT = re.compile(r"([0-9][0-9,.]*)\s?(pcm|p/m|pw|p/w|pa|p\.a\.|p/a)(?![\w/])", re.I)
+
+
+def _pm_pa(m: re.Match) -> str:
+    """"pm" or "pa" after money as a month or a year; three capitals before the number are
+    money only when they are a currency's code ("Last orders SUN 4 pm" is a time)."""
+    head = m.group(1)
+    if head[:3].isalpha() and head[:3].isupper() and not money.known(head[:3]):
+        return m.group(0)
+    return f"{head} {_PM_PA_WORD[m.group(2).lower()]}"
 
 
 def periods(text: str) -> str:
     """`text` with each period said one way, and nothing else of it changed."""
     text = _ANNUM.sub("a year", text)
     text = _P_SLASH.sub(lambda m: f"a {_P_CUT[m.group(1).lower()]}", text)
+    text = _PM_PA.sub(_pm_pa, text)
     text = _CUT_SHORT.sub(lambda m: f" a {_CUT[m.group(1).lower()]}", text)
     text = _PER.sub(lambda m: f"a {m.group(1).lower()}", text)
     text = _SLASH.sub(lambda m: f" a {m.group(1).lower()}", text)

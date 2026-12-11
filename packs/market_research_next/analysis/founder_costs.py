@@ -284,6 +284,12 @@ def checks(context: dict) -> list[str]:
     items = estimate if len(estimate) >= 2 else listed if len(listed) >= 2 else []
     cur = symbol(facts.get("monthly_cost_estimate", ""), facts.get("fixed_costs", ""), context=context)
     told = [unknown] if (unknown := unknown_costs(context)) else []
+    from ..quantity import not_known
+
+    if not_known(context, "startup_costs"):
+        # Asked what is paid once before opening, the founder does not know yet: none is in
+        # the figures, and the reader is told so (step 8, 2026-12-10).
+        told.append("No costs paid once before opening are in these figures: the founder does not know them yet.")
     added = sum(line["amount"] for line in items)
     if total and items and abs(added - total) > MISMATCH * max(total, added):
         told.append(f"The monthly cost estimate of {cur}{total:,.0f} does not match the "

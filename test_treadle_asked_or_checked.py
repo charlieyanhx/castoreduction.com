@@ -540,3 +540,146 @@ def test_the_review_of_step_8_part_1():
     for no in ("Open every day except Sunday.", "We are not open every day.", "I post on Instagram every day.",
                "Returns accepted within 365 days.", "I do 16 cuts every day.", "Open daily but closed Mondays."):
         assert not every_day_said(no), no
+
+
+def test_a_price_whose_words_name_two_units_is_for_one_of_each():
+    def per(said, reader_per, text):
+        kept, _, _ = accepted([{"kind": "price", "amount": 35, "currency": "GBP", "per": reader_per, "said": said}], text)
+        return [q.per for q in kept]
+
+    assert per("£35 an hour per student", "hour", "£35 an hour per student.") == ["student-hour"]
+    assert per("£35 a night per guest", "night", "£35 a night per guest.") == ["guest-night"]
+    # A period of the calendar is the period, not a second unit.
+    assert per("£35 per seat per month", "seat", "£35 per seat per month.") == ["seat"]
+    assert per("£35 a subscriber per annum", "subscriber", "£35 a subscriber per annum.") == ["subscriber"]
+
+
+# --- the line set re-read under the start-up instructions (2026-12-10)
+def test_a_quotes_closing_stop_does_not_carry_the_next_sentence_into_it():
+    text = "Truck R14,200 pm. Two sisters at R28k each pm. Booth calibration R9,600 once a year."
+    read = [{"kind": "count", "amount": 2, "of": "sister", "said": "Two sisters at R28k each pm.", "field": "fixed_costs"},
+            {"kind": "fixed_cost", "amount": 28000, "currency": "ZAR", "per": "sister", "period": "month",
+             "said": "Two sisters at R28k each pm.", "field": "fixed_costs"}]
+    kept, _, refused = accepted(read, {"fixed_costs": text})
+    assert [(q.amount, q.times) for q in kept if q.kind == "fixed_cost"] == [(28000, 2.0)] and not refused
+
+
+def test_pm_and_pa_after_money_are_a_month_and_a_year_and_after_a_time_the_afternoon():
+    from packs.market_research_next import plain
+
+    assert plain.periods("Two sisters at R28k each pm.") == "Two sisters at R28k each a month."
+    assert plain.periods("Salary R100k pa") == "Salary R100k a year"
+    assert plain.periods("Rent GBP 900 pm") == "Rent GBP 900 a month"
+    for time in ("We close at 5 pm.", "doors at 7 pm sharp", "Open 9am to 5pm."):
+        assert plain.periods(time) == time
+
+
+def test_every_refusal_begins_with_the_kind_it_refused_so_it_is_asked():
+    # A refusal that did not name its kind reached no question: wages of 56,000 a month left
+    # the fixed costs in silence.
+    kept, _, refused = accepted([_cost(400, "a one-off £400 fee")], "There is a one-off £400 fee.")
+    assert not kept and refused[0].startswith("fixed_cost ")
+    _, asked, _ = _read({"fixed_costs": "Rent £800 a month. There is a one-off £400 fee."},
+                        [_cost(800, "Rent £800 a month"), _cost(400, "a one-off £400 fee")])
+    assert "fixed_costs" in asked
+
+
+def test_each_outside_the_figures_own_words_multiplies_nothing():
+    # Read from the words leading into a figure, "each" made one cost the next one's (two
+    # reviews, 2026-12-10). Where the reader quotes too little, the readers disagree and the
+    # founder is asked: a needless question, not a wrong figure.
+    said = "Four vans. In the season each van is out about 5 nights a week, 30 weeks a year."
+    read = [{"kind": "count", "amount": 4, "of": "van", "said": "Four vans", "field": "service_capacity"},
+            {"kind": "capacity", "amount": 5, "of": "night", "period": "week", "weeks_a_year": 30,
+             "said": "5 nights a week", "field": "service_capacity"}]
+    kept, _, _ = accepted(read, {"service_capacity": said})
+    assert [q.times for q in kept if q.kind == "capacity"] == [1.0]
+    said = "Two drivers on ₹15,000 a month each with fuel ₹8,000 a month."
+    read = [{"kind": "count", "amount": 2, "of": "driver", "said": "Two drivers"},
+            {"kind": "fixed_cost", "amount": 15000, "currency": "INR", "period": "month", "said": "Two drivers on ₹15,000 a month each"},
+            {"kind": "fixed_cost", "amount": 8000, "currency": "INR", "period": "month", "said": "fuel ₹8,000 a month"}]
+    kept, _, refused = accepted(read, said)
+    # The fuel is not multiplied; the wages are either for each driver or asked, never wrong.
+    costs = sorted((q.amount, q.times) for q in kept if q.kind == "fixed_cost")
+    assert (8000, 1.0) in costs and (8000, 2.0) not in costs
+    assert (15000, 2.0) in costs or any(r.startswith("fixed_cost given for each") for r in refused)
+    # Quoted whole, a total stays a total: the "each" belongs to the number after it.
+    read = [{"kind": "count", "amount": 4, "of": "van", "said": "4 vans", "field": "service_capacity"},
+            {"kind": "capacity", "amount": 12, "of": "job", "period": "day",
+             "said": "12 jobs a day across all of them with each van doing 4", "field": "service_capacity"}]
+    kept, _, _ = accepted(read, {"service_capacity": "4 vans, 12 jobs a day across all of them with each van doing 4."})
+    assert [q.times for q in kept if q.kind == "capacity"] == [1.0]
+
+
+# --- the review of start-up costs (2026-12-10)
+def test_each_after_the_figure_does_not_multiply_it():
+    said = "3 vans, 12 jobs a day across all of them with each van doing 4."
+    read = [{"kind": "count", "amount": 3, "of": "van", "said": "3 vans", "field": "service_capacity"},
+            {"kind": "capacity", "amount": 12, "of": "job", "period": "day", "said": "12 jobs a day across all of them",
+             "field": "service_capacity"}]
+    kept, _, _ = accepted(read, {"service_capacity": said})
+    assert [q.times for q in kept if q.kind == "capacity"] == [1.0]
+    kept, _, refused = accepted([_cost(900, "Rent £900 a month")], "Rent £900 a month for the unit where I see each customer.")
+    assert [q.amount for q in kept] == [900] and not refused
+
+
+def test_a_cost_paid_once_is_never_a_monthly_cost_and_rent_beside_a_deposit_stays_rent():
+    said = "To get going I need the pressure washer, £1,800 bought outright, and a £500 deposit on the van."
+    kept, _, refused = accepted([_cost(1800, "the pressure washer, £1,800 bought outright"), _cost(500, "a £500 deposit on the van")], said)
+    assert not kept and all(r.startswith("fixed_cost paid once") for r in refused)
+    said = "Rent is £900, and the deposit is £1,800 up front."
+    kept, _, refused = accepted([{"kind": "startup_cost", "amount": 900, "currency": "GBP", "said": "Rent is £900"}], said)
+    assert not kept and refused[0].startswith("startup_cost not said to be paid once")
+
+
+def test_none_is_only_an_answer_that_says_none_and_nothing_more():
+    from packs.market_research_next.quantity import _NONE_SAID
+
+    for yes in ("none", "None.", "nothing", "no costs", "no start-up costs", "zero", "0"):
+        assert _NONE_SAID.match(yes), yes
+    for no in ("no more than £5,000", "none yet but about £3k", "Nothing much, maybe £2k", "no idea yet",
+               "zero apart from the £1,800 washer", "Nothing decided yet"):
+        assert not _NONE_SAID.match(no), no
+
+
+def test_a_refusal_that_holds_its_own_colon_keeps_its_quote():
+    from packs.market_research_next.quantity_reader import _doubted
+
+    got = _doubted(["goal_pay per groom, an amount for each sale and not a goal: 'I keep about £34 a groom'",
+                    "fixed_cost could not be read (bad: value): 'Rent: £700'"])
+    assert got["goal"][0] == "I keep about £34 a groom" and got["fixed_costs"][0] == "Rent: £700"
+
+
+def test_pm_after_a_time_is_the_afternoon_whatever_comes_before_it():
+    from packs.market_research_next import plain
+
+    for time in ("Open 9 am – 5 pm", "Kids club 3:30 - 6 pm", "Doors open: 7 pm", "Classes Tue, Thu, 6 pm"):
+        assert plain.periods(time) == time, time
+
+
+def test_two_units_only_for_a_stretch_of_service_per_person():
+    def per(said, reader_per):
+        kept, _, _ = accepted([{"kind": "price", "amount": 2, "currency": "GBP", "per": reader_per, "said": said}], said + ".")
+        return [q.per for q in kept]
+
+    assert per("£2 per item per order", "item") == ["item"]
+    assert per("£2 a ticket per adult", "ticket") == ["ticket"]
+    assert per("£2 an hour per student", "hour") == ["student-hour"]
+
+
+
+def test_the_second_review_of_start_up_costs():
+    from packs.market_research_next import plain
+
+    # A deposit cut from its amount by a colon, or named only in the reader's label, is not a month's cost.
+    kept, _, refused = accepted([_cost(1800, "£1,800")], "Deposit: £1,800.")
+    assert not kept and refused[0].startswith("fixed_cost paid once")
+    kept, _, refused = accepted([_cost(1800, "£1,800", label="deposit")], "Van £1,800.")
+    assert not kept and refused[0].startswith("fixed_cost paid once")
+    # "Each time", "each one": no thing.
+    kept, _, _ = accepted([{"kind": "price", "amount": 10, "currency": "GBP", "per": "class", "said": "£10 a class each time"}],
+                          "It is £10 a class each time.")
+    assert [q.per for q in kept] == ["class"]
+    # Times, after any kind of word.
+    for time in ("5.30 pm", "9-5 pm", "9am-5pm", "Last orders SUN 4 pm"):
+        assert plain.periods(time) == time

@@ -42,14 +42,14 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "repair",
-      "said": "£4 a repair"
+      "said": "Soles, heels and glue come to about £4 a repair"
      },
      {
       "amount": 400,
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Kiosk rent",
+      "label": "kiosk rent",
       "period": "month",
       "said": "Kiosk rent £400 a month"
      },
@@ -122,69 +122,54 @@
    "quantity": {
     "quantities": [
      {
-      "field": "geography",
-      "kind": "count",
-      "amount": 15,
-      "of": "mile",
-      "said": "15 miles"
-     },
-     {
-      "field": "business_model",
-      "kind": "price",
       "amount": 45,
       "currency": "GBP",
+      "field": "business_model",
+      "kind": "price",
       "per": "groom",
       "said": "£45 a groom"
      },
      {
-      "field": "unit_economics",
-      "kind": "unit_cost",
       "amount": 6,
       "currency": "GBP",
+      "field": "unit_economics",
+      "kind": "unit_cost",
       "per": "groom",
-      "said": "£6 a groom"
+      "said": "Shampoo, blades and fuel about £6 a groom"
      },
      {
-      "field": "fixed_costs",
-      "kind": "fixed_cost",
       "amount": 310,
       "currency": "GBP",
-      "period": "month",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
       "label": "van finance",
+      "period": "month",
       "said": "Van finance £310 a month"
      },
      {
-      "field": "fixed_costs",
-      "kind": "fixed_cost",
       "amount": 95,
       "currency": "GBP",
-      "period": "month",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
       "label": "insurance",
+      "period": "month",
       "said": "insurance £95 a month"
      },
      {
+      "amount": 6,
+      "days_a_week": 4,
       "field": "service_capacity",
       "kind": "capacity",
-      "amount": 6,
       "of": "groom",
       "period": "day",
-      "days_a_week": 4,
       "said": "6 grooms a day, 4 days a week"
      },
      {
+      "by": "by the end of next year",
       "field": "success_target",
       "kind": "goal_count",
-      "amount": 150,
-      "of": "customer",
-      "by": "by the end of next year",
-      "said": "150 regular customers by the end of next year"
-     },
-     {
-      "field": "status_quo",
-      "kind": "count",
-      "amount": 6,
-      "of": "week",
-      "said": "every six weeks"
+      "of": "regular customer",
+      "said": "150 regular customers by the end of next year."
      }
     ]
    },
@@ -223,7 +208,7 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "job",
+      "per": "garden",
       "said": "£800 for a garden"
      },
      {
@@ -231,7 +216,7 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "job",
+      "per": "field boundary",
       "said": "£6,000 for a field boundary"
      },
      {
@@ -347,7 +332,7 @@
       "when": "now",
       "buyers": "business",
       "present": "residents",
-      "said": "I deliver cases to farm shops and delis, and they sell it on.",
+      "said": "I deliver cases to farm shops and delis",
       "field": "delivery_mode"
      }
     ],
@@ -363,7 +348,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "bottle",
-      "said": "Shops pay me £3.20 a bottle."
+      "said": "Shops pay me £3.20 a bottle"
      },
      {
       "amount": 1.1,
@@ -371,7 +356,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "bottle",
-      "said": "Chillies, bottle and label are £1.10 a bottle."
+      "said": "Chillies, bottle and label are £1.10 a bottle"
      },
      {
       "amount": 180,
@@ -380,7 +365,7 @@
       "kind": "fixed_cost",
       "label": "Kitchen hire",
       "period": "month",
-      "said": "Kitchen hire £180 a month."
+      "said": "Kitchen hire £180 a month"
      },
      {
       "amount": 4000,
@@ -388,7 +373,7 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "month",
-      "said": "£4,000 a month in sales."
+      "said": "£4,000 a month in sales"
      }
     ]
    },
@@ -424,7 +409,7 @@
      {
       "field": "business_model",
       "kind": "unit_cost",
-      "said": "The venue pays me 8% of the booking",
+      "said": "8%",
       "share": 0.08
      },
      {
@@ -555,7 +540,7 @@
       "kind": "price",
       "per": "home",
       "period": "month",
-      "said": "$89 a month per home."
+      "said": "$89 a month per home"
      },
      {
       "amount": 240,
@@ -564,7 +549,7 @@
       "kind": "fixed_cost",
       "label": "Servers",
       "period": "month",
-      "said": "Servers $240 a month."
+      "said": "Servers $240 a month"
      },
      {
       "amount": 120,
@@ -572,7 +557,7 @@
       "field": "success_target",
       "kind": "goal_count",
       "of": "home",
-      "said": "120 homes paying by the end of next year."
+      "said": "120 homes paying by the end of next year"
      }
     ]
    },
@@ -675,7 +660,7 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "year",
-      "said": "€60,000 a year in sales"
+      "said": "€60,000 a year"
      }
     ]
    },
@@ -712,55 +697,55 @@
    "quantity": {
     "quantities": [
      {
-      "kind": "price",
       "amount": 45,
       "currency": "EUR",
+      "field": "business_model",
+      "kind": "price",
       "per": "Inspektion",
-      "said": "45 € pro Inspektion",
-      "field": "business_model"
+      "said": "45 € pro Inspektion"
      },
      {
-      "kind": "unit_cost",
       "amount": 8,
       "currency": "EUR",
+      "field": "unit_economics",
+      "kind": "unit_cost",
       "per": "Inspektion",
-      "said": "8 € pro Inspektion",
-      "field": "unit_economics"
+      "said": "8 € pro Inspektion"
      },
      {
-      "kind": "fixed_cost",
       "amount": 900,
       "currency": "EUR",
-      "period": "month",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
       "label": "Miete",
-      "said": "Miete 900 € im Monat",
-      "field": "fixed_costs"
+      "period": "month",
+      "said": "Miete 900 € im Monat"
      },
      {
-      "kind": "fixed_cost",
       "amount": 60,
       "currency": "EUR",
-      "period": "month",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
       "label": "Versicherung",
-      "said": "Versicherung 60 € im Monat",
-      "field": "fixed_costs"
+      "period": "month",
+      "said": "Versicherung 60 € im Monat"
      },
      {
-      "kind": "capacity",
       "amount": 8,
-      "period": "day",
-      "of": "Inspektion",
       "days_a_week": 5,
-      "said": "8 Inspektionen am Tag, Montag bis Freitag",
-      "field": "service_capacity"
+      "field": "service_capacity",
+      "kind": "capacity",
+      "of": "Inspektion",
+      "period": "day",
+      "said": "8 Inspektionen am Tag, Montag bis Freitag"
      },
      {
-      "kind": "goal_pay",
       "amount": 2500,
       "currency": "EUR",
+      "field": "success_target",
+      "kind": "goal_pay",
       "period": "month",
-      "said": "2.500 € im Monat",
-      "field": "success_target"
+      "said": "2.500 € im Monat"
      }
     ]
    },
@@ -811,7 +796,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "taco",
-      "said": "$1.20 a taco"
+      "said": "about $1.20 a taco"
      },
      {
       "amount": 450,
@@ -838,7 +823,7 @@
       "kind": "capacity",
       "of": "taco",
       "period": "day",
-      "said": "200 tacos a day"
+      "said": "The cart can do about 200 tacos a day. Abierto jueves a domingo"
      },
      {
       "amount": 9000,
@@ -984,6 +969,13 @@
    "quantity": {
     "quantities": [
      {
+      "amount": 8,
+      "field": "geography",
+      "kind": "count",
+      "of": "mile",
+      "said": "8 miles"
+     },
+     {
       "amount": 650,
       "currency": "GBP",
       "field": "fixed_costs",
@@ -1007,7 +999,7 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "month",
-      "said": "£5,000 a month in sales"
+      "said": "£5,000 a month"
      }
     ]
    },
@@ -1100,6 +1092,13 @@
       "kind": "goal_sales",
       "period": "year",
       "said": "£200,000 a year turnover"
+     },
+     {
+      "amount": 20,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "fleet",
+      "said": "twenty fleets"
      }
     ]
    },
@@ -1139,7 +1138,6 @@
       "field": "business_model",
       "kind": "price",
       "per": "child",
-      "period": null,
       "said": "£9 a session for each child"
      },
      {
@@ -1147,7 +1145,7 @@
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Laptops on finance",
+      "label": "laptops on finance",
       "period": "month",
       "said": "Laptops on finance £130 a month"
      },
@@ -1162,6 +1160,7 @@
      },
      {
       "amount": 8,
+      "days_a_week": null,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "club",
@@ -1176,6 +1175,13 @@
       "ratio": true,
       "said": "12 children in each",
       "unit": "child"
+     },
+     {
+      "amount": 38,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "week",
+      "said": "38 weeks a year"
      },
      {
       "amount": 30000,
@@ -1248,7 +1254,7 @@
       "kind": "capacity",
       "of": "wedding",
       "period": "year",
-      "said": "26 weddings a year"
+      "said": "About 26 weddings a year"
      },
      {
       "amount": 28000,
@@ -1301,7 +1307,6 @@
       "currency": "USD",
       "field": "business_model",
       "kind": "price",
-      "of": null,
       "per": "pool",
       "period": "month",
       "said": "$140 a month per pool"
@@ -1311,10 +1316,9 @@
       "currency": "USD",
       "field": "unit_economics",
       "kind": "unit_cost",
-      "of": null,
       "per": "pool",
       "period": "month",
-      "said": "$38 a month per pool"
+      "said": "Chemicals and fuel about $38 a month per pool"
      },
      {
       "amount": 520,
@@ -1339,7 +1343,7 @@
       "field": "success_target",
       "kind": "goal_count",
       "of": "pool",
-      "said": "180 pools on the books"
+      "said": "180 pools"
      }
     ]
    },
@@ -1423,14 +1427,14 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "jar",
-      "said": "one pound fifty"
+      "said": "The jar and label cost about one pound fifty"
      },
      {
       "amount": 200,
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Pitch fees",
+      "label": "pitch fees",
       "period": "month",
       "said": "Pitch fees come to about two hundred quid a month"
      },
@@ -1439,7 +1443,7 @@
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Van insurance",
+      "label": "van insurance",
       "period": "month",
       "said": "Van insurance is forty pounds a month"
      },
@@ -1802,7 +1806,8 @@
       "field": "business_model",
       "kind": "price",
       "per": "day",
-      "said": "€420 a day"
+      "said": "€420 a day",
+      "unit": null
      },
      {
       "amount": 190,
@@ -1815,11 +1820,12 @@
      },
      {
       "amount": 110,
+      "days_open_a_year": 110,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "day",
       "period": "year",
-      "said": "110 days a year"
+      "said": "About 110 days a year"
      },
      {
       "amount": 38000,
@@ -1904,7 +1910,7 @@
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Website",
+      "label": "website",
       "period": "month",
       "said": "Website £25 a month"
      },
@@ -1960,13 +1966,6 @@
    "quantity": {
     "quantities": [
      {
-      "amount": 20,
-      "field": "geography",
-      "kind": "count",
-      "of": "mile",
-      "said": "20 miles"
-     },
-     {
       "amount": 60,
       "currency": "GBP",
       "field": "business_model",
@@ -1980,7 +1979,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "sweep",
-      "said": "£5 a go"
+      "said": "About £5 a go"
      },
      {
       "amount": 240,
@@ -2025,20 +2024,6 @@
       "kind": "goal_pay",
       "period": "month",
       "said": "Clear £2k a month"
-     },
-     {
-      "amount": 2,
-      "field": "named_competitors",
-      "kind": "count",
-      "of": "other sweep",
-      "said": "Two other sweeps"
-     },
-     {
-      "amount": 6,
-      "field": "customer_evidence",
-      "kind": "count",
-      "of": "year",
-      "said": "Six years"
      }
     ]
    },
@@ -2083,16 +2068,16 @@
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "night",
-      "said": "£110 a night in July and August"
+      "per": "van night",
+      "said": "£110 a night"
      },
      {
       "amount": 95,
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "night",
-      "said": "averaged over the whole season it works out at £95 a night"
+      "per": "van night",
+      "said": "£95 a night"
      },
      {
       "amount": 3,
@@ -2112,16 +2097,23 @@
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "insurance",
+      "label": "Insurance",
       "period": "year",
       "said": "Insurance is the killer, £3,600 a year for the four"
+     },
+     {
+      "amount": 4,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "van",
+      "said": "for the four"
      },
      {
       "amount": 300,
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "yard rent",
+      "label": "Yard rent",
       "period": "month",
       "said": "Yard rent £300 a month"
      },
@@ -2130,9 +2122,9 @@
       "currency": "GBP",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "finance on the vans",
+      "label": "Finance on the vans",
       "period": "month",
-      "said": "Finance on the vans is £1,150 a month all together"
+      "said": "Finance on the vans is £1,150 a month"
      },
      {
       "amount": 20,
@@ -2151,13 +2143,20 @@
       "said": "Four vans"
      },
      {
+      "amount": 30,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "week",
+      "said": "30 weeks"
+     },
+     {
       "amount": 5,
+      "days_a_week": 5,
       "field": "service_capacity",
       "kind": "capacity",
-      "of": "night",
-      "per": "van",
+      "of": "van night",
       "period": "week",
-      "said": "in those weeks each van is out about 5 nights a week",
+      "said": "each van is out about 5 nights a week",
       "weeks_a_year": 30
      },
      {
@@ -2166,7 +2165,7 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "year",
-      "said": "Fifty grand a year would do it. That's turnover I mean"
+      "said": "Fifty grand a year"
      }
     ]
    },
@@ -2206,7 +2205,7 @@
       "amount": 15,
       "field": "geography",
       "kind": "count",
-      "of": "mile",
+      "of": "miles",
       "said": "up to fifteen miles"
      },
      {
@@ -2238,7 +2237,7 @@
       "kind": "fixed_cost",
       "label": "rent",
       "period": "month",
-      "said": "eleven hundred a month"
+      "said": "rent is eleven hundred a month"
      },
      {
       "currency": "GBP",
@@ -2254,7 +2253,7 @@
       "kind": "fixed_cost",
       "label": "electric",
       "period": "month",
-      "said": "ninety pounds a month"
+      "said": "Electric is about ninety pounds a month"
      },
      {
       "amount": 15,
@@ -2268,8 +2267,8 @@
       "days_a_week": 5,
       "field": "service_capacity",
       "kind": "count",
-      "of": "day",
-      "said": "open Tuesday to Saturday"
+      "of": "days",
+      "said": "Tuesday to Saturday"
      },
      {
       "amount": 1000,
@@ -2277,21 +2276,21 @@
       "field": "success_target",
       "kind": "goal_pay",
       "period": "month",
-      "said": "thousand a month out of it for myself"
+      "said": "take a thousand a month out of it for myself"
      },
      {
       "amount": 6,
       "field": "named_competitors",
       "kind": "count",
-      "of": "charity shop",
+      "of": "charity shops",
       "said": "six in the town"
      },
      {
       "amount": 250,
       "field": "customer_evidence",
       "kind": "count",
-      "of": "lady",
-      "said": "two hundred and fifty ladies"
+      "of": "ladies",
+      "said": "two hundred and fifty ladies on the books"
      }
     ]
    },
@@ -2317,8 +2316,23 @@
       },
       "when": "now",
       "buyers": "public",
-      "present": "both",
-      "said": "People come in and climb.",
+      "present": "residents",
+      "said": "Members badge in whenever",
+      "field": "delivery_mode"
+     },
+     {
+      "moves": "customer",
+      "where": "point",
+      "names": [
+       "Southside",
+       "Chattanooga"
+      ],
+      "within": "TN",
+      "distance": null,
+      "when": "now",
+      "buyers": "public",
+      "present": "visitors",
+      "said": "everybody else buys a day pass at the desk.",
       "field": "delivery_mode"
      }
     ],
@@ -2339,19 +2353,19 @@
      },
      {
       "amount": 59,
-      "channel": "founding members",
+      "channel": "founding",
       "currency": "USD",
       "field": "business_model",
       "kind": "price",
       "per": "member",
       "period": "month",
-      "said": "$59/mo"
+      "said": "Founding members are locked at $59/mo"
      },
      {
       "amount": 140,
       "field": "business_model",
       "kind": "count",
-      "of": "member",
+      "of": "founding member",
       "said": "presold 140 of those"
      },
      {
@@ -2363,11 +2377,10 @@
       "said": "Day pass $22"
      },
      {
-      "currency": "USD",
-      "field": "unit_economics",
       "kind": "unit_cost",
+      "share": 0.029,
       "said": "Card processing 2.9%",
-      "share": 0.029
+      "field": "unit_economics"
      },
      {
       "amount": 0.3,
@@ -2384,7 +2397,7 @@
       "kind": "fixed_cost",
       "label": "Rent",
       "period": "month",
-      "said": "Rent 9.5K/mo"
+      "said": "Rent 9.5K/mo NNN"
      },
      {
       "amount": 14000,
@@ -2399,7 +2412,7 @@
       "amount": 2,
       "field": "fixed_costs",
       "kind": "count",
-      "of": "front desk",
+      "of": "FT front desk",
       "said": "2 FT front desk"
      },
      {
@@ -2407,9 +2420,9 @@
       "currency": "USD",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "front desk",
+      "label": "FT front desk each",
       "period": "month",
-      "said": "$3,200/mo"
+      "said": "$3,200/mo each"
      },
      {
       "amount": 1800,
@@ -2435,13 +2448,6 @@
       "kind": "count",
       "of": "people",
       "said": "caps the building at 85 people at once"
-     },
-     {
-      "days_a_week": 7,
-      "field": "service_capacity",
-      "kind": "count",
-      "of": "day",
-      "said": "Open 7 days"
      },
      {
       "amount": 600,
@@ -2472,9 +2478,9 @@
       "moves": "business",
       "where": "region",
       "names": [
-       "Fresno county",
-       "Tulare county",
-       "Kings county"
+       "Fresno",
+       "Tulare",
+       "Kings"
       ],
       "within": "CA",
       "distance": null,
@@ -2535,20 +2541,26 @@
       "said": "Truck $780/mo"
      },
      {
+      "amount": 1,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "rig",
+      "said": "One rig"
+     },
+     {
       "amount": 250,
       "days_open_a_year": 90,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "acre",
       "period": "day",
-      "said": "250 acres a day if nothing breaks. Figure 90 flying days a year"
+      "said": "250 acres a day"
      },
      {
       "amount": 90,
       "field": "service_capacity",
       "kind": "count",
       "of": "flying day",
-      "period": "year",
       "said": "90 flying days a year"
      },
      {
@@ -2564,7 +2576,7 @@
       "field": "customer_evidence",
       "kind": "count",
       "of": "acre",
-      "said": "3,100 acres last season"
+      "said": "3,100 acres"
      },
      {
       "amount": 11,
@@ -2578,7 +2590,7 @@
       "field": "customer_evidence",
       "kind": "count",
       "of": "acre",
-      "said": "under 80 acres"
+      "said": "80 acres"
      }
     ]
    },
@@ -2655,7 +2667,7 @@
       "field": "business_model",
       "kind": "count",
       "of": "hurl",
-      "said": "20 or more"
+      "said": "20"
      },
      {
       "amount": 32,
@@ -2664,21 +2676,23 @@
       "field": "business_model",
       "kind": "price",
       "per": "hurl",
-      "said": "gets them at €32"
+      "said": "at €32"
      },
      {
       "amount": 10,
       "currency": "EUR",
       "field": "unit_economics",
       "kind": "unit_cost",
+      "label": "ash plank",
       "per": "hurl",
-      "said": "ash plank is a tenner a hurl"
+      "said": "tenner a hurl"
      },
      {
       "amount": 2,
       "currency": "EUR",
       "field": "unit_economics",
       "kind": "unit_cost",
+      "label": "grip and band",
       "per": "hurl",
       "said": "Grip and band another €2"
      },
@@ -2709,11 +2723,10 @@
       "said": "finish 40 a week"
      },
      {
-      "amount": 48,
       "field": "service_capacity",
       "kind": "count",
       "of": "week",
-      "said": "I work 48 weeks",
+      "said": "48 weeks",
       "weeks_a_year": 48
      },
      {
@@ -2727,7 +2740,7 @@
      {
       "amount": 15,
       "field": "customer_evidence",
-      "kind": "capacity",
+      "kind": "count",
       "of": "hurl",
       "period": "week",
       "said": "Selling about 15 a week"
@@ -2771,7 +2784,7 @@
       "kind": "price",
       "per": "orchard",
       "period": "month",
-      "said": "$290/mth + GST per orchard",
+      "said": "$290/mth",
       "vat": "excluded"
      },
      {
@@ -2779,14 +2792,16 @@
       "currency": "NZD",
       "field": "unit_economics",
       "kind": "unit_cost",
+      "label": "Texts to pickers",
       "per": "orchard",
       "period": "month",
-      "said": "$12 an orchard a month"
+      "said": "Texts to pickers cost us about $12 an orchard a month"
      },
      {
       "currency": "NZD",
       "field": "unit_economics",
       "kind": "unit_cost",
+      "label": "Stripe",
       "said": "Stripe takes 2.7%",
       "share": 0.027
      },
@@ -2862,13 +2877,13 @@
        "unit": "km"
       },
       "when": "now",
-      "buyers": "both",
+      "buyers": "business",
       "present": "residents",
       "said": "We deliver. Our boy takes the crates round with the keke every morning.",
       "field": "delivery_mode"
      }
     ],
-    "sells": "eggs by the crate",
+    "sells": "eggs",
     "currency": "NGN",
     "country": "NG"
    },
@@ -2896,7 +2911,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "crate",
-      "said": "₦3,600 for every crate"
+      "said": "Feed is the main thing, e dey cost around ₦3,600 for every crate"
      },
      {
       "amount": 150,
@@ -2918,7 +2933,7 @@
       "currency": "NGN",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "2 farm boys",
+      "label": "farm boys",
       "period": "month",
       "said": "50k each monthly"
      },
@@ -2958,7 +2973,7 @@
      },
      {
       "amount": 500000,
-      "by": "by December",
+      "by": "December",
       "currency": "NGN",
       "field": "success_target",
       "kind": "goal_pay",
@@ -3020,7 +3035,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "evento",
-      "said": "Por evento gasto como $600 entre limpieza, desechables y gas."
+      "said": "Por evento gasto como $600 entre limpieza, desechables y gas"
      },
      {
       "amount": 18000,
@@ -3055,7 +3070,7 @@
       "label": "muchachas",
       "per": "muchacha",
       "period": "week",
-      "said": "$1,800 a la semana cada una"
+      "said": "Dos muchachas que ayudan, $1,800 a la semana cada una"
      },
      {
       "amount": 2,
@@ -3095,9 +3110,9 @@
       "moves": "business",
       "where": "region",
       "names": [
-       "Małopolska voivodeship"
+       "Małopolska voivodeship (województwo małopolskie)"
       ],
-      "within": null,
+      "within": "Poland",
       "distance": null,
       "when": "now",
       "buyers": "public",
@@ -3118,7 +3133,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "stairs",
-      "said": "from 9 000 zł to 30 000 zł brutto",
+      "said": "9 000 zł",
       "vat": "included"
      },
      {
@@ -3127,19 +3142,19 @@
       "field": "business_model",
       "kind": "price",
       "per": "stairs",
-      "said": "from 9 000 zł to 30 000 zł brutto",
+      "said": "30 000 zł brutto",
       "vat": "included"
      },
      {
       "field": "unit_economics",
       "kind": "unit_cost",
-      "said": "Wood and lacquer is usually 35-40% of price",
+      "said": "35-40% of price",
       "share": 0.35
      },
      {
       "field": "unit_economics",
       "kind": "unit_cost",
-      "said": "Wood and lacquer is usually 35-40% of price",
+      "said": "35-40% of price",
       "share": 0.4
      },
      {
@@ -3149,7 +3164,7 @@
       "kind": "fixed_cost",
       "label": "rent of workshop",
       "period": "month",
-      "said": "Monthly: rent of workshop 2 800 zł"
+      "said": "rent of workshop 2 800 zł"
      },
      {
       "amount": 3400,
@@ -3184,7 +3199,7 @@
       "kind": "capacity",
       "of": "stairs",
       "period": "month",
-      "said": "We can make 3 stairs in one month"
+      "said": "3 stairs in one month"
      },
      {
       "amount": 10000,
@@ -3192,14 +3207,14 @@
       "field": "success_target",
       "kind": "goal_pay",
       "period": "month",
-      "said": "I want to earn for myself 10 000 zł netto monthly"
+      "said": "10 000 zł netto monthly"
      },
      {
       "amount": 6,
       "field": "customer_evidence",
       "kind": "count",
       "of": "year",
-      "said": "We work 6 years"
+      "said": "6 years"
      }
     ]
    },
@@ -3236,7 +3251,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "course",
-      "said": "One course is ¥12,000"
+      "said": "One course is ¥12,000."
      },
      {
       "currency": "JPY",
@@ -3252,7 +3267,7 @@
       "kind": "fixed_cost",
       "label": "Video hosting",
       "period": "month",
-      "said": "Video hosting ¥4,400 every month"
+      "said": "Video hosting ¥4,400 every month."
      },
      {
       "amount": 2900,
@@ -3261,7 +3276,7 @@
       "kind": "fixed_cost",
       "label": "Website",
       "period": "month",
-      "said": "Website ¥2,900 every month"
+      "said": "Website ¥2,900 every month."
      },
      {
       "amount": 30000,
@@ -3270,7 +3285,7 @@
       "kind": "fixed_cost",
       "label": "Advertisement",
       "period": "month",
-      "said": "Advertisement about ¥30,000 every month"
+      "said": "Advertisement about ¥30,000 every month."
      },
      {
       "amount": 500000,
@@ -3278,14 +3293,14 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "month",
-      "said": "sales 50万円 per month"
+      "said": "I want sales 50万円 per month."
      },
      {
       "amount": 46,
       "field": "customer_evidence",
       "kind": "count",
       "of": "people",
-      "said": "46 people bought"
+      "said": "Until now 46 people bought."
      }
     ]
    },
@@ -3357,7 +3372,7 @@
      {
       "field": "unit_economics",
       "kind": "unit_cost",
-      "said": "app cuts 25% from those",
+      "said": "app cuts 25%",
       "share": 0.25
      },
      {
@@ -3402,7 +3417,7 @@
       "field": "success_target",
       "kind": "goal_pay",
       "period": "month",
-      "said": "I want AED 12k in hand monthly"
+      "said": "want AED 12k in hand monthly"
      },
      {
       "amount": 60,
@@ -3460,51 +3475,50 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "medical",
-      "said": "R22 a medical"
+      "said": "R22 a medical."
      },
      {
       "amount": 14200,
       "currency": "ZAR",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Truck instalment",
+      "label": "truck instalment",
       "period": "month",
-      "said": "Truck instalment R14,200 pm"
+      "said": "Truck instalment R14,200 pm."
      },
      {
       "amount": 2,
       "field": "fixed_costs",
       "kind": "count",
       "of": "sister",
-      "said": "Two sisters"
+      "said": "Two sisters at R28k each pm."
      },
      {
       "amount": 28000,
       "currency": "ZAR",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Two sisters",
-      "per": "sister",
+      "label": "sister",
       "period": "month",
-      "said": "Two sisters at R28k each pm"
+      "said": "Two sisters at R28k each pm."
      },
      {
       "amount": 9600,
       "currency": "ZAR",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Booth calibration",
+      "label": "booth calibration",
       "period": "year",
-      "said": "Booth calibration R9,600 once a year"
+      "said": "Booth calibration R9,600 once a year."
      },
      {
       "amount": 6500,
       "currency": "ZAR",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Diesel and the bakkie",
+      "label": "diesel and the bakkie",
       "period": "month",
-      "said": "Diesel and the bakkie about R6,500 pm"
+      "said": "Diesel and the bakkie about R6,500 pm."
      },
      {
       "amount": 35,
@@ -3522,6 +3536,20 @@
       "kind": "goal_sales",
       "period": "year",
       "said": "R3m turnover a year"
+     },
+     {
+      "amount": 15,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "contractor",
+      "said": "15 contractors"
+     },
+     {
+      "amount": 4,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "shaft",
+      "said": "4 shafts"
      }
     ]
    },
@@ -3537,12 +3565,12 @@
       "moves": "customer",
       "where": "point",
       "names": [
-       "Mudgee"
+       "Sydney"
       ],
       "within": "NSW",
       "distance": {
-       "amount": 20,
-       "unit": "minutes"
+       "amount": 3.5,
+       "unit": "hours"
       },
       "when": "now",
       "buyers": "public",
@@ -3551,7 +3579,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "Glamping tents, or doing up the shed for weddings",
+    "sells": "glamping tents or weddings",
     "currency": "AUD",
     "country": "AU"
    },
@@ -3580,9 +3608,8 @@
       "currency": "AUD",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "a bloke to slash and check the fences",
-      "period": "week",
-      "said": "$150 a fortnight to slash and check the fences"
+      "label": "slash and check the fences",
+      "said": "$150 a fortnight"
      }
     ]
    },
@@ -3628,7 +3655,6 @@
      },
      {
       "amount": 30,
-      "channel": "second dog",
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
@@ -3637,11 +3663,10 @@
      },
      {
       "amount": 22,
-      "channel": "day care",
       "currency": "GBP",
       "field": "business_model",
       "kind": "price",
-      "per": "dog",
+      "per": "dog day",
       "said": "Day care with no sleepover is £22"
      },
      {
@@ -3686,14 +3711,20 @@
       "kind": "fixed_cost",
       "label": "garden clear-up",
       "period": "week",
-      "said": "£10 p/w cash to do the garden clear-up"
+      "said": "next door's lad £10 p/w cash to do the garden clear-up"
      },
      {
       "amount": 4,
       "field": "service_capacity",
       "kind": "count",
       "of": "dog",
-      "said": "licence says four dogs"
+      "said": "The licence says four dogs at any one time"
+     },
+     {
+      "field": "service_capacity",
+      "kind": "capacity",
+      "weeks_a_year": 50,
+      "said": "I take bookings all year round apart from the two weeks in February"
      },
      {
       "amount": 1200,
@@ -3701,7 +3732,7 @@
       "field": "success_target",
       "kind": "goal_sales",
       "period": "month",
-      "said": "bring in £1,200 a month"
+      "said": "I need it to bring in £1,200 a month"
      },
      {
       "amount": 4,
@@ -3709,6 +3740,13 @@
       "kind": "count",
       "of": "dog",
       "said": "maximum four dogs"
+     },
+     {
+      "amount": 60,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "dog",
+      "said": "Sixty-odd dogs on my list"
      }
     ]
    },
@@ -3746,19 +3784,13 @@
       "field": "description",
       "kind": "count",
       "of": "act",
-      "said": "45 acts"
+      "said": "About 45 acts on the books"
      },
      {
       "field": "business_model",
       "kind": "unit_cost",
       "said": "15 per cent",
       "share": 0.15
-     },
-     {
-      "field": "business_model",
-      "kind": "price",
-      "said": "plus VAT",
-      "vat": "excluded"
      },
      {
       "amount": 45,
@@ -3776,7 +3808,7 @@
       "kind": "fixed_cost",
       "label": "Website",
       "period": "year",
-      "said": "£96"
+      "said": "£96 to be exact"
      },
      {
       "amount": 320,
@@ -3812,19 +3844,11 @@
       "said": "Thirty grand a year for me"
      },
      {
-      "amount": 22000,
-      "currency": "GBP",
-      "field": "success_target",
-      "kind": "count",
-      "period": "year",
-      "said": "twenty-two last year"
-     },
-     {
       "amount": 80,
       "field": "customer_evidence",
       "kind": "count",
       "of": "venue",
-      "said": "80 venues"
+      "said": "about 80 venues use me regular"
      }
     ]
    },
@@ -3840,7 +3864,10 @@
       "moves": "customer",
       "where": "point",
       "names": [
-       "Llanvetherine"
+       "Llanvetherine",
+       "Abergavenny",
+       "Crickhowell",
+       "Monmouth"
       ],
       "within": null,
       "distance": {
@@ -3854,12 +3881,26 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "Nordmann fir Christmas trees",
+    "sells": "Christmas trees",
     "currency": "GBP",
     "country": "GB"
    },
    "quantity": {
     "quantities": [
+     {
+      "amount": 5,
+      "field": "geography",
+      "kind": "count",
+      "of": "mile",
+      "said": "5 miles"
+     },
+     {
+      "amount": 12,
+      "field": "geography",
+      "kind": "count",
+      "of": "mile",
+      "said": "12 miles"
+     },
      {
       "amount": 8,
       "currency": "GBP",
@@ -3898,7 +3939,14 @@
       "kind": "fixed_cost",
       "label": "public liability",
       "period": "year",
-      "said": "£410 for the year"
+      "said": "liability for having people on the farm is £410 for the year"
+     },
+     {
+      "amount": 2,
+      "field": "fixed_costs",
+      "kind": "count",
+      "of": "student",
+      "said": "Two students"
      },
      {
       "amount": 1750,
@@ -3906,7 +3954,8 @@
       "field": "fixed_costs",
       "kind": "fixed_cost",
       "label": "two students",
-      "said": "£1,750 between them all in"
+      "period": "year",
+      "said": "Two students on the netter every season, £1,750 between them"
      },
      {
       "amount": 5,
@@ -3915,14 +3964,21 @@
       "kind": "fixed_cost",
       "label": "card reader",
       "period": "month",
-      "said": "£5 a month"
+      "said": "card reader is £5 a month"
      },
      {
       "amount": 1100,
       "field": "service_capacity",
-      "kind": "ceiling",
+      "kind": "count",
       "of": "tree",
       "said": "1,100 trees are tall enough this year"
+     },
+     {
+      "amount": 4,
+      "field": "service_capacity",
+      "kind": "count",
+      "of": "weekend",
+      "said": "four weekends"
      },
      {
       "amount": 8,
@@ -3943,7 +3999,7 @@
       "amount": 340,
       "field": "customer_evidence",
       "kind": "count",
-      "of": "people",
+      "of": "person",
       "said": "340 people on the Facebook page"
      }
     ]
@@ -3975,7 +4031,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "Barbershop",
+    "sells": "barbershop cuts and beard trims",
     "currency": "USD",
     "country": "US"
    },
@@ -4000,7 +4056,7 @@
       "field": "description",
       "kind": "count",
       "of": "barber",
-      "said": "other two"
+      "said": "two to barbers"
      },
      {
       "amount": 35,
@@ -4031,7 +4087,7 @@
       "currency": "USD",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Rent",
+      "label": "rent",
       "period": "month",
       "said": "Rent's twenty-one hundred a month"
      },
@@ -4040,7 +4096,7 @@
       "currency": "USD",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Electric and water",
+      "label": "electric and water",
       "period": "month",
       "said": "Electric and water run about $260"
      },
@@ -4049,7 +4105,7 @@
       "currency": "USD",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "Shop license and my own license",
+      "label": "licenses",
       "period": "year",
       "said": "Shop license and my own license together are $185 a year"
      },
@@ -4064,23 +4120,20 @@
       "amount": 175,
       "currency": "USD",
       "field": "fixed_costs",
-      "kind": "price",
-      "per": "chair",
+      "kind": "fixed_cost",
+      "label": "chair rent income",
+      "per": "barber",
       "period": "week",
-      "said": "pay me $175 a week each"
+      "said": "$175 a week each"
      },
      {
       "amount": 16,
+      "days_a_week": 5,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "cut",
       "period": "day",
-      "said": "16 cuts on a full day"
-     },
-     {
-      "days_a_week": 5,
-      "field": "service_capacity",
-      "said": "Tuesday through Saturday"
+      "said": "turn 16 cuts on a full day"
      },
      {
       "amount": 60000,
@@ -4089,6 +4142,13 @@
       "kind": "goal_pay",
       "period": "year",
       "said": "pay myself sixty thousand a year"
+     },
+     {
+      "amount": 9,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "year",
+      "said": "Nine years"
      },
      {
       "amount": 60,
@@ -4146,15 +4206,22 @@
       "field": "business_model",
       "kind": "price",
       "per": "head",
-      "said": "$30 a head"
+      "said": "$30"
      },
      {
       "amount": 9,
       "currency": "USD",
       "field": "unit_economics",
       "kind": "unit_cost",
-      "per": "session",
       "said": "$9"
+     },
+     {
+      "amount": 28000,
+      "currency": "USD",
+      "field": "fixed_costs",
+      "kind": "startup_cost",
+      "label": "build",
+      "said": "28K into the build"
      },
      {
       "amount": 85,
@@ -4163,7 +4230,7 @@
       "kind": "fixed_cost",
       "label": "storage yard",
       "period": "month",
-      "said": "storage yard at $85/mo"
+      "said": "$85/mo"
      },
      {
       "amount": 1900,
@@ -4172,7 +4239,7 @@
       "kind": "fixed_cost",
       "label": "insurance",
       "period": "year",
-      "said": "insurance was quoted at $1,900 a year"
+      "said": "$1,900 a year"
      },
      {
       "amount": 350,
@@ -4181,7 +4248,7 @@
       "kind": "fixed_cost",
       "label": "city vendor permit",
       "period": "year",
-      "said": "city vendor permit is $350 a year"
+      "said": "$350 a year"
      },
      {
       "amount": 39,
@@ -4190,7 +4257,7 @@
       "kind": "fixed_cost",
       "label": "booking software",
       "period": "month",
-      "said": "booking software's 39 bucks a month"
+      "said": "39 bucks a month"
      },
      {
       "amount": 8,
@@ -4231,7 +4298,7 @@
       "when": "now",
       "buyers": "business",
       "present": "residents",
-      "said": "Onsite. Every client gets the same tech in their office one day a week, remote helpdesk the rest of the time.",
+      "said": "Every client gets the same tech in their office one day a week",
       "field": "delivery_mode"
      },
      {
@@ -4251,7 +4318,7 @@
       "field": "delivery_mode"
      }
     ],
-    "sells": "Managed IT for small offices",
+    "sells": "Managed IT",
     "currency": "USD",
     "country": "US"
    },
@@ -4327,14 +4394,14 @@
      {
       "amount": 200,
       "field": "service_capacity",
-      "kind": "capacity",
+      "kind": "ceiling",
       "of": "seat",
       "said": "One tech can carry about 200 seats"
      },
      {
       "amount": 400,
       "field": "service_capacity",
-      "kind": "capacity",
+      "kind": "ceiling",
       "of": "seat",
       "said": "~400 with the two I have"
      },
@@ -4367,6 +4434,27 @@
       "kind": "goal_sales",
       "period": "month",
       "said": "MRR $41,850"
+     },
+     {
+      "amount": 6,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "year",
+      "said": "Six years"
+     },
+     {
+      "amount": 10,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "staff",
+      "said": "10 to 60 staff"
+     },
+     {
+      "amount": 60,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "staff",
+      "said": "10 to 60 staff"
      }
     ]
    },
@@ -4406,8 +4494,14 @@
    "quantity": {
     "quantities": [
      {
+      "amount": 3,
+      "field": "description",
+      "kind": "count",
+      "of": "lady",
+      "said": "three ladies"
+     },
+     {
       "amount": 15,
-      "currency": "EUR",
       "field": "geography",
       "kind": "count",
       "of": "km",
@@ -4421,6 +4515,20 @@
       "per": "hour",
       "said": "€ 32,50 per hour ex btw",
       "vat": "excluded"
+     },
+     {
+      "amount": 2,
+      "field": "business_model",
+      "kind": "count",
+      "of": "week",
+      "said": "2 x per week"
+     },
+     {
+      "amount": 2,
+      "field": "business_model",
+      "kind": "count",
+      "of": "hour",
+      "said": "2 hours"
      },
      {
       "amount": 21.4,
@@ -4479,7 +4587,12 @@
       "kind": "capacity",
       "of": "hour",
       "period": "week",
-      "said": "24 hours per week at clients",
+      "said": "24 hours per week"
+     },
+     {
+      "amount": 46,
+      "field": "service_capacity",
+      "said": "46 weeks per year",
       "weeks_a_year": 46
      },
      {
@@ -4495,7 +4608,7 @@
       "field": "success_target",
       "kind": "count",
       "of": "lady",
-      "said": "two ladies more"
+      "said": "two ladies"
      },
      {
       "amount": 6800,
@@ -4511,6 +4624,13 @@
       "kind": "count",
       "of": "client",
       "said": "11 clients"
+     },
+     {
+      "amount": 2,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "year",
+      "said": "2 years"
      }
     ]
    },
@@ -4562,6 +4682,7 @@
       "currency": "PKR",
       "field": "business_model",
       "kind": "price",
+      "label": "5 kW hybrid for a 10 marla house",
       "per": "system",
       "said": "5 kW hybrid for a 10 marla house is around Rs. 8.5 lac"
      },
@@ -4571,7 +4692,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "system",
-      "said": "5 kW hybrid for a 10 marla house is around Rs. 8.5 lac"
+      "said": "8.5 lac"
      },
      {
       "amount": 10,
@@ -4587,7 +4708,7 @@
       "field": "business_model",
       "kind": "price",
       "per": "system",
-      "said": "10 kW is 15 to 16 lac"
+      "said": "15"
      },
      {
       "amount": 1600000,
@@ -4595,13 +4716,13 @@
       "field": "business_model",
       "kind": "price",
       "per": "system",
-      "said": "15 to 16 lac"
+      "said": "16 lac"
      },
      {
       "currency": "PKR",
       "field": "unit_economics",
       "kind": "unit_cost",
-      "said": "Panels, inverter, batteries and structure are 78 to 82 percent of the bill",
+      "said": "78 to 82 percent of the bill",
       "share": 0.78
      },
      {
@@ -4634,8 +4755,7 @@
       "kind": "fixed_cost",
       "label": "4 installers",
       "per": "installer",
-      "period": "month",
-      "said": "4 installers at Rs. 45,000/- each"
+      "said": "Rs. 45,000/- each"
      },
      {
       "amount": 1,
@@ -4650,8 +4770,7 @@
       "field": "fixed_costs",
       "kind": "fixed_cost",
       "label": "One engineer",
-      "period": "month",
-      "said": "One engineer Rs. 1.1 lac"
+      "said": "Rs. 1.1 lac"
      },
      {
       "amount": 68500,
@@ -4673,7 +4792,7 @@
       "amount": 6,
       "field": "service_capacity",
       "kind": "capacity",
-      "of": "installation",
+      "of": "installations",
       "period": "month",
       "said": "6 to 8 installations in a month"
      },
@@ -4681,18 +4800,17 @@
       "amount": 8,
       "field": "service_capacity",
       "kind": "capacity",
-      "of": "installation",
+      "of": "installations",
       "period": "month",
-      "said": "6 to 8 installations in a month"
+      "said": "8 installations in a month"
      },
      {
       "amount": 15000000,
-      "by": "next summer",
       "currency": "PKR",
       "field": "success_target",
       "kind": "goal_sales",
       "period": "month",
-      "said": "Target is sale of 1.5 crore per month by next summer"
+      "said": "sale of 1.5 crore per month"
      },
      {
       "amount": 3,
@@ -4705,21 +4823,15 @@
       "amount": 140,
       "field": "customer_evidence",
       "kind": "count",
-      "of": "system",
+      "of": "systems installed",
       "said": "140 plus systems installed"
-     },
-     {
-      "amount": 1,
-      "field": "customer_evidence",
-      "kind": "count",
-      "of": "petrol pump",
-      "said": "one petrol pump"
      },
      {
       "currency": "PKR",
       "field": "customer_evidence",
       "kind": "unit_cost",
-      "said": "we give them 3% of the bill",
+      "label": "architects and builders",
+      "said": "3% of the bill",
       "share": 0.03
      }
     ]
@@ -4736,11 +4848,11 @@
       "moves": "business",
       "where": "point",
       "names": [
-       "Townsville",
+       "Garbutt",
        "Northern Beaches",
        "Alligator Creek"
       ],
-      "within": null,
+      "within": "Townsville",
       "distance": {
        "amount": 40,
        "unit": "km"
@@ -4760,7 +4872,6 @@
     "quantities": [
      {
       "amount": 60,
-      "currency": null,
       "field": "description",
       "kind": "count",
       "of": "bin",
@@ -4771,18 +4882,20 @@
       "currency": "AUD",
       "field": "business_model",
       "kind": "price",
-      "per": "4 cube bin",
+      "per": "hire",
       "period": "week",
-      "said": "4 cube bin is $320 for the week"
+      "said": "4 cube bin is $320 for the week",
+      "vat": "included"
      },
      {
       "amount": 420,
       "currency": "AUD",
       "field": "business_model",
       "kind": "price",
-      "per": "6 cube bin",
+      "per": "hire",
       "period": "week",
-      "said": "6 cube is $420"
+      "said": "6 cube is $420",
+      "vat": "included"
      },
      {
       "amount": 345,
@@ -4797,24 +4910,16 @@
       "currency": "AUD",
       "field": "unit_economics",
       "kind": "unit_cost",
-      "label": null,
+      "label": "tip fee",
       "per": "tonne",
-      "said": "Council charges $185 a tonne"
-     },
-     {
-      "amount": 800,
-      "currency": null,
-      "field": "unit_economics",
-      "kind": "count",
-      "of": "kilo",
-      "per": "bin",
-      "said": "average bin weighs in at 800 kilos"
+      "said": "$185 a tonne"
      },
      {
       "amount": 148,
       "currency": "AUD",
       "field": "unit_economics",
       "kind": "unit_cost",
+      "label": "tip fee",
       "per": "bin",
       "said": "$148 a bin"
      },
@@ -4823,6 +4928,7 @@
       "currency": "AUD",
       "field": "unit_economics",
       "kind": "unit_cost",
+      "label": "diesel",
       "per": "hire",
       "said": "Diesel's about $22 a hire"
      },
@@ -4834,6 +4940,15 @@
       "label": "Truck repayments",
       "period": "month",
       "said": "Truck repayments $2,450 a month"
+     },
+     {
+      "amount": 450,
+      "currency": "AUD",
+      "field": "fixed_costs",
+      "kind": "fixed_cost",
+      "label": "Yard",
+      "period": "week",
+      "said": "Yard's $450 a week"
      },
      {
       "amount": 400,
@@ -4864,7 +4979,6 @@
      },
      {
       "amount": 60,
-      "currency": null,
       "field": "service_capacity",
       "kind": "count",
       "of": "bin",
@@ -4872,7 +4986,6 @@
      },
      {
       "amount": 3,
-      "currency": null,
       "field": "service_capacity",
       "kind": "capacity",
       "of": "hire",
@@ -4886,6 +4999,7 @@
       "currency": "AUD",
       "field": "success_target",
       "kind": "goal_sales",
+      "period": "year",
       "said": "Half a mil turnover by year 3"
      }
     ]
@@ -4904,7 +5018,7 @@
       "names": [
        "Kibomet"
       ],
-      "within": "Kitale town, Trans Nzoia",
+      "within": "Kitale, Trans Nzoia",
       "distance": {
        "amount": 2,
        "unit": "km"
@@ -4912,23 +5026,16 @@
       "when": "now",
       "buyers": "public",
       "present": "residents",
-      "said": "Customer carries the maize to the mill and waits.",
+      "said": "Customer carries the maize to the mill and waits. No delivery, hakuna.",
       "field": "delivery_mode"
      }
     ],
-    "sells": "posho mill maize grinding and dehulling",
+    "sells": "posho mill maize milling dehulling",
     "currency": "KES",
     "country": "KE"
    },
    "quantity": {
     "quantities": [
-     {
-      "amount": 2,
-      "field": "geography",
-      "kind": "count",
-      "of": "km",
-      "said": "2 km"
-     },
      {
       "amount": 10,
       "currency": "KES",
@@ -4941,7 +5048,6 @@
       "amount": 2,
       "field": "business_model",
       "of": "kg",
-      "per": "gorogoro",
       "ratio": true,
       "said": "gorogoro (the 2 kg tin)",
       "unit": "kg"
@@ -4955,21 +5061,20 @@
       "said": "Dehulling first is 5 bob extra"
      },
      {
+      "amount": 90,
+      "field": "business_model",
+      "of": "kg",
+      "ratio": true,
+      "said": "full 90 kg bag",
+      "unit": "kg"
+     },
+     {
       "amount": 400,
       "currency": "KES",
       "field": "business_model",
       "kind": "price",
       "per": "bag",
       "said": "full 90 kg bag we do at 400/="
-     },
-     {
-      "amount": 90,
-      "field": "business_model",
-      "of": "kg",
-      "per": "bag",
-      "ratio": true,
-      "said": "90 kg bag",
-      "unit": "kg"
      },
      {
       "amount": 3,
@@ -5047,7 +5152,7 @@
       "kind": "count",
       "of": "gorogoro",
       "period": "day",
-      "said": "On a normal day around 200 gorogoro"
+      "said": "normal day around 200 gorogoro"
      }
     ]
    },
@@ -5070,11 +5175,11 @@
       "when": "now",
       "buyers": "public",
       "present": "residents",
-      "said": "The person subscribes on the site and we send by Correios or transportadora.",
+      "said": "Online only. The person subscribes on the site and we send by Correios or transportadora.",
       "field": "delivery_mode"
      }
     ],
-    "sells": "specialty coffee subscription",
+    "sells": "coffee subscription club",
     "currency": "BRL",
     "country": "BR"
    },
@@ -5085,37 +5190,37 @@
       "field": "description",
       "kind": "count",
       "of": "g bag",
-      "said": "one 250g bag of specialty coffee"
+      "said": "250g bag"
      },
      {
-      "amount": 70,
-      "field": "answers.geography",
+      "amount": 1,
+      "field": "description",
       "kind": "count",
-      "of": "percent",
-      "said": "70% dos assinantes estão em São Paulo e Rio"
+      "of": "week",
+      "said": "the same week"
      },
      {
       "amount": 69.9,
       "currency": "BRL",
-      "field": "answers.business_model",
+      "field": "business_model",
       "kind": "price",
       "per": "subscription",
       "period": "month",
-      "said": "A assinatura custa R$ 69,90 por mês"
+      "said": "R$ 69,90 por mês"
      },
      {
       "amount": 699,
       "channel": "annual",
       "currency": "BRL",
-      "field": "answers.business_model",
+      "field": "business_model",
       "kind": "price",
       "per": "subscription",
       "period": "year",
-      "said": "plano anual à vista sai por R$ 699,00"
+      "said": "R$ 699,00"
      },
      {
       "amount": 2,
-      "field": "answers.business_model",
+      "field": "business_model",
       "kind": "count",
       "of": "month",
       "said": "dois meses grátis"
@@ -5123,38 +5228,38 @@
      {
       "amount": 24,
       "currency": "BRL",
-      "field": "answers.unit_economics",
+      "field": "unit_economics",
       "kind": "unit_cost",
-      "per": "box",
+      "per": "caixa",
       "said": "café R$ 24,00"
      },
      {
       "amount": 3.2,
       "currency": "BRL",
-      "field": "answers.unit_economics",
+      "field": "unit_economics",
       "kind": "unit_cost",
-      "per": "box",
+      "per": "caixa",
       "said": "embalagem R$ 3,20"
      },
      {
       "amount": 18.5,
       "currency": "BRL",
-      "field": "answers.unit_economics",
+      "field": "unit_economics",
       "kind": "unit_cost",
-      "per": "box",
+      "per": "caixa",
       "said": "frete médio R$ 18,50"
      },
      {
-      "currency": "BRL",
-      "field": "answers.unit_economics",
+      "field": "unit_economics",
       "kind": "unit_cost",
-      "said": "plataforma de pagamento fica com 4,99% de cada cobrança",
+      "per": "cobrança",
+      "said": "4,99% de cada cobrança",
       "share": 0.0499
      },
      {
       "amount": 75.9,
       "currency": "BRL",
-      "field": "answers.fixed_costs",
+      "field": "fixed_costs",
       "kind": "fixed_cost",
       "label": "DAS do MEI",
       "period": "month",
@@ -5163,7 +5268,7 @@
      {
       "amount": 450,
       "currency": "BRL",
-      "field": "answers.fixed_costs",
+      "field": "fixed_costs",
       "kind": "fixed_cost",
       "label": "Coworking",
       "period": "month",
@@ -5172,7 +5277,7 @@
      {
       "amount": 600,
       "currency": "BRL",
-      "field": "answers.fixed_costs",
+      "field": "fixed_costs",
       "kind": "fixed_cost",
       "label": "Anúncios no Instagram",
       "period": "month",
@@ -5181,7 +5286,7 @@
      {
       "amount": 1800,
       "currency": "BRL",
-      "field": "answers.fixed_costs",
+      "field": "fixed_costs",
       "kind": "fixed_cost",
       "label": "Contador",
       "period": "year",
@@ -5189,47 +5294,48 @@
      },
      {
       "amount": 15,
-      "field": "answers.service_capacity",
+      "field": "service_capacity",
       "kind": "count",
-      "of": "kg batch",
+      "of": "kg per batch",
       "said": "15 kg per batch"
      },
      {
       "amount": 500,
       "by": "dezembro de 2027",
-      "field": "answers.success_target",
+      "field": "success_target",
       "kind": "goal_count",
-      "of": "subscriber",
-      "said": "Meta: 500 assinantes ativos até dezembro de 2027"
+      "of": "assinantes ativos",
+      "said": "500 assinantes ativos até dezembro de 2027"
      },
      {
       "amount": 38,
-      "field": "answers.success_target",
+      "field": "success_target",
       "kind": "count",
-      "of": "subscriber",
+      "of": "assinantes",
       "said": "Hoje são 38"
      },
      {
       "amount": 81000,
       "currency": "BRL",
-      "field": "answers.constraints",
+      "field": "constraints",
       "kind": "ceiling",
+      "of": "faturamento",
       "period": "year",
-      "said": "faturar R$ 81 mil por ano"
+      "said": "R$ 81 mil por ano"
      },
      {
       "amount": 38,
-      "field": "answers.customer_evidence",
+      "field": "customer_evidence",
       "kind": "count",
-      "of": "subscriber",
+      "of": "subscribers",
       "said": "38 subscribers"
      },
      {
       "amount": 5,
-      "field": "answers.customer_evidence",
+      "field": "customer_evidence",
       "kind": "count",
-      "of": "cancellation",
-      "said": "5 cancelaram até agora"
+      "of": "subscribers",
+      "said": "5 cancelaram"
      }
     ]
    },
@@ -5270,7 +5376,7 @@
       "field": "delivery_mode",
       "kind": "count",
       "of": "day",
-      "said": "after 5 days"
+      "said": "after 5 days to collect"
      },
      {
       "amount": 8,
@@ -5309,7 +5415,7 @@
       "field": "unit_economics",
       "kind": "unit_cost",
       "per": "piece",
-      "said": "Thread, buttons, zip and collar canvas is about 400 fils per piece"
+      "said": "400 fils per piece"
      },
      {
       "amount": 550,
@@ -5332,7 +5438,7 @@
       "currency": "KWD",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "salary",
+      "label": "salary each",
       "period": "month",
       "said": "salary KD 180 each"
      },
@@ -5341,9 +5447,9 @@
       "currency": "KWD",
       "field": "fixed_costs",
       "kind": "fixed_cost",
-      "label": "residency and health insurance renewal",
+      "label": "residency and health insurance renewal per head",
       "period": "year",
-      "said": "residency and health insurance renewal is KD 130 per head every year"
+      "said": "Their residency and health insurance renewal is KD 130 per head every year"
      },
      {
       "amount": 35,
@@ -5373,13 +5479,6 @@
       "said": "12 daily with the three"
      },
      {
-      "amount": 6,
-      "field": "service_capacity",
-      "kind": "count",
-      "of": "day",
-      "said": "Shop is open 6 days"
-     },
-     {
       "amount": 1000,
       "currency": "KWD",
       "field": "success_target",
@@ -5388,11 +5487,38 @@
       "said": "KD 1,000 net for myself every month"
      },
      {
+      "amount": 15,
+      "field": "named_competitors",
+      "kind": "count",
+      "of": "tailor",
+      "said": "maybe 15 tailors on the same street"
+     },
+     {
+      "amount": 1998,
+      "field": "customer_evidence",
+      "kind": "count",
+      "said": "since 1998"
+     },
+     {
       "amount": 300,
       "field": "customer_evidence",
       "kind": "count",
+      "of": "regular customer",
+      "said": "Around 300 regular customers in the measurement book"
+     },
+     {
+      "amount": 8,
+      "field": "customer_evidence",
+      "kind": "count",
       "of": "customer",
-      "said": "Around 300 regular customers"
+      "said": "8 from 10 bring their own cloth"
+     },
+     {
+      "amount": 10,
+      "field": "customer_evidence",
+      "kind": "count",
+      "of": "customer",
+      "said": "8 from 10 bring their own cloth"
      },
      {
       "amount": 4,

@@ -509,7 +509,8 @@
     });
     var numbers = questionnaire && questionnaire.numbers;
     if (numbers && numbers.available !== false &&
-        ((numbers.lines && numbers.lines.length) || (numbers.questions && numbers.questions.length))) {
+        ((numbers.lines && numbers.lines.length) || (numbers.questions && numbers.questions.length) ||
+         (numbers.invited && numbers.invited.length))) {
       summary.appendChild(renderNumbers(numbers));
     }
     var reach = questionnaire && questionnaire.reach;
@@ -618,10 +619,23 @@
       });
       box.appendChild(check);
     }
+    if (numbers.invited && numbers.invited.length) {
+      /* Asked and not waited on: a figure no answer gave that the report can do without
+         (what is paid once before opening). Left blank, the report shows none. */
+      var ask = el("div", "numbers-invited");
+      numbers.invited.forEach(function (q) {
+        ask.appendChild(el("p", null, q.ask));
+        var ta = el("textarea"); ta.rows = 1; ta.placeholder = "Your " + q.what + ", in your own words";
+        ta.dataset.key = q.key;
+        ask.appendChild(ta); inputs.push(ta);
+      });
+      box.appendChild(ask);
+    }
     var other = el("textarea"); other.rows = 1;
     other.placeholder = "Anything else read wrongly? Type the right figure, e.g. \"$45 per visit\"";
     box.appendChild(other); inputs.push(other);
-    var save = el("button", "ghost", numbers.questions && numbers.questions.length ? "Save answers" : "Save corrections");
+    var save = el("button", "ghost", (numbers.questions && numbers.questions.length) || (numbers.invited && numbers.invited.length)
+                                       ? "Save answers" : "Save corrections");
     save.type = "button";
     /* Also run when the founder presses "Run the full report" with answers typed and not
        yet saved: what they typed is their answer whether or not they pressed this first. */

@@ -68,7 +68,7 @@ def test_the_set_notices_the_regressions_it_was_written_against(monkeypatch):
         return qs.worse(now, BASELINE) + [u for v in held for u in v["unmet"]]
 
     assert broken() == []
-    for name, value in (("_sums", lambda *a: False),                      # a total added to the lines it sums
+    for name, value in (("_sums", lambda *a, **k: False),                      # a total added to the lines it sums
                         ("_find", lambda quote, text: None)):             # no quote found, so nothing typed is kept
         with monkeypatch.context() as patch:
             patch.setattr(quantity, name, value)

@@ -329,6 +329,7 @@ def figures(context: dict) -> dict[str, Any]:
            + _planned_hire(context, priced, margin, fixed, cur)
            + vat_rows
            + _target(context, priced, capacity, fixed, cur, margin, unpaid)
+           + _startup(context, margin, cur)
            + _lifetime(context, priced, margin, cur)
            + _membership(context, priced, margin, fixed, cur))
     return {"figures": out}
@@ -803,6 +804,27 @@ def _take_home(context: dict, goal: dict, priced, capacity) -> list[dict[str, An
                            monthly * 12 / capacity["yearly"], "fraction",
                            "sales a year needed / yearly capacity",
                            uses=("sales_for_take_home", "capacity_year")))
+    return out
+
+
+def _startup(context: dict, margin: float | None, cur: str) -> list[dict[str, Any]]:
+    """What the founder pays once before opening, and the sales whose margin repays it.
+    Never spread over months and never added to the fixed costs: no period was said for it
+    (step 8, 2026-12-10). Nothing said, nothing shown."""
+    from ..quantity import founder_numbers, founder_words
+
+    start = founder_numbers(context).startup_costs(founder_words(context))
+    if start is None:
+        return []
+    total = start["total"]
+    items = len(start["lines"])
+    out = [_figure("startup_costs", "Costs paid once before opening", total, f"{cur} once",
+                   "stated: none" if start["none"] else "stated" if items == 1 else "sum of the stated costs paid once",
+                   "founder" if items <= 1 else "calculated", read=start["read"])]
+    if total > 0 and margin and margin > 0:
+        out.append(_figure("sales_to_repay_startup", "Sales whose margin repays them", math.ceil(total / margin - 1e-9),
+                           "sales", "costs paid once / margin on one sale, rounded up to a whole sale",
+                           uses=("startup_costs", "unit_margin")))
     return out
 
 
