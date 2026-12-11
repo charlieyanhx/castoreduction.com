@@ -21,7 +21,7 @@ import math
 import os
 import re
 from functools import lru_cache
-from typing import Any
+from typing import Any, Callable
 
 from . import base
 
@@ -61,8 +61,18 @@ def _country_names(code: str) -> frozenset[str]:
     code = code.strip().upper()
     if len(code) != 2:
         return frozenset()
+    from babel.languages import get_official_languages
+
     names = {alias for alias, means in get_global("territory_aliases").items() if list(means) == [code]}
-    return frozenset(names | {Locale("en").territories.get(code, "")} - {""})
+    names.add(Locale("en").territories.get(code, ""))
+    # And in the country's own languages: "Deutschland" was refused for Germany (line set,
+    # 2026-12-09). Only this country's names: another country's is still refused.
+    for language in get_official_languages(code, regional=True):
+        try:
+            names.add(Locale.parse(language).territories.get(code, ""))
+        except Exception:                    # babel holds no data for some languages: skip them
+            continue
+    return frozenset(names - {""})
 
 
 def _lies_in(within: str, parts: list) -> bool:
@@ -109,6 +119,7 @@ def find(place: str, beside: str | None = None, *, within: str | None = None,
         raise base.AnalysisError("no map key is configured")
     near = beside or within
     query = f"{place}, {near}" if near else place
+    boxed = _area_lookup(key, session)
     payload = base.http_json(
         "POST", URL, session=session,
         json_body={"textQuery": query, "pageSize": _OFFERED, **({"regionCode": country} if country else {})},
@@ -116,13 +127,17 @@ def find(place: str, beside: str | None = None, *, within: str | None = None,
                  "Content-Type": "application/json"})
     offered = [p for p in ((payload or {}).get("places") or [] if isinstance(payload, dict) else [])
                if isinstance(p, dict)]
-    first = _held(offered[0], place, country, within, area) if offered else None
-    if first is None:
+    held = [_held(o, place, country, within, area, boxed) for o in offered]
+    # The first answer decides whether there is a place at all. When it passed only by a
+    # rectangle, an answer the map lists under the area written comes first: a same-named
+    # town over the county line can pass a rectangle.
+    if not held or held[0] is None:
         return None
+    ranked = [h for h in held if h and "filed" not in h] + [h for h in held if h and "filed" in h]
+    first = ranked[0]
     others = []
-    for more in offered[1:]:
-        other = _held(more, place, country, within, area)
-        if (other and other.get("named", True) and other.get("found")
+    for other in ranked[1:]:
+        if (other.get("named", True) and other.get("found")
                 and other["found"] != first.get("found") and not _inside(other, first.get("box"))
                 and other["found"] not in others):
             others.append(other["found"])
@@ -172,7 +187,97 @@ def _called(top: dict, parts: list, somewhere: bool) -> str:
     return ", ".join(dict.fromkeys(t for t in [name or address, *lies] if t))
 
 
-def _held(top: dict, place: str, country: str | None, within: str | None, area: bool) -> dict | None:
+#: The most parts of a wider area looked up on their own, each one more charged search.
+_MOST_UNLISTED = 2
+
+
+#: Wider areas already asked of the map, by their words, the country and roughly where:
+#: an area is the same area for every place in it, so one survey or run asks once.
+_AREAS_ASKED: dict[tuple[tuple[str, ...], str, float, float], dict | None] = {}
+_AREAS_KEPT = 512
+
+
+def _area_lookup(key: str, session: Any) -> Callable[[str, str, dict], dict | None]:
+    """A lookup of a wider area by its own name, at most `_MOST_UNLISTED` new searches for
+    one `find`, whatever its three answers need."""
+    left = [_MOST_UNLISTED]
+
+    def boxed(part: str, country: str, spot: dict) -> dict | None:
+        held = (_area_words(part), country.upper(), round(spot["lat"]), round(spot["lng"]))
+        if held in _AREAS_ASKED:
+            return _AREAS_ASKED[held]
+        if left[0] <= 0:
+            return None
+        left[0] -= 1
+        found = _area(part, country, spot, key, session)
+        if len(_AREAS_ASKED) >= _AREAS_KEPT:
+            _AREAS_ASKED.clear()
+        _AREAS_ASKED[held] = found
+        return found
+    return boxed
+
+
+def _area(part: str, country: str, spot: dict, key: str, session: Any) -> dict | None:
+    """A wider area the founder named, as the map draws it: its name and its rectangle. Held
+    to what is known: it is somewhere and not a business, in the country, and its own name
+    is the words the founder wrote, whole. The search leans towards the place, since a name
+    several areas carry is answered with the map's one guess. None when the map has no
+    such area."""
+    payload = base.http_json(
+        "POST", URL, session=session,
+        json_body={"textQuery": part, "pageSize": _OFFERED, "regionCode": country,
+                   "locationBias": {"circle": {"center": {"latitude": spot["lat"], "longitude": spot["lng"]},
+                                               "radius": 50000.0}}},
+        headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": FIND_MASK, "Content-Type": "application/json"})
+    offered = [p for p in ((payload or {}).get("places") or [] if isinstance(payload, dict) else [])
+               if isinstance(p, dict)]
+    for top in offered:
+        parts = [c for c in top.get("addressComponents") or [] if isinstance(c, dict)]
+        lies_in = next((str(c.get("shortText") or "").upper() for c in parts
+                        if "country" in (c.get("types") or [])), None)
+        shown = top.get("displayName") if isinstance(top.get("displayName"), dict) else {}
+        name = str(shown.get("text") or "").strip()
+        box = _bounds(top.get("viewport"))
+        if (_AREAS & set(top.get("types") or []) and lies_in == country.upper() and box
+                and _area_words(name) == _area_words(part) and _inside(spot, box)):
+            return {"name": name, "box": box}
+    return None
+
+
+def _filed_in(within: str, parts: list, spot: dict, country: str | None, boxed) -> str | None:
+    """The wider area the founder named, where the map does not list it for the place: the
+    map files a town under its council area ("Telford and Wrekin"), not the county people
+    write ("Shropshire"), and a venue within "a town, a county" lists the town alone. Each
+    part of the area the map does not list is looked up on its own, and the place must lie
+    inside the map's rectangle of it. The names of the areas it was held to, or None.
+
+    A rectangle is wider than the area, so a place just over its edge passes: the founder is
+    asked about every place held this way (intake.py, `filed`)."""
+    said = [p.strip() for p in within.split(",") if p.strip()]
+    missing = [_unlisted(p, parts) for p in said if not _lies_in(p, parts)]
+    if not missing or len(missing) > _MOST_UNLISTED or boxed is None or not country:
+        return None
+    held = []
+    for part in missing:
+        found = boxed(part, country, spot)
+        if not found or not _inside(spot, found["box"]):
+            return None
+        held.append(found["name"])
+    return ", ".join(dict.fromkeys(held))
+
+
+def _unlisted(part: str, parts: list) -> str:
+    """The words of one part the map does not list, the areas it does list taken off the
+    end: "Eastshire England" is "Eastshire" when the map lists England."""
+    words = part.split()
+    for i in range(1, len(words)):
+        if _lies_in(" ".join(words[i:]), parts):
+            return " ".join(words[:i])
+    return part
+
+
+def _held(top: dict, place: str, country: str | None, within: str | None, area: bool,
+          boxed=None) -> dict | None:
     """One of the map's answers, held to what is known; None when it cannot be the place."""
     spot = top.get("location")
     if not (isinstance(spot, dict) and isinstance(spot.get("latitude"), (int, float))):
@@ -182,11 +287,17 @@ def _held(top: dict, place: str, country: str | None, within: str | None, area: 
                     if "country" in (c.get("types") or [])), None)
     if country and lies_in and lies_in != country.upper():
         return None
-    if within and parts and not _lies_in(within, parts):
-        return None
     somewhere = not top.get("types") or bool(_AREAS & set(top["types"]))
     if area and not somewhere:
         return None
+    filed = None
+    if within and parts and not _lies_in(within, parts):
+        if not isinstance(spot.get("longitude"), (int, float)):
+            return None
+        point = {"lat": spot["latitude"], "lng": spot["longitude"]}
+        filed = _filed_in(within, parts, point, country or lies_in, boxed)
+        if filed is None:
+            return None
     if not somewhere and not within and (country or parts):
         # A venue with no wider area behind it: in the right country, a string of nonsense
         # still came back as a restaurant near the server.
@@ -198,6 +309,8 @@ def _held(top: dict, place: str, country: str | None, within: str | None, area: 
             **({"found": called} if called else {}),
             **({} if _carries(place, top, parts) else {"named": False}),
             **({"country": lies_in} if lies_in else {}),
+            # The wider area was held by the map's rectangle of it, not by the map's list.
+            **({"filed": filed} if filed else {}),
             **({"box": bounds} if (bounds := _bounds(top.get("viewport"))) else {})}
 
 
