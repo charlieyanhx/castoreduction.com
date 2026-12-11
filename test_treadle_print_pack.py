@@ -122,7 +122,63 @@ class Content(unittest.TestCase):
         doc = to_print(report, date=date)
         self.assertEqual(doc.cover.badge, ())
         report, date = load("coffee-shop-portland")
-        self.assertIn(to_print(report, date=date).cover.badge[1], VERDICTS)
+        # Stored before verdicts were chosen in code: the model's label, on the scale it
+        # was chosen from, said to be so.
+        from packs.market_research_next.compose import VERDICTS_BEFORE
+        from packs.market_research_next.print.adapter import BEFORE_THE_RULE
+        doc = to_print(report, date=date)
+        self.assertIn(doc.cover.badge[1], VERDICTS_BEFORE)
+        rating = doc.lead.blocks[0]
+        self.assertEqual(rating.scale, VERDICTS_BEFORE)
+        self.assertTrue(rating.footnote.endswith(BEFORE_THE_RULE))
+
+    def test_conditions_print_once_in_their_own_panel(self):
+        from packs.market_research_next import compose
+        report, date = load("bike-repair-leeds")
+        demand = {"rung": "letter", "state": "read", "quote": "a signed letter from a cycling club", "buyers": "known",
+                  "read_from": "x"}
+        decided = compose.rule.of(report.result, demand)
+        self.assertEqual(decided["verdict"], "Proceed with conditions")
+        report, date = load("bike-repair-leeds", composition={
+            **compose.by_code(decided), "rule": compose.kept_rule(decided), "rule_version": decided["rule_version"]})
+        doc = to_print(report, date=date)
+        panels = [b for b in doc.lead.blocks if getattr(b, "title", "") == "Conditions"]
+        self.assertEqual(len(panels), 1)
+        first = decided["conditions"][0]["text"]
+        self.assertNotIn(first, doc.lead.blocks[0].body)
+        html = print_html(report, date=date, test_brief=True, rules=LOOSE)[0]
+        self.assertEqual(html.count(first.split(",")[0]), 1)
+
+    def test_a_kept_rule_that_is_not_whole_prints_no_verdict_and_no_table(self):
+        from packs.market_research_next import compose
+        report, date = load("coffee-shop-portland")
+        decided = compose.decide(report.result)
+        whole = {**compose.by_code(decided), "rule": compose.kept_rule(decided), "rule_version": decided["rule_version"]}
+        for broken in ({"rule": None}, {"rule": {**whole["rule"], "test": "x"}},
+                       {"rule": {**whole["rule"], "basis": "x"}}, {"verdict": "Proceed"}):
+            report, date = load("coffee-shop-portland", composition={**whole, **broken})
+            doc = to_print(report, date=date)
+            self.assertEqual(doc.cover.badge, ())
+            self.assertNotIn("What the verdict rests on", [getattr(b, "title", "") for b in doc.lead.blocks])
+
+    def test_a_verdict_the_rule_chose_prints_on_its_scale_with_its_reasons_and_grades(self):
+        from packs.market_research_next import compose
+        report, date = load("coffee-shop-portland")
+        decided = compose.decide(report.result)
+        report, date = load("coffee-shop-portland", composition={
+            **compose.by_code(decided), "rule": compose.kept_rule(decided), "rule_version": decided["rule_version"]})
+        doc = to_print(report, date=date)
+        self.assertEqual(doc.cover.badge, ("Verdict", decided["verdict"]))
+        rating = doc.lead.blocks[0]
+        self.assertEqual(rating.scale, VERDICTS)
+        self.assertEqual(rating.body, " ".join(decided["basis"]))
+        self.assertEqual(rating.footnote, decided["test"]["text"])
+        from packs.market_research_next.print.adapter import BEFORE_THE_RULE
+        html = print_html(report, date=date, test_brief=True, rules=LOOSE)[0]
+        self.assertNotIn("Conditions", [getattr(b, "title", "") for b in doc.lead.blocks])
+        self.assertIn("What the verdict rests on, and how sure each part is", html)
+        self.assertIn("Evidence grade", html)
+        self.assertNotIn(BEFORE_THE_RULE, html)
 
     def test_prices_are_charted_only_where_pricing_judged_them_comparable(self):
         self.assertIn("Published rival prices against", html_of("clinic-scheduling-us"))

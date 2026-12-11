@@ -6,12 +6,16 @@ in it need the whole report at once, which no section has: the short answer at t
 an estimate of the market where no published figure exists, and a practical way to find
 out each thing the report could not establish.
 
+The verdict is chosen in code (verdict.py, step 10, 2026-12-11), from the founder's own
+figures and the grade of the evidence of demand; the model is given it and writes only the
+words around it, and a sentence that names another verdict is sent back or left out. With
+no usable answer the verdict still stands, with the reasons code wrote for it.
+
 The model only judges. For the estimate it gives two assumptions with a reason each (how
 many of the counted customers buy, and how often a year); code multiplies them by the
 sourced count and the founder's own price, and code writes the disclaimer. Every number
 the model writes must come from what it was handed (number_guard), so the short answer
-cannot invent a figure. The pass never fails the report: without a model, or with an
-unusable answer, the report reads as it did before.
+cannot invent a figure. The pass never fails the report.
 """
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ from typing import Any, Callable
 
 from treadle import run_files
 
+from . import evidence_reader, verdict as rule
 from .analysis import number_guard, rival_prices
 from .analysis.sizing import money
 
@@ -41,8 +46,11 @@ _MAX_PURCHASES = 10_000.0
 _SHORT_SENTENCES = 5
 _SHORT_CHARS = 1000
 
-#: The verdict's fixed scale, strongest first. A verdict is one of these, never a phrase.
-VERDICTS = ("Proceed", "Proceed with conditions", "Test before committing", "Rework the plan")
+#: The verdict's fixed scale, strongest first. A verdict is one of these, never a phrase,
+#: and code chooses it (verdict.py).
+VERDICTS = rule.OUTCOMES
+#: The scale a model chose from before step 10, for reports stored before it.
+VERDICTS_BEFORE = ("Proceed", "Proceed with conditions", "Test before committing", "Rework the plan")
 _HEADLINE_WORDS = 28
 _FIGURES_TO_CHECK = 2
 
@@ -54,8 +62,6 @@ about the size of the market, and the questions the research left open.
 
 Return one JSON object:
 {
- "verdict": one of "Proceed", "Proceed with conditions", "Test before committing",
-   "Rework the plan",
  "headline": "one sentence of at most 28 words stating the verdict's basis",
  "rationale": "two or three sentences: the evidence for, the evidence against, what decides it",
  "deciding_question": "one sentence naming the single unknown that would change the verdict",
@@ -77,13 +83,14 @@ Rules:
   exclamation, no stacked hedges.
 - Third person: the founder, the business, or the business by its kind (the shop, the
   service). Never you or your, except inside the founder's quoted words.
-- Choose the verdict from the evidence. Proceed: demand evidence and unit economics both hold.
-  Proceed with conditions: they hold, but a named condition must be met. Test before
-  committing: the decision rests on an unmeasured assumption that a cheap test can settle.
-  Rework the plan: the stated economics do not reach break-even as described. An open
-  question keeps a venture from Proceed only when its answer could move the figure the
-  verdict rests on (demand, price, cost or break-even); an unrelated gap, such as insurance
-  cover, does not.
+- The verdict is given in "verdict" and is decided: its outcome was chosen in code from the
+  founder's own figures and how strong the evidence of demand is, and its reasons, its
+  conditions and the step that would settle it are given with it. Write the headline, the
+  rationale and the short answer for that verdict, on those reasons. Name no other verdict
+  and argue for none, in any words; the word "proceed" and the phrase "not enough evidence
+  to judge" appear only inside the verdict's own label, exactly as given, and nowhere in the
+  steps or the plan. The conditions are the ones listed and no others. The deciding question asks
+  the unknown the given step would settle.
 - Use only numbers that appear in the input, and work out no new ones: no sums, products or
   restated capacities. When two parts of the report disagree, say so and name the figure to
   check. Never estimate a count, share, price or market size in the short answer; refer to
@@ -164,6 +171,55 @@ def payload(context: dict) -> dict:
             "open_questions": open_questions(context)}
 
 
+def given(decided: dict) -> dict:
+    """What the model is told of the verdict code chose: its words, never its keys."""
+    return {"outcome": decided["verdict"], "reasons": list(decided["basis"]),
+            "conditions": [c["text"] for c in decided["conditions"]], "step": decided["test"]["text"],
+            "evidence": [{"claim": row["claim"], "grade": row["words"], "role": row["role"]}
+                         for row in decided["evidence"]]}
+
+
+def kept_rule(decided: dict) -> dict:
+    """The verdict code chose, as the report keeps it: the demand reading without anything
+    no check has passed."""
+    demand = {k: decided["demand"].get(k) for k in (*evidence_reader.KEPT, "grade", "grade_words")}
+    return {**{k: v for k, v in decided.items() if k != "demand"}, "demand": demand}
+
+
+#: The verdicts a sentence beside the chosen one must not name, longest first. The labels
+#: of the scale used before step 10 are ordinary words now ("a test before committing").
+_OTHER_LABELS = tuple(sorted(VERDICTS, key=len, reverse=True))
+#: "proceed" and "proceeding" as a verdict says it; "proceeds" is money.
+_PROCEED = re.compile(r"\bproceed(?:ing)?\b", re.I)
+_NOT_PROCEED = re.compile(r"\bnot\s+proceed(?:ing)?\b", re.I)
+
+
+def contradicts(text: str, outcome: str | None) -> list[str]:
+    """The sentences of `text` that name a verdict other than `outcome`, or say "proceed"
+    outside the chosen label. The scale's own words, not a list about businesses."""
+    if not outcome:
+        return []
+    out = []
+    for sentence in number_guard.sentences(text):
+        rest, named = sentence.casefold(), set()
+        if _NOT_PROCEED.search(rest):
+            # "Should not proceed" says "Do not proceed" in other words: the same verdict
+            # there, another one anywhere else.
+            if outcome != rule.DO_NOT:
+                out.append(sentence.strip())
+                continue
+            rest = _NOT_PROCEED.sub(" ", rest)
+        for label in _OTHER_LABELS:                 # longest first, each masked once found
+            pattern = re.compile(rf"\b{re.escape(label.casefold())}\b")
+            if pattern.search(rest):
+                named.add(label)
+                rest = pattern.sub(" ", rest)
+        # Any "proceed" left outside the label is a verdict of the model's own.
+        if named - {outcome} or _PROCEED.search(rest):
+            out.append(sentence.strip())
+    return out
+
+
 def _range(raw: Any, name: str, ceiling: float) -> dict:
     if not isinstance(raw, dict):
         raise ValueError(f"{name} needs low, high and a reason")
@@ -233,10 +289,14 @@ def _guarded(text: str, allowed: number_guard.Allowed) -> tuple[str, list[str]]:
 
 
 def _checked(name: str, text: str, allowed: number_guard.Allowed,
-             rivals: "rival_prices.Check | None") -> str:
+             rivals: "rival_prices.Check | None", outcome: str | None = None) -> str:
     """One verdict field, held to the short answer's rules; raises ValueError with what to fix."""
     from .analysis.base import second_person
 
+    against = contradicts(text, outcome)
+    if against:
+        raise ValueError(f"the {name} names a verdict other than the one given ({outcome}): "
+                         + " ".join(against[:2]) + " Write for the given verdict only.")
     untraced = number_guard.untraced(text, allowed)
     if untraced:
         raise ValueError(f"the {name} has numbers that are not in the input: "
@@ -267,37 +327,50 @@ def _refused_in_print(text: str) -> list[str]:
     return text_errors(text, Rules(forbidden=RULES.forbidden, second_person=False, em_dash=False))
 
 
-def _kept(text: str, allowed: number_guard.Allowed, rivals: "rival_prices.Check | None") -> str:
+def _kept(text: str, allowed: number_guard.Allowed, rivals: "rival_prices.Check | None",
+          outcome: str | None = None) -> str:
     """The sentences of a text that pass the checks `_checked` makes, the rest dropped."""
     from .analysis.base import second_person
 
     return " ".join(
         sentence.strip() for sentence in number_guard.sentences(text)
-        if not number_guard.untraced(sentence, allowed)
+        if not contradicts(sentence, outcome)
+        and not number_guard.untraced(sentence, allowed)
         and not (rivals.wrong(sentence) if rivals else [])
         and not second_person({"narrative": sentence})
         and not _refused_in_print(sentence)).strip()
 
 
 def _field(name: str, text: str, allowed: number_guard.Allowed,
-           rivals: "rival_prices.Check | None", lenient: bool) -> str:
-    return _kept(text, allowed, rivals) if lenient else _checked(name, text, allowed, rivals)
+           rivals: "rival_prices.Check | None", lenient: bool, outcome: str | None = None) -> str:
+    return (_kept(text, allowed, rivals, outcome) if lenient
+            else _checked(name, text, allowed, rivals, outcome))
 
 
 def _verdict(raw: dict, allowed: number_guard.Allowed, rivals: "rival_prices.Check | None",
-             lenient: bool = False) -> dict:
-    """The verdict on its fixed scale with its reasons; raises ValueError with what to fix.
-    Lenient, a sentence that fails a check is dropped instead, and only a part left with
-    nothing fails."""
-    verdict = str(raw.get("verdict") or "").strip()
-    if verdict not in VERDICTS:
+             lenient: bool = False, decided: dict | None = None) -> dict:
+    """The verdict code chose, with the model's reasons for it; raises ValueError with what
+    to fix. Lenient, a sentence that fails a check is dropped instead, and a part left with
+    nothing takes the reasons code wrote. Without `decided` (a test of the words alone) the
+    label is the answer's own, on the scale."""
+    said = str(raw.get("verdict") or "").strip()
+    verdict = decided["verdict"] if decided else said
+    if not decided and verdict not in VERDICTS:
         raise ValueError("verdict must be exactly one of: " + ", ".join(VERDICTS))
+    if decided and said and said != verdict and not lenient:
+        raise ValueError(f"the verdict is given and is {verdict}; write the headline, rationale and "
+                         "short answer for it, and return no verdict of your own")
     texts, left_out = {}, 0
     for name in ("headline", "rationale", "deciding_question"):
         value = raw.get(name)
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{name} is required")
-        texts[name] = _field(name.replace("_", " "), value, allowed, rivals, lenient)
+        texts[name] = _field(name.replace("_", " "), value, allowed, rivals, lenient, verdict)
+        if not texts[name] and lenient and decided and name == "rationale":
+            # Nothing of the model's reasons passed: the reasons code wrote stand.
+            texts[name] = " ".join(decided["basis"])
+            left_out += len(number_guard.sentences(value))
+            continue
         if not texts[name] and lenient and name != "rationale":
             # The verdict and its reasons stand without a headline of their own and without
             # a deciding question (the page shows none rather than one borrowed from
@@ -334,7 +407,7 @@ def _verdict(raw: dict, allowed: number_guard.Allowed, rivals: "rival_prices.Che
     # section could not confirm" is exactly what the list is for, and the rival check
     # rejected the whole answer for it, twice, on two of three live reports (2026-12-01).
     listed = [str(c).strip() for c in raw.get("figures_to_check") or [] if str(c).strip()][:_FIGURES_TO_CHECK]
-    checks = [kept for kept in (_kept(c, allowed, rivals) for c in listed) if kept]
+    checks = [kept for kept in (_kept(c, allowed, rivals, verdict) for c in listed) if kept]
     out = {"verdict": verdict, **texts, "figures_to_check": checks}
     # Kept with the run: how much of the verdict's wording, and how many of its warnings,
     # a check took out. Nothing was recorded, so a thinned verdict looked like a whole one.
@@ -354,7 +427,7 @@ def _short_salvaged(raw: dict, verdict: dict, allowed: number_guard.Allowed,
                     rivals: "rival_prices.Check | None") -> str:
     """The short answer's passing sentences within its limits, or the rationale when none
     of it passes: the reader is never left without one."""
-    kept = number_guard.sentences(_kept(str(raw.get("short_answer") or ""), allowed, rivals))
+    kept = number_guard.sentences(_kept(str(raw.get("short_answer") or ""), allowed, rivals, verdict["verdict"]))
     out: list[str] = []
     for sentence in kept[:_SHORT_SENTENCES]:
         if len(" ".join(out + [sentence])) > _SHORT_CHARS:
@@ -364,13 +437,14 @@ def _short_salvaged(raw: dict, verdict: dict, allowed: number_guard.Allowed,
 
 
 def parse(raw: dict, ask: dict, allowed: number_guard.Allowed,
-          rivals: "rival_prices.Check | None" = None, lenient: bool = False) -> dict:
+          rivals: "rival_prices.Check | None" = None, lenient: bool = False,
+          decided: dict | None = None) -> dict:
     """The composition from a model answer; raises ValueError with what to fix.
 
     Strict, any fault sends the whole answer back, which is right while it can be asked
     again. Lenient is for the last answer there will be: a fault costs the sentence or the
     part it is in, and only a verdict with no valid label or no reasons left fails."""
-    verdict = _verdict(raw, allowed, rivals, lenient)
+    verdict = _verdict(raw, allowed, rivals, lenient, decided)
     if lenient:
         base, found = ask["market_size"]["base"], None
         try:
@@ -387,14 +461,18 @@ def parse(raw: dict, ask: dict, allowed: number_guard.Allowed,
             kept = [s.strip() for s in number_guard.sentences(short) if not re.search(r"\bestimate", s, re.I)]
             short = " ".join(kept) or verdict["rationale"]
         return {**verdict, "short_answer": short,
-                "estimate": found, "how_to_find_out": _steps(raw, ask, allowed),
-                "first_90_days": _plan(raw.get("first_90_days"), allowed)}
+                "estimate": found, "how_to_find_out": _steps(raw, ask, allowed, verdict["verdict"]),
+                "first_90_days": _plan(raw.get("first_90_days"), allowed, verdict["verdict"])}
     short = raw.get("short_answer")
     if not isinstance(short, str) or not short.strip():
         raise ValueError("short_answer must be three to five sentences")
     if len(short) > _SHORT_CHARS or len(number_guard.sentences(short)) > _SHORT_SENTENCES:
         raise ValueError(f"the short answer is too long: keep it to {_SHORT_SENTENCES} "
                          f"sentences and {_SHORT_CHARS} characters")
+    against = contradicts(short, verdict["verdict"])
+    if against:
+        raise ValueError(f"the short answer names a verdict other than the one given ({verdict['verdict']}): "
+                         + " ".join(against[:2]) + " Write for the given verdict only.")
     untraced = number_guard.untraced(short, allowed)
     if untraced:
         raise ValueError("the short answer has numbers that are not in the input: "
@@ -413,11 +491,11 @@ def parse(raw: dict, ask: dict, allowed: number_guard.Allowed,
         purchases = _range(guess.get("purchases_per_year"), "purchases_per_year", _MAX_PURCHASES)
         found = estimate(base, share, purchases, base["currency"])
     return {**verdict, "short_answer": short.strip(), "estimate": found,
-            "how_to_find_out": _steps(raw, ask, allowed),
-            "first_90_days": _plan(raw.get("first_90_days"), allowed)}
+            "how_to_find_out": _steps(raw, ask, allowed, verdict["verdict"]),
+            "first_90_days": _plan(raw.get("first_90_days"), allowed, verdict["verdict"])}
 
 
-def _steps(raw: dict, ask: dict, allowed: number_guard.Allowed) -> dict[str, str]:
+def _steps(raw: dict, ask: dict, allowed: number_guard.Allowed, outcome: str | None = None) -> dict[str, str]:
     questions = {q.casefold(): q for q in ask["open_questions"]}
     steps: dict[str, str] = {}
     for item in raw.get("how_to_find_out") or []:
@@ -425,7 +503,7 @@ def _steps(raw: dict, ask: dict, allowed: number_guard.Allowed) -> dict[str, str
             continue
         question = questions.get(str(item.get("question") or "").strip().casefold())
         step = str(item.get("step") or "").strip()
-        if question and step:
+        if question and step and not contradicts(step, outcome):
             step, _ = _guarded(step, allowed)
             if step:
                 steps[question] = step
@@ -438,7 +516,7 @@ PERIODS = (("days_1_30", "First 30 days"), ("days_31_60", "Days 31 to 60"),
 _PLAN_ITEMS = 4
 
 
-def _plan(raw: Any, allowed: number_guard.Allowed) -> dict | None:
+def _plan(raw: Any, allowed: number_guard.Allowed, outcome: str | None = None) -> dict | None:
     """The 30/60/90 day plan, each action's numbers checked like the rest; None when the
     answer has none, so the report shows no empty plan."""
     if not isinstance(raw, dict):
@@ -446,8 +524,8 @@ def _plan(raw: Any, allowed: number_guard.Allowed) -> dict | None:
     plan = {}
     for key, _ in PERIODS:
         items = [str(i).strip() for i in raw.get(key) or [] if str(i).strip()]
-        plan[key] = [kept for kept in (_guarded(i, allowed)[0] for i in items[:_PLAN_ITEMS])
-                     if kept]
+        plan[key] = [kept for kept in (_guarded(i, allowed)[0] for i in items[:_PLAN_ITEMS]
+                                       if not contradicts(i, outcome)) if kept]
     return plan if any(plan.values()) else None
 
 
@@ -472,13 +550,41 @@ def _envelope(data: dict) -> dict:
             "assumptions": estimate_text, "uncertainties": [], "metrics": {}, "data": data}
 
 
-def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: str = "") -> dict:
-    """The composition, or an empty one saying why; never an exception. `notes` are the
-    founder's notes and requests from the workshop, for a recomposition: they steer the
-    writing, and no number in them is allowed into it."""
+def decide(context: dict, demand_model: Callable[[str, str], dict | None] | None = None) -> dict:
+    """The verdict code chooses for a report (verdict.py), its demand evidence read once by
+    the free reader and kept with it; read again only when the founder's answer changed."""
+    return rule.of(context, evidence_reader.of(context, demand_model, read_now=True))
+
+
+def by_code(decided: dict) -> dict:
+    """The verdict with only the words code wrote for it: what stands when no model answer
+    is usable, so a report is never without the verdict code chose."""
+    reasons = " ".join(decided["basis"])
+    conditions = " ".join(c["text"] for c in decided["conditions"])
+    return {"verdict": decided["verdict"], "headline": decided["verdict"] + ".", "rationale": reasons,
+            "deciding_question": "", "figures_to_check": [],
+            "short_answer": (reasons + (" Conditions: " + conditions if conditions else "")), "estimate": None,
+            "how_to_find_out": {}, "first_90_days": None, "words": "code"}
+
+
+def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: str = "",
+            demand_model: Callable[[str, str], dict | None] | None = None) -> dict:
+    """The composition; never an exception. The verdict is chosen in code first; the model
+    writes the words around it, and without a usable answer the verdict stands with the
+    words code wrote. `notes` are the founder's notes and requests from the workshop, for a
+    recomposition: they steer the writing, and no number in them is allowed into it."""
     import json
 
-    ask = payload(context)
+    try:
+        decided = decide(context, demand_model)
+    except Exception as exc:                                  # noqa: BLE001
+        run_files.note_exception("verdict rule", exc, layer=run_files.RULE)
+        decided = None
+    if decided is None:
+        # The model is told the verdict is given; with none to give it, nothing is asked.
+        return _envelope({"available": False, "reason": "the verdict rule failed", "detail": "see the run's faults"})
+    ask = {**payload(context), "verdict": given(decided)}
+    kept = {"rule": kept_rule(decided), "rule_version": decided["rule_version"]}
     # A share code holds as a fraction (0.3232) is written as a percent (32%).
     shares = {f["value"] * 100 for f in ask["worked_out_figures"]
               if isinstance(f.get("value"), (int, float)) and 0 < f["value"] < 1}
@@ -500,7 +606,7 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: s
         _on_file(attempt, "rejected", reason, answer)
 
     def composed(data: dict) -> dict:
-        return _envelope({**data, **({"rejections": list(rejections)} if rejections else {})})
+        return _envelope({**data, **kept, **({"rejections": list(rejections)} if rejections else {})})
 
     for attempt in range(1, ATTEMPTS + 1):
         body = asked if problem is None else {**asked, "previous_answer_rejected": problem}
@@ -527,11 +633,14 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: s
             continue
         last = raw if isinstance(raw, dict) else None
         try:
-            data = parse(raw if isinstance(raw, dict) else {}, ask, allowed, rivals)
+            data = parse(raw if isinstance(raw, dict) else {}, ask, allowed, rivals, decided=decided)
         except (ValueError, KeyError, TypeError) as exc:
             problem = failed = str(exc)
             _log.warning("composing answer rejected: %s", failed[:300])
             turned_down(attempt, failed, raw)
+            if "names a verdict other than" in failed or "the verdict is given" in failed:
+                run_files.fault(run_files.WRITER, failed[:300], tool="composing pass", where="compose.parse",
+                                showed=run_files.PLAUSIBLE, effect="the answer was sent back")
             continue
         _on_file(attempt, "accepted", "", raw)
         return composed({"available": True, **data,
@@ -540,7 +649,7 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: s
         # No answer passed whole. What passes of the last one stands: a verdict with one
         # sentence fewer serves the reader, and a report with no verdict does not.
         try:
-            data = parse(last, ask, allowed, rivals, lenient=True)
+            data = parse(last, ask, allowed, rivals, lenient=True, decided=decided)
             _log.warning("composing answer salvaged after: %s", failed)
             _on_file(ATTEMPTS, "salvaged", failed or "", None)
             return composed({"available": True, **data, "salvaged": failed,
@@ -550,7 +659,11 @@ def produce(context: dict, *, model: Callable[..., dict] | None = None, notes: s
     _log.warning("composing pass gave no usable answer: %s", problem)
     # Why, kept for whoever reads the stored run: the sections run in child processes whose
     # log goes nowhere, so a missing verdict could not be traced (2026-12-01).
-    return composed({"available": False, "reason": "no usable answer", "detail": failed})
+    if notes.strip():
+        # A rewrite with no usable answer is withheld, and the words the founder has stand.
+        return composed({"available": False, "reason": "no usable answer", "detail": failed})
+    return composed({"available": True, **by_code(decided), "written_by": None,
+                     "reason": "no usable answer", "detail": failed})
 
 
 def _on_file(attempt: int, outcome: str, reason: str, answer: Any) -> None:
@@ -558,6 +671,25 @@ def _on_file(attempt: int, outcome: str, reason: str, answer: Any) -> None:
     keeps the reason and never the answer: a rejected answer is text no check has passed."""
     run_files.append("compose.jsonl", {"attempt": attempt, "outcome": outcome,
                                        "reason": reason, "answer": answer})
+
+
+def rule_of(data: Any) -> dict | None:
+    """The verdict code chose, as a composition keeps it, when it is whole and is the
+    verdict the composition shows; None otherwise. A report stored before step 10 has
+    none, and one whose rule is malformed is shown no verdict rather than a wrong one."""
+    rule_kept = data.get("rule") if isinstance(data, dict) else None
+    if not isinstance(rule_kept, dict) or not data.get("rule_version"):
+        return None
+    test = rule_kept.get("test")
+    lists = (rule_kept.get("basis"), rule_kept.get("conditions"), rule_kept.get("evidence"))
+    if (rule_kept.get("verdict") not in VERDICTS or rule_kept.get("verdict") != data.get("verdict")
+            or not all(isinstance(x, list) for x in lists)
+            or not all(isinstance(b, str) for b in rule_kept["basis"])
+            or not all(isinstance(c, dict) and isinstance(c.get("text"), str) for c in rule_kept["conditions"])
+            or not all(isinstance(r, dict) for r in rule_kept["evidence"])
+            or not (isinstance(test, dict) and isinstance(test.get("text"), str))):
+        return None
+    return rule_kept
 
 
 def validate(value: Any) -> None:
@@ -568,3 +700,5 @@ def validate(value: Any) -> None:
         raise ValueError("the composition must say whether it is available")
     if data["available"] and not isinstance(data.get("short_answer"), str):
         raise ValueError("an available composition needs its short answer")
+    if data.get("rule_version") and data["available"] and rule_of(data) is None:
+        raise ValueError("the verdict code chose is not whole, or is not the verdict shown")

@@ -12,6 +12,8 @@ from packs.market_research_next import build_report_type, compose
 from packs.market_research_next.render import render_html
 from treadle.run import Report
 
+NOT_ENOUGH = "Not enough evidence to judge"
+
 BASE = {"customers": 10000.0, "unit": "households", "geography": "1.5 km around Kingston",
         "citations": [{"title": "Census households"}], "price": 34.0, "per": "candle",
         "currency": "USD"}
@@ -28,7 +30,9 @@ def _context(base: dict | None = BASE) -> dict:
 
 
 def _answer(**overrides) -> dict:
-    answer = {"verdict": "Test before committing",
+    # The verdict is the rule's (verdict.py): with no figures to work break-even from, this
+    # made-up shop is "Not enough evidence to judge". An answer may repeat it, never change it.
+    answer = {"verdict": NOT_ENOUGH,
               "headline": "Rivals sell between $28 and $40, and repeat orders are not yet counted.",
               "rationale": "Market sales show demand. Reorders are unmeasured. A count of shops decides it.",
               "deciding_question": "How many shops reorder each month.",
@@ -99,7 +103,7 @@ def test_an_indefensible_range_is_never_shown(guess):
     data = compose.produce(_context(), model=writer)["data"]
     # The range is never shown, and it no longer costs the reader the verdict (2026-12-01).
     assert data["available"] and data["estimate"] is None and data["salvaged"]
-    assert data["verdict"] == "Test before committing"
+    assert data["verdict"] == NOT_ENOUGH
 
 
 def test_no_estimate_without_a_sourced_count_and_the_founders_price():
@@ -107,11 +111,15 @@ def test_no_estimate_without_a_sourced_count_and_the_founders_price():
     assert data["available"] and data["estimate"] is None
 
 
-def test_the_pass_never_fails_the_report():
+def test_the_pass_never_fails_the_report_and_the_rules_verdict_stands_with_no_model():
     down = [RuntimeError("provider down")] * compose.ATTEMPTS
     data = compose.produce(_context(), model=Writer(*down))["data"]
-    assert data == {"available": False, "reason": "no usable answer", "detail": "RuntimeError",
-                    "rejections": [f"attempt {n}: RuntimeError" for n in (1, 2, 3)]}
+    assert data["available"] and data["words"] == "code" and data["written_by"] is None
+    assert data["verdict"] == NOT_ENOUGH and data["headline"] == NOT_ENOUGH + "."
+    assert data["short_answer"] == data["rationale"] == " ".join(data["rule"]["basis"])
+    assert (data["reason"], data["detail"]) == ("no usable answer", "RuntimeError")
+    assert data["rejections"] == [f"attempt {n}: RuntimeError" for n in (1, 2, 3)]
+    assert data["rule_version"] == data["rule"]["rule_version"]
     compose.validate({"data": data})
 
 
@@ -202,7 +210,7 @@ def test_a_malformed_answer_is_asked_for_again_not_given_up_on():
 
 
 @pytest.mark.parametrize("change, said", [
-    ({"verdict": "Looks promising"}, "verdict must be exactly one of"),
+    ({"verdict": "Looks promising"}, "verdict must be exactly one of"),        # parsed alone, with no rule
     ({"headline": "Rivals sell at $99 and the business should do well."}, "not in the input"),
     ({"rationale": "Your price is above the rivals'. Demand is unproven."}, "third person"),
     ({"headline": " ".join(["word"] * 30)}, "too long"),
@@ -243,13 +251,13 @@ def test_the_composing_pass_has_room_to_think_and_answer():
 def test_a_missing_verdict_keeps_why_for_whoever_reads_the_run():
     stopped = ValueError("PREP model did not finish: max_tokens")
     data = compose.produce(_context(), model=Writer(*[stopped] * compose.ATTEMPTS))["data"]
-    assert not data["available"] and "max_tokens" in data["detail"]
+    assert data["available"] and data["words"] == "code" and "max_tokens" in data["detail"]
 
 
 def test_an_unfinished_answer_is_asked_for_again_and_the_second_one_stands():
     writer = Writer(ValueError("PREP model did not finish: max_tokens"), _answer())
     data = compose.produce(_context(), model=writer)["data"]
-    assert data["available"] and data["verdict"] == "Test before committing"
+    assert data["available"] and data["verdict"] == NOT_ENOUGH
 
 
 # --- two of three live reports had no verdict (2026-12-01): one fault cost the whole answer
@@ -272,13 +280,95 @@ def test_the_last_answer_keeps_its_verdict_when_only_its_short_answer_fails():
     data = compose.produce(_context(), model=Writer(*[bad] * compose.ATTEMPTS))["data"]
     assert data["available"] and data["salvaged"]
     assert "4,700" not in data["short_answer"]
-    assert len(data["short_answer"]) <= 1000 and data["verdict"] == "Test before committing"
+    assert len(data["short_answer"]) <= 1000 and data["verdict"] == NOT_ENOUGH
 
 
-def test_an_answer_with_no_valid_verdict_is_still_no_answer():
-    bad = _answer(verdict="Maybe")
-    data = compose.produce(_context(), model=Writer(*[bad] * compose.ATTEMPTS))["data"]
-    assert not data["available"] and "verdict" in data["detail"]
+def test_an_answer_that_chooses_its_own_verdict_is_sent_back_and_the_rules_verdict_stands():
+    bad = _answer(verdict="Proceed")
+    writer = Writer(*[bad] * compose.ATTEMPTS)
+    data = compose.produce(_context(), model=writer)["data"]
+    assert len(writer.calls) == compose.ATTEMPTS and "the verdict is given" in data["rejections"][0]
+    assert data["available"] and data["salvaged"] and data["verdict"] == NOT_ENOUGH
+
+
+def test_a_sentence_naming_another_verdict_is_sent_back_then_left_out():
+    said = "Rivals sell between $28 and $40. The shop can proceed as planned."
+    data = compose.produce(_context(), model=Writer(*[_answer(rationale=said)] * compose.ATTEMPTS))["data"]
+    assert "names a verdict other than" in data["rejections"][0]
+    assert "proceed" not in data["rationale"].replace(NOT_ENOUGH, "")
+    assert data["rationale"].startswith("Rivals sell between $28 and $40.")
+    assert compose.contradicts("Proceed with conditions: the lease.", "Proceed") == ["Proceed with conditions: the lease."]
+    assert compose.contradicts("Proceed with conditions: the lease.", "Proceed with conditions") == []
+    assert compose.contradicts("Do not proceed: break-even is beyond capacity.", "Do not proceed") == []
+    assert compose.contradicts("Worth testing before committing.", NOT_ENOUGH) == []
+    # The old scale's labels are ordinary words now; "proceeds" is money.
+    assert compose.contradicts("A cheap test before committing to a lease would settle demand.", NOT_ENOUGH) == []
+    assert compose.contradicts("The proceeds of the first month cover rent.", "Proceed with conditions") == []
+    assert compose.contradicts("The founder should not proceed until costs fall.", "Do not proceed") == []
+    assert compose.contradicts("The founder should not proceed without a deposit.", "Proceed") != []
+    assert compose.contradicts("Before proceeding, sign the lease.", NOT_ENOUGH) != []
+
+
+def test_steps_and_the_plan_name_no_other_verdict():
+    answer = _answer(first_90_days={"days_1_30": ["Proceed with the lease and the fit-out.", "Ask five shops."]},
+                     how_to_find_out=[{"question": QUESTION, "step": "Proceed with wholesale at once."}])
+    data = compose.produce(_context(), model=Writer(answer))["data"]
+    assert data["first_90_days"]["days_1_30"] == ["Ask five shops."]
+    assert QUESTION not in data["how_to_find_out"]
+
+
+def test_a_rewrite_with_no_usable_answer_is_withheld_and_the_words_stand():
+    down = [RuntimeError("provider down")] * compose.ATTEMPTS
+    data = compose.produce(_context(), model=Writer(*down), notes="Say more about weekdays.")["data"]
+    assert not data["available"] and data["reason"] == "no usable answer"
+
+
+def test_with_no_verdict_from_the_rule_the_model_is_not_asked(monkeypatch):
+    def broken(*a, **k):
+        raise KeyError("figures")
+    monkeypatch.setattr(compose.rule, "of", broken)
+    writer = Writer(_answer())
+    data = compose.produce(_context(), model=writer)["data"]
+    assert not data["available"] and writer.calls == []
+
+
+def test_a_rewrite_keeps_the_demand_reading_and_does_not_read_again():
+    calls = []
+
+    def reader(system, user):
+        calls.append(system)
+        if "numbered phrases" in system:
+            return {"phrases": [{"index": 0, "rung": "paid", "buyers": "strangers"}]}
+        return {"evidence": [{"rung": "paid", "quote": "sold 40 candles at the Ashby market", "buyers": "strangers"}]}
+    context = _context()
+    context["prep"]["venture"]["customer_inputs"]["intake"]["facts"]["customer_evidence"] = (
+        "I sold 40 candles at the Ashby market last spring.")
+    first = compose.produce(context, model=Writer(_answer()), demand_model=reader)
+    assert len(calls) == 2 and first["data"]["rule"]["demand"]["rung"] == "paid"
+    again = compose.produce({**context, "composition": first}, model=Writer(_answer()), notes="Shorter.",
+                            demand_model=reader)
+    assert len(calls) == 2 and again["data"]["rule"]["demand"] == first["data"]["rule"]["demand"]
+
+
+def test_a_kept_rule_that_is_not_whole_or_not_the_verdict_shown_is_refused():
+    data = compose.produce(_context(), model=Writer(_answer()))["data"]
+    compose.validate({"data": data})
+    assert compose.rule_of(data)
+    for broken in ({"rule": None}, {"rule": {**data["rule"], "test": "x"}}, {"rule": {**data["rule"], "basis": "x"}},
+                   {"verdict": "Proceed"}):
+        bad = {**data, **broken}
+        assert compose.rule_of(bad) is None
+        with pytest.raises(ValueError):
+            compose.validate({"data": bad})
+
+
+def test_the_model_is_given_the_rules_verdict_and_writes_no_verdict_of_its_own():
+    writer = Writer(_answer())
+    compose.produce(_context(), model=writer)
+    import json
+    sent = json.loads(writer.calls[0])
+    assert sent["verdict"]["outcome"] == NOT_ENOUGH and sent["verdict"]["reasons"] and sent["verdict"]["step"]
+    assert '"verdict": one of' not in compose._SYSTEM and "is decided" in compose._SYSTEM
 
 
 # --- review 2026-12-06
@@ -289,10 +379,16 @@ def test_a_salvaged_rationale_says_where_it_stands_that_reasons_were_left_out():
     for rationale in ("Break-even needs 4,700 sales a month. The shop can proceed as planned.",
                       "Break-even needs 4,700 sales a month. Rivals sell 9,100 a month. "
                       "Costs run to $88,000 a year. The shop can proceed as planned."):
-        thin = _answer(verdict="Rework the plan", rationale=rationale)
+        thin = _answer(rationale=rationale.replace("can proceed as planned", "can open as planned"))
         data = compose.produce(_context(), model=Writer(*[thin] * compose.ATTEMPTS))["data"]
-        assert data["available"] and data["verdict"] == "Rework the plan" and data["salvaged"]
-        assert data["rationale"] == "The shop can proceed as planned. " + compose.REASONS_LEFT_OUT
+        assert data["available"] and data["verdict"] == NOT_ENOUGH and data["salvaged"]
+        assert data["rationale"] == "The shop can open as planned. " + compose.REASONS_LEFT_OUT
+
+
+def test_a_rationale_with_nothing_left_takes_the_reasons_the_rule_wrote():
+    thin = _answer(rationale="Break-even needs 4,700 sales a month. The shop can proceed as planned.")
+    data = compose.produce(_context(), model=Writer(*[thin] * compose.ATTEMPTS))["data"]
+    assert data["verdict"] == NOT_ENOUGH and data["rationale"] == " ".join(data["rule"]["basis"])
 
 
 def test_a_headline_too_long_keeps_its_opening_clauses_whole_or_gives_way_to_the_verdict():
@@ -335,7 +431,7 @@ def test_every_rejection_is_kept_in_order_not_only_the_last():
     writer = Writer(ConnectionError("reset"), ValueError("PREP model did not finish: max_tokens"),
                     _answer(verdict="Maybe"))
     data = compose.produce(_context(), model=writer)["data"]
-    assert not data["available"] and "verdict" in data["detail"]
+    assert data["available"] and data["salvaged"] and "verdict" in data["salvaged"]
     first, second, third = data["rejections"]
     assert first == "attempt 1: ConnectionError"
     assert second.startswith("attempt 2: ValueError") and "max_tokens" in second

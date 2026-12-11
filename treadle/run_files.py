@@ -152,8 +152,11 @@ def note_exception(where: str, exc: BaseException, *, layer: str | None = None, 
 #: stop. A reader is a model's judgement of what it was given, a rule is code working a
 #: figure out, and the input is what the founder gave. The fix differs by layer, so a
 #: fault is entered with its layer where it is found (docs/treadle/RUN_RECORD_PLAN.md).
-TOOL, ORCHESTRATOR, READER, RULE, INPUT, UNSORTED = "tool", "orchestrator", "reader", "rule", "input", "unsorted"
-LAYERS = (TOOL, ORCHESTRATOR, READER, RULE, INPUT, UNSORTED)
+#: A writer is a model that writes words a reader is shown, around what code decided: its
+#: fault is the words saying something the decision does not (step 10, 2026-12-11).
+TOOL, ORCHESTRATOR, READER, RULE, INPUT, WRITER, UNSORTED = (
+    "tool", "orchestrator", "reader", "rule", "input", "writer", "unsorted")
+LAYERS = (TOOL, ORCHESTRATOR, READER, RULE, INPUT, WRITER, UNSORTED)
 #: How it showed: an error; nothing came back and the run went on; or an answer that
 #: looked right and was not what was asked for.
 LOUD, QUIET, PLAUSIBLE = "loud", "quiet", "plausible"

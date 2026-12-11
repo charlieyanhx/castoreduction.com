@@ -91,10 +91,12 @@ def test_notes_reach_the_composing_pass_but_their_numbers_do_not():
     def writer(system, user):
         seen.append((system, json.loads(user)))
         old = report.result["composition"]["data"]
-        return {k: old.get(k) for k in ("verdict", "headline", "rationale", "deciding_question",
-                                         "figures_to_check", "short_answer", "how_to_find_out",
-                                         "first_90_days")} | {"market_estimate": None,
-                                                              "short_answer": "The founder puts rent at 7777 a month."}
+        # Clean words with no verdict of their own (code chooses it now), so the only fault
+        # left is the number that came from the note.
+        return {k: old.get(k) for k in ("figures_to_check", "how_to_find_out", "first_90_days")} | {
+            "headline": "Weekday trade is not yet measured.", "rationale": "Weekday trade is unknown.",
+            "deciding_question": "Whether weekday trade matches the weekend.", "market_estimate": None,
+            "short_answer": "The founder puts rent at 7777 a month."}
 
     out = compose.produce(dict(report.result), model=writer, notes="(1) Rent is 7777 a month.")
     system, body = seen[0]
@@ -103,7 +105,10 @@ def test_notes_reach_the_composing_pass_but_their_numbers_do_not():
     # The number came only from the note, so the answer is asked for again; in the end the
     # sentence carrying it is dropped, and the number never reaches the report.
     from packs.market_research_next import compose as composing
-    assert len(seen) == composing.ATTEMPTS and "7777" not in json.dumps(out["data"])
+    shown = {k: v for k, v in out["data"].items() if k not in ("rejections", "salvaged", "detail")}
+    assert len(seen) == composing.ATTEMPTS and "7777" not in json.dumps(shown)
+    # Sent back for that number each time: the record of why says so, and is never printed.
+    assert all("7777" in why for why in out["data"]["rejections"])
 
 
 def test_no_notes_leaves_the_composing_prompt_as_it_was():

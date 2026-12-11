@@ -394,17 +394,22 @@ def _survival_rows(revenue: dict) -> list[_Row]:
     held = revenue.get("survival")
     if not isinstance(held, dict) or not isinstance(held.get("source"), dict):
         return []
+    from .analysis import evidence
+
     source = held["source"]
+    grade = evidence.of_survival(held)
     return [(str(held.get("label")), str(held.get("value")),
              _badge("Sourced") + f"<a href='{escape(str(source.get('url')))}'>{escape(str(source.get('name')))}</a>, "
-             f"{escape(str(source.get('year')))}. {escape(str(held.get('note')))}")]
+             f"{escape(str(source.get('year')))}. {escape(str(held.get('note')))}"
+             + (f" Evidence grade: {escape(grade.words())}." if grade else ""))]
 
 
 def _market_rows(result: dict) -> list[_Row]:
-    from .analysis import sizing, source_quality
+    from .analysis import evidence, sizing, source_quality
 
     rows, currency = [], sizing.venture_currency(result)
     for raw in ((result.get("market_size") or {}).get("metrics") or {}).get("figures") or []:
+        grade = evidence.of_market_figure(raw)
         figure, _ = sizing.read_figure(raw, currency)
         if not figure:
             continue
@@ -417,7 +422,7 @@ def _market_rows(result: dict) -> list[_Row]:
         rows.append((figure["name"], shown,
                      _badge("Sourced")
                      + f"<a href='{escape(url)}'>{escape(figure['citation']['title'])}</a>, "
-                     f"{escape(kind)}"))
+                     f"{escape(kind)}. Evidence grade: {escape(grade.words())}."))
     return rows
 
 
