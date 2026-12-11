@@ -261,8 +261,14 @@ def _got(check: str, state: Mapping[str, Any], live: Mapping[str, Any] | None = 
         return _one({w.buyers for w in found.now()})
     if check == "present":
         return _one({w.present for w in found.now()})
-    if check in ("country", "currency"):
-        return getattr(found, check)
+    if check == "currency":
+        # The currency a run uses: the record's, else the one its country uses
+        # (quantity.py and intake.py both fall back so). A founder who writes no sign was
+        # counted "missing" here while every figure was in the right money (2026-12-10).
+        from . import money
+        return found.currency or money.of_country(found.country)
+    if check == "country":
+        return found.country
     if check == "method":
         return sorted({r.method for r in found.routes()})
     if check == "rivals":
