@@ -53,7 +53,9 @@ PLAIN_TITLES = {
 LEGEND = (("Founder", "from the founder's answers, not independently checked"),
           ("Worked out", "calculated from the founder's figures"),
           ("Sourced", "from a published source, linked"),
-          ("Estimate", "our assumption where no source exists, with the reason"))
+          ("Estimate", "our assumption where no source exists, with the reason"),
+          ("Evidence grade", "High, Moderate, Low or Very low: how far a claim about the market can "
+                             "rest on its source, worked out from where it came from"))
 #: Kinds of gap, as the reader sees them.
 GAP_KINDS = {
     "open": "Open question",

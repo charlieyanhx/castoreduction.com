@@ -63,7 +63,7 @@ def test_row_7_everything_sourced_and_within_capacity_is_proceed(monkeypatch):
     v = _judge(monkeypatch, STALL, PAID)
     assert (v["verdict"], v["row"], v["conditions"]) == (V.PROCEED, 7, [])
     assert v["rule_version"] == V.RULE_VERSION
-    assert v["basis"][0] == "Break-even needs 50 candles a month, 25% of the most the founder says can be made."
+    assert v["basis"][0] == "Break-even needs 50 candles a month, 25.0% of the most the founder says can be made."
 
 
 def test_row_1_no_price_is_not_enough_evidence_and_says_what_no_usable_figure_exists_for(monkeypatch):
@@ -87,9 +87,9 @@ def test_row_1_a_critical_finding_of_the_delivery_check_leaves_the_economics_unw
 
 
 def test_row_2_break_even_beyond_capacity_is_do_not_proceed_whatever_the_demand(monkeypatch):
-    v = _judge(monkeypatch, _with(_f("capacity_year", 375, "candles")), PAID)
+    v = _judge(monkeypatch, _with(_f("capacity_year", 375, "candles"), _f("break_even_share_of_capacity", 1.6)), PAID)
     assert (v["verdict"], v["row"]) == (V.DO_NOT, 2)
-    assert v["basis"][0] == ("Break-even needs 50 candles a month, 160% of the most the founder says can be made, "
+    assert v["basis"][0] == ("Break-even needs 50 candles a month, 160.0% of the most the founder says can be made, "
                              "so the plan as stated cannot cover its costs.")
 
 
@@ -151,13 +151,14 @@ def test_every_row_of_the_table_is_reached():
 def test_each_condition_alone_makes_proceed_with_conditions(monkeypatch, figures, demand, rivals, code):
     v = _judge(monkeypatch, figures, demand, rivals)
     assert (v["verdict"], _codes(v)) == (V.CONDITIONS, [code])
-    assert v["basis"][-1].startswith("Conditions: ") and v["test"]["text"] == v["conditions"][0]["step"]
+    assert not any(b.startswith("Conditions: ") for b in v["basis"])
+    assert v["test"]["text"] == v["conditions"][0]["step"]
 
 
 def test_one_sale_against_a_break_even_of_fifty_is_not_proceed(monkeypatch):
     v = _judge(monkeypatch, STALL, {**PAID, "quote": "sold 1 candle to a neighbour", "count": 1})
     assert v["verdict"] == V.CONDITIONS and "demand_below_break_even" in _codes(v)
-    assert "The sales the founder reports so far, 1, are fewer than one month at break-even" in v["basis"][-1]
+    assert "The sales the founder reports so far, 1, are fewer than" in " ".join(c["text"] for c in v["conditions"])
 
 
 def test_the_founders_stated_mix_of_sales_is_the_plan_set_against_capacity(monkeypatch):
@@ -168,13 +169,13 @@ def test_the_founders_stated_mix_of_sales_is_the_plan_set_against_capacity(monke
 
 
 def test_a_member_target_that_brings_break_even_within_capacity_is_a_condition(monkeypatch):
-    v = _judge(monkeypatch, _with(_f("capacity_year", 375, "candles"),
+    v = _judge(monkeypatch, _with(_f("capacity_year", 375, "candles"), _f("break_even_share_of_capacity", 1.6),
                                   _f("break_even_month_with_members", 20, "candles")), PAID)
     assert (v["verdict"], _codes(v)) == (V.CONDITIONS, ["members_needed"])
 
 
 def test_a_member_target_whose_fees_alone_cover_the_fixed_costs_is_a_condition_not_do_not_proceed(monkeypatch):
-    v = _judge(monkeypatch, _with(_f("capacity_year", 360, "candles"), _f("membership_revenue_month", 1200)), PAID)
+    v = _judge(monkeypatch, _with(_f("capacity_year", 360, "candles"), _f("break_even_share_of_capacity", 1.6667), _f("membership_revenue_month", 1200)), PAID)
     assert (v["verdict"], _codes(v)) == (V.CONDITIONS, ["members_needed"])
     assert v["basis"][0].endswith("with the founder's member target met it needs none: the members' fees cover the fixed costs.")
 
@@ -182,7 +183,7 @@ def test_a_member_target_whose_fees_alone_cover_the_fixed_costs_is_a_condition_n
 def test_the_start_is_set_against_the_break_even_of_the_stated_mix(monkeypatch):
     v = _judge(monkeypatch, _with(_f("break_even_month_blended", 80.4, "candles"), _f("starting_volume_month", 60, "candles"),
                                   _f("break_even_covered_at_start", 1.2)), PAID)
-    assert "start_below_break_even" in _codes(v) and "the break-even of 81;" in v["basis"][-1]
+    assert "start_below_break_even" in _codes(v) and "the break-even of 81;" in v["conditions"][0]["text"]
 
 
 def test_cases_the_plan_may_not_meet_are_said_and_do_not_move_the_verdict(monkeypatch):
@@ -230,8 +231,8 @@ def test_a_ticked_rung_is_said_to_be_ticked(monkeypatch):
 
 
 # --------------------------------------------------------------------------- numbers and words
-@pytest.mark.parametrize("share, shown", [(1.005, "more than 100%"), (0.996, "nearly 100%"), (0.005, "under 1%"),
-                                          (0.25, "25%"), (1.6, "160%")])
+@pytest.mark.parametrize("share, shown", [(1.0004, "more than 100%"), (0.9996, "nearly 100%"), (0.005, "0.5%"),
+                                          (0.25, "25.0%"), (1.6, "160.0%"), (1.005, "100.5%")])
 def test_a_percent_never_contradicts_which_side_of_capacity_it_is(share, shown):
     assert V._pct(share) == shown
 

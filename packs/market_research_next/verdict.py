@@ -125,7 +125,8 @@ def economics_state(figures: Any, critical: Any = (), failed: bool = False) -> d
         return out
     if cap is None:
         return {**out, "state": CAPACITY_UNKNOWN}
-    share = plan[1] / cap
+    stored = _value(by_key, "break_even_share_of_capacity")
+    share = stored if plan[0] == "break_even_month" and stored is not None else plan[1] / cap
     if share <= 1:
         return {**out, "state": WITHIN, "share": share}
     members = _value(by_key, _WITH_MEMBERS)
@@ -139,16 +140,14 @@ def economics_state(figures: Any, critical: Any = (), failed: bool = False) -> d
 
 
 def _pct(share: float) -> str:
-    """A share as a whole percent that never contradicts which side of one it is on."""
-    pct = share * 100
-    if 0 < pct < 1:
-        return "under 1%"
-    shown = math.floor(pct + 0.5)
-    if share > 1 and shown <= 100:
+    """A share as the numbers table prints it (one decimal place), so the verdict states no
+    figure the report does not; never contradicting which side of one it is on."""
+    shown = f"{share:.1%}"
+    if share > 1 and float(shown.rstrip("%")) <= 100:
         return "more than 100%"
-    if share < 1 and shown >= 100:
+    if share < 1 and float(shown.rstrip("%")) >= 100:
         return "nearly 100%"
-    return f"{shown:,}%"
+    return shown
 
 
 def _count(value: float) -> str:
@@ -243,9 +242,9 @@ def _demand_conditions(demand: Mapping[str, Any], be: float | None, unit: str) -
     if (rung in ("paid", "preorder") and be and counted and count < be):
         out.append(_condition(
             "demand_below_break_even",
-            f"The sales the founder reports so far, {_count(count)}, are fewer than one month at break-even, "
+            f"The sales the founder reports so far, {_count(count)}, are fewer than break-even needs: "
             f"{_amount(be, unit)}.",
-            f"Take paid orders until one month's sales reach the break-even of {_amount(be, unit)}."))
+            f"Take paid orders until sales reach the break-even of {_amount(be, unit)}."))
     if rung in evidence.COMMITTED and demand.get("buyers") != evidence_reader.STRANGERS:
         known = demand.get("buyers") == evidence_reader.KNOWN
         out.append(_condition("demand_from_known_buyers" if known else "demand_buyers_unsaid",
@@ -322,7 +321,10 @@ def _economics_sentence(figures: Any, state: Mapping[str, Any]) -> str:
         return f"Break-even could not be worked out: the report holds no usable figure for {missing}."
     if kind == CAPACITY_UNKNOWN:
         return f"Break-even needs {_amount(be, unit)}{mix}; no capacity was stated to set it against."
-    said = f"Break-even needs {_amount(be, unit)}{mix}, {_pct(share)} of the most the founder says can be made"
+    # The share is printed only where the numbers table prints it: the stated mix's is not.
+    where = (f"{_pct(share)} of the most the founder says can be made" if not mix
+             else ("more than" if kind == BEYOND else "within") + " the most the founder says can be made")
+    said = f"Break-even needs {_amount(be, unit)}{mix}, {where}"
     if kind == BEYOND:
         return said + ", so the plan as stated cannot cover its costs."
     if state.get("members_needed"):
@@ -414,15 +416,21 @@ def of(result: Mapping[str, Any], demand: Mapping[str, Any] | None = None, criti
     grade = evidence.of_demand(demand)
     basis = [_economics_sentence(figures, state), _demand_sentence(demand, grade)]
     shown = found if outcome == CONDITIONS else []
-    if shown:
-        basis.append("Conditions: " + " ".join(c["text"] for c in shown))
     if state["state"] in (WITHIN, BEYOND):
         other = beyond_capacity(_by_key(figures), _WHAT_IF)
         if other:
             basis.append("In cases the plan may not meet: " + " ".join(other))
     return {"verdict": outcome, "rule_version": RULE_VERSION, "row": row,
             "economics": {k: v for k, v in state.items()},
-            "demand": {**{k: demand.get(k) for k in ("rung", "state", "quote", "field", "count", "buyers")},
+            "demand": {**{k: demand.get(k) for k in evidence_reader.KEPT},
                        "grade": grade.label, "grade_words": grade.words()},
             "conditions": shown, "basis": basis, "test": _test(outcome, figures, state, demand, shown),
-            "evidence": evidence.claims(result, demand)}
+            "evidence": _roles(evidence.claims(result, demand), row)}
+
+
+def _roles(rows: list[dict], row: int) -> list[dict]:
+    """The evidence rows, each saying what it did to this verdict: where the founder's
+    figures decided it (rows 1 and 2), demand was not reached."""
+    if row > 2:
+        return rows
+    return [{**r, "role": evidence.CONTEXT} if r.get("claim") == "Demand" else r for r in rows]

@@ -19,7 +19,8 @@ from .. import document, money, render
 from ..analysis.competitor_count import distance
 from .. import delivery_check
 from ..customer_pipeline import review_unfinished
-from ..compose import VERDICTS
+from ..compose import VERDICTS, VERDICTS_BEFORE, rule_of
+from ..analysis import evidence as grades
 from . import art, charts, disclosures
 from .html_blocks import CHIP_KINDS, RawTable, blocks
 
@@ -27,6 +28,9 @@ from .html_blocks import CHIP_KINDS, RawTable, blocks
 RULES = Rules(forbidden=("pre launch base", "early customers base", "clamped to [", "Code checks that",
                          "Support review excluded", "archive lookup failed", ".;", "Positioning factor"))
 LABEL_NAMES = {"You said": "Founder"}
+#: Said under a verdict a model chose, on a report stored before verdicts were chosen in code.
+BEFORE_THE_RULE = ("This verdict was written before verdicts were chosen in code from the evidence, "
+                   "and is shown as it was written.")
 FORCES = (("entry", "Threat of entry"), ("rivalry", "Rivalry among existing competitors"),
           ("buyer", "Bargaining power of buyers"), ("supplier", "Bargaining power of suppliers"),
           ("substitutes", "Threat of substitutes"))
@@ -341,13 +345,42 @@ class _Build:
                         source=DEFAULT_SOURCE, note="Each dot is one sub-factor from the tables that follow.")]
 
     # ---- pages ----
+    def rule(self) -> dict:
+        """The verdict code chose (verdict.py), as the composition keeps it; empty for a
+        report stored before verdicts were chosen in code."""
+        return rule_of(self.comp) or {}
+
     def verdict(self) -> Rating | None:
         v = str(self.comp.get("verdict") or "")
-        if v not in VERDICTS:
+        headline, rationale = str(self.comp.get("headline") or ""), str(self.comp.get("rationale") or "")
+        rule = self.rule()
+        if rule and v in VERDICTS:
+            # The reasons code wrote come first, then the model's words, once each.
+            basis = " ".join(str(b) for b in rule.get("basis") or [])
+            body = basis if not rationale or rationale == basis else f"{basis} {rationale}"
+            step = str((rule.get("test") or {}).get("text") or self.comp.get("deciding_question") or "")
+            return Rating(label="Verdict", value=v, scale=VERDICTS, headline=headline, body=body,
+                          footnote_title="What would settle it", footnote=step)
+        if not self.comp.get("rule_version") and v in VERDICTS_BEFORE:
+            # A model chose this verdict, before verdicts were chosen in code: shown on the
+            # scale it was chosen from, and said to be so.
+            asked = str(self.comp.get("deciding_question") or "")
+            return Rating(label="Verdict", value=v, scale=VERDICTS_BEFORE, headline=headline, body=rationale,
+                          footnote_title="What decides it",
+                          footnote=(asked + " " if asked else "") + BEFORE_THE_RULE)
+        return None
+
+    def evidence_table(self) -> Exhibit | None:
+        """What the verdict rests on, each with its grade (analysis/evidence.py)."""
+        rows = [r for r in self.rule().get("evidence") or [] if isinstance(r, dict)]
+        if not rows:
             return None
-        return Rating(label="Verdict", value=v, scale=VERDICTS, headline=str(self.comp.get("headline") or ""),
-                      body=str(self.comp.get("rationale") or ""), footnote_title="What decides it",
-                      footnote=str(self.comp.get("deciding_question") or ""))
+        return Exhibit(title="What the verdict rests on, and how sure each part is",
+                       body=Table(head=("Claim", "Where it comes from", "Evidence grade", "What it does"),
+                                  rows=tuple(tuple(str(r.get(k) or "") for k in ("claim", "rests_on", "words", "role"))
+                                             for r in rows)),
+                       source="Castor report: grades worked out in code from where each figure came from.",
+                       note=grades.LEGEND)
 
     def tiles(self) -> Tiles | None:
         f, tiles = self.fig, []
@@ -370,6 +403,12 @@ class _Build:
         out: list = []
         rating = self.verdict()
         out.append(rating if rating else Para(text(self.doc.get("short_answer") or "")))
+        conditions = [str(c.get("text") or "") for c in self.rule().get("conditions") or [] if isinstance(c, dict)]
+        if rating and conditions:
+            out.append(Panel(title="Conditions", body=Items(tuple(text(c) for c in conditions if c))))
+        table = self.evidence_table()
+        if table:
+            out.append(table)
         tiles = self.tiles()
         if tiles:
             out.append(tiles)

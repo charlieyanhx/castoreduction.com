@@ -136,9 +136,13 @@ def payload(context: dict) -> dict:
             # The whole verdict a reader is shown, its steps and plan with it: given the
             # reasons alone, the author told the founder to ask one pool where the plan
             # printed under its text said to ask all three.
-            "verdict": {k: verdict.get(k) for k in ("verdict", "headline", "rationale", "deciding_question",
-                                                    "short_answer", "estimate", "how_to_find_out",
-                                                    "first_90_days") if verdict.get(k)},
+            "verdict": {**{k: verdict.get(k) for k in ("verdict", "headline", "rationale", "deciding_question",
+                                                       "short_answer", "estimate", "how_to_find_out",
+                                                       "first_90_days") if verdict.get(k)},
+                        # The reasons and conditions code chose the verdict on (verdict.py).
+                        **({"reasons": (verdict.get("rule") or {}).get("basis"),
+                            "conditions": [c.get("text") for c in (verdict.get("rule") or {}).get("conditions") or []]}
+                           if isinstance(verdict.get("rule"), dict) else {})},
             "notes": {key: _notes(value) for key, value in context.items()
                       if key not in _NOT_NOTES and isinstance(value, dict)},
             "open_questions": compose.open_questions(context),
@@ -190,6 +194,9 @@ def parse(raw: Any, ask: dict, allowed: number_guard.Allowed, rivals: "rival_pri
         raise ValueError('the answer needs "parts", an object with a text for each part')
     out: dict[str, str] = {}
     left_out = 0
+    # The verdict code chose (verdict.py): the author names no other.
+    said = str(((ask.get("verdict") or {}) if isinstance(ask, dict) else {}).get("verdict") or "")
+    outcome = said if said in compose.VERDICTS else None
     for part in PARTS:
         paragraphs = [_plain(p) for p in str(given.get(part) or "").split("\n\n") if p.strip()]
         text = "\n\n".join(paragraphs)
@@ -202,7 +209,7 @@ def parse(raw: Any, ask: dict, allowed: number_guard.Allowed, rivals: "rival_pri
                 raise ValueError(f'the part "{part}" is {len(text.split())} words; no more than 350')
             paragraphs = paragraphs[:3]
         if lenient:
-            kept = [compose._kept(p, allowed, rivals) for p in paragraphs]
+            kept = [compose._kept(p, allowed, rivals, outcome) for p in paragraphs]
             before = sum(len(number_guard.sentences(p)) for p in paragraphs)
             text = "\n\n".join(p for p in kept if p)
             left_out += before - sum(len(number_guard.sentences(p)) for p in kept if p)
@@ -210,7 +217,7 @@ def parse(raw: Any, ask: dict, allowed: number_guard.Allowed, rivals: "rival_pri
                 continue
         else:
             for paragraph in paragraphs:
-                compose._checked(f'part "{part}"', paragraph, allowed, rivals)
+                compose._checked(f'part "{part}"', paragraph, allowed, rivals, outcome)
         out[part] = text
     if not out:
         raise ValueError("no part of the answer could be used")
