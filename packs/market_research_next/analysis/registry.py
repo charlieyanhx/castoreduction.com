@@ -21,10 +21,12 @@ REQUIRES = {
     "pricing": ("competitive_landscape",),
     "sizing": ("market_size",),
     "five_forces": ("competitive_landscape",),
-    "generic_strategy": ("five_forces",),
+    # Step 9: the price and difference section and positioning rest on what code measures,
+    # not on the five forces or a picked strategy, so a failure there no longer takes them.
+    "generic_strategy": (),
     "analog_markets": ("competitive_landscape",),
     "positioning": ("target_personas", "competitive_landscape", "customer_voice",
-                    "differentiators", "generic_strategy"),
+                    "differentiators"),
     "go_to_market": ("positioning", "target_personas"),
 }
 
@@ -37,10 +39,12 @@ OPTIONAL = {
     "revenue": ("sizing", "pricing"),
     "pricing": ("competitor_count",),
     "sizing": ("pricing", "competitor_count", "competitive_landscape"),
-    "five_forces": ("pricing", "sizing"),
-    "generic_strategy": ("pricing", "sizing"),
-    "analog_markets": ("sizing",),
-    "positioning": ("sizing", "pricing"),
+    # competitor_count: the rival grades read the map's places (rivals.graded), so a section
+    # that grades rivals must see the same places the competitor pages were graded from.
+    "five_forces": ("pricing", "sizing", "competitor_count"),
+    "generic_strategy": ("pricing", "competitive_landscape", "competitor_count"),
+    "analog_markets": ("sizing", "competitor_count"),
+    "positioning": ("sizing", "pricing", "competitor_count"),
     "go_to_market": ("pricing",),
 }
 

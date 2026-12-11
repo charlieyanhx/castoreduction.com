@@ -667,15 +667,65 @@ def _substitutes_said(v: Mapping[str, Any], _row: Mapping[str, Any]) -> str:
         "No substitute was found among the sellers looked at."
 
 
-def gap_said(rival: Mapping[str, Any], unit: str, currency: Any) -> str:
-    """One rival's price beside the founder's: a plan billed yearly says its yearly price."""
-    price = f"{rival['name']} at {_money(rival['price'], currency)} {_per(unit)}"
+def gap_parts(rival: Mapping[str, Any], unit: str, currency: Any) -> tuple[str, str]:
+    """One rival's price, and the founder's against it, as two pieces of words: a plan billed
+    yearly says its yearly price."""
+    price = f"{_money(rival['price'], currency)} {_per(unit)}"
     if rival.get("yearly") is not None:
         price += f" (billed {_money(rival['yearly'], currency)} a year)"
     if rival["gap"] == 0:
-        return f"{price}: the same price."
+        return price, "The same price."
     word = "less" if rival["gap"] < 0 else "more"
-    return f"{price}: the founder charges {_money(abs(rival['gap']), currency)} {word}."
+    return price, f"The founder charges {_money(abs(rival['gap']), currency)} {word}."
+
+
+def gap_said(rival: Mapping[str, Any], unit: str, currency: Any) -> str:
+    price, against = gap_parts(rival, unit, currency)
+    return f"{rival['name']} at {price}: {against[0].lower()}{against[1:]}"
+
+
+def price_parts(position: Mapping[str, Any]) -> dict[str, str | None]:
+    """The price block in words, piece by piece: the founder's price, how many rivals charge
+    more and less, and what could not be compared; or why nothing is measured. A substitute
+    is set beside the price but never counted among the rivals."""
+    founder = position.get("founder")
+    refused = position.get("refused") or []
+    parts: dict[str, str | None] = {"founder": None, "counts": None, "refused": None,
+                                    "not_measured": None}
+    if refused:
+        parts["refused"] = "Not compared: " + "; ".join(_refused_said(r) for r in refused) + "."
+    if position.get("not_measured"):
+        parts["not_measured"] = (f"Price against rivals: not measured, as "
+                                 f"{PRICE_NOT_MEASURED[position['not_measured']]}.")
+        return parts
+    plan = f" ({founder['plan']} plan)" if founder.get("plan") else ""
+    parts["founder"] = f"The founder's price is {_money(founder['amount'], founder['currency'])} " \
+                       f"{_per(founder['unit'])}{plan}."
+    dearer, cheaper, same = position["below"], position["above"], position["same"]
+    counted = dearer + cheaper + same
+    if not counted:
+        parts["counts"] = "No rival is priced on the same footing as the founder; only substitutes are."
+        return parts
+    if counted == 1:
+        how = "more than" if dearer else "less than" if cheaper else "the same as"
+        parts["counts"] = f"The one rival priced on the same footing charges {how} the founder."
+        return parts
+    said = [f"{dearer} {'charges' if dearer == 1 else 'charge'} more than the founder" if dearer else "",
+            f"{cheaper} {'charges' if cheaper == 1 else 'charge'} less" if cheaper else "",
+            f"{same} {'charges' if same == 1 else 'charge'} the same" if same else ""]
+    said = [x for x in said if x]
+    each = said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
+    if not dearer and said:
+        each = each.replace(" less", " less than the founder", 1) if cheaper else each + " as the founder"
+    parts["counts"] = f"Of the {counted} {'rival' if counted == 1 else 'rivals'} priced on the same footing, {each}."
+    return parts
+
+
+def _refused_said(row: Mapping[str, Any]) -> str:
+    why = REFUSED.get(row["why"], "not compared")
+    if row["why"] == "other_unit" and row.get("rival_units"):
+        why += f" ({', '.join(row['rival_units'])}, against the founder's {row['founder_unit']})"
+    return f"{row['name']}, {why}"
 
 
 def _substitute_price_said(v: Mapping[str, Any], _row: Mapping[str, Any]) -> str:

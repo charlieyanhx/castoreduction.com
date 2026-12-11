@@ -46,7 +46,9 @@ def _context():
             "competitive_landscape": _section("Competitive landscape"),
             "customer_voice": _section("Customer voice"),
             "target_personas": _section("Target personas", status="simulated"),
-            "differentiators": _section("Differentiators"),
+            "differentiators": base.envelope("Differentiators", "Differentiators narrative.", data={},
+                                             findings=[f"ShiftPal is {PROOF}, per its page."],
+                                             status="completed"),
             "pricing": _section("Pricing", pricing, status="derived"),
             "sizing": _section("Sizing", {"methods": {}, "anchor_method": "bottom_up"},
                                status="derived")}
@@ -89,16 +91,24 @@ def _legacy_forces_data():
             "implications": ["One.", "Two."]}
 
 
-def _strategy_answer(rec="differentiation", basis=None, flags_true=0):
-    reqs = generic_strategy.requirements_for(rec, basis)
+def _strategy_answer():
+    """The model's part of the price and difference section since step 9: prose only."""
+    return {**PROSE, "findings": ["The price block sets the founder beside one rival (price)."]}
+
+
+def _legacy_strategy_data(rec="differentiation", basis=None, flags_true=0):
+    """Generic strategy data as it was stored before step 9."""
+    from packs.market_research_next.analysis import strategy_legacy as old
+
+    reqs = old.requirements_for(rec, basis)
     flags = {k: {"flag": i < flags_true,
                  "reason": "seen in five_forces" if i < flags_true else "not assessable before launch"}
-             for i, k in enumerate(generic_strategy.FLAGS)}
-    return {**PROSE, "recommendation": rec, "focus_basis": basis, "confidence": "Medium",
+             for i, k in enumerate(old.FLAGS)}
+    return {"recommendation": rec, "focus_basis": basis, "confidence": "Medium",
             "requirements_fit": [{"requirement": r, "status": "partial", "gap": "gap"} for r in reqs],
-            "risks": [{"risk": r, "relevance": "Low", "note": "note"}
-                      for r in generic_strategy.RISKS[rec]],
-            "stuck_in_the_middle": {**flags, "flag_count": 0, "likely_stuck": False}}
+            "risks": [{"risk": r, "relevance": "Low", "note": "note"} for r in old.RISKS[rec]],
+            "stuck_in_the_middle": {"flags": flags, "flag_count": flags_true,
+                                    "likely_stuck": flags_true >= old.STUCK_THRESHOLD}}
 
 
 def _analog(name, shared=("business_model", "network_effects", "customer_acquisition")):
@@ -118,14 +128,17 @@ def _analogs_answer(count=3):
             "non_transferable": ["Local density."]}
 
 
-def _positioning_answer(strategy="differentiation", **overrides):
+PROOF = "the only rota app built for a single site"
+
+
+def _positioning_answer(**overrides):
     fields = {"target_customer": "independent cafe owners", "need": "lose hours to rotas",
               "product": "ShiftPal", "category": "scheduling app", "key_benefit": "builds a rota in minutes.",
-              "primary_competitor": "spreadsheets", "key_differentiator": "is made for one site",
-              "strategy": strategy}
+              "primary_competitor": "spreadsheets", "key_differentiator": "is made for one site"}
     out = {name: {"text": text, "from": ["target_personas", "prep"]} for name, text in fields.items()}
     out["key_differentiator"] = {"text": fields["key_differentiator"],
-                                 "from": ["differentiators", "prep"], "proven": True}
+                                 "from": ["differentiators", "prep"], "proven": True,
+                                 "proof_quote": PROOF}
     out.update(overrides)
     return {**PROSE, "fields": out}
 
@@ -190,18 +203,26 @@ def test_five_forces_happy_path_shows_the_drivers_and_rates_nothing():
     assert "Profit potential" not in html and "Governing" not in html
 
 
-def test_generic_strategy_happy_path_and_flags_counted_in_code():
+def test_generic_strategy_happy_path_shows_price_cost_and_difference_and_picks_nothing():
     context = _context()
-    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
-    fake = Fake(_strategy_answer(flags_true=3))
+    fake = Fake(_strategy_answer())
     section = generic_strategy.produce(context, model=fake)
     _assert_section(generic_strategy, section, fake)
-    stuck = section["data"]["stuck_in_the_middle"]
-    assert stuck["flag_count"] == 3 and stuck["likely_stuck"] is True
-    assert set(stuck["flags"]) == set(generic_strategy.FLAGS)
-    assert any("lower bound" in u for u in section["uncertainties"])
-    upstream = fake.calls[0]["user"]["upstream"]["five_forces"]["data"]
-    assert "profit_potential" not in upstream and "forces" not in upstream
+    data = section["data"]
+    assert data["version"] == 2 and set(data) == {"version", "price", "cost", "difference"}
+    blocks = fake.calls[0]["user"]["blocks"]
+    assert set(blocks) == {"price", "cost", "difference"}
+    assert "upstream" not in fake.calls[0]["user"]
+    html = generic_strategy.render_data(data)
+    assert "<h4>Price</h4>" in html and "<h4>Cost</h4>" in html
+    assert base.esc(generic_strategy.COST_UNMEASURED) in html
+    for word in ("cost leadership", "Recommended strategy", "Confidence", "stuck", "Requirements fit"):
+        assert word not in html
+
+
+def test_generic_strategy_no_longer_needs_the_five_forces():
+    assert generic_strategy.REQUIRED == ()
+    generic_strategy.produce(_context(), model=Fake(_strategy_answer()))
 
 
 def test_analog_markets_happy_path_discloses_and_marks_sources_unverified():
@@ -224,8 +245,11 @@ def test_positioning_happy_path_assembles_statement_exactly():
     assert section["data"]["statement"] == (
         "For independent cafe owners who lose hours to rotas, ShiftPal is a scheduling app "
         "that builds a rota in minutes. Unlike spreadsheets, ShiftPal is made for one site.")
-    assert section["data"]["strategy"] == "differentiation"
-    assert "prep" in fake.calls[0]["user"]["allowed_sources"]
+    assert "strategy" not in section["data"] and "strategy" not in section["data"]["fields"]
+    assert section["data"]["version"] == 2 and "prep" in fake.calls[0]["user"]["allowed_sources"]
+    assert "generic_strategy" not in fake.calls[0]["user"]["upstream"]
+    html = positioning.render_data(section["data"])
+    assert "Strategy:" not in html and "Geoffrey Moore" in html
 
 
 def test_go_to_market_happy_path_quotes_median_and_founder_price():
@@ -315,49 +339,32 @@ def test_prose_left_empty_by_the_check_says_what_was_measured():
 
 
 # --------------------------------------------------------------------------- generic strategy
-def test_generic_strategy_ignores_the_models_own_stuck_verdict():
-    context = _context()
-    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
-    answer = _strategy_answer(flags_true=4)
-    answer["stuck_in_the_middle"].update(flag_count=0, likely_stuck=False)
-    stuck = generic_strategy.produce(context, model=Fake(answer))["data"]["stuck_in_the_middle"]
-    assert stuck == {**stuck, "flag_count": 4, "likely_stuck": True}
-    tampered = generic_strategy.produce(context, model=Fake(_strategy_answer(flags_true=2)))["data"]
-    assert tampered["stuck_in_the_middle"]["likely_stuck"] is False
-    tampered["stuck_in_the_middle"]["likely_stuck"] = True
+def test_a_generic_strategy_stored_before_step_9_still_checks_and_shows_as_it_did():
+    old = _legacy_strategy_data(flags_true=3)
+    generic_strategy.validate_data(old)
+    html = generic_strategy.render_data(old)
+    assert "Recommended strategy: differentiation" in html and "Requirements fit" in html
+    tampered = {**old, "stuck_in_the_middle": {**old["stuck_in_the_middle"], "likely_stuck": False}}
     with pytest.raises(ValueError, match="likely_stuck"):
         generic_strategy.validate_data(tampered)
+    focus = _legacy_strategy_data("focus", "cost")
+    generic_strategy.validate_data(focus)
+    with pytest.raises(ValueError, match="focus_basis"):
+        generic_strategy.validate_data({**focus, "focus_basis": None})
 
 
-def test_focus_requires_a_focus_basis_and_uses_its_requirements():
-    context = _context()
-    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
-    answer = _strategy_answer("focus", "cost")
-    data = generic_strategy.produce(context, model=Fake(answer))["data"]
-    assert data["focus_basis"] == "cost"
-    assert [r["requirement"] for r in data["requirements_fit"]] == list(
-        generic_strategy.REQUIREMENTS["cost_leadership"])
-    answer["focus_basis"] = None
-    with pytest.raises(base.AnalysisError, match="focus_basis"):
-        generic_strategy.produce(context, model=Fake(answer))
+def test_a_model_answer_with_the_old_pick_leaves_none_of_it():
+    answer = {**_strategy_answer(), **_legacy_strategy_data()}
+    data = generic_strategy.produce(_context(), model=Fake(answer))["data"]
+    assert set(data) == {"version", "price", "cost", "difference"}
 
 
-def test_generic_strategy_rejects_a_missing_requirement_or_flag():
-    context = _context()
-    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
-    answer = _strategy_answer()
-    answer["requirements_fit"].pop()
-    with pytest.raises(base.AnalysisError, match="requirement"):
-        generic_strategy.produce(context, model=Fake(answer))
-    answer = _strategy_answer()
-    del answer["stuck_in_the_middle"]["blurred_culture"]
-    with pytest.raises(base.AnalysisError, match="six named flags"):
-        generic_strategy.produce(context, model=Fake(answer))
-
-
-def test_generic_strategy_needs_five_forces():
-    with pytest.raises(base.AnalysisError, match="five_forces"):
-        generic_strategy.produce(_context(), model=Fake(_strategy_answer()))
+def test_prose_that_names_a_strategy_is_asked_again_then_taken_out():
+    named = {**_strategy_answer(), "narrative": "Cost leadership fits. The founder charges more than one rival."}
+    fake = Sequence(named, named)
+    section = generic_strategy.produce(_context(), model=fake)
+    assert "cost leadership" in fake.calls[1]["user"]["previous_answer_rejected"]
+    assert section["narrative"] == "The founder charges more than one rival."
 
 
 # --------------------------------------------------------------------------- analogs
@@ -398,14 +405,46 @@ def test_analog_profile_values_are_checked():
 
 
 # --------------------------------------------------------------------------- positioning
-def test_positioning_strategy_is_the_generic_strategy_recommendation():
-    """Code's to set: on 2026-11-19 two reports lost positioning, and go-to-market after it,
-    because a writer named a different strategy than the generic strategy section had."""
+def test_positioning_runs_without_a_strategy_section_and_drops_a_strategy_field():
     context = _full_context()
-    wanted = context["generic_strategy"]["data"]["recommendation"]
-    other = next(s for s in positioning.STRATEGIES if s != wanted)
-    data = positioning.produce(context, model=Fake(_positioning_answer(other)))["data"]
-    assert data["strategy"] == wanted and data["fields"]["strategy"]["text"] == wanted
+    del context["generic_strategy"]
+    answer = _positioning_answer(strategy={"text": "differentiation", "from": ["generic_strategy"]})
+    data = positioning.produce(context, model=Fake(answer))["data"]
+    assert "strategy" not in data["fields"]
+    assert "generic_strategy" not in positioning.REQUIRED
+
+
+def test_a_positioning_stored_before_step_9_still_checks_and_shows_as_it_did():
+    fields = {name: {"text": "x", "from": ["prep"]} for name in (
+        "target_customer", "need", "product", "category", "key_benefit", "primary_competitor",
+        "key_differentiator")}
+    fields["strategy"] = {"text": "focus", "from": ["generic_strategy"]}
+    fields["key_differentiator"] = {"text": "x", "from": ["differentiators"], "proven": True}
+    from packs.market_research_next.analysis import strategy_legacy as old
+
+    data = {"fields": fields, "statement": old.assemble_positioning(fields), "strategy": "focus"}
+    positioning.validate_data(data)
+    assert "Strategy: focus." in positioning.render_data(data)
+    with pytest.raises(ValueError, match="strategy"):
+        positioning.validate_data({**data, "strategy": "differentiation"})
+
+
+def test_the_differentiator_is_proven_only_by_words_the_differentiators_section_holds():
+    context = _full_context()
+    proven = positioning.produce(context, model=Fake(_positioning_answer()))["data"]
+    assert proven["fields"]["key_differentiator"]["proven"] is True
+    for quote in ("the only one", "the best rota app for cafes anywhere", None):
+        field = {"text": "is made for one site", "from": ["differentiators"], "proven": True,
+                 **({"proof_quote": quote} if quote else {})}
+        data = positioning.produce(context, model=Fake(_positioning_answer(key_differentiator=field)))["data"]
+        assert data["fields"]["key_differentiator"]["proven"] is False, quote
+        assert data["statement"].endswith("a difference not yet proven.")
+
+
+def test_positioning_says_where_the_price_sits_in_code_words():
+    context = _full_context()
+    html = positioning.render_data(positioning.produce(context, model=Fake(_positioning_answer()))["data"])
+    assert "Price against rivals: not measured, as" in html or "Of the " in html
 
 
 def test_positioning_rejects_sources_not_in_the_context():
@@ -458,6 +497,7 @@ def test_go_to_market_may_cite_competitor_prices_and_needs_actions():
 # --------------------------------------------------------------------------- shared
 MODULES = {
     five_forces: (_context, _forces_answer),
+    generic_strategy: (_context, _strategy_answer),
     analog_markets: (_context, _analogs_answer),
     positioning: (_full_context, _positioning_answer),
     go_to_market: (_full_context, _gtm_answer),
@@ -500,7 +540,7 @@ def test_upstream_limits_are_disclosed():
 
 
 def test_no_em_dashes_in_the_modules():
-    for module in (*MODULES, generic_strategy):
+    for module in MODULES:
         with open(module.__file__, encoding="utf-8") as handle:
             assert chr(0x2014) not in handle.read()
 
@@ -515,29 +555,6 @@ def test_the_price_p_holds_money_to_the_data_but_not_durations_or_percentages():
     _check_price(ok, quotes)
     with pytest.raises(ValueError, match="price that is not in the supplied data"):
         _check_price({"summary": "Price at $39, later $59.", "actions": []}, quotes)
-
-
-def test_a_requirement_that_does_not_fit_the_business_is_set_aside():
-    # Live 2026-10-30: "strong capability in basic research: unmet" for a coffee shop.
-    context = _context()
-    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
-    answer = _strategy_answer()
-    answer["requirements_fit"][0] = {**answer["requirements_fit"][0], "status": "not_relevant",
-                                     "gap": "a single shop does no basic research"}
-    section = generic_strategy.produce(context, model=Fake(answer))
-    generic_strategy.validate_data(section["data"])
-    html = generic_strategy.render_data(section["data"])
-    first = answer["requirements_fit"][0]["requirement"]
-    assert "Not relevant to this business" in html and first in html
-    table = html.split("<h4>Risks</h4>")[0].split("Not relevant to this business")[0]
-    assert first not in table
-    # 2026-11-25: a reason ending in a full stop printed "(... research.)."
-    answer["requirements_fit"][0]["gap"] = "a single shop does no basic research."
-    html = generic_strategy.render_data(generic_strategy.produce(context, model=Fake(answer))["data"])
-    assert "(a single shop does no basic research)." in html and ".)." not in html
-    answer["requirements_fit"][0]["gap"] = ""
-    with pytest.raises(Exception):
-        generic_strategy.validate_data(generic_strategy.produce(context, model=Fake(answer))["data"])
 
 
 def test_unsupported_judgements_are_marked_briefly():
@@ -569,6 +586,7 @@ def test_an_unproven_differentiator_says_so_in_the_statement():
     assert proven["data"]["statement"].endswith("ShiftPal is made for one site.")
     assert "not yet proven" in positioning.render_data(section["data"])
     assert "proven true" in positioning._SYSTEM and "constraint" in positioning._SYSTEM
+    assert "proof_quote" in positioning._SYSTEM
 
 
 # --------------------------------------------------------------------------- scorecard 2026-11-02
@@ -714,53 +732,6 @@ def test_the_price_p_may_quote_the_founders_own_amounts_from_any_answer():
     with pytest.raises(ValueError, match="not in the supplied data"):
         go_to_market._check_price({"summary": "Charge £45, £85 or £99.", "actions": []},
                                   {**quotes, "founder_amounts": []})
-
-
-def test_a_met_requirement_states_its_evidence():
-    # 2026-11-20 beta: "creative flair: met" with nothing behind it read as a grade from nowhere
-    context = _context()
-    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
-    answer = _strategy_answer()
-    answer["requirements_fit"][0] = {**answer["requirements_fit"][0], "status": "met", "gap": ""}
-    with pytest.raises(ValueError):
-        generic_strategy.validate_data({**generic_strategy.produce(
-            context, model=Fake(_strategy_answer()))["data"],
-            "requirements_fit": answer["requirements_fit"]})
-    # 2026-11-23 e2e: a blank met row twice in a row cost strategy, positioning and
-    # go-to-market; now it reads as partial with the missing evidence named.
-    row = generic_strategy.produce(context, model=Fake(answer))["data"]["requirements_fit"][0]
-    assert (row["status"], row["gap"]) == ("partial", generic_strategy.NO_EVIDENCE)
-    answer["requirements_fit"][0]["gap"] = "the founder's answers name a pastry chef"
-    row = generic_strategy.produce(context, model=Fake(answer))["data"]["requirements_fit"][0]
-    assert row["status"] == "met"
-    answer["requirements_fit"][0] = {**answer["requirements_fit"][0], "gap": None,
-                                     "evidence": "the founder's answers name a pastry chef"}
-    row = generic_strategy.produce(context, model=Fake(answer))["data"]["requirements_fit"][0]
-    assert (row["status"], row["gap"]) == ("met", "the founder's answers name a pastry chef")
-
-
-def test_flags_that_cannot_be_assessed_before_launch_are_not_counted_as_no():
-    # 2026-11-20 beta: "Stuck in the middle: 0 of 6 flags, not likely stuck" before opening
-    context = _context()
-    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
-    html = generic_strategy.render_data(generic_strategy.produce(context, model=Fake(_strategy_answer()))["data"])
-    assert "0 of 0 that could be assessed (6 not assessable before launch)" in html
-    assert "0 of 6 flags" not in html
-
-
-# --- 2026-12-08, the evidence audit.
-def test_a_count_of_warning_signs_is_shown_without_a_verdict_no_study_supports():
-    # "3 of 6 flags = likely stuck in the middle": the cut-off is not Porter's and the code
-    # credited it to nobody; the research on generic strategies does not agree on one.
-    context = _context()
-    context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
-    answer = _strategy_answer()
-    for key in list(answer["stuck_in_the_middle"])[:4]:
-        if isinstance(answer["stuck_in_the_middle"][key], dict):
-            answer["stuck_in_the_middle"][key] = {"flag": True, "reason": "the founder's answers say so"}
-    html = generic_strategy.render_data(generic_strategy.produce(context, model=Fake(answer))["data"])
-    assert "likely stuck" not in html and "not likely" not in html
-    assert "Warning signs of being stuck in the middle" in html and "a count, not a test" in html
 
 
 def test_the_forces_say_why_no_force_is_rated():
