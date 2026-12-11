@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 from typing import Any
 from urllib.parse import urlparse
 
@@ -35,6 +36,10 @@ _PRICE = re.compile(r"[$€£]\s?\d|\d\s?(?:usd|cad|eur|gbp)\b", re.I)
 #: A page's share of the writer's evidence: pricing cuts each item at 6,000 characters.
 PAGE_CHARS = 5500
 _BEFORE, _AFTER, _GAP = 120, 80, " ... "
+#: The top of a page kept before its prices: its name and title, not its menus.
+_HEAD = 300
+#: How far a window's edge moves to reach a space.
+_SNAP = 30
 
 
 def brand(name: str) -> str:
@@ -86,23 +91,144 @@ def price_link(links: list[str], business: bool = False) -> str | None:
     return min(priced, key=lambda u: (_rank(u, business=business), len(u))) if priced else None
 
 
-def price_text(text: str, limit: int) -> str:
-    """The page cut to `limit`, keeping the text around its prices.
+def price_spots(text: str) -> list[tuple[int, int]]:
+    """Where amounts of money are on a page, as (start, end), one for each amount, in every
+    currency the pack knows: a sign or a code before the number (`money.amounts`, "CHF 24",
+    "₹450"), or after it ("24,90 €", "1,980￥", "24 CHF", "120 kr", "45p"). The old test knew
+    only $, € and £ before the number, so a page priced any other way was cut at its top and
+    said to show no prices. Matches of one amount by several patterns ("$24 USD") are one."""
+    spans = sorted(m.span() for rx in _price_patterns() for m in rx.finditer(text)
+                   if not _a_word_code(text, m))
+    merged: list[tuple[int, int]] = []
+    for a, b in spans:
+        if merged and a <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(b, merged[-1][1]))
+        else:
+            merged.append((a, b))
+    return merged
+
+
+@lru_cache(maxsize=1)
+def _price_patterns() -> tuple[re.Pattern, ...]:
+    from .. import money
+
+    # Not the marks that are only spacing or direction in the standard table.
+    marks = sorted((s for s in money.signs() if not s.isalnum() and s.strip(" \u200b\u200e\u200f")),
+                   key=len, reverse=True)
+    after = "|".join(re.escape(m) for m in marks)
+    codes = "|".join(sorted(money.in_use()))
+    return (
+        _PRICE,
+        money.amounts(),
+        # A sign after the number: "24,90 €", "24,90€", "1,980円".
+        re.compile(rf"(?<![\d.,])\d[\d,.\s]*?\d?\s?(?:{after})"),
+        # A code after the number, "24 CHF", and kr and zł written as most shops write them.
+        re.compile(rf"(?<![\d.,])\d(?:[\d,.]*\d)?\s?(?:{codes}|kr|zł)\b"),
+        # Pence: "45p", never "1080p" or a page number with more figures.
+        re.compile(r"(?<![\d.,])\d{1,2}p\b"),
+    )
+
+
+def _a_word_code(text: str, match: re.Match) -> bool:
+    """A code that is also a word in capitals ("4 ALL NEW", "10 TOP PICKS"): the amount is
+    taken only when no capital word follows it."""
+    found = match.group(0)
+    if not re.search(r"[A-Z]{3}$", found):
+        return False
+    return bool(re.match(r"\s+[A-Z]{2,}\b", text[match.end():]))
+
+
+def shows_prices(text: str) -> bool:
+    return bool(price_spots(text))
+
+
+def price_cut(text: str, limit: int) -> tuple[str, int, int]:
+    """The page cut to `limit`, keeping the text around its prices, with how many amounts
+    the page holds and how many of them the cut keeps whole.
 
     A pricing page often opens with thousands of characters of navigation and feature
     copy: one live page showed its first price at character 8,286, past the cut the
-    writer used to get.
+    writer used to get. So the top of the page is kept only for its name, the text round
+    each amount is kept from word to word, and windows that touch are joined: a list of
+    prices a few characters apart is one stretch of the page, read once, not the same
+    lines over and over. Each stretch is the page's own text, so a quote from it is found
+    on the page, and none ends inside an amount.
     """
+    spans = price_spots(text)
     if len(text) <= limit:
-        return text
-    spots = [m.start() for m in _PRICE.finditer(text)]
-    if not spots:
-        return text[:limit]
-    head = text[:limit // 4]
-    wanted = max(1, (limit - len(head)) // (_BEFORE + _AFTER + len(_GAP)))
-    stride = max(1, len(spots) // wanted)
-    windows = [text[max(0, spot - _BEFORE):spot + _AFTER] for spot in spots[::stride][:wanted]]
-    return _GAP.join([head, *windows])[:limit]
+        return text, len(spans), len(spans)
+    if not spans:
+        return _to_word(text, 0, limit), 0, 0
+    head = _to_word(text, 0, _HEAD)
+    head = text[:_clear_of(spans, len(head))]
+    runs = _runs(text, [a for a, _ in spans], len(head))
+    room = limit - len(head)
+    chosen: list[tuple[int, int]] = []
+    # The stretches with most amounts for their length first, then laid back in page order.
+    for start, end in sorted(runs, key=lambda r: -_count(spans, r) / (r[1] - r[0])):
+        cost = end - start + len(_GAP)
+        if cost <= room:
+            chosen.append((start, end))
+            room -= cost
+        elif room > _BEFORE + _AFTER + len(_GAP):
+            cut = _clear_of(spans, start + len(_to_word(text, start, room - len(_GAP))))
+            if cut > start:
+                chosen.append((start, cut))
+                room -= cut - start + len(_GAP)
+        if room <= len(_GAP):
+            break
+    chosen.sort()
+    kept = _count(spans, (0, len(head))) + sum(_count(spans, r) for r in chosen)
+    return _GAP.join([head, *(text[a:b] for a, b in chosen)]), len(spans), kept
+
+
+def _clear_of(spans: list[tuple[int, int]], end: int) -> int:
+    """`end`, moved back to before an amount it would cut through: "£869.99" is never "£86"."""
+    for a, b in spans:
+        if a < end < b:
+            return a
+    return end
+
+
+def price_text(text: str, limit: int) -> str:
+    return price_cut(text, limit)[0]
+
+
+def _to_word(text: str, start: int, size: int) -> str:
+    """At most `size` characters from `start`, ending at a word's end where one is near."""
+    piece = text[start:start + size]
+    if start + size >= len(text):
+        return piece
+    space = piece.rfind(" ")
+    return piece[:space] if space > size // 2 else piece
+
+
+def _runs(text: str, spots: list[int], after: int) -> list[tuple[int, int]]:
+    """The text round each amount, from the start of a word to the end of one, joined where
+    they touch, and none inside the kept top of the page."""
+    runs: list[tuple[int, int]] = []
+    for spot in spots:
+        start = max(after, spot - _BEFORE)
+        end = min(len(text), spot + _AFTER)
+        if start >= end:
+            continue
+        # To a word's edge, a few characters at most: a window must not start inside a
+        # number ("1,299" read as "299"), nor run on through a page with no spaces.
+        low, high = max(after, start - _SNAP), min(len(text), end + _SNAP)
+        while start > low and not text[start - 1].isspace():
+            start -= 1
+        while end < high and not text[end].isspace():
+            end += 1
+        if runs and start <= runs[-1][1] + len(_GAP):
+            runs[-1] = (runs[-1][0], max(end, runs[-1][1]))
+        else:
+            runs.append((start, end))
+    return runs
+
+
+def _count(spans: list[tuple[int, int]], run: tuple[int, int]) -> int:
+    """The amounts wholly inside a stretch."""
+    return sum(1 for a, b in spans if run[0] <= a and b <= run[1])
 
 
 def _searches(name: str, category: Any, local: bool = False) -> list[str]:
@@ -170,12 +296,14 @@ def gather(goal: str, *, context: str, registry: Any = None, **_: Any) -> AgentR
             # Still read: a page that moved on its own site can hold the prices. But the
             # reader is told that what was read is not the page first found.
             moved.setdefault(name, page["landed"])
-        if _PRICE.search(page["content"]):
+        content, on_page, kept = price_cut(page["content"], PAGE_CHARS)
+        if on_page:
             priced.add(name)
+        cut = {"cut": True, "amounts_on_page": on_page, "amounts_kept": kept} \
+            if len(content) < len(page["content"]) else {}
         result.evidence.append(Evidence(
             source="read_page", category="scrape", count=1,
-            payload={"url": url, "competitor": name,
-                     "content": price_text(page["content"], PAGE_CHARS)}))
+            payload={"url": url, "competitor": name, "content": content, **cut}))
         return page["links"]
 
     opened = []
