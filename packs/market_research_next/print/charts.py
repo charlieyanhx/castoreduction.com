@@ -293,10 +293,14 @@ def rival_map(rivals: list[dict], geo: dict | None) -> str:
         body.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="22" fill="{BRONZE}" fill-opacity=".12"/>'
                     f'<path d="M{px:.1f} {py:.1f} l-7 -12 a8 8 0 1 1 14 0 z" fill="{BRONZE}" stroke="white" stroke-width="1.4"/>'
                     f'<circle cx="{px:.1f}" cy="{py - 15:.1f}" r="2.6" fill="white"/>')
-    bar_km = next(b for b in (0.1, 0.25, 0.5, 1, 2, 5) if b * s >= 60)
+    # In the founder's unit: a founder who gave miles reads a bar in miles (2026-12-10).
+    per = 1.609344 if geo.get("unit") == "mi" else 1.0
+    bar = next((b for b in (0.1, 0.25, 0.5, 1, 2, 5, 10, 20) if b * per * s >= 60), 20)
+    bar_km = bar * per
     body.append(f'<rect x="12" y="{h - 34}" width="{bar_km * s + 16:.1f}" height="24" rx="4" fill="white" fill-opacity=".85"/>'
                 f'<line x1="20" y1="{h - 17}" x2="{20 + bar_km * s:.1f}" y2="{h - 17}" stroke="{INK}" stroke-width="2.2"/>')
-    body.append(t(20, h - 22, f"{bar_km:g} km", 8, "start", 700, INK))
+    unit = "km" if per == 1.0 else ("mile" if bar == 1 else "miles")
+    body.append(t(20, h - 22, f"{bar:g} {unit}", 8, "start", 700, INK))
     body.append(f'<path d="M{w - 20} {h - 40} l5 13 l-5 -3 l-5 3 z" fill="{INK}"/>' + t(w - 20, h - 14, "N", 9, "middle", 800, INK))
     body.append(t(w - 8, 14, "© OpenStreetMap contributors", 7, "end", 500, SAGE,
                   'paint-order="stroke" stroke="white" stroke-width="3"'))

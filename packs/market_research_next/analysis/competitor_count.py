@@ -676,7 +676,7 @@ def _narrative(data: dict) -> str:
 
 def _outside_text(data: dict) -> str:
     unit = data.get("distance_unit", "km")
-    return " ".join(f"{p['name']}, which the founder named, is {distance(p['km'], unit)} from the "
+    return " ".join(f"{p['name']}, which the founder named, is {distance(p['km'], unit, measured=True)} from the "
                     "middle of the area searched, outside it, and is not counted."
                     for p in data.get("named_outside") or [])
 

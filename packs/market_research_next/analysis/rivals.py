@@ -236,9 +236,10 @@ def _place(name: str, places: list[tuple[str, dict]]) -> dict:
 
 
 def _far(km: Any, unit: str) -> str:
-    if not isinstance(km, (int, float)) or isinstance(km, bool):
-        return ""
-    return f"{km / 1.609344:.1f} mi" if unit == "mi" else f"{km:.1f} km"
+    """How far a rival is, measured on the map, in the founder's unit (`reach.far`)."""
+    from .. import reach
+
+    return reach.far(km, unit, measured=True)
 
 
 _HOW = {IN_PERSON: "in person", ONLINE: "online or by delivery", BOTH: "in person and online"}

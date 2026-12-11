@@ -369,13 +369,12 @@ def left_out_said(held: dict, count: str) -> list[str]:
     return out
 
 
-def distance(km: float, unit: str = "km") -> str:
+def distance(km: float, unit: str = "km", *, measured: bool = False) -> str:
     """A distance in the founder's own unit: "15 miles" read back as "24.1 km" in a report
-    for an Austin firm (2026-11-25)."""
-    if unit == "mi":
-        miles = round(km / 1.60934, 1)
-        return f"{miles:g} mile{'' if miles == 1 else 's'}"
-    return f"{round(km, 1):g} km"
+    for an Austin firm (2026-11-25). One rule for every distance (`reach.far`)."""
+    from .. import reach
+
+    return reach.far(km, unit, measured=measured)
 
 
 def _listed(names: list[str]) -> str:
@@ -399,6 +398,8 @@ def shown(areas: list[dict]) -> list[dict]:
     return [{"names": list(a["names"]), "lat": round(a["lat"], 6), "lng": round(a["lng"], 6),
              "radius_km": a["radius_m"] / 1000 if a.get("radius_m") else None,
              "stated": bool(a["stated"]), "region": bool(a.get("box")),
+             # The unit the founder gave this area's distance in, so it is said back in it.
+             "unit": a.get("unit") if a.get("unit") in ("km", "mi") else "km",
              "km2": round(ground_km2(a), 2)} for a in areas]
 
 

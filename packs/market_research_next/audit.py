@@ -211,13 +211,19 @@ def _chunks(result: dict) -> list[str]:
 
 
 def _given(result: dict) -> dict:
-    from .analysis import economics
+    """What the text is read against, every distance in words in the founder's unit, as the
+    writers were given it (`reach.for_writer`): read against "km=3.7", a right "2.3 miles"
+    would look unsupported."""
+    from . import reach
+    from .analysis import competitor_count, economics
 
+    unit = competitor_count.stated_unit(result)
     prep = result.get("prep") or {}
-    return {"founder_answers": (prep.get("venture") or {}).get("customer_inputs"),
+    shown = reach.for_writer({k: v for k, v in result.items() if k != "prep"}, unit)
+    return {"founder_answers": reach.for_writer((prep.get("venture") or {}).get("customer_inputs"), unit),
             "worked_out_figures": [{k: f.get(k) for k in ("label", "value", "unit", "formula")}
                                    for f in economics.figures(result).get("figures") or []],
-            "evidence": evidence(result)}
+            "evidence": evidence(shown)}
 
 
 def find(result: dict, model: Callable[..., dict], whole: bool = False,

@@ -183,6 +183,8 @@ class _Build:
                  for a in cc.get("areas") or [] if isinstance(a, dict) and a.get("radius_km")]
         if rings and "ring" not in found:
             found["rings"] = rings
+        # The scale bar is drawn in the unit the founder gave the distance in.
+        found["unit"] = "mi" if cc.get("distance_unit") == "mi" else "km"
         return found
 
     # ---- tables from the web renderer ----
