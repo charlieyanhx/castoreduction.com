@@ -166,6 +166,10 @@ class Quantity:
     vat: str | None = None
     by: str | None = None
     label: str | None = None
+    #: A fixed cost that is the founder's own pay, as the reader marks it. No word pattern
+    #: second-guesses it (two reviews, 2026-12-10, found each one wrong both ways): it is shown
+    #: back to the founder as its own line on the review page, to confirm or correct.
+    owner_pay: bool = False
     said: str = ""
     field: str = ""
     #: The founder's own total of the figures beside it ("so about £2 all in"). Set by
@@ -1231,7 +1235,11 @@ def _settle(items: list[Quantity]) -> tuple[list[Quantity], dict[int, Quantity]]
         if at is None:
             lines.append(c)
         else:
-            first[id(c)] = first.get(id(lines[at]), lines[at])
+            origin = first.get(id(lines[at]), lines[at])
+            if lines[at].owner_pay and not c.owner_pay:
+                # A correction of the founder's own pay is still their pay (a review, 2026-12-10).
+                c = dataclasses.replace(c, owner_pay=True)
+            first[id(c)] = origin
             lines[at] = c
     return lines, first
 
@@ -1453,7 +1461,8 @@ class FounderNumbers:
             if q.amount is None:
                 unknown.append(name)
             else:
-                lines.append({"name": name, "amount": round(q.month(), 2)})
+                lines.append({"name": name, "amount": round(q.month(), 2), "typed": True,
+                              **({"own": True} if q.owner_pay else {})})
         return lines, unknown
 
     def fixed_cost_lines(self) -> list[tuple[Quantity, str]]:
@@ -1742,6 +1751,7 @@ SCHEMA = {
             "vat": {"type": ["string", "null"], "enum": ["included", "excluded", None]},
             "by": {"type": ["string", "null"]},
             "label": {"type": ["string", "null"]},
+            "owner_pay": {"type": ["boolean", "null"]},
             "said": {"type": "string"},
             "field": {"type": ["string", "null"]},
         }}}},
@@ -1828,6 +1838,10 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
             when = (f" every {q.every:g} {q.period}s" if q.every != 1 else f" a {q.period}") if q.period else ""
             read = f"{_money(q)}{when} {what}{year}"
         line("Goal", read, q.said)
+    own = [(q, name) for q, name in numbers.fixed_cost_lines() if q.owner_pay and q.amount is not None]
+    if own:
+        line("Your own pay", f"{own[0][0].sign}{sum(q.month() for q, _ in own):,.0f} a month, read as your own pay "
+             "(if any of it is someone else's pay, say so below)", "; ".join(str(q.said) for q, _ in own)[:160])
     start = numbers.startup_costs()
     if start and start["lines"]:
         sign = next((q.sign for q in numbers.of_kind("startup_cost") if q.sign), "")

@@ -1,12 +1,11 @@
 {
  "totals": {
-  "right": 375,
-  "asked": 32,
+  "right": 374,
+  "asked": 34,
   "missing": 0,
-  "wrong": 2
+  "wrong": 1
  },
  "by_layer": {
-  "reader": 1,
   "rule": 1
  },
  "verdicts": {
@@ -261,7 +260,7 @@
   ],
   "alp-days": [
    {
-    "reach / ways": "wrong",
+    "reach / ways": "right",
     "who is there / present": "right",
     "country / country": "right",
     "money / currency": "right",
@@ -513,7 +512,7 @@
     "country / area_data": "right",
     "money / price": "right",
     "money / unit_cost": "right",
-    "money / fixed_costs": "right",
+    "money / fixed_costs": "asked",
     "rhythm / capacity": "wrong",
     "what the founder wants / goal": "right"
    }
@@ -567,7 +566,7 @@
     "money / currency": "right",
     "money / figure_currency": "right",
     "how charged / price": "asked",
-    "money / fixed_costs": "right",
+    "money / fixed_costs": "asked",
     "money / goal": "right"
    }
   ],

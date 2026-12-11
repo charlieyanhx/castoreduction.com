@@ -307,6 +307,10 @@ def checks(context: dict) -> list[str]:
     from .revenue_plan import goal_of, money_target_of
 
     goal = goal_of(context)
+    used = fixed_lines(context)
+    if goal and goal["basis"] == "take_home" and any(line.get("own") for line in used):
+        told.append(f"The fixed costs include the founder's own pay, and the founder's goal is {goal['said']}. "
+                    "Whether that goal is on top of the pay is not said, so no sales are worked out for it.")
     if goal and goal["basis"] == "take_home":
         # Said as a fact, not an instruction: founder checks are printed for the reader, and
         # "never show it as revenue" reached two reports' pages (2026-12-02).

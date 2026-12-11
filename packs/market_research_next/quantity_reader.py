@@ -57,6 +57,7 @@ Return one JSON object {"quantities": [...]} where each item is a figure or a co
 - vat: for a GBP price only: "included" when the founder says the price is what the customer pays, all in, or includes VAT; "excluded" when it is plus VAT.
 - by: for goal_count, when the goal is reached by a date ("by the end of 2027").
 - label: a short name for a fixed_cost ("rent", "insurance", "two helpers").
+- owner_pay: true on a fixed_cost that is the founder's own pay ("my wage £2,000", "I pay myself £1,500"); leave it out for anyone else's pay.
 - said: the founder's exact words for this figure, copied character for character from their answer, long enough to hold the number and what it is for. Never reworded, never completed, never joined from two places.
 - field: which answer it came from (the key in the input).
 

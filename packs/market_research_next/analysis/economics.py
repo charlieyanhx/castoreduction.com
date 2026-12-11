@@ -309,6 +309,36 @@ def sales_for_take_home(context: dict, yearly: float) -> dict | None:
             "sign": priced[2], "margin": margin, "fixed": fixed}
 
 
+def _owner_pay(lines: list[dict], margin: float | None, fixed: float | None, cur: str,
+               context: dict) -> list[dict[str, Any]]:
+    """The founder's own pay and break-even without and with it (step 8). The pay is the
+    lines agreed to be the founder's own, else a goal of pay kept; never a published wage.
+    Break-even a month keeps its own key and value."""
+    from .revenue_plan import goal_of
+
+    if lines and not any(line.get("typed") for line in lines):
+        return []         # the older reader's lines carry no mark: nothing is split
+    own = sum(line["amount"] for line in lines if line.get("own"))
+    goal = goal_of(context)
+    from_goal = not own and goal and goal["basis"] == "take_home"
+    pay = own if own else (goal["yearly"] / 12 if from_goal else None)
+    if pay is None or not (margin and margin > 0 and fixed is not None):
+        return []
+    without = fixed - own
+    out = [_figure("owner_pay_month", "The founder's own pay a month", pay, f"{cur} per month",
+                   "stated, a line of the fixed costs" if own else f"stated as pay to keep, {goal['said']}",
+                   "founder", read="fixed_costs" if own else "goal")]
+    out.append(_figure("break_even_month_without_owner_pay", "Break-even a month without the founder's pay",
+                       math.ceil(without / margin - 1e-9) if without > 0 else 0, "sales",
+                       "(monthly fixed costs - the founder's pay) / margin on one sale, rounded up",
+                       uses=("fixed_costs_month", "owner_pay_month", "unit_margin")))
+    out.append(_figure("break_even_month_with_owner_pay", "Break-even a month with the founder's pay",
+                       math.ceil((without + pay) / margin - 1e-9), "sales",
+                       "(monthly fixed costs without the founder's pay + that pay) / margin on one sale, rounded up",
+                       uses=("fixed_costs_month", "owner_pay_month", "unit_margin")))
+    return out
+
+
 def figures(context: dict) -> dict[str, Any]:
     """The venture's standard figures, each with its formula; empty when nothing is
     stated to compute from."""
@@ -329,6 +359,7 @@ def figures(context: dict) -> dict[str, Any]:
            + _planned_hire(context, priced, margin, fixed, cur)
            + vat_rows
            + _target(context, priced, capacity, fixed, cur, margin, unpaid)
+           + _owner_pay(lines, margin, fixed, cur, context)
            + _startup(context, margin, cur)
            + _lifetime(context, priced, margin, cur)
            + _membership(context, priced, margin, fixed, cur))
@@ -450,6 +481,11 @@ def _per_client(context: dict, priced) -> dict | None:
 
 
 def _pays_founder(context: dict, lines: list[dict]) -> bool:
+    """Whether the fixed costs hold the founder's own pay. Read lines carry it, agreed by the
+    reader and the founder's words (quantity.py); the wording below is the older reader's,
+    for answers no reader could read (it took "wages for two baristas" as the founder's)."""
+    if any(line.get("typed") for line in lines):
+        return any(line.get("own") for line in lines)
     facts = base.intake_facts(context)
     said = " ".join([str(facts.get("fixed_costs") or ""), str(facts.get("monthly_cost_estimate") or ""),
                      *(str(line.get("name") or "") for line in lines)])
@@ -698,6 +734,10 @@ def _target(context: dict, priced, capacity, fixed, cur: str, margin: float | No
     target as it stands, a goal for pay as the sales that leave it."""
     goal = revenue_plan.goal_of(context)
     if goal and goal["basis"] == "take_home":
+        if any(line.get("own") for line in founder_costs.fixed_lines(context)):
+            # The fixed costs already hold the founder's pay: the goal of pay is not added on
+            # top of it in silence (it counted the pay twice, 2026-12-10). The report says so.
+            return []
         return _take_home(context, goal, priced, capacity)
     target = revenue_plan.money_target_of(context)
     if target is None:
