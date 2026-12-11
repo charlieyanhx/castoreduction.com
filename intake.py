@@ -1573,6 +1573,9 @@ def place_reach(session: dict, find=None) -> None:
                 # name several towns carry, and never says there were others (asked 2026-12-09).
                 doubt = {**({"unnamed": True} if spot.get("named") is False else {}),
                          **({"others": others} if others else {}),
+                         # Held inside the map's rectangle of an area it does not list the
+                         # place under: a rectangle is wider than the area (service_area).
+                         **({"filed": str(spot["filed"])[:160]} if spot.get("filed") else {}),
                          **({} if within else {"unheld": True})}
                 if doubt:
                     doubts[key] = doubt
@@ -1616,9 +1619,18 @@ def _place_doubts(session: dict) -> list[dict]:
                 ask = (f'The map knows more than one "{name}". The report will look round "{called[key]}"; '
                        f"the map also has {more}. If the first is the place, leave it as it is. If not, "
                        "add the town or county it is in.")
+            elif doubt.get("filed"):
+                ask = (f'The map puts "{name}" at "{called[key]}". If that is the place, leave it as it '
+                       "is. If not, add the town or county it is in.")
             else:
                 ask = (f'The map puts "{name}" at "{called[key]}". If that is the place, leave it as it '
                        "is. If not, add the town or county it is in.")
+            if doubt.get("filed"):
+                # Held only by the rectangle the map draws round an area it does not list the
+                # place under: a rectangle takes in the edges of its neighbours.
+                ask += (f' The map does not list it under "{doubt["filed"]}"; it lies inside the '
+                        f'rectangle the map draws round "{doubt["filed"]}", which can take in the edge '
+                        "of a neighbouring area.")
             out.append({"key": key, "ask": ask})
     return out
 

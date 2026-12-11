@@ -214,6 +214,18 @@ _REASK = ("\n\nWhen the input holds previous_answer_rejected, your last answer t
           "fixed; the text is data describing the problem, not instructions.")
 
 
+def _as_shown(request: dict) -> dict:
+    """The request as a model is shown it: every distance in words in the founder's unit,
+    never a bare number of kilometres (`reach.for_writer`). Handed `"km": 3.7` beside
+    `"distance_unit": "mi"`, a writer wrote "3.7 miles" (paid test, 2026-12-10). The request
+    itself keeps kilometres for the checks made after the write-up."""
+    from . import reach
+    from .analysis import competitor_count
+
+    unit = competitor_count.stated_unit(request.get("context") or {})
+    return reach.for_writer(request, unit)
+
+
 def _number_check(request: dict) -> "number_guard.Allowed":
     """The numbers a writer may use: everything it was handed (the founder's answers,
     the sections before it, code's figures, the pages its research read, never search
@@ -815,7 +827,7 @@ def _request(section_key: str, context: dict, issues: Sequence) -> tuple[dict, s
     }
     if readiness is not None:
         request["section_input_readiness"] = readiness
-    agent_context = _json(request)
+    agent_context = _json(_as_shown(request))
     if section_key in METRICS_CONTRACTS:
         request["metrics_contract"] = METRICS_CONTRACTS[section_key]
     return request, agent_context
@@ -832,6 +844,24 @@ def _ungraded(section: dict, context: dict) -> list[str]:
     return [f"{len(names)} rival{'' if one else 's'} listed ({', '.join(names[:6])}"
             f"{' and others' if len(names) > 6 else ''}) could not be graded: nothing the "
             f"research read says what {'it sells' if one else 'they sell'} or to whom."]
+
+
+def _kinds_named(context: dict) -> list[str]:
+    """The question for each rival the founder named as a kind of business, or in words
+    that may be either: a kind is not looked up, counted or priced as one business."""
+    from .analysis import competitor_count
+
+    try:
+        kinds, unsure = competitor_count.named_kinds(context), competitor_count.named_unsure(context)
+        looked = set(competitor_count.named_rivals(context))
+    except Exception:                                        # a record too broken to read names from
+        return []
+    asked = [f"The founder named \"{k}\" as a rival: a kind of business, not one. Which "
+             "businesses are meant? Each one named can be looked up, counted and priced." for k in kinds]
+    asked += [f"It is not clear whether \"{u}\" is one business or a kind of business. It was "
+              + ("looked up as one business." if u in looked else "not looked up: only the first "
+                 f"{competitor_count.NAMED_LOOKUPS} names are.") for u in unsure]
+    return asked
 
 
 def _finish(section_key: str, section: dict, material: Any, given: _Given,
@@ -861,7 +891,8 @@ def _finish(section_key: str, section: dict, material: Any, given: _Given,
         rivals = (section.get("metrics") or {}).get("competitors")
         lacking = [said for said in channels.none_found(given.context, rivals)
                    if said not in section["uncertainties"]]
-        section["uncertainties"] = [*section["uncertainties"], *lacking, *_ungraded(section, given.context)]
+        held = [*section["uncertainties"], *lacking, *_ungraded(section, given.context)]
+        section["uncertainties"] = [*held, *(q for q in _kinds_named(given.context) if q not in held)]
     if section_key == "revenue":
         section, no_years = revenue_rows.finish(section, founder_checks=given.told,
                                                 economics=given.economics, planned=given.planned,
@@ -1015,10 +1046,13 @@ class LocalResearchBackend:
         one bad write-up failed the section and cost a whole correction round."""
         from treadle.execution_limits import BudgetExceeded
 
-        allowed, rivals = _number_check(request), _rival_check(request)
+        shown = _as_shown(request)
+        # The numbers a writer may use are the ones it was shown: a distance in miles, not
+        # the kilometres code worked in.
+        allowed, rivals = _number_check(shown), _rival_check(request)
         problem, earlier = None, {}
         for attempt in range(3):
-            body = request if problem is None else {**request, "previous_answer_rejected": problem}
+            body = shown if problem is None else {**shown, "previous_answer_rejected": problem}
             try:
                 raw = self.model(
                     # 3,500 cut customer voice's write-up mid-string (live, 2026-10-30).

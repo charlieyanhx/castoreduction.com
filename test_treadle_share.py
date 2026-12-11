@@ -121,17 +121,34 @@ def test_nothing_counted_and_nothing_listed_is_no_answer():
 # --------------------------------------------------------------------------- an even split
 @pytest.mark.parametrize("count,one_in,part", [(4, 5, 0.2), (1, 2, 0.5), (9, 10, 0.1)])
 def test_an_even_split_is_one_among_the_sellers_and_the_business(count, one_in, part):
-    split = share.even({"count": count, "at_least": False})
+    split = share.even({"count": count, "on_map": count, "at_least": False, "basis": "counted"})
     assert split["one_in"] == one_in and split["share"] == pytest.approx(part)
     assert split["at_most"] is False
 
 
-def test_an_even_split_among_sellers_only_found_is_an_upper_limit():
-    assert share.even({"count": 5, "at_least": True})["at_most"] is True
+def test_an_even_split_over_a_count_cut_short_is_an_upper_limit():
+    assert share.even({"count": 5, "on_map": 5, "at_least": True, "basis": "counted"})["at_most"] is True
+
+
+def test_no_split_is_made_over_rivals_a_search_only_found():
+    # Which rivals a search finds says nothing of how many sell or how big each is.
+    assert share.even({"count": 5, "at_least": True, "basis": "found"}) is None
+    assert share.even({"count": 5, "at_least": False}) is None
+
+
+def test_a_map_that_counted_none_and_rivals_found_elsewhere_give_no_split():
+    # The same list of two found, reached through a map count of nought (found in review).
+    found = {"count": 2, "on_map": 0, "elsewhere": 2, "basis": "counted", "at_least": True}
+    assert share.even(found) is None
+    block = {"customers": None, "sellers": found,
+             "even": {"one_in": 3, "share": 1 / 3, "at_most": True}}
+    said = " ".join(share.lines(block))
+    assert "1 in 3" not in said and "not every seller in the market" in said
 
 
 def test_no_seller_gives_no_split():
-    assert share.even({"count": 0, "at_least": False}) is None and share.even(None) is None
+    assert share.even({"count": 0, "on_map": 0, "at_least": False, "basis": "counted"}) is None
+    assert share.even(None) is None
 
 
 # --------------------------------------------------------------------------- the goal
@@ -238,16 +255,33 @@ def test_a_business_that_sells_to_a_whole_country_is_set_against_the_countrys_co
     assert block["goal"]["of_customers"] == pytest.approx(300 / 1_800_000)
 
 
-def test_a_goal_below_a_split_that_is_only_an_upper_limit_is_not_compared_with_it():
+def test_an_online_business_with_two_rivals_found_gets_no_split_of_the_country():
+    # The paid test of 2026-12-09: two rivals found gave "at most 1 in 3" of a whole country.
     listed = landscape(judged("A Refills", channel="online"), judged("B Refills", channel="online"))
-    ctx = context({}, SUBSCRIPTION, reach=ONLINE, market_size=market(NATIONAL), competitive_landscape=listed)
-    section = checked(sizing, sizing.produce(ctx, now=NOW))
+    for target in ("300 paying customers in the first year",
+                   "900,000 paying customers in the first year"):
+        facts = {**SUBSCRIPTION, "success_target": target}
+        ctx = context({}, facts, reach=ONLINE, market_size=market(NATIONAL), competitive_landscape=listed)
+        section = checked(sizing, sizing.produce(ctx, now=NOW))
+        block = section["data"]["share"]
+        assert block["even"] is None
+        assert (block["sellers"]["count"], block["sellers"]["basis"]) == (2, "found")
+        assert block["goal"]["against_even"] is None and block["goal"]["even_of"] is None
+        text = shown(section)
+        assert "even split" not in text and "1 in 3" not in text
+        assert "2 direct or close rivals were found" in text
+        assert "not every seller in the market" in text
+
+
+def test_a_goal_below_a_split_that_is_only_an_upper_limit_is_not_compared_with_it():
+    cut_short = places(2, count_is_floor=True)
+    section = size(HOUSEHOLDS, competitor_count=cut_short)
     goal = section["data"]["share"]["goal"]
-    # 300 of 1.8 million against "at most 1 in 3": the real split may be far smaller.
+    # 300 of 9,400 against "at most 1 in 3": the real split may be far smaller.
+    assert section["data"]["share"]["even"]["at_most"] is True
     assert goal["against_even"] is None and "of an even split" not in shown(section)
-    big = {**SUBSCRIPTION, "success_target": "900,000 paying customers in the first year"}
-    ctx = context({}, big, reach=ONLINE, market_size=market(NATIONAL), competitive_landscape=listed)
-    section = checked(sizing, sizing.produce(ctx, now=NOW))
+    big = {**SUBSCRIPTION, "success_target": "4,700 paying customers in the first year"}
+    section = size(HOUSEHOLDS, facts=big, competitor_count=cut_short)
     assert section["data"]["share"]["goal"]["against_even"] == pytest.approx(0.5 / (1 / 3))
     assert "at least 1.5 times an even split" in shown(section)
 
@@ -436,19 +470,54 @@ def test_the_report_says_the_count_the_split_and_what_the_goal_takes():
     assert "$310,000" in text
 
 
-def test_a_split_among_sellers_only_found_says_at_most():
+def test_rivals_only_found_are_said_as_a_list_with_no_split():
     listed = landscape(judged("A Refills", channel="online"), judged("B Refills", channel="online"))
     ctx = context({}, SUBSCRIPTION, market_size=market(HOUSEHOLDS), competitive_landscape=listed)
     text = shown(checked(sizing, sizing.produce(ctx, now=NOW)))
+    assert "1 in 3" not in text and "even split" not in text
+    assert "A search finds some rivals, not every seller in the market, so no split among sellers is shown" in text
+
+
+def test_with_no_customers_counted_rivals_found_are_still_said_as_a_list():
+    found = {"count": 2, "on_map": None, "elsewhere": 2, "basis": "found", "at_least": True,
+             "where": None}
+    said = " ".join(share.lines({"customers": None, "sellers": found, "even": None}))
+    assert said.startswith("2 direct or close rivals were found.")
+    assert "not every seller in the market" in said and "No count of the customers" in said
+    one = {**found, "count": 1, "elsewhere": 1}
+    said = " ".join(share.lines({"customers": None, "sellers": one, "even": None}))
+    assert said.startswith("1 direct or close rival was found. A search finds some rivals,")
+
+
+def test_a_split_stored_before_over_rivals_only_found_is_not_shown():
+    found = {"count": 2, "on_map": None, "elsewhere": 2, "basis": "found", "at_least": True,
+             "where": None}
+    old = {"customers": None, "sellers": found, "even": {"one_in": 3, "share": 1 / 3, "at_most": True}}
+    assert "1 in 3" not in " ".join(share.lines(old))
+    for of in ("customers", "market"):
+        goal = {"kind": "count", "said": "4,700 paying customers", "units": 4_700, "unit": "customer",
+                "price": 240.0, "a_year": False, "revenue": 1_128_000.0, "of_customers": 0.5,
+                "per_customer": None, "of_market": 0.5, "of_limit": None,
+                "against_even": 1.5, "even_of": of}
+        said = " ".join(share.lines({**old, "goal": goal}))
+        assert "even split" not in said and "1 in 3" not in said
+
+
+def test_a_split_over_a_count_the_map_cut_short_still_says_at_most():
+    text = shown(size(HOUSEHOLDS, competitor_count=places(2, count_is_floor=True)))
     assert "at most 1 in 3" in text
 
 
 def test_nothing_it_says_is_in_the_second_person_or_in_engine_words():
     facts = {"business_model": "We charge $40 per repair.", "success_target": "20 repairs a week",
              "service_capacity": "30 repairs a week."}
+    listed = landscape(judged("A Refills", channel="online"), judged("B Refills", channel="online"))
+    only_found = checked(sizing, sizing.produce(context({}, SUBSCRIPTION, reach=ONLINE,
+                                                        market_size=market(NATIONAL),
+                                                        competitive_landscape=listed), now=NOW))
     for section in (size(HOUSEHOLDS, TAKINGS, competitor_count=places(4)),
                     size(HOUSEHOLDS, facts=facts, competitor_count=places(0)),
-                    size(facts=facts)):
+                    size(facts=facts), only_found):
         said = re.sub(r"<[^>]+>|https?://\S+", " ", shown(section))
         assert not re.search(r"\byou(r|rs)?\b", said, re.I)
         assert "—" not in said and not re.search(r"\b[a-z]+_[a-z_]+\b", said)

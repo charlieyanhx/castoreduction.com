@@ -15,8 +15,10 @@ counted and founder-stated numbers only:
                               and this business
   an even split               one share among those sellers and this business: the share
                               model retail planners use (Huff 1963) when no seller is
-                              preferred over another and distance is left out. A yardstick.
-                              When the sellers are only those found, an upper limit.
+                              preferred over another and distance is left out. A yardstick,
+                              made only where the sellers were counted over an area. Rivals a
+                              search happened to find are a list, not a count of the market,
+                              and say nothing of how big each is: no split is made over them.
   what the goal takes         the founder's own goal as customers or sales a year, set
                               against the customers counted, the even split and the market
   capacity                    the most the founder says the business can serve
@@ -55,7 +57,8 @@ def sellers(context: Mapping[str, Any]) -> dict | None:
     exists.
 
     A map count is a count of an area. Rivals found by a search are the ones found: there
-    may be others, so a number that rests on them is "at least"."""
+    may be others, so a number that rests on them is "at least", and no share is divided
+    over them (`even`)."""
     from . import rivals as rival_grades
 
     data = (base.upstream(context, "competitor_count") or {}).get("data") or {}
@@ -64,14 +67,19 @@ def sellers(context: Mapping[str, Any]) -> dict | None:
     listed = ((base.upstream(context, "competitive_landscape") or {}).get("metrics") or {}).get(
         "competitors")
     graded = rival_grades.is_graded(context)
+    kinds = False
     if graded:
         rivalry = [r for r in rival_grades.graded(context)
                    if r["label"] in (rival_grades.DIRECT, rival_grades.CLOSE)]
+        # A kind of business ("the local shops") is not one seller: not counted, and the
+        # count of those that are is then a floor.
+        kinds = any(r.get("kind") for r in rivalry)
+        rivalry = [r for r in rivalry if not r.get("kind")]
     else:
         # A list written before the grades: every entry was a rival to its writer.
         rivalry = [r for r in listed if isinstance(r, dict)] if isinstance(listed, list) else []
     if mapped is None:
-        if not graded and not rivalry:
+        if not graded and not rivalry and not kinds:
             return None
         return {"count": len(rivalry), "on_map": None, "elsewhere": len(rivalry), "basis": FOUND,
                 "at_least": True, "where": None}
@@ -81,16 +89,29 @@ def sellers(context: Mapping[str, Any]) -> dict | None:
                  if not rival_grades._place(str(r.get("name") or ""), on_map).get("counted")] \
         if graded else []
     return {"count": mapped + len(elsewhere), "on_map": mapped, "elsewhere": len(elsewhere),
-            "basis": COUNTED, "at_least": bool(data.get("count_is_floor")) or bool(elsewhere),
+            "basis": COUNTED, "at_least": bool(data.get("count_is_floor")) or bool(elsewhere) or kinds,
             "where": data.get("where") if isinstance(data.get("where"), str) else None,
             # The areas the map was searched over, as the count kept them.
             "areas": data.get("areas") if isinstance(data.get("areas"), list) else None}
 
 
+def _counted_over_an_area(found: Mapping[str, Any] | None) -> bool:
+    """Whether the sellers rest on a count of an area: the map counted at least one. A map
+    that counted none, with two rivals found elsewhere, is a list of two found, whatever
+    its basis says (found in review, 2026-12-10)."""
+    return bool(found and found.get("count") and found.get("basis") == COUNTED
+                and isinstance(found.get("on_map"), int) and found["on_map"] >= 1)
+
+
 def even(found: Mapping[str, Any] | None) -> dict | None:
     """One share among the sellers and this business. None with no seller: one seller in a
-    market is not a split, and a count of none is more likely a gap in the count."""
-    if not found or not found.get("count"):
+    market is not a split, and a count of none is more likely a gap in the count.
+
+    None too when the sellers were only found, not counted over an area: two rivals a search
+    happened to find gave an online business "at most 1 in 3" of a whole country (paid test,
+    2026-12-09). Which rivals a search finds says nothing of how many sell or how big each
+    is, so the list is said as a list and nothing is divided by it."""
+    if not _counted_over_an_area(found):
         return None
     one_in = found["count"] + 1
     return {"one_in": one_in, "share": 1 / one_in, "at_most": bool(found.get("at_least"))}
@@ -203,10 +224,11 @@ def build(context: Mapping[str, Any], *, customers: Mapping[str, Any] | None = N
     # A national count of customers over the four sellers on one high street is nothing.
     wide = any(route.method == "market" for route in reach.of(context).routes())
     fits = bool(counted) and (over is not None or wide)
-    same_place = bool(counted and found and found["count"] and found["basis"] == COUNTED
-                      and counted["within_reach"]
+    same_place = bool(counted and _counted_over_an_area(found) and counted["within_reach"]
                       and service_area.same(customers.get("areas"), found.get("areas")))
-    same_market = same_place or bool(fits and found and found["count"] and found["basis"] == FOUND)
+    # Only a count over the same area makes a market of the sellers: a list of rivals found is
+    # set against nothing (`even`).
+    same_market = same_place
     per_seller = count / (found["count"] + 1) if same_place else None
     stock = fits and not _FLOW.search(counted["unit"])
     if counted:
@@ -392,13 +414,23 @@ def _sellers_said(found: Mapping[str, Any], there: bool = True) -> str:
                    if more else "")
 
 
+def _only_found(found: Mapping[str, Any]) -> str:
+    """For rivals a search found, the map having counted none: why no split is made."""
+    if _counted_over_an_area(found):
+        return ""
+    return (" A search finds some rivals, not every seller in the market, so no split among "
+            "sellers is shown.")
+
+
 def lines(block: Mapping[str, Any] | None, currency: str = "USD") -> list[str]:
     """The block as sentences, in the order a reader needs them. Empty when nothing was
     counted and no goal could be read."""
     if not block:
         return []
     out: list[str] = []
-    counted, found, split = block.get("customers"), block.get("sellers"), block.get("even")
+    counted, found = block.get("customers"), block.get("sellers")
+    # A block stored before 2026-12-10 may hold a split over rivals only found: not shown.
+    split = block.get("even") if _counted_over_an_area(found) else None
     aim, cap, outside = block.get("goal"), block.get("capacity"), block.get("outside")
     unit = counted["unit"] if counted else "customers"
     if counted:
@@ -428,11 +460,11 @@ def lines(block: Mapping[str, Any] | None, currency: str = "USD") -> list[str]:
             # Counted for different markets, or the sellers are only those found: both are
             # said, and neither is divided by the other.
             said = _sellers_said(found, there=False)
-            out.append(f"{first}. {said[0].upper()}{said[1:]}.")
+            out.append(f"{first}. {said[0].upper()}{said[1:]}.{_only_found(found)}")
     elif found and found["count"]:
         said = _sellers_said(found)
-        out.append(f"{said[0].upper()}{said[1:]}. No count of the customers within reach was "
-                   "available to set them against.")
+        out.append(f"{said[0].upper()}{said[1:]}.{_only_found(found)} No count of the customers "
+                   "within reach was available to set them against.")
     if split:
         most = "at most " if split["at_most"] else ""
         out.append(f"An even split among them would give each seller {most}1 in {split['one_in']} "
@@ -587,5 +619,8 @@ def validate(block: Any) -> None:
     split = block.get("even")
     if split is not None and not 0 < split["share"] <= 0.5:
         raise ValueError("an even split is at most a half")
+    # A split over rivals only found is not refused here: validate also runs on the stored
+    # sections a rewrite reads, and an older report would then fail to be rewritten. `even`
+    # never makes one now and `lines` never shows one.
     if block.get("per_seller") is not None and base.finite_number(block["per_seller"]) is None:
         raise ValueError("customers for each seller must be a number or null")

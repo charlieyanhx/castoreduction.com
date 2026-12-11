@@ -179,15 +179,66 @@ def stated_unit(context: dict) -> str:
 distance = service_area.distance
 
 
-def named_rivals(context: dict) -> list[str]:
-    """The rivals the founder named, as names to look up; at most NAMED_LOOKUPS."""
-    text = _text(context, "named_competitors") or base.intake_facts(context).get("named_competitors") or ""
-    names = []
-    for part in _NAME_SPLIT.split(str(text)):
+#: Shortened words a name or an address carries, after which a full stop does not end a
+#: sentence: "St. Albans Bakery", "Dr. Pet", "Halden Co. Ltd.", "Marlow Dept. Store".
+_SHORTENED = frozenset("st dr mr mrs ms co bros corp ltd inc dept no jr sr ave rd mt ft".split())
+
+
+def _sentences(text: str) -> str:
+    """The answer with each full stop that ends a sentence made a comma, so that "Halden
+    Refills. The independent shops on Eastgate Road." is two names."""
+    from .rival_names import opens_a_kind
+
+    pieces = re.split(r"(\.\s+)", text)
+    out = pieces[0]
+    for stop, piece in zip(pieces[1::2], pieces[2::2]):
+        before = re.findall(r"[\w&'-]+$", out)
+        # After a shortened word the stop ends a sentence only when the next word opens one
+        # the way a kind is named ("Acme Inc. The local shops").
+        shortened = before and before[0].casefold() in _SHORTENED and not opens_a_kind(piece)
+        out += stop if shortened else ", "
+        out += piece
+    return out
+
+
+def named(context: dict) -> list[dict]:
+    """Each rival the founder named, with its shape (`rival_names.shape`): one business, a
+    kind of business, or not sure which. An answer that names none gives none."""
+    from . import rival_names
+
+    text = str(_text(context, "named_competitors") or base.intake_facts(context).get("named_competitors") or "")
+    typed = rival_names.capitals(text)
+    out: list[dict] = []
+    for part in _NAME_SPLIT.split(_sentences(text)):
         name = re.split(r"\s(?:two|three|a few|\d+)\s+(?:blocks?|minutes?|miles?)\b", part.strip(" .'\""), flags=re.I)[0].strip()
-        if 2 <= len(name) <= 60 and name.casefold() not in {n.casefold() for n in names}:
-            names.append(name)
-    return names[:NAMED_LOOKUPS]
+        if 2 <= len(name) <= 60 and name.casefold() not in {n["name"].casefold() for n in out}:
+            shape = rival_names.shape(name, typed)
+            if shape != rival_names.NONE:
+                out.append({"name": name, "shape": shape})
+    return out
+
+
+def named_rivals(context: dict) -> list[str]:
+    """The rivals the founder named that may be one business, as names to look up; at most
+    NAMED_LOOKUPS. A kind of business ("the local shops") has no one place on the map and is
+    not looked up as one (`named_kinds`)."""
+    from . import rival_names
+
+    return [n["name"] for n in named(context) if n["shape"] != rival_names.KIND][:NAMED_LOOKUPS]
+
+
+def named_kinds(context: dict) -> list[str]:
+    """The kinds of business the founder named as rivals."""
+    from . import rival_names
+
+    return [n["name"] for n in named(context) if n["shape"] == rival_names.KIND]
+
+
+def named_unsure(context: dict) -> list[str]:
+    """The names the founder gave that may be one business or a kind of business."""
+    from . import rival_names
+
+    return [n["name"] for n in named(context) if n["shape"] == rival_names.UNSURE]
 
 
 def businesses(places: list[dict], location: str) -> list[dict]:
@@ -676,7 +727,7 @@ def _narrative(data: dict) -> str:
 
 def _outside_text(data: dict) -> str:
     unit = data.get("distance_unit", "km")
-    return " ".join(f"{p['name']}, which the founder named, is {distance(p['km'], unit)} from the "
+    return " ".join(f"{p['name']}, which the founder named, is {distance(p['km'], unit, measured=True)} from the "
                     "middle of the area searched, outside it, and is not counted."
                     for p in data.get("named_outside") or [])
 

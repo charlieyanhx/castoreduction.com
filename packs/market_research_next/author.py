@@ -121,7 +121,8 @@ def _notes(section: dict) -> dict:
 
 def payload(context: dict) -> dict:
     """What the author is given: everything the report rests on, and the verdict."""
-    from .analysis import economics, revenue_plan
+    from . import reach
+    from .analysis import competitor_count, economics, revenue_plan
 
     prep = context.get("prep") or {}
     verdict = ((context.get("composition") or {}).get("data") or {})
@@ -130,7 +131,8 @@ def payload(context: dict) -> dict:
         plan = revenue_plan.plan(context)
     except Exception as exc:                                  # noqa: BLE001
         run_files.note_exception("author: revenue plan", exc)
-    return {"founder_answers": (prep.get("venture") or {}).get("customer_inputs"),
+    unit = competitor_count.stated_unit(context)
+    return {"founder_answers": reach.for_writer((prep.get("venture") or {}).get("customer_inputs"), unit),
             "worked_out_figures": [_figure(f) for f in economics.figures(context).get("figures") or []],
             "yearly_plan": plan,
             # The whole verdict a reader is shown, its steps and plan with it: given the
@@ -139,8 +141,9 @@ def payload(context: dict) -> dict:
             "verdict": {k: verdict.get(k) for k in ("verdict", "headline", "rationale", "deciding_question",
                                                     "short_answer", "estimate", "how_to_find_out",
                                                     "first_90_days") if verdict.get(k)},
-            "notes": {key: _notes(value) for key, value in context.items()
-                      if key not in _NOT_NOTES and isinstance(value, dict)},
+            # Every distance as words in the founder's unit (`reach.for_writer`).
+            "notes": reach.for_writer({key: _notes(value) for key, value in context.items()
+                                       if key not in _NOT_NOTES and isinstance(value, dict)}, unit),
             "open_questions": compose.open_questions(context),
             "exhibits": _exhibits(context),
             "parts_to_write": PARTS}

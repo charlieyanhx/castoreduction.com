@@ -216,14 +216,38 @@ def _observed(result: Any) -> list[Any]:
 _plain = pricing_pages.plain
 
 
+def _item_text(payload: Any) -> str:
+    """One piece of evidence as the writer reads it, at most `_ITEM_CHARS`. A page's own
+    text is shortened before it is written out, so that the cut falls at the end of the
+    page's text and never inside the written-out record, which would leave the record
+    broken: quotes and marks written out take more room than the page held
+    (pricing_pages.price_cut keeps a page to 5,500 for this)."""
+    def dumped(value: Any) -> str:
+        return _plain(value if isinstance(value, str) else
+                      json.dumps(value, ensure_ascii=False, default=str))
+
+    text = dumped(payload)
+    content = payload.get("content") if isinstance(payload, dict) else None
+    if len(text) <= _ITEM_CHARS or not isinstance(content, str) or not content:
+        return text[:_ITEM_CHARS]
+    room = _ITEM_CHARS - len(dumped({**payload, "content": ""}))
+    if room <= 0:
+        return text[:_ITEM_CHARS]
+    low, high = 0, len(content)
+    while low < high:                       # the longest start of the page that fits
+        mid = (low + high + 1) // 2
+        if len(dumped({**payload, "content": content[:mid]})) <= _ITEM_CHARS:
+            low = mid
+        else:
+            high = mid - 1
+    return dumped({**payload, "content": content[:low]})
+
+
 def _model_payload(selected, founder, product, items, answer, urls) -> dict:
     evidence = []
     for item in items[:_MAX_ITEMS]:
-        payload = item.payload
-        text = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False,
-                                                                   default=str)
         evidence.append({"tool": str(getattr(item, "source", "")),
-                         "content": _plain(text)[:_ITEM_CHARS]})
+                         "content": _item_text(item.payload)})
     return {"competitors": selected, "venture": {"product": product, "pricing": founder},
             "allowed_source_urls": sorted(urls), "evidence": evidence,
             "agent_answer_not_a_source": answer if isinstance(answer, str) else ""}
@@ -692,6 +716,24 @@ def _unpriced_reasons(result: Any, missing: list[str] | None = None) -> list[str
             and (missing is None or step.args["competitor"] in missing)]
 
 
+def _cut_reasons(result: Any, missing: list[str]) -> list[str]:
+    """For a rival with no price whose page held more amounts than the part handed to the
+    writer: the page was read in part, and that is said, not "no prices shown"."""
+    out: dict[str, str] = {}
+    for item in getattr(result, "evidence", None) or []:
+        page = getattr(item, "payload", None)
+        if not isinstance(page, dict) or page.get("competitor") not in missing or not page.get("cut"):
+            continue
+        name, on_page, kept = page["competitor"], page.get("amounts_on_page"), page.get("amounts_kept")
+        if name in out or not (isinstance(on_page, int) and isinstance(kept, int) and kept < on_page):
+            continue
+        held = ("none of the amounts on it" if not kept else
+                f"{kept} of the {on_page} amounts on it")
+        out[name] = (f"{name}: a page of its site is longer than the part read, which held {held}, "
+                     "and no price was read in that part.")
+    return list(out.values())
+
+
 def rival_findings(priced: list[dict]) -> list[str]:
     """One finding per rival: how many prices it publishes and their range.
 
@@ -747,6 +789,7 @@ def _assemble(founder, levels, competitors, median, span, currency, excluded, wa
     if missing:
         why.append("No verified public pricing for: " + ", ".join(missing) + ".")
     why += _unpriced_reasons(result, missing)
+    why += _cut_reasons(result, missing)
     why += [f"{c['competitor']} lists different prices for the same tier; its confidence is "
             "capped at medium." for c in competitors if c["conflict"]]
     unexplained = [e for e in excluded if not (per_unit and e["billing_model"] == "per_unit")]

@@ -250,12 +250,74 @@ _SAID = {"customer": "Customers come to you", "business": "You go to the custome
 _MILE_KM = 1.609344
 
 
+def far(km: Any, unit: str = "km", *, measured: bool = False) -> str:
+    """A distance worked out in kilometres, said in the founder's unit: "15 miles", "2.3 km".
+
+    Every distance a reader or a writer is shown goes through here. A writer handed 3.7
+    beside the word "mi" wrote "3.7 miles" (paid test, 2026-12-10, five sentences struck),
+    so a distance leaves code only as words in one unit.
+
+    A distance the founder stated comes back as given, to one decimal ("12.5 miles"). One
+    measured by code (how far a rival is) is to one decimal below ten and whole above: a
+    straight line on a map is not known to a tenth of a mile at 23 miles. With no unit
+    stated, kilometres, and the word always says which."""
+    if not isinstance(km, (int, float)) or isinstance(km, bool) or not math.isfinite(km) or km < 0:
+        return ""
+    miles = unit == "mi"
+    value = km / _MILE_KM if miles else km
+    value = round(value) if measured and value >= 10 else round(value, 1)
+    if value == 0 and km > 0:
+        return f"under 0.1 {'miles' if miles else 'km'}"
+    shown = f"{value:g}"
+    if not miles:
+        return f"{shown} km"
+    return f"{shown} {'mile' if shown == '1' else 'miles'}"
+
+
+#: Keys whose value is a distance in kilometres, and the key the writer is given instead.
+_KM_KEYS = {"km": "distance", "radius_km": "radius"}
+#: Kept for code's own arithmetic and checks, and of no use to a writer: an area in square
+#: kilometres, a radius in metres, a point.
+_INTERNAL_KEYS = frozenset({"km2", "radius_m", "lat", "lng"})
+
+
+def for_writer(value: Any, unit: str = "km") -> Any:
+    """A copy of what a writer is handed, with every distance in kilometres replaced by the
+    distance in words in the founder's unit, and the numbers code alone needs left out. An
+    area or a way that kept its own unit is said in that one. What is stored is not changed: the
+    map, the print and the checks of the same area work in kilometres."""
+    if isinstance(value, list):
+        return [for_writer(v, unit) for v in value]
+    if not isinstance(value, dict):
+        return value
+    # A way of the reach record or an area kept its own unit; a place takes the one around it.
+    # A way keeps no unit when it is kilometres (`Way.as_dict`), so a way with none is in km.
+    way = "moves" in value and "km" in value
+    own = value.get("unit") if value.get("unit") in ("km", "mi") \
+        and ("radius_km" in value or "km" in value) else "km" if way else None
+    here = own or (value.get("distance_unit") if value.get("distance_unit") in ("km", "mi") else unit)
+    out: dict = {}
+    for key, item in value.items():
+        if key in _INTERNAL_KEYS:
+            continue
+        if key in _KM_KEYS:
+            said = _KM_KEYS[key]
+            if item is not None and said not in value:
+                # A distance the founder stated comes back as given; one code measured is
+                # rounded as the report's own sentences round it (`far`).
+                out[said] = far(item, here, measured=key == "km" and not way)
+            continue
+        shown = for_writer(item, here)
+        if shown == {} and item:
+            continue          # nothing but a point or an area in km: nothing for a writer
+        out[key] = shown
+    return out
+
+
 def _far(way: Way) -> str:
     """The stated distance as the founder gave it: "8 miles", "24 km", "20 minutes"."""
     if way.km:
-        value = way.km / _MILE_KM if way.unit == "mi" else way.km
-        shown = f"{round(value):d}" if abs(value - round(value)) < 0.05 else f"{value:.1f}"
-        return f"{shown} {('mile' if shown == '1' else 'miles') if way.unit == 'mi' else 'km'}"
+        return far(way.km, way.unit or "km")
     return f"{way.minutes:g} minutes" if way.minutes else ""
 
 
