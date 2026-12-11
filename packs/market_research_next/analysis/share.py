@@ -67,14 +67,19 @@ def sellers(context: Mapping[str, Any]) -> dict | None:
     listed = ((base.upstream(context, "competitive_landscape") or {}).get("metrics") or {}).get(
         "competitors")
     graded = rival_grades.is_graded(context)
+    kinds = False
     if graded:
         rivalry = [r for r in rival_grades.graded(context)
                    if r["label"] in (rival_grades.DIRECT, rival_grades.CLOSE)]
+        # A kind of business ("the local shops") is not one seller: not counted, and the
+        # count of those that are is then a floor.
+        kinds = any(r.get("kind") for r in rivalry)
+        rivalry = [r for r in rivalry if not r.get("kind")]
     else:
         # A list written before the grades: every entry was a rival to its writer.
         rivalry = [r for r in listed if isinstance(r, dict)] if isinstance(listed, list) else []
     if mapped is None:
-        if not graded and not rivalry:
+        if not graded and not rivalry and not kinds:
             return None
         return {"count": len(rivalry), "on_map": None, "elsewhere": len(rivalry), "basis": FOUND,
                 "at_least": True, "where": None}
@@ -84,7 +89,7 @@ def sellers(context: Mapping[str, Any]) -> dict | None:
                  if not rival_grades._place(str(r.get("name") or ""), on_map).get("counted")] \
         if graded else []
     return {"count": mapped + len(elsewhere), "on_map": mapped, "elsewhere": len(elsewhere),
-            "basis": COUNTED, "at_least": bool(data.get("count_is_floor")) or bool(elsewhere),
+            "basis": COUNTED, "at_least": bool(data.get("count_is_floor")) or bool(elsewhere) or kinds,
             "where": data.get("where") if isinstance(data.get("where"), str) else None,
             # The areas the map was searched over, as the count kept them.
             "areas": data.get("areas") if isinstance(data.get("areas"), list) else None}

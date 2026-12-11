@@ -279,13 +279,33 @@ def _reason(rival: dict, sold_by: frozenset[str], unit: str) -> str:
     return "The same kind of thing, but " + " and ".join(differs or ["not on every count"]) + "."
 
 
-def _named_by_founder(context: Mapping[str, Any]) -> list[str]:
-    from .competitor_count import named_rivals
+def _named_by_founder(context: Mapping[str, Any]) -> list[dict]:
+    """Every rival the founder named with its shape, past the cap on map lookups too: the
+    cap is on what is looked up, not on what the founder said."""
+    from .competitor_count import named
 
     try:
-        return named_rivals(dict(context))
+        return named(dict(context))
     except Exception:                                        # a record too broken to read names from
         return []
+
+
+def _a_kind(name: str, founder: list[dict]) -> bool:
+    """Whether a listed rival is a kind of business, not one. A name the founder gave keeps
+    the shape the founder's own words have: one typed all in lowercase is not made a kind
+    because a writer would have used capitals. Any other name is a kind by its shape."""
+    from . import rival_names
+    from .competitor_count import is_named
+
+    said = [n for n in founder if is_named(n["name"], name)]
+    if said:
+        return any(n["shape"] == rival_names.KIND for n in said)
+    return rival_names.is_kind(name)
+
+
+#: What the grid and the reason say of a kind of business.
+KIND_REASON = ("A kind of seller, not one business. It is kept as an alternative in the words "
+               "it was named in; it has no single price and is not counted as one seller.")
 
 
 def graded(context: Mapping[str, Any]) -> list[dict]:
@@ -313,7 +333,7 @@ def graded(context: Mapping[str, Any]) -> list[dict]:
                         "legacy": legacy})
             continue
         place = _place(name, places)
-        named = any(is_named(said, name) for said in founder)
+        named = any(is_named(said["name"], name) for said in founder)
         answers = {f: item.get(f) if item.get(f) in CHOICES[f] else None for f in CHOICES}
         if named:
             answers = {f: answers[f] or _NAMED[f] for f in CHOICES}
@@ -325,11 +345,21 @@ def graded(context: Mapping[str, Any]) -> list[dict]:
                  "legacy": None}
         rival["access"] = access(channel, sold, rival["reach"])
         rival["label"] = label(rival["need"], rival["offer"], rival["buyers"], rival["access"])
-        if rival["label"] == NOT_A_RIVAL and (named or place.get("counted")):
+        if rival["label"] != STATUS_QUO and _a_kind(name, founder):
+            # No one price and not one seller, whatever its label (`priceable`, share).
+            rival["kind"] = True
+            if rival["label"] in (DIRECT, CLOSE, NOT_A_RIVAL):
+                # A kind of seller has no one place: a map listing that shares its words is
+                # not it. A substitute keeps the reason that says what it is instead.
+                rival.update({"reach": None, "km": None})
+                rival["access"] = access(channel, sold, None)
+                rival["label"] = label(rival["need"], rival["offer"], rival["buyers"], rival["access"])
+        if rival["label"] == NOT_A_RIVAL and (named or (place.get("counted") and not rival.get("kind"))):
             # The founder's word and the map's listing are evidence too: one judgement does
             # not remove a rival either of them puts in the trade.
             rival["label"], rival["floor"] = CLOSE, "named" if named else "map"
-        rival["reason"] = _reason(rival, sold, unit)
+        rival["reason"] = KIND_REASON if rival.get("kind") and rival["label"] in (DIRECT, CLOSE) \
+            else _reason(rival, sold, unit)
         out.append(rival)
     return out
 
@@ -351,7 +381,9 @@ def groups(context: Mapping[str, Any]) -> dict[str, list[str]]:
 
 def priceable(context: Mapping[str, Any]) -> list[dict]:
     """The rivals whose prices are worth setting beside the founder's, closest first."""
-    rows = [r for r in graded(context) if r["label"] in _PRICED]
+    # A kind of business has no one price to set beside the founder's: pricing spent three
+    # of its five places on kinds with no website (paid run, 2026-12-09).
+    rows = [r for r in graded(context) if r["label"] in _PRICED and not r.get("kind")]
     return sorted(rows, key=lambda r: _PRICED.index(r["label"]))
 
 
@@ -364,6 +396,8 @@ _SAYS = {"need": {"same": "The same need", "partly": "Part of the need", "differ
 
 
 def _access_words(rival: dict, unit: str) -> str:
+    if rival.get("kind"):
+        return "Not one seller, so how it is reached is not measured"
     how = _HOW.get(rival["channel"])
     far = _far(rival.get("km"), unit)
     parts = [f"Sells {how}" if how else "", f"{far} away" if far else ""]
@@ -382,6 +416,7 @@ def grid(context: Mapping[str, Any]) -> list[dict]:
             "name": rival["name"], "label": WORDS[rival["label"]], "key": rival["label"],
             **{f: _SAYS[f].get(rival[f], "Not judged") for f in CHOICES},
             "access": _access_words(rival, unit), "reason": rival["reason"],
+            **({"kind": True} if rival.get("kind") else {}),
             "said": rival["quote"] or "", "said_on": rival["quote_url"] or "",
             "said_by": {"page": "a page read", "search": "a search result",
                         "founder": "the founder's answers"}.get(rival["quote_in"], ""),

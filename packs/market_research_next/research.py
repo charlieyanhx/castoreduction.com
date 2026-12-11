@@ -846,6 +846,24 @@ def _ungraded(section: dict, context: dict) -> list[str]:
             f"research read says what {'it sells' if one else 'they sell'} or to whom."]
 
 
+def _kinds_named(context: dict) -> list[str]:
+    """The question for each rival the founder named as a kind of business, or in words
+    that may be either: a kind is not looked up, counted or priced as one business."""
+    from .analysis import competitor_count
+
+    try:
+        kinds, unsure = competitor_count.named_kinds(context), competitor_count.named_unsure(context)
+        looked = set(competitor_count.named_rivals(context))
+    except Exception:                                        # a record too broken to read names from
+        return []
+    asked = [f"The founder named \"{k}\" as a rival: a kind of business, not one. Which "
+             "businesses are meant? Each one named can be looked up, counted and priced." for k in kinds]
+    asked += [f"It is not clear whether \"{u}\" is one business or a kind of business. It was "
+              + ("looked up as one business." if u in looked else "not looked up: only the first "
+                 f"{competitor_count.NAMED_LOOKUPS} names are.") for u in unsure]
+    return asked
+
+
 def _finish(section_key: str, section: dict, material: Any, given: _Given,
             status: str, note: str) -> dict:
     """The written section after code's checks: cut numbers disclosed, metrics grounded
@@ -873,7 +891,8 @@ def _finish(section_key: str, section: dict, material: Any, given: _Given,
         rivals = (section.get("metrics") or {}).get("competitors")
         lacking = [said for said in channels.none_found(given.context, rivals)
                    if said not in section["uncertainties"]]
-        section["uncertainties"] = [*section["uncertainties"], *lacking, *_ungraded(section, given.context)]
+        held = [*section["uncertainties"], *lacking, *_ungraded(section, given.context)]
+        section["uncertainties"] = [*held, *(q for q in _kinds_named(given.context) if q not in held)]
     if section_key == "revenue":
         section, no_years = revenue_rows.finish(section, founder_checks=given.told,
                                                 economics=given.economics, planned=given.planned,
