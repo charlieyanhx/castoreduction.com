@@ -646,17 +646,25 @@ def _spanned(words: str) -> tuple[str, float] | None:
     return next((span for said, span in _SPANS if said.search(words)), None)
 
 
-def _periods_said(text: str, unit: str | None = None) -> set[str]:
+def _periods_said(text: str, unit: str | None = None, days_are_days: bool = False) -> set[str]:
     """The calendar periods a phrase names, leaving out one that is part of the unit: in
-    "£45 a day per child", priced per child day, the day is what is bought."""
+    "£45 a day per child", priced per child day, the day is what is bought. With
+    `days_are_days`, a range of days' names says which days and not "a week": "Thursday to
+    Sunday, five jobs a night" is a rate by the day on four days (set D, 2026-12-11)."""
     from . import plain
 
     inside = set((unit or "").split("-"))
+    if days_are_days:
+        text = _DAY_NAME.sub(" ", text)
     # With each period said one way: "$290/mth" is a month, and was no period at all
     # (2026-12-10). Only the periods: a day's name in another language is left as it is.
     return {p for p, said in _PERIOD_SAID.items() if said.search(plain.periods(text)) and p not in inside}
 
 
+#: A range of days in English ("Thursday to Sunday", "Mon-Fri"): which days a capacity runs,
+#: not that it is weekly. A single day ("each Friday") still says weekly (a review, 2026-12-11).
+_DAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)(?:day)?s?|(?:mon|tue|wed|thu|fri|sat|sun)"
+_DAY_NAME = re.compile(rf"\b(?:{_DAY})\s*(?:to|through|thru|till|until|-|–)\s*(?:{_DAY})\b", re.I)
 _PERIOD_OF = {"daily": "day", "weekly": "week", "monthly": "month", "yearly": "year", "annually": "year",
               "nightly": "night", "hourly": "hour"}
 
@@ -731,8 +739,9 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     # that code reads badly: borrowing the next clause's period made "insurance £420, we
     # open daily" a daily cost (third review, 2026-12-06). The read-back shows the founder
     # each period that was used.
-    said = _periods_said(_own_words(clause, quote), q.per or q.of) or _periods_said(
-        _billing(text, at + len(quote)), q.per or q.of)
+    days_are_days = q.kind == "capacity"
+    said = _periods_said(_own_words(clause, quote), q.per or q.of, days_are_days) or _periods_said(
+        _billing(text, at + len(quote)), q.per or q.of, days_are_days)
     # Whether a cost is paid once is read in its own words and the words leading into them,
     # never the rest of the sentence: "Rent is £900, and the deposit is £1,800 up front" made
     # the rent a cost paid once (a review, 2026-12-10).

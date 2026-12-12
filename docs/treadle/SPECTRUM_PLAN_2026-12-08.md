@@ -1042,6 +1042,11 @@ working and is not planned to change.
 | 10 | Steps and plan items left out for naming another verdict are not counted | Open, minor |
 | 10 | Disagreement between sizing methods is not read as inconsistency | Open: needs a tolerance, a convention to state |
 | 10 | No paid run has exercised any of this | Open until one is asked for |
+| Unseen sets C and D | A cost by the day with no days said runs over 365 days ("diesel 380 for the day", a boat out 6 days a week for 15 weeks) | Open: a refusal dropped the cost from an answer the founder had given, with nothing asked; the fix is to ask a cost's days as a capacity's are (review, 2026-12-11) |
+| Unseen sets C and D | A count multiplied into a figure ("6 shearers x 280 a day", "2 cleaners x £1,800") | Open: a rule for the sign refused correct sizes and missed real products; asked by the reader's label or the founder's read-back instead |
+| Unseen sets C and D | Prices quoted on sight, given as examples ("£350 a one-bed flat, £1,200 a house") | Open: the first stands, as decided for several prices; the reader should not label examples as prices |
+| Unseen sets C and D | Weeks shut said in another language ("4 vko"), and a business paid in one currency that spends in another | Open |
+| Unseen sets C and D | A current-sales figure in hours hides the question tying jobs to hours, and share and plan count jobs over 365 days | Open (review, 2026-12-11) |
 
 ## The ten lines with no place in the record (2026-12-10)
 

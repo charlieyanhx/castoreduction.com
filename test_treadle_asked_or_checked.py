@@ -728,3 +728,19 @@ def test_a_corrected_daily_capacity_still_has_its_days_asked_and_never_borrows_a
     assert cap["amount"] == 10 and cap["days_a_week"] is None          # not the 3 days of what is done now
     asked = qr.questions(answers, "A barber.", numbers)
     assert [q for q in asked if q["key"] == "capacity" and q.get("days")]
+
+
+# --- set D (2026-12-11): a rate by the day, its days, and a count times a rate
+def test_day_names_say_which_days_a_capacity_runs_not_that_it_is_weekly():
+    rate = {"kind": "capacity", "amount": 5, "of": "job", "period": "day", "days_a_week": 4,
+            "said": "Thursday to Sunday, six till two. Five jobs a night tops"}
+    kept, _, _ = accepted([rate], "Thursday to Sunday, six till two. Five jobs a night tops.")
+    assert [(q.period, q.days_a_week) for q in kept] == [("day", 4)]
+
+
+def test_a_single_day_still_makes_a_capacity_weekly():
+    # A review (2026-12-11): with every day's name read as "which days", "3 weddings each
+    # Friday" kept a reader's monthly period in silence. Only a range of days is days.
+    rate = {"kind": "capacity", "amount": 3, "of": "wedding", "period": "month", "said": "3 weddings each Friday"}
+    kept, _, _ = accepted([rate], "We do 3 weddings each Friday.")
+    assert [q.period for q in kept] == ["week"]
