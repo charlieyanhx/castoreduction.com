@@ -21,6 +21,12 @@ It writes after the last check (audit.py) has read the notes, and its own text i
 once against exactly what it was given (added). Run as a step of the workflow, before the
 check, it copied claims from the notes that the check went on to cut, and lost them twice.
 
+What that reading strikes goes back to the author once, with the rule each sentence broke,
+before anything is deleted: the check can only name a sentence, and deleting alone left
+passages that read as cut ("The business differs on two points", with no points after it).
+The rewrite is held to the same rules and read once more; what still fails is deleted, and
+a rewrite never leaves a part worse than deletion would have (phase 2, 2026-12-12).
+
 It writes every customer report unless switched off (TREADLE_AUTHOR=0).
 """
 from __future__ import annotations
@@ -61,6 +67,16 @@ ATTEMPTS = 2
 #: The words that turn the author off, in any case; anything else, or nothing, leaves it on.
 #: The words tiering takes for LLM_TIERING.
 OFF = frozenset({"0", "off", "false", "no"})
+#: Why the check strikes a sentence, in its own words (audit._RULES), shown back with each.
+STRUCK_BECAUSE = {
+    "founder": "it says the founder said, has, did or decided something the founder's answers do not say, "
+               "or changes its number, period, strength or certainty",
+    "unsourced": "it states a specific figure, price, rating, count, size or named fact about an outside "
+                 "business, market, authority or source that is not in the notes",
+    "figure": "it gives a value for something the worked-out figures or the notes give differently, or its "
+              "own arithmetic does not follow from the inputs it states",
+    "contradiction": "it contradicts another sentence in the text",
+}
 
 _SYSTEM = """You are the one author of a venture research report. Researchers have gathered
 notes section by section, a calculator has worked out the figures, and a verdict has been
@@ -107,6 +123,16 @@ Write one text for each part named in "parts_to_write". Rules:
 
 Return one JSON object and nothing else: {"parts": {"<part>": "<text>", ...}} with
 exactly the parts named in "parts_to_write"."""
+
+_REWRITE = _SYSTEM + """
+
+This is a second pass. A last check read the text you wrote, given as "your_text", against
+exactly the data above, and struck the sentences listed in "struck", each with the rule it
+broke ("rule") and why ("why"). "other_parts" is the rest of the text as it stands, for
+reference only: do not return it. Write again each part named in "parts_to_write", starting
+from your_text. For each struck sentence, take the claim out, or say only what the data
+carries, or say plainly that it is not known. Leave every other sentence as it is. Add no
+claim that was not in your_text. Every rule above still holds."""
 
 
 def _notes(section: dict) -> dict:
@@ -193,10 +219,11 @@ def _plain(text: str) -> str:
 
 
 def parse(raw: Any, ask: dict, allowed: number_guard.Allowed, rivals: "rival_prices.Check | None",
-          *, lenient: bool = False) -> dict:
+          *, lenient: bool = False, parts: tuple[str, ...] = tuple(PARTS)) -> dict:
     """The author's parts, each held to the verdict's rules. Strict, a part that breaks one
     raises ValueError naming what to fix; lenient, its failing sentences are left out and
-    a part with too little left is dropped (the report then shows that part's sections)."""
+    a part with too little left is dropped (the report then shows that part's sections).
+    `parts` are the parts asked for: all of them, or those a rewrite was asked for."""
     given = raw.get("parts") if isinstance(raw, dict) else None
     if not isinstance(given, dict):
         raise ValueError('the answer needs "parts", an object with a text for each part')
@@ -205,7 +232,7 @@ def parse(raw: Any, ask: dict, allowed: number_guard.Allowed, rivals: "rival_pri
     # The verdict code chose (verdict.py): the author names no other.
     said = str(((ask.get("verdict") or {}) if isinstance(ask, dict) else {}).get("verdict") or "")
     outcome = said if said in compose.VERDICTS else None
-    for part in PARTS:
+    for part in parts:
         paragraphs = [_plain(p) for p in str(given.get(part) or "").split("\n\n") if p.strip()]
         text = "\n\n".join(paragraphs)
         if not text:
@@ -232,14 +259,19 @@ def parse(raw: Any, ask: dict, allowed: number_guard.Allowed, rivals: "rival_pri
     return {"parts": out, **({"sentences_left_out": left_out} if left_out else {})}
 
 
-def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
-    """The body by one author, or an empty envelope saying why; never an exception."""
-    ask = payload(context)
+def _rules(context: dict, ask: dict) -> tuple[number_guard.Allowed, rival_prices.Check]:
+    """The numbers the author may write and the rivals' published prices, from its brief."""
     shares = {f["value"] * 100 for f in ask["worked_out_figures"]
               if isinstance(f.get("value"), (int, float)) and (0 < f["value"] < 1 or f.get("unit") == "fraction")}
     founder = number_guard.values_in(ask["founder_answers"])
     allowed = number_guard.Allowed(number_guard.given_by(ask) | shares, founder)
-    rivals = rival_prices.Check(context, founder | number_guard.given_by(ask["worked_out_figures"]) | shares)
+    return allowed, rival_prices.Check(context, founder | number_guard.given_by(ask["worked_out_figures"]) | shares)
+
+
+def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
+    """The body by one author, or an empty envelope saying why; never an exception."""
+    ask = payload(context)
+    allowed, rivals = _rules(context, ask)
     writer = model or compose._model()
     problem, last, rejections = None, None, []
     for attempt in range(1, ATTEMPTS + 1):
@@ -312,9 +344,20 @@ def added(report: Any, model: Callable[..., dict] | None,
     body = produce(context, model=model)
     record: dict = {"available": bool(parts_of({KEY: body}))}
     if record["available"] and reader is not None:
-        text, record["check"] = audit.held_to_brief(
-            {"title": LABEL, "data": {"parts": body["data"]["parts"]}}, payload(context), reader)
-        body = {**body, "data": {**body["data"], "parts": text["data"]["parts"]}}
+        try:
+            parts, checked = _checked(context, body["data"]["parts"], model, reader)
+        except Exception as exc:                                  # noqa: BLE001
+            # Never the reason a founder loses the report. Text the check broke on is not
+            # shipped: the parts read from their sections. (A reading that fails without
+            # breaking strikes nothing, as the notes' own check does, and says so in
+            # check.ok.)
+            run_files.note_exception("author check", exc)
+            parts, checked = {}, {"check_failed": type(exc).__name__}
+        record = {**record, **checked, "available": bool(parts)}
+        why = ("the last check could not finish reading it" if "check_failed" in checked
+               else "every part was struck by the last check")
+        body = (_envelope({**body["data"], "parts": parts}) if parts else
+                _envelope({"available": False, "reason": why}))
     execution = {**(getattr(report, "execution", None) or {})}
     after = dataclasses.replace(report, result={**context, KEY: body}, execution={**execution, KEY: record})
     if record["available"] and not audit._prints(after) and audit._prints(report):
@@ -328,3 +371,126 @@ def parts_of(result: dict) -> dict[str, str]:
     data = ((result or {}).get(KEY) or {}).get("data") or {}
     parts = data.get("parts") if data.get("available") else None
     return {str(k): str(v) for k, v in parts.items() if k in PARTS and str(v).strip()} if isinstance(parts, dict) else {}
+
+
+def _section(parts: dict[str, str]) -> dict:
+    return {"title": LABEL, "data": {"parts": parts}}
+
+
+def _checked(context: dict, parts: dict[str, str], model: Callable[..., dict],
+             reader: Callable[..., dict]) -> tuple[dict[str, str], dict]:
+    """The author's parts after the last check, and the record of it.
+
+    One reading against exactly what the author was given. What it strikes goes back to the
+    author once; the rewrite, held to the author's own rules, is read once more. Then every
+    sentence either reading struck is deleted, wherever it stands, so a struck sentence
+    kept word for word in a rewrite still goes. A rewritten part stands only where it is no
+    worse than the first text with its cuts: it survives where that would, and has no more
+    sentences struck. Unread (the second reading failed), it is not shipped. A part struck
+    in every sentence is dropped, and so is one the cuts leave too short that was not
+    written short; a dropped part reads from its sections."""
+    from . import audit
+
+    brief = payload(context)
+    first, failed = audit.read_against(_section(parts), brief, reader)
+    struck = {part: audit.struck_in(text, first) for part, text in parts.items()}
+    struck = {part: found for part, found in struck.items() if found}
+    record: dict = {"check": _reading(audit.reading(first, failed))}
+    findings, final = first, dict(parts)
+    if struck:
+        rewritten, record["rewrite"] = _rewrite(context, brief, parts, struck, model)
+        if rewritten:
+            second, failed_again = audit.read_against(_section({**parts, **rewritten}), brief, reader)
+            record["recheck"] = _reading(audit.reading(second, failed_again))
+            findings = first + second
+            restored = [part for part, text in rewritten.items()
+                        if failed_again or not _no_worse(text, parts[part], findings)]
+            final.update({part: text for part, text in rewritten.items() if part not in restored})
+            record["rewrite"] = {**record["rewrite"], "restored": restored}
+    kept, removed, dropped = {}, 0, []
+    for part, text in final.items():
+        cut, gone, stays = _cut(text, findings)
+        if not stays:
+            dropped.append(part)
+            continue
+        kept[part] = cut
+        removed += gone
+    return kept, {**record, "removed": removed, **({"parts_dropped": dropped} if dropped else {})}
+
+
+def _reading(record: dict) -> dict:
+    """A reading's record without a count of its own cuts: what is deleted is decided after
+    both readings, and recorded once, as "removed"."""
+    return {k: v for k, v in record.items() if k not in ("removed", "unresolved")}
+
+
+def _cut(text: str, findings: list[dict]) -> tuple[str, int, bool]:
+    """A part without its struck sentences, how many went, and whether it stands: not when
+    every sentence was struck, nor when the cuts leave it under MIN_WORDS where it was
+    written longer (a part written short, where there was little to say, may stay short)."""
+    from . import audit
+
+    cut, gone, whole = audit.without_struck(text, findings)
+    cut = "\n\n".join(p.strip() for p in cut.split("\n\n") if p.strip())
+    thin = gone and len(cut.split()) < MIN_WORDS <= len(text.split())
+    return cut, gone, not (whole or thin)
+
+
+def _no_worse(rewrite: str, written: str, findings: list[dict]) -> bool:
+    """Whether a rewrite is no worse than its first text, each cut by what both readings
+    struck (which is how the one chosen will be cut). Where only one of them would still
+    stand after its cuts, that one; otherwise the one with no more sentences struck."""
+    from . import audit
+
+    _, _, stands = _cut(rewrite, findings)
+    _, _, first_stands = _cut(written, findings)
+    if stands != first_stands:
+        return stands
+    return len(audit.struck_in(rewrite, findings)) <= len(audit.struck_in(written, findings))
+
+
+def _long_enough(rewrite: str, written: str) -> None:
+    """A rewrite the check can read, and not cut short: under 50 characters the check reads
+    nothing (audit._MIN_CHARS), and under MIN_WORDS where the part was written longer it
+    is not what the part was for."""
+    from . import audit
+
+    if len(rewrite) < audit._MIN_CHARS or len(rewrite.split()) < MIN_WORDS <= len(written.split()):
+        raise ValueError(f"the rewrite is {len(rewrite.split())} words, too short to stand for the part")
+
+
+def _rewrite(context: dict, brief: dict, parts: dict[str, str],
+             struck: dict[str, list[tuple[str, dict]]], model: Callable[..., dict]) -> tuple[dict[str, str], dict]:
+    """The parts the author wrote again, each accepted only if it passes the author's own
+    rules, and the record of the ask. One call; a failed call rewrites nothing."""
+    allowed, rivals = _rules(context, brief)
+    asked = {**brief,
+             "parts_to_write": {part: PARTS[part] for part in struck},
+             "your_text": {part: parts[part] for part in struck},
+             # The rest of the text as it stands: a sentence struck as contradicting another
+             # can only be put right with the other in view.
+             "other_parts": {part: text for part, text in parts.items() if part not in struck},
+             "struck": [{"part": part, "sentence": sentence, "kind": finding.get("kind"),
+                         "why": finding.get("why"), "rule": STRUCK_BECAUSE.get(finding.get("kind"), "")}
+                        for part, found in struck.items() for sentence, finding in found]}
+    record: dict = {"asked": sorted(struck), "accepted": [], "refused": {}}
+    try:
+        raw = model(system=_REWRITE, user=json.dumps(asked, ensure_ascii=False, default=str))
+    except Exception as exc:                                      # noqa: BLE001
+        run_files.note_exception("author rewrite", exc)
+        run_files.append("author.jsonl", {"attempt": "rewrite", "outcome": "failed", "reason": type(exc).__name__})
+        return {}, {**record, "failed": type(exc).__name__}
+    given = raw.get("parts") if isinstance(raw, dict) else None
+    out: dict[str, str] = {}
+    for part in struck:
+        try:
+            text = parse({"parts": {part: (given or {}).get(part)}}, brief, allowed, rivals,
+                         parts=(part,))["parts"][part]
+            _long_enough(text, parts[part])
+            out[part] = text
+            record["accepted"].append(part)
+        except (ValueError, KeyError, TypeError) as exc:
+            record["refused"][part] = str(exc)[:300]
+    run_files.append("author.jsonl", {"attempt": "rewrite", "outcome": "accepted" if out else "refused",
+                                      "reason": "; ".join(record["refused"].values()), "answer": raw})
+    return out, record

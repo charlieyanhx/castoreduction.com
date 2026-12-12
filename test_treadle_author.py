@@ -212,15 +212,19 @@ def test_the_author_writes_from_notes_the_last_check_has_already_read():
 
 def test_the_authors_text_is_read_once_against_exactly_what_the_author_was_given():
     words = _answer()["parts"]["customers"]
-    writer, check = Writer(_answer(customers=f"{words} {OVERREACH}")), Check(OVERREACH)
+    # The struck sentence goes back once (test_treadle_author_rewrite.py) and is written the
+    # same way again: it goes.
+    writer = Writer(_answer(customers=f"{words} {OVERREACH}"), {"parts": {"customers": f"{words} {OVERREACH}"}})
+    check = Check(OVERREACH)
     result = _run(research=research_with_a_claim, author_model=writer, audit_model=check)
     part = result["_treadle"]["result"][author.KEY]["data"]["parts"]["customers"]
     assert OVERREACH not in part and "steady interest" in part
-    last = check.asked[-1]
-    assert last["notes"] == writer.calls[0]["notes"] and OVERREACH in last["text"]
-    assert KEPT not in last["text"]                       # the notes are what it is read against, not read again
-    record = result["_treadle"]["execution"]["author"]["check"]
-    assert record["removed"] == 1 and record["struck"][0]["quote"] == OVERREACH
+    first = next(ask for ask in check.asked if "notes" in ask)
+    assert first["notes"] == writer.calls[0]["notes"] and OVERREACH in first["text"]
+    assert KEPT not in first["text"]                       # the notes are what it is read against, not read again
+    record = result["_treadle"]["execution"]["author"]
+    assert record["removed"] == 1 and record["check"]["struck"][0]["quote"] == OVERREACH
+    assert record["rewrite"]["accepted"] == ["customers"] and "failed" not in record["rewrite"]
     # The notes' own check keeps its own record, and no reading of the notes saw the author.
     assert result["_treadle"]["execution"]["audit"]["removed"] == 0
 
