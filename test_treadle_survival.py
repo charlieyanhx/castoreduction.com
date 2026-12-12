@@ -23,41 +23,37 @@ YEARS = [{"year": "1", "units": 100, "unit": "sale", "price": 10.0, "revenue": 1
 def test_every_number_shown_is_in_the_tables():
     for country in survival.HELD:
         row = survival.beside_forecast(country)
-        held = {f"{v:g}" for v in survival.figures(row["source"]["key"])}
-        shown = set(re.findall(r"\d+(?:\.\d+)?", row["value"] + " " + row["note"]))
+        held = survival.figures(row["source"]["key"])
+        shown = {float(n) for n in re.findall(r"\d+(?:\.\d+)?", row["value"] + " " + row["note"])}
         assert shown and shown <= held, (country, shown - held)
         assert row["source"]["url"].startswith("https://") and row["source"]["name"]
 
 
 def test_the_united_kingdom_rates_are_the_workbooks_own():
     # ONS, Business demography, UK: 2025, reference tables (published 19 November 2026),
-    # table 4.1, row "Total" under each birth year. Every rate is the workbook's percent,
-    # which is its rounded count of survivors over its rounded count of births.
-    early, five = survival.UK
-    assert (early["born"], five["born"]) == (2021, 2020)
-    assert early["after"] == {1: 93.4, 2: 70.4, 3: 53.5, 4: 44.6} and five["after"] == {5: 37.6}
-    for cohort in survival.UK:
-        births, *alive = survival.UK_COUNTS[cohort["born"]]
-        for years, rate in cohort["after"].items():
-            assert round(100 * alive[years - 1] / births, 1) == rate, (cohort["born"], years)
+    # table 4.1, row "Total" under 2020, the only birth year with five years recorded.
+    # Every rate is the workbook's percent, which is its rounded count of survivors over
+    # its rounded count of births.
+    assert survival.UK == {"born": 2020, "after": {1: 92.9, 2: 71.3, 3: 53.0, 4: 44.0, 5: 37.6}}
+    births, *alive = survival.UK_COUNTS
+    for years, rate in survival.UK["after"].items():
+        assert round(100 * alive[years - 1] / births, 1) == rate, years
     assert "datasets/businessdemographyreferencetable" in survival.SOURCES["ons"].url
     assert "table 4.1" in survival.SOURCES["ons"].name
 
 
-def test_the_united_kingdom_row_gives_one_to_four_years_like_the_united_states_row():
+def test_the_united_kingdom_row_gives_one_to_five_years_for_one_group():
     row = survival.beside_forecast("GB")
-    said = re.findall(r"after (\w+) years?", row["value"])
-    assert said == ["one", "two", "three", "four", "five"]
+    assert row["value"] == ("92.9% after one year, 71.3% after two years, 53.0% after three years, "
+                            "44.0% after four years and 37.6% after five years")
     assert re.findall(r"after (\w+) years?", survival.beside_forecast("US")["value"]) == ["one", "two", "three"]
-    # Each rate is said with the year its businesses were born, in the value itself, so the
-    # structure summary (which prints label and value, not the note) carries it too.
-    assert row["value"].endswith("44.6% after four years for those born in 2021; "
-                                 "37.6% after five years for those born in 2020")
+    # One group of businesses, named once, so no line that prints the row mixes two.
+    assert "born in 2020" in row["note"] and "2021" not in row["value"] + row["note"]
     from packs.market_research_next.analysis import structure
 
     rows = {r["id"]: r for r in structure.drivers(_context("GB"))}
     said = structure.said(rows["entry.survival"])
-    assert "born in 2021" in said and "born in 2020" in said
+    assert "44.0% after four years and 37.6% after five years" in said
 
 
 def test_nothing_is_said_for_a_country_with_nothing_held():
@@ -91,7 +87,7 @@ def test_the_numbers_table_shows_it_under_the_years_with_its_source():
     held = survival.beside_forecast("GB")
     html = render.key_figures({"revenue": {"metrics": {"years": YEARS, "survival": held}}})
     assert html.index("Year 1 revenue") < html.index("New businesses still trading")
-    assert "93.4% after one year" in html and "37.6% after five years" in html
+    assert "92.9% after one year" in html and "37.6% after five years" in html
     assert held["source"]["url"] in html and "Sourced" in html
     # A report made before the record was kept shows the table as it was.
     assert "still trading" not in render.key_figures({"revenue": {"metrics": {"years": YEARS}}})

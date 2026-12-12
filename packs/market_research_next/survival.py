@@ -19,11 +19,13 @@ What the figures are not, and the sentences say so:
   and a place that closes is not always a business that failed.
 - The United Kingdom figures count businesses registered for VAT or PAYE, so the smallest
   are not in it. The bulletin states the five-year rate only; the rates for one to four
-  years are in its workbook (table 4.1, the UK total row). No birth year has all five yet:
-  one to four years are for businesses born in 2021, the latest year with four recorded,
-  and five years for those born in 2020, the bulletin's figure. ONS rounds the counts to
-  the nearest 5 and works the percent out from the rounded counts; the counts are kept
-  below (`UK_COUNTS`) so each rate can be worked again.
+  years are in its workbook (table 4.1, the UK total row). All five are for businesses
+  born in 2020, the only birth year with five recorded, so the row is one group of
+  businesses followed over five years. Later birth years have fewer years recorded (2021
+  has four) and are not mixed in: two groups in one row would make the step from one year
+  to the next partly a difference between the groups. ONS rounds the counts to the
+  nearest 5 and works the percent out from the rounded counts; the counts are kept below
+  (`UK_COUNTS`) so each rate can be worked again.
 """
 from __future__ import annotations
 
@@ -55,15 +57,13 @@ SOURCES = {s.key: s for s in (
 #: "Survival Rates Since Birth"). The latest opening year with three years recorded.
 US = {"opened": 2023, "after": {1: 78.2, 2: 65.8, 3: 57.8}}
 #: United Kingdom: of businesses born in the year given, the percent still active that
-#: many years later (workbook table 4.1, row "Total" under each birth year, "per cent"
-#: columns, to one decimal). Born 2021 is the latest year with four years recorded; born
-#: 2020 is the only year with five, and is the bulletin's headline rate.
-UK = ({"born": 2021, "after": {1: 93.4, 2: 70.4, 3: 53.5, 4: 44.6}},
-      {"born": 2020, "after": {5: 37.6}})
-#: The same rows' counts (rounded by ONS to the nearest 5): births, then the businesses
+#: many years later (workbook table 4.1, row "Total" under 2020, "per cent" columns, to
+#: one decimal). 2020 is the only birth year with five years recorded; its five-year rate
+#: is the bulletin's headline figure.
+UK = {"born": 2020, "after": {1: 92.9, 2: 71.3, 3: 53.0, 4: 44.0, 5: 37.6}}
+#: The same row's counts (rounded by ONS to the nearest 5): births, then the businesses
 #: still active after one to five years. Not shown; kept so each rate above can be checked.
-UK_COUNTS = {2021: (363995, 339920, 256265, 194685, 162350),
-             2020: (333015, 309470, 237400, 176410, 146415, 125340)}
+UK_COUNTS = (333015, 309470, 237400, 176410, 146415, 125340)
 
 #: Which source each table was read from, and the country it is for.
 TABLES = {"bls": US, "ons": UK}
@@ -87,7 +87,7 @@ def figures(*sources: str) -> set[float]:
 
 
 def _rates(after: dict[int, float]) -> str:
-    said = [f"{rate:g}% after {_YEARS[years]}" for years, rate in sorted(after.items())]
+    said = [f"{rate:.1f}% after {_YEARS[years]}" for years, rate in sorted(after.items())]
     return said[0] if len(said) == 1 else ", ".join(said[:-1]) + " and " + said[-1]
 
 
@@ -105,15 +105,10 @@ def beside_forecast(country: str | None) -> dict | None:
                 "source": {"key": source.key, "name": source.name, "year": source.year, "url": source.url}}
     if country == "GB":
         source = SOURCES["ons"]
-        early, five = UK
         return {"label": f"New businesses still trading, {HELD['GB']}",
-                # Two birth years in one row, so each is named in the value itself: every line
-                # that prints the row (the numbers table, the structure summary) carries it.
-                "value": (f"{_rates(early['after'])} for those born in {early['born']}; "
-                          f"{_rates(five['after'])} for those born in {five['born']}"),
-                "note": (f"Of businesses registered for VAT or PAYE, every trade. No year's businesses have all "
-                         f"five years recorded yet: {early['born']} is the latest birth year with four, and "
-                         f"{five['born']} the only one with five. The forecast assumes this business is trading in "
-                         "each year and is not reduced by these rates."),
+                "value": _rates(UK["after"]),
+                "note": (f"Of businesses born in {UK['born']} and registered for VAT or PAYE, every trade, the "
+                         "latest birth year with five years recorded. The forecast assumes this business is "
+                         "trading in each year and is not reduced by these rates."),
                 "source": {"key": source.key, "name": source.name, "year": source.year, "url": source.url}}
     return None

@@ -824,7 +824,7 @@ rate for this one.
 | Country | What is counted | Rates | Source |
 |---|---|---|---|
 | United States | Private sector establishments opened in the year to March 2023, every trade and size | 78.2% open after one year, 65.8% after two, 57.8% after three | Bureau of Labor Statistics, Business Employment Dynamics, table 7 |
-| United Kingdom | Businesses registered for VAT or PAYE: born in 2021 for one to four years (the latest with four recorded), born in 2020 for five | 93.4% active after one year, 70.4% after two, 53.5% after three, 44.6% after four; 37.6% after five | Office for National Statistics, Business demography, UK: 2025, reference tables, table 4.1, UK total (read 2026-12-11) |
+| United Kingdom | Businesses born in 2020 and registered for VAT or PAYE, every trade (the only birth year with five years recorded) | 92.9% active after one year, 71.3% after two, 53.0% after three, 44.0% after four, 37.6% after five | Office for National Statistics, Business demography, UK: 2025, reference tables, table 4.1, UK total (read 2026-12-11) |
 | Anywhere else | Nothing is held, and the report says so | | |
 
 **Review.** An independent review of the three parts found six faults before anything was
@@ -1025,7 +1025,7 @@ working and is not planned to change.
 | Unseen sets | A number word at the start of a sentence before a capital ("Seven Dials rent") is put in digits | Open, found in review |
 | Unseen sets | A trader who buys to resell is labelled a buyer of both kinds by the reader | Open: the reader's label, debatable |
 | Unseen sets | Decimal commas ("€ 32,50") are left for the founder to confirm | Open: step 11, language |
-| 7 | The United Kingdom's rates for one to four years | Closed 2026-12-11: read from the bulletin's workbook (table 4.1, UK total, businesses born in 2021); the five-year rate stays that of businesses born in 2020, and the row says beside each rate the year its businesses were born, so the structure summary carries it too. The workbook's counts are kept in survival.py and a test works each rate out again |
+| 7 | The United Kingdom's rates for one to four years | Closed 2026-12-11: read from the bulletin's workbook (table 4.1, UK total). All five rates are for businesses born in 2020, the only birth year with five recorded, so the row follows one group; 2021's four years (93.4, 70.4, 53.5, 44.6%) are not mixed in, since two groups in one row make the step from year four to five partly a difference between groups. The workbook's counts are kept in survival.py and a test works each rate out again |
 | 7 | Survival by trade | Open: both sources publish it; only the all-trades rate is held |
 | 7 | Weeks the business is shut are not taken off the year | Open: the days question asks for the weeks a year, and an answer in that form is read; "closed two weeks at Christmas" is still not |
 | 7 | A season given as months or dates with no number of days | Open: asked through the days question, not worked out by code |
