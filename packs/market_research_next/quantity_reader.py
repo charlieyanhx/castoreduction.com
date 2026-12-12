@@ -426,7 +426,8 @@ def _total_apart(key: str, numbers: FounderNumbers) -> str:
     if key not in ("fixed_costs", "unit_cost"):
         return ""
     lines = [q for q in numbers.of_kind(*_KINDS[key])
-             if q.amount and q.share is None and not _is_later(q) and q.field != "scalability"]
+             if q.amount and q.share is None and not _is_later(q) and q.field != "scalability"
+             and not q.field.startswith(ANSWER_PREFIX)]
     for q in lines:
         beside = [o for o in lines if o is not q and o.field == q.field and not o.total]
         if q.total and beside and not _sums(q, lines):
@@ -481,8 +482,14 @@ def _doubted(refused: Any, numbers: FounderNumbers | None = None,
     kinds = {kind: key for key, group in _KINDS.items() for kind in group}
     out: dict[str, tuple[str, bool, str]] = {}
     also: dict[str, tuple[str, bool, str]] = {}
+    from .quantity import DAYS_PREFIX
+
+    day_words = " ".join(" ".join(str(v).casefold().split()) for k, v in (answers or {}).items()
+                         if str(k).startswith(ANSWER_PREFIX + DAYS_PREFIX))
     for reason in refused or ():
         head, quote = _reason_parts(reason)
+        if day_words and quote.strip() and " ".join(quote.casefold().split()) in day_words:
+            continue              # the question about that line's days is open already
         kind = head.split(" ", 1)[0]
         key = kinds.get(kind)
         why = "months" if "some months" in head else "weeks" if "weeks said in words" in head else ""
@@ -762,7 +769,7 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
         out.append({"key": "price", "what": "price",
                     "ask": ("We could not find a price in your answers. Type what a customer usually pays you for "
                             "one sale, in figures, for example \"£1,200 a job\".")})
-    out += _other_currency(numbers, answers, {q["key"] for q in out}, own_currency)
+    out += _cost_days(numbers, answers) + _other_currency(numbers, answers, {q["key"] for q in out}, own_currency)
     for key, ask in (("churn", "We could not tell what share of your customers you lose, and over what period, "
                       "from \"{quote}\". Type it as a percentage with its period, for example \"5% a month\"."),
                      ("acquisition_cost", "We could not tell what it costs you to win one new customer from "
@@ -777,6 +784,34 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             out.append({"key": key, "what": _LIFE_WHAT[key], "doubted": True,
                         "ask": ask.format(quote=doubted[key][0][:90])})
     return _about_the_unit(out, answers)
+
+
+def _cost_days(numbers: FounderNumbers, answers: Mapping[str, str]) -> list[dict[str, str]]:
+    """One question for each fixed cost by the day with no days said ("Diesel is TOP 380
+    for the day"), which counts every day of the year. Asked under that line's own key
+    (quantity.day_key), so the answer is that line's and no other: asked under the fixed
+    costs, an answer naming one cost replaced every other, and one that did not name it
+    was added beside it (two reviews, 2026-12-11). The founder is asked for what it comes
+    to in a year or a month, a figure the reader reads with its period; an answer no such
+    figure is read from leaves the question open, and "I don't know yet" closes it with
+    the cost as it was."""
+    out = []
+    for line, q, key in numbers.daily_lines():
+        if (q.amount is None or q.period != "day" or q.days_a_week or q.days_open_a_year or q.weeks_a_year
+                or line.period != "day" or every_day_said(str(answers.get(line.field) or ""))):
+            continue
+        typed = str(answers.get(ANSWER_PREFIX + key) or "").strip()
+        if says_not_known(typed):
+            continue
+        said = str(line.said)[:90]
+        out.append({"key": key, "what": "cost paid by the day", "days": True,
+                    "ask": ((f"We could not read a figure for a year or a month in your answer about \"{said}\". "
+                             if typed else
+                             f"We could not tell on how many days of the year you pay \"{said}\". Left as it is, "
+                             "that is every day of the year. ")
+                            + "Type what it comes to in a year, or in a month, for all of them however many there "
+                              "are, in figures, or type \"I don't know yet\".")})
+    return out
 
 
 def _other_currency(numbers: FounderNumbers, answers: Mapping[str, str], asked: set[str],

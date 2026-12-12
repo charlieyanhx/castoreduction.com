@@ -211,3 +211,205 @@ def test_someone_elses_goal_over_the_same_period_is_a_rival_however_close():
     own = dict(kind="goal_pay", amount=70000, currency="TOP", period="year", said="happy with TOP 70,000 a year",
                field="success_target")
     assert _asked(answers, [PRICE, LUNCH, LICENCE, MOORING, SEATS, CAP, cousin, own])["goal"].get("rival")
+
+
+# --- a cost by the day with no days said: one question per line, its answer that line's
+from packs.market_research_next.quantity import ANSWER_PREFIX, day_key  # noqa: E402
+
+
+def _with_answer(key, text, record=None, items=ITEMS, answers=BOAT):
+    answers = {**answers, ANSWER_PREFIX + key: text}
+    extra = [dict(record, said=record.get("said", text), field=ANSWER_PREFIX + key)] if record else []
+    return answers, items + extra
+
+
+def test_each_cost_by_the_day_with_no_days_has_its_own_question():
+    crew = dict(kind="fixed_cost", amount=200, currency="TOP", period="day", label="deckhand",
+                said="Deckhand TOP 200 for the day", field="fixed_costs")
+    answers = {**BOAT, "fixed_costs": BOAT["fixed_costs"] + " Deckhand TOP 200 for the day."}
+    numbers, refused = _numbers(answers, ITEMS + [crew])
+    asked = {q["key"]: q for q in qr.questions(answers, "", numbers, None, refused)}
+    days = [k for k in asked if k.startswith("days_")]
+    assert len(days) == 2 and "fixed_costs" not in asked
+    assert all(asked[k].get("days") for k in days)
+
+
+def test_an_answer_that_does_not_name_the_cost_still_puts_that_line_right_and_keeps_the_rest():
+    numbers, _ = _numbers(BOAT, ITEMS)
+    fuel = next(q for q, _ in numbers.fixed_cost_lines() if q.period == "day")
+    key = day_key(fuel)
+    answers, items = _with_answer(key, "TOP 34,200 a year",
+                                  dict(kind="fixed_cost", amount=34200, currency="TOP", period="year"))
+    numbers, refused = _numbers(answers, items)
+    month = sum(l["amount"] for l in numbers.fixed_costs()[0])
+    assert round(month, 2) == round(3000 / 12 + 150 + 34200 / 12, 2)
+    asked = {q["key"] for q in qr.questions(answers, "", numbers, None, refused)}
+    assert key not in asked and "fixed_costs" not in asked      # no "your corrections change" question
+
+
+def test_an_answer_no_figure_is_read_from_keeps_the_question_open_with_a_way_out():
+    numbers, _ = _numbers(BOAT, ITEMS)
+    key = day_key(next(q for q, _ in numbers.fixed_cost_lines() if q.period == "day"))
+    answers, items = _with_answer(key, "6 days a week, 15 weeks a year")
+    numbers, refused = _numbers(answers, items)
+    asked = {q["key"]: q for q in qr.questions(answers, "", numbers, None, refused)}
+    assert key in asked and "I don't know yet" in asked[key]["ask"]
+    answers = {**answers, ANSWER_PREFIX + key: "I don't know yet"}
+    numbers, refused = _numbers(answers, items)
+    assert key not in {q["key"] for q in qr.questions(answers, "", numbers, None, refused)}
+
+
+def test_a_whole_fixed_costs_answer_does_not_swallow_a_line_answer():
+    numbers, _ = _numbers(BOAT, ITEMS)
+    key = day_key(next(q for q, _ in numbers.fixed_cost_lines() if q.period == "day"))
+    whole = "Licence TOP 3,000 a year, mooring TOP 150 a month, fuel TOP 380 for the day"
+    answers = {**BOAT, ANSWER_PREFIX + "fixed_costs": whole, ANSWER_PREFIX + key: "TOP 34,200 a year"}
+    items = ITEMS + [
+        dict(kind="fixed_cost", amount=3000, currency="TOP", period="year", label="licence",
+             said="Licence TOP 3,000 a year", field=ANSWER_PREFIX + "fixed_costs"),
+        dict(kind="fixed_cost", amount=150, currency="TOP", period="month", label="mooring",
+             said="mooring TOP 150 a month", field=ANSWER_PREFIX + "fixed_costs"),
+        dict(kind="fixed_cost", amount=380, currency="TOP", period="day", label="fuel",
+             said="fuel TOP 380 for the day", field=ANSWER_PREFIX + "fixed_costs"),
+        dict(kind="fixed_cost", amount=34200, currency="TOP", period="year", said="TOP 34,200 a year",
+             field=ANSWER_PREFIX + key)]
+    numbers, refused = _numbers(answers, items)
+    month = sum(l["amount"] for l in numbers.fixed_costs()[0])
+    # The fuel in the whole answer is a line of its own, asked about under its own key: never
+    # every day of the year in silence.
+    fuel = next(q for q, _ in numbers.fixed_cost_lines() if "fuel" in q.said.lower())
+    asked = {q["key"] for q in qr.questions(answers, "", numbers, None, refused)}
+    # The whole answer is the founder's word on every line, so the fuel is its line now,
+    # still by the day with no days: asked under its own words, not left every day.
+    assert fuel.period == "day" and day_key(fuel) in asked and "fixed_costs" not in asked
+    assert round(month, 2) == round(250 + 150 + 380 * 365 / 12, 2)
+
+
+def test_the_two_agronomists_are_asked_and_their_answer_is_used():
+    answers = {**BOAT, "fixed_costs": "SMS platform 120 000 Frw par mois. Two agronomists, part-time: each comes "
+                                      "3 days a week and we pay 15 000 Frw per day."}
+    wage = dict(kind="fixed_cost", amount=15000, currency="RWF", period="day", label="agronomists",
+                said="we pay 15 000 Frw per day", field="fixed_costs")
+    items = [PRICE, LUNCH, CAP, GOAL, wage,
+             dict(kind="fixed_cost", amount=120000, currency="RWF", period="month", label="SMS platform",
+                  said="SMS platform 120 000 Frw par mois", field="fixed_costs"),
+             dict(kind="count", amount=2, of="agronomists", said="Two agronomists", field="fixed_costs")]
+    numbers, refused = _numbers(answers, items)
+    key = day_key(next(q for q, _ in numbers.fixed_cost_lines() if q.period == "day"))
+    asked = {q["key"]: q for q in qr.questions(answers, "", numbers, None, refused)}
+    assert key in asked and "how many" in asked[key]["ask"]
+    answers, items = _with_answer(key, "both together 312 000 Frw a month",
+                                  dict(kind="fixed_cost", amount=312000, currency="RWF", period="month"),
+                                  items=items, answers=answers)
+    numbers, _ = _numbers(answers, items)
+    assert round(sum(l["amount"] for l in numbers.fixed_costs()[0])) == 120000 + 312000
+
+
+def test_the_read_back_says_a_cost_by_the_day_runs_every_day_until_answered():
+    numbers, _ = _numbers(BOAT, ITEMS)
+    line = next(l for l in readback(numbers) if l["what"] == "Fixed costs")
+    assert "every day of the year" in line["said"]
+
+
+def test_an_answer_read_again_by_the_day_keeps_the_question_under_the_lines_own_key():
+    numbers, _ = _numbers(BOAT, ITEMS)
+    key = day_key(next(q for q, _ in numbers.fixed_cost_lines() if q.period == "day"))
+    answers, items = _with_answer(key, "Fuel TOP 380 a day, on trip days",
+                                  dict(kind="fixed_cost", amount=380, currency="TOP", period="day",
+                                       said="Fuel TOP 380 a day"))
+    numbers, refused = _numbers(answers, items)
+    asked = {q["key"] for q in qr.questions(answers, "", numbers, None, refused)}
+    assert key in asked and len([k for k in asked if k.startswith("days_")]) == 1
+    answers = {**answers, ANSWER_PREFIX + key: "TOP 34,200 a year"}
+    items = items + [dict(kind="fixed_cost", amount=34200, currency="TOP", period="year", said="TOP 34,200 a year",
+                          field=ANSWER_PREFIX + key)]
+    numbers, refused = _numbers(answers, items)
+    assert key not in {q["key"] for q in qr.questions(answers, "", numbers, None, refused)}
+
+
+def test_a_day_answer_said_as_a_total_is_that_lines_figure_not_a_total_of_all():
+    numbers, _ = _numbers(BOAT, ITEMS)
+    key = day_key(next(q for q, _ in numbers.fixed_cost_lines() if q.period == "day"))
+    text = "TOP 380 on each trip day, about 90 trip days, so TOP 34,200 a year"
+    answers, items = _with_answer(key, text, dict(kind="fixed_cost", amount=34200, currency="TOP", period="year",
+                                                  said="so TOP 34,200 a year"))
+    numbers, refused = _numbers(answers, items)
+    asked = {q["key"] for q in qr.questions(answers, "", numbers, None, refused)}
+    assert "fixed_costs" not in asked and key not in asked
+
+
+def test_only_a_cost_is_read_from_a_day_answer_and_its_refusals_ask_nothing_more():
+    numbers, _ = _numbers(BOAT, ITEMS)
+    key = day_key(next(q for q, _ in numbers.fixed_cost_lines() if q.period == "day"))
+    answers, items = _with_answer(key, "TOP 34,200 a year", dict(kind="unit_cost", amount=34200, currency="TOP",
+                                                                  per="guest", said="TOP 34,200 a year"))
+    numbers, refused = _numbers(answers, items)
+    assert not [q for q in numbers.unit_costs() if q.amount == 34200]
+    asked = {q["key"] for q in qr.questions(answers, "", numbers, None, refused)}
+    assert "fixed_costs" not in asked and "unit_cost" not in asked and key in asked
+
+
+def test_two_lines_alike_are_two_questions_and_a_rewording_keeps_their_names():
+    from packs.market_research_next.quantity import Quantity, day_keys
+
+    a = Quantity(kind="fixed_cost", amount=300, currency="TOP", period="day", field="fixed_costs", order=5,
+                 said="Seasonal pickers are paid TOP 300 a day each during the harvest")
+    b = Quantity(kind="fixed_cost", amount=300, currency="TOP", period="day", field="fixed_costs", order=9,
+                 said="Seasonal pickers are paid TOP 300 a day each during the planting")
+    keys = day_keys([a, b])
+    assert keys[id(a)] != keys[id(b)]
+    # The name is the answer and the amount, not the words: "three hundred" is the same line.
+    c = Quantity(kind="fixed_cost", amount=300, currency="TOP", period="day", field="fixed_costs", order=7,
+                 said="Seasonal pickers are paid TOP three hundred a day each during the harvest")
+    assert day_key(c) == keys[id(a)]
+
+
+def test_days_the_reader_gives_a_cost_by_the_day_that_its_words_do_not_say_close_nothing():
+    numbers, _ = _numbers(BOAT, ITEMS)
+    key = day_key(next(q for q, _ in numbers.fixed_cost_lines() if q.period == "day"))
+    answers, items = _with_answer(key, "TOP 380 a day, only on trip days",
+                                  dict(kind="fixed_cost", amount=380, currency="TOP", period="day",
+                                       days_a_week=6, weeks_a_year=15, said="TOP 380 a day, only on trip days"))
+    numbers, refused = _numbers(answers, items)
+    assert key in {q["key"] for q in qr.questions(answers, "", numbers, None, refused)}
+    # Said in its words, they stand and the cost is that year.
+    answers, items = _with_answer(key, "TOP 380 a day, 6 days a week, 15 weeks a year",
+                                  dict(kind="fixed_cost", amount=380, currency="TOP", period="day",
+                                       days_a_week=6, weeks_a_year=15))
+    numbers, refused = _numbers(answers, items)
+    assert key not in {q["key"] for q in qr.questions(answers, "", numbers, None, refused)}
+    assert round(sum(l["amount"] for l in numbers.fixed_costs()[0]), 2) == round(3000 / 12 + 150 + 380 * 6 * 15 / 12, 2)
+
+
+def test_an_answer_about_a_costs_days_is_dropped_when_the_answer_it_is_about_changes():
+    import intake
+
+    session = {"number_answers": {"days_unit_economics_380": "TOP 34,200 a year", "price": "TOP 450"},
+               "number_corrections": [], "numbers_answers_seen": {"unit_economics": "Fuel is TOP 380 for the day."}}
+    corrections, answered = intake._corrections_still_standing(
+        session, {"unit_economics": "Fuel is TOP 400 for the day."})
+    assert "days_unit_economics_380" not in answered and answered.get("price") == "TOP 450"
+
+
+def test_a_correction_to_one_of_two_alike_costs_never_passes_its_answer_to_the_other():
+    answers = {**BOAT, "fixed_costs": "Driver TOP 200 for the day. Helper TOP 200 for the day."}
+    driver = dict(kind="fixed_cost", amount=200, currency="TOP", period="day", label="driver",
+                  said="Driver TOP 200 for the day", field="fixed_costs")
+    helper = dict(kind="fixed_cost", amount=200, currency="TOP", period="day", label="helper",
+                  said="Helper TOP 200 for the day", field="fixed_costs")
+    base = [PRICE, LUNCH, CAP, GOAL, driver, helper]
+    numbers, _ = _numbers(answers, base)
+    first, second = (k for _, _, k in numbers.daily_lines())
+    answers = {**answers, ANSWER_PREFIX + first: "TOP 12,000 a year", ANSWER_PREFIX + second: "TOP 3,000 a year",
+               "number_corrections": "The driver is now TOP 220 for the day"}
+    items = base + [
+        dict(kind="fixed_cost", amount=12000, currency="TOP", period="year", said="TOP 12,000 a year",
+             field=ANSWER_PREFIX + first),
+        dict(kind="fixed_cost", amount=3000, currency="TOP", period="year", said="TOP 3,000 a year",
+             field=ANSWER_PREFIX + second),
+        dict(kind="fixed_cost", amount=220, currency="TOP", period="day", label="driver",
+             said="The driver is now TOP 220 for the day", field="number_corrections")]
+    numbers, _ = _numbers(answers, items)
+    lines = {name: q for q, name in numbers.fixed_cost_lines()}
+    helper_now = next(q for n, q in lines.items() if "helper" in str(n).lower())
+    assert helper_now.amount == 3000                      # its own answer, never the driver's 12,000

@@ -73,6 +73,10 @@ CORRECTIONS_FIELD = "number_corrections"
 #: that figure whole: it stands in place of everything read for it before. A correction
 #: typed without being asked is one line put right, and replaces only the line it names.
 ASKED = ("price", "unit_cost", "fixed_costs", "capacity", "goal", "startup_costs", "churn", "acquisition_cost")
+#: The question about the days of one cost by the day is asked under DAYS_PREFIX + that
+#: line's own words (`day_key`). Its answer replaces that line and no other: asked under
+#: the fixed costs, an answer naming one cost replaced every other (a review, 2026-12-11).
+DAYS_PREFIX = "days_"
 ANSWER_PREFIX = "number_answer_"
 _ASKED_AS = {"price": "price", "unit_cost": "unit_cost", "fixed_cost": "fixed_costs", "capacity": "capacity",
              "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal", "startup_cost": "startup_costs",
@@ -702,6 +706,9 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     The reader proposes; where the founder's own words say otherwise, the words stand."""
     quote = _norm(q.said)
     clause = _clause(text, at, at + len(quote))
+    if field.startswith(ANSWER_PREFIX + DAYS_PREFIX) and q.kind != "fixed_cost":
+        # The answer about one cost's days gives that cost and nothing else (a review).
+        return f"{q.kind} in the answer about one cost's days, which gives that cost only"
     if field in _ABOUT_OTHERS and q.kind != "count":
         return f"{q.kind} from an answer about someone else ({field})"
     if q.kind == "capacity" and (starting := _AT_FIRST.search(clause)):
@@ -820,6 +827,23 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         # a dog, thirty times the price (second review, 2026-12-06).
         per, period = (f"{per}-{period}" if per else period), None
     days, weeks = q.days_a_week, q.weeks_a_year
+    if q.kind == "fixed_cost" and period == "day" and (days or weeks or q.days_open_a_year):
+        # A cost by the day keeps the days the reader gives it only where its own answer's
+        # words bear them out, as a capacity's are checked; code fills nothing in and refuses
+        # nothing. Unborne, they are dropped and the question about that line's days asks
+        # (`quantity_reader._cost_days`; a review, 2026-12-11: days borrowed from the
+        # capacity answer closed it).
+        from . import plain
+
+        worded = plain.plain(text)
+        heard = day_names.days_a_week_said(worded)
+        # The count code reads, or where it reads none, the reader's said as a number of days
+        # in the answer ("he works the six days"); never one borrowed from another answer.
+        days = days if days is not None and (heard == days if heard is not None else day_names.counted(text, days)) else None
+        weeks = weeks if weeks and day_names.weeks_said(worded, weeks) and (
+            day_names.weeks_a_year_said(worded) in (None, weeks)) else None
+        q = dataclasses.replace(q, days_open_a_year=q.days_open_a_year if q.days_open_a_year and day_names.counted(
+            text, q.days_open_a_year) and q.days_open_a_year <= 7 * (weeks or 53) else None)
     if q.kind == "capacity":
         from . import plain
 
@@ -872,7 +896,7 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     # the weeks worked allow.
     # The weeks the words say bound it as a check, whether or not a reading placed them.
     bound = weeks or (day_names.weeks_a_year_said(plain_periods(text)) if q.days_open_a_year else None)
-    open_days = q.days_open_a_year if (q.kind == "capacity" and period == "day" and q.days_open_a_year is not None
+    open_days = q.days_open_a_year if q.kind == "fixed_cost" else q.days_open_a_year if (q.kind == "capacity" and period == "day" and q.days_open_a_year is not None
                                        and day_names.counted(text, q.days_open_a_year)
                                        and q.days_open_a_year <= 7 * (bound or 53)) else None
     vat = q.vat if q.vat and _VAT_SAID.search(text) else None
@@ -1255,7 +1279,41 @@ def _is_answer(q: Quantity) -> bool:
 
 
 def _is_correction(q: Quantity) -> bool:
-    return q.field == CORRECTIONS_FIELD or q.field.startswith(ANSWER_PREFIX)
+    return (q.field == CORRECTIONS_FIELD or q.field.startswith(ANSWER_PREFIX)) and not _is_day_answer(q)
+
+
+def _is_day_answer(q: Quantity) -> bool:
+    """The founder's answer to the question about one cost by the day (`day_key`)."""
+    return q.field.startswith(ANSWER_PREFIX + DAYS_PREFIX)
+
+
+def day_key(q: Quantity, nth: int = 1) -> str:
+    """The question about the days of one cost by the day: named by the answer it is in and
+    its amount (and which of several alike it is), so its answer is that line's, never the
+    whole of the fixed costs, and the name holds however the line is worded or quoted."""
+    amount = f"{float(q.amount or 0):g}".replace(".", "_")
+    return f"{DAYS_PREFIX}{q.field or 'cost'}_{amount}" + (f"_{nth}" if nth > 1 else "")
+
+
+def day_keys(lines: list[Quantity]) -> dict[int, str]:
+    """`day_key` for each line by the day, by id: the second of two alike is the second."""
+    seen: dict[str, int] = {}
+    out = {}
+    for q in sorted((q for q in lines if q.period == "day"), key=lambda q: q.order):
+        base = day_key(q)
+        seen[base] = seen.get(base, 0) + 1
+        out[id(q)] = day_key(q, seen[base])
+    return out
+
+
+def _day_answered(q: Quantity, answers: list[Quantity], key: str | None) -> Quantity:
+    """`q`, or the founder's answer about its days in its place: the latest figure read from
+    the answer to that line's own question, with the line's name and whose pay it is."""
+    mine = [a for a in answers if key and a.field == ANSWER_PREFIX + key]
+    if not mine:
+        return q
+    answer = max(mine, key=lambda a: a.order)
+    return dataclasses.replace(answer, label=q.label or answer.label, owner_pay=q.owner_pay or answer.owner_pay)
 
 
 def _latest(items: list[Quantity]) -> Quantity | None:
@@ -1638,10 +1696,20 @@ class FounderNumbers:
         reading summed both, 2026-12-05). A corrected line takes the place, and the name,
         of the line it puts right; a corrected total, or an answer to being asked for the
         figure, stands alone."""
+        days = [q for q in self.of_kind("fixed_cost") if _is_day_answer(q) and q.amount is not None]
+        lines = self._fixed_cost_lines_raw()
+        keys = self._day_keys()
+        # Each line the founder was asked the days of, with their answer in its place.
+        return [(_day_answered(q, days, keys.get(id(q))), name) for q, name in lines]
+
+    def _fixed_cost_lines_raw(self) -> list[tuple[Quantity, str]]:
+        """The lines of `fixed_cost_lines` as read, before any answer about one line's days
+        takes that line's place."""
         # Not a cost the founder has: one of nothing ("rent £0 for now"), and one they would
         # take on by growing. "Hire a technician at about 50 clients, roughly £2,200 a
         # month" was counted in today's costs and again as the planned hire (2026-12-07).
-        costs, first = _settle([q for q in self.of_kind("fixed_cost") if q.amount != 0 and q.field != "scalability"])
+        costs, first = _settle([q for q in self.of_kind("fixed_cost")
+                                if q.amount != 0 and q.field != "scalability" and not _is_day_answer(q)])
         answered = any(_is_answer(q) for q in costs)
         stands = max((q for q in costs if q.amount is not None and _whole(q) and id(q) not in first),
                      key=lambda q: q.order, default=None)
@@ -1661,6 +1729,25 @@ class FounderNumbers:
             if items:
                 costs = [q for q in costs if q.amount is None or any(q is item for item in items)]
         return [(q, (first[id(q)].label if id(q) in first else None) or q.label or q.said) for q in costs]
+
+    def _day_keys(self) -> dict[int, str]:
+        """Each fixed cost line's day question, numbered where it was first read: the survey's
+        own lines among themselves, and the founder's corrections and answers among theirs.
+        Numbered among the lines in use, a correction to the first of two alike costs passed
+        its answer to the second (a review, 2026-12-11)."""
+        costs = [q for q in self.of_kind("fixed_cost") if q.field != "scalability" and not _is_day_answer(q)]
+        return {**day_keys([q for q in costs if not _is_correction(q)]),
+                **day_keys([q for q in costs if _is_correction(q)])}
+
+    def daily_lines(self) -> list[tuple[Quantity, Quantity, str]]:
+        """Each fixed cost line as first read beside the figure in use for it: the line itself,
+        or the founder's answer about its days. The question about a line's days is named by
+        the line as read, never by an answer in its place, or an answer read again by the day
+        would move the question to a key no later answer is looked for under (a review)."""
+        days = [q for q in self.of_kind("fixed_cost") if _is_day_answer(q) and q.amount is not None]
+        lines = [q for q, _ in self._fixed_cost_lines_raw()]
+        keys = self._day_keys()
+        return [(q, _day_answered(q, days, keys.get(id(q))), keys.get(id(q), "")) for q in lines]
 
     def capacity(self, unit: str | None = None) -> dict[str, Any] | None:
         """The most the founder can serve a year, in `unit` (the price's), through the stated
@@ -1774,7 +1861,8 @@ _SAME_UNIT = re.compile(r"^\s*(?:yes[,.]?\s*)?one\s+([a-z][a-z -]*?)\s+is\s+one\
 
 def asked_key(key: Any) -> bool:
     """Whether `key` names a question the review page asks."""
-    return isinstance(key, str) and (key in ASKED or (key.startswith(UNITS_PREFIX) and len(key) > len(UNITS_PREFIX)))
+    return isinstance(key, str) and (key in ASKED or any(
+        key.startswith(prefix) and len(key) > len(prefix) for prefix in (UNITS_PREFIX, DAYS_PREFIX)))
 
 
 def same_unit_sentence(sold: str, other: str) -> str:
@@ -1983,6 +2071,8 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
             month = q.month() / q.times     # one of them, for a month
             other = (f", from {q.sign}{q.amount:,.0f} every {q.every:g} {q.period}s" if q.every != 1 else
                      f", from {q.sign}{q.amount:,.0f} a {q.period}" if q.period not in (None, "month") else "")
+            if q.period == "day" and not (q.days_a_week or q.days_open_a_year or q.weeks_a_year):
+                other += ", every day of the year"
             if q.times != 1:
                 return f"{q.said} ({q.sign}{q.month():,.0f} a month: {q.times:g} at {q.sign}{month:,.0f}{other})"
             return f"{q.said} ({q.sign}{month:,.0f} a month{other})"
