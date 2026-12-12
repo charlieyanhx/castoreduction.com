@@ -413,25 +413,67 @@ def clean(result: dict, model: Callable[..., dict], passes: int = PASSES,
     return result, _tallied(record, result)
 
 
+def read_against(section: dict, brief: dict, model: Callable[..., dict]) -> tuple[list[dict], list[str]]:
+    """One reading of a section written from a brief, beside exactly what its writer was
+    given: the sentences to strike, whole, and the requests that failed. Nothing is cut
+    here, so a writer can be shown what was struck and why before anything goes (author.py)."""
+    failed: list[str] = []
+    findings = find({"written": section}, model, whole=True, failed=failed,
+                    stop_at=time.monotonic() + MAX_SECONDS, given=brief, system=_SYSTEM_WRITTEN)
+    return findings, failed
+
+
+def reading(findings: list[dict], failed: list[str], removed: int = 0) -> dict:
+    """The record of one reading: what it struck, what that took out, whether it ran."""
+    record = {"passes": 1, "removed": removed, "unresolved": 0,
+              "struck": [{"kind": f["kind"], "why": f["why"], "quote": f["quote"][:240]} for f in findings],
+              "failed_requests": len(failed), "ok": not failed}
+    return {**record, "failures": sorted(set(failed))} if failed else record
+
+
 def held_to_brief(section: dict, brief: dict, model: Callable[..., dict]) -> tuple[dict, dict]:
     """A section written from a brief, with every sentence the brief does not carry taken
     out, and the record of that reading. One reading of the whole text beside exactly what
     its writer was given, so the writer and the check cannot be looking at different things.
     A reading that fails leaves the text whole and says so."""
     text = {"written": copy.deepcopy(section)}
-    record = {"passes": 1, "removed": 0, "unresolved": 0, "struck": []}
-    failed: list[str] = []
-    findings = find(text, model, whole=True, failed=failed, stop_at=time.monotonic() + MAX_SECONDS,
-                    given=brief, system=_SYSTEM_WRITTEN)
+    findings, failed = read_against(text["written"], brief, model)
+    removed = 0
     if findings:
         text, tally = cut(text, findings)
-        record["removed"] = tally["removed"]
-        record["struck"] = [{"kind": f["kind"], "why": f["why"], "quote": f["quote"][:240]} for f in findings]
-    record["failed_requests"] = len(failed)
-    record["ok"] = not failed
-    if failed:
-        record["failures"] = sorted(set(failed))
-    return text["written"], _tallied(record, text)
+        removed = tally["removed"]
+    return text["written"], _tallied(reading(findings, failed, removed), text)
+
+
+def struck_in(text: str, findings: list[dict]) -> list[tuple[str, dict]]:
+    """Each struck sentence of a text, as the text has it, with the finding that struck it."""
+    quotes = [(_norm(f["quote"]), f) for f in findings if isinstance(f.get("quote"), str)]
+    if not quotes:
+        return []
+    out: list[tuple[str, dict]] = []
+    for line in str(text).split("\n"):
+        last = None
+        for sentence, struck in _marked(line, [q for q, _ in quotes]):
+            if not struck:
+                last = None
+                continue
+            said = _norm(sentence)
+            # A piece the split broke off a struck sentence is in its quote; a sentence that
+            # holds a quote is struck by it. Pieces of one struck sentence ("It is the No."
+            # and "1 provider ...") are given back as the one sentence they are.
+            finding = next((f for q, f in quotes if q in said or said in q), quotes[0][1])
+            if last is not None and out[-1][1] is finding:
+                out[-1] = (f"{out[-1][0]} {sentence.strip()}", finding)
+            else:
+                out.append((sentence.strip(), finding))
+            last = finding
+    return out
+
+
+def without_struck(text: str, findings: list[dict]) -> tuple[str, int, bool]:
+    """A text with its struck sentences taken out, how many went, and whether every sentence
+    was struck (the text is then returned whole, and is not the caller's to show)."""
+    return _cut_text(str(text), [_norm(f["quote"]) for f in findings if isinstance(f.get("quote"), str)])
 
 
 def _verdict_sentences(result: dict) -> int:

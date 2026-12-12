@@ -74,7 +74,7 @@ Return ONLY this JSON object:
   "primary_competitor": {...},
   "key_differentiator": {"text": "phrase", "from": ["differentiators"], "proven": true,
                          "proof_quote": "words copied from the differentiators section"}},
- "narrative": "nonempty prose", "findings": ["finding naming its section"],
+ "findings": ["finding naming its section"],
  "assumptions": ["assumption"], "uncertainties": ["unresolved question"]}
 """
 
@@ -266,8 +266,9 @@ def _limits(context: Mapping[str, Any]) -> list[str]:
 
 
 def _prose(raw: Mapping[str, Any]) -> dict:
-    _text(raw.get("narrative"), "narrative")
-    out = {"narrative": raw["narrative"].strip()}
+    # The narrative is not asked for since phase 2: the report's one author writes the
+    # part this section sits in, and code's own sentence stands where it does not.
+    out = {"narrative": ""}
     for field in ("findings", "assumptions", "uncertainties"):
         items = raw.get(field)
         if not isinstance(items, list):

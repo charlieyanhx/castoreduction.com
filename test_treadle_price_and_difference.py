@@ -8,8 +8,6 @@ say sets the business apart. Every business, place and figure below is made up.
 """
 from __future__ import annotations
 
-import json
-
 from packs.market_research_next import document
 from packs.market_research_next.analysis import (generic_strategy, go_to_market, positioning, registry,
                                                  strategy_legacy, structure)
@@ -164,18 +162,12 @@ def test_a_stored_strategy_section_keeps_its_old_heading_and_a_new_one_gets_the_
         "Positioning statement"
 
 
-def test_the_payload_of_the_price_section_is_the_blocks_and_says_what_each_prints():
-    from test_treadle_analysis_strategy import Fake, _strategy_answer
-
+def test_the_price_section_says_what_each_block_prints():
+    # Since phase 2 no model is told the blocks: their own words are the section's findings.
     ctx = context(listed=[judged("Brindle Beans")], competitors=[priced("Brindle Beans", tier(3.6))], share=SHARE)
-    fake = Fake(_strategy_answer())
-    generic_strategy.produce(ctx, model=fake)
-    blocks = fake.calls[0]["user"]["blocks"]
-    assert blocks["price"]["said"][0] == "The founder's price is £4 per coffee."
-    assert blocks["cost"]["said"] == [generic_strategy.COST_UNMEASURED]
-    assert blocks["difference"]["said"] == [generic_strategy.NO_DIFFERENCE]
-    assert "cost leadership" in fake.calls[0]["system"]          # named only to be forbidden
-    assert json.loads(fake.calls[0]["raw"])["venture"]
+    findings = generic_strategy.produce(ctx)["findings"]
+    assert findings[0] == "The founder's price is £4 per coffee."
+    assert generic_strategy.COST_UNMEASURED in findings and findings[-1] == generic_strategy.NO_DIFFERENCE
 
 
 def test_the_strategy_sections_see_the_map_count_the_rivals_were_graded_from():
@@ -187,12 +179,12 @@ def test_go_to_market_takes_a_strategy_label_out_of_its_link_and_prose():
     from test_treadle_analysis_strategy import Sequence, _full_context, _gtm_answer
 
     named = {**_gtm_answer(), "positioning_link": "A differentiation strategy runs through every P.",
-             "narrative": "Cost leadership is the aim. Sell at markets."}
+             "findings": ["Cost leadership is the aim. Sell at markets."]}
     fake = Sequence(named, named)
     section = go_to_market.produce(_full_context(), model=fake)
     assert "differentiation strategy" in fake.calls[1]["user"]["previous_answer_rejected"]
     assert section["data"]["positioning_link"] == go_to_market.LINK_FALLBACK
-    assert section["narrative"] == "Sell at markets."
+    assert section["findings"] == ["Sell at markets."] and "Cost leadership" not in section["narrative"]
 
 
 def test_a_positioning_field_that_names_a_strategy_is_refused():

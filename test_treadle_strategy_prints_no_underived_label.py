@@ -78,7 +78,6 @@ def _answers() -> dict:
         five_forces: {**PROSE, **OLD_KEYS, "implications": [
             {"text": "Rivalry is high.", "rests_on": ["buyer.prices_public"]},
             {"text": "Buyers can compare prices before choosing.", "rests_on": ["entry.survival"]}]},
-        generic_strategy: {**PROSE, **OLD_KEYS},
         positioning: {**_positioning_answer(), **PROSE, **OLD_KEYS},
         analog_markets: {**labelled_analogs, **PROSE, **OLD_KEYS},
         go_to_market: {**gtm, **PROSE, "positioning_link": "A cost leadership strategy runs through it."},
@@ -100,6 +99,9 @@ def produced():
         assert fake.calls == 2, module.KEY                   # asked again for its wording, once
         context[module.KEY] = section
         out[module] = section
+        if module is five_forces:
+            # No model writes the price and difference section since phase 2: code's words.
+            context[generic_strategy.KEY] = out[generic_strategy] = generic_strategy.produce(context)
     return out
 
 
@@ -110,8 +112,9 @@ def test_no_section_prints_a_label_code_did_not_derive(produced, module):
     # is rated: neither is a label.
     printed = _NAMES.sub("", _printed(produced[module], module)).replace(base.esc(five_forces.INTRO), "")
     assert not FORBIDDEN.findall(printed), FORBIDDEN.findall(printed)
-    # A measured sentence written beside the labels survives the cut.
-    assert "Two rivals publish a price." in printed
+    # A measured sentence written beside the labels survives the cut (the price section has
+    # no model's sentences to cut since phase 2).
+    assert module is generic_strategy or "Two rivals publish a price." in printed
 
 
 @pytest.mark.parametrize("module", [five_forces, generic_strategy, positioning, analog_markets],

@@ -159,7 +159,7 @@ def _positioning_answer(**overrides):
 def _full_context():
     context = _context()
     context["five_forces"] = five_forces.produce(context, model=Fake(_forces_answer()))
-    context["generic_strategy"] = generic_strategy.produce(context, model=Fake(_strategy_answer()))
+    context["generic_strategy"] = generic_strategy.produce(context)
     context["positioning"] = positioning.produce(context, model=Fake(_positioning_answer()))
     return context
 
@@ -217,15 +217,14 @@ def test_five_forces_happy_path_shows_the_drivers_and_rates_nothing():
 
 
 def test_generic_strategy_happy_path_shows_price_cost_and_difference_and_picks_nothing():
-    context = _context()
-    fake = Fake(_strategy_answer())
-    section = generic_strategy.produce(context, model=fake)
-    _assert_section(generic_strategy, section, fake)
+    # No model writes this section since phase 2: its findings are its blocks' own words.
+    section = generic_strategy.produce(_context())
+    validate_section_output(section)
+    generic_strategy.validate_data(section["data"])
+    assert section["research_status"] == "derived"
     data = section["data"]
     assert data["version"] == 2 and set(data) == {"version", "price", "cost", "difference"}
-    blocks = fake.calls[0]["user"]["blocks"]
-    assert set(blocks) == {"price", "cost", "difference"}
-    assert "upstream" not in fake.calls[0]["user"]
+    assert generic_strategy.COST_UNMEASURED in section["findings"]
     html = generic_strategy.render_data(data)
     assert "<h4>Price</h4>" in html and "<h4>Cost</h4>" in html
     assert base.esc(generic_strategy.COST_UNMEASURED) in html
@@ -235,7 +234,7 @@ def test_generic_strategy_happy_path_shows_price_cost_and_difference_and_picks_n
 
 def test_generic_strategy_no_longer_needs_the_five_forces():
     assert generic_strategy.REQUIRED == ()
-    generic_strategy.produce(_context(), model=Fake(_strategy_answer()))
+    generic_strategy.produce(_context())
 
 
 def test_analog_markets_happy_path_discloses_and_marks_sources_unverified():
@@ -343,11 +342,12 @@ def test_a_rating_in_the_prose_is_asked_again_then_taken_out():
     fake = Sequence(rated, rated)
     section = five_forces.produce(_context(), model=fake)
     assert len(fake.calls) == 2
-    assert "rivalry is high" in fake.calls[1]["user"]["previous_answer_rejected"]
-    assert section["narrative"] == "Prices are public."
+    assert "low barriers" in fake.calls[1]["user"]["previous_answer_rejected"]
+    # The narrative is code's own sentence since phase 2; the findings are still cut.
+    assert "Rivalry" not in section["narrative"]
     assert section["findings"] == ["Two rivals publish prices."]
-    clean = Sequence({**_forces_answer(), "narrative": "Profit potential is low."}, _forces_answer())
-    assert five_forces.produce(_context(), model=clean)["narrative"].startswith("Narrative")
+    clean = Sequence({**_forces_answer(), "findings": ["Profit potential is low."]}, _forces_answer())
+    assert five_forces.produce(_context(), model=clean)["findings"] == _forces_answer()["findings"]
 
 
 def test_prose_left_empty_by_the_check_says_what_was_measured():
@@ -373,18 +373,11 @@ def test_a_generic_strategy_stored_before_step_9_still_checks_and_shows_as_it_di
         generic_strategy.validate_data({**focus, "focus_basis": None})
 
 
-def test_a_model_answer_with_the_old_pick_leaves_none_of_it():
-    answer = {**_strategy_answer(), **_legacy_strategy_data()}
-    data = generic_strategy.produce(_context(), model=Fake(answer))["data"]
-    assert set(data) == {"version", "price", "cost", "difference"}
-
-
-def test_prose_that_names_a_strategy_is_asked_again_then_taken_out():
-    named = {**_strategy_answer(), "narrative": "Cost leadership fits. The founder charges more than one rival."}
-    fake = Sequence(named, named)
-    section = generic_strategy.produce(_context(), model=fake)
-    assert "cost leadership" in fake.calls[1]["user"]["previous_answer_rejected"]
-    assert section["narrative"] == "The founder charges more than one rival."
+def test_the_price_section_picks_no_strategy_and_names_none():
+    section = generic_strategy.produce(_context())
+    assert set(section["data"]) == {"version", "price", "cost", "difference"}
+    printed = " ".join([section["narrative"], *section["findings"]]).lower()
+    assert "cost leadership" not in printed and "strategy" not in printed
 
 
 # --------------------------------------------------------------------------- analogs
@@ -536,7 +529,6 @@ def test_go_to_market_may_cite_competitor_prices_and_needs_actions():
 # --------------------------------------------------------------------------- shared
 MODULES = {
     five_forces: (_context, _forces_answer),
-    generic_strategy: (_context, _strategy_answer),
     analog_markets: (_analog_context, _analogs_answer),
     positioning: (_full_context, _positioning_answer),
     go_to_market: (_full_context, _gtm_answer),
@@ -579,7 +571,7 @@ def test_upstream_limits_are_disclosed():
 
 
 def test_no_em_dashes_in_the_modules():
-    for module in MODULES:
+    for module in [*MODULES, generic_strategy]:
         with open(module.__file__, encoding="utf-8") as handle:
             assert chr(0x2014) not in handle.read()
 
@@ -597,8 +589,6 @@ def test_the_price_p_holds_money_to_the_data_but_not_durations_or_percentages():
 
 
 def test_unsupported_judgements_are_marked_briefly():
-    assert "(judgement)" in generic_strategy._SYSTEM
-    assert "judgement without supplied evidence" not in generic_strategy._SYSTEM
     # The five forces ask no rating at all: an implication rests on measured drivers.
     assert "Do not rate any force" in five_forces._SYSTEM and "rests_on" in five_forces._SYSTEM
 
@@ -787,9 +777,9 @@ def test_an_implication_ends_once_and_a_driver_gone_from_the_table_is_not_named(
 
 
 def test_a_driver_id_left_in_the_prose_after_the_re_ask_is_taken_out():
-    named = {**_forces_answer(), "narrative": "Sellers are many (rivalry.sellers). Prices are public."}
+    named = {**_forces_answer(), "findings": ["Sellers are many (rivalry.sellers). Prices are public."]}
     section = five_forces.produce(_context(), model=Sequence(named, named))
-    assert section["narrative"] == "Prices are public."
+    assert section["findings"] == ["Prices are public."]
 
 
 # --------------------------------------------------------------------------- review, part 4

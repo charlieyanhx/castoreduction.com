@@ -142,12 +142,18 @@ def test_the_author_is_no_step_of_the_workflow_and_a_research_section_is_never_h
         contracts.validate_section_input("pricing", {"prep": {}, "composition": _context()["composition"]})
 
 
-def test_the_author_is_a_second_paid_pass_that_is_asked_for_and_never_assumed(monkeypatch):
+def test_the_author_writes_every_customer_report_unless_switched_off(monkeypatch):
+    # Phase 2 (docs/treadle/PHASE2_DESIGN_2026-12-12.md): on by default since step 10, with
+    # one switch to turn it off, read as tiering reads LLM_TIERING.
     monkeypatch.setenv("TREADLE_PREP_MODEL", "claude-opus-5-5")
     monkeypatch.delenv("TREADLE_AUTHOR", raising=False)
-    assert author.chosen() is None
-    monkeypatch.setenv("TREADLE_AUTHOR", "1")
     assert author.chosen() is not None
+    for on in ("1", "on", "yes", ""):
+        monkeypatch.setenv("TREADLE_AUTHOR", on)
+        assert author.chosen() is not None, on
+    for off in ("0", "off", "OFF", "false", "no", " no "):
+        monkeypatch.setenv("TREADLE_AUTHOR", off)
+        assert author.chosen() is None, off
 
 
 CLAIM = "The largest rival nearby charges 64 a visit and holds nine hundred reviews."
@@ -220,15 +226,19 @@ def test_the_author_writes_from_notes_the_last_check_has_already_read():
 
 def test_the_authors_text_is_read_once_against_exactly_what_the_author_was_given():
     words = _answer()["parts"]["customers"]
-    writer, check = Writer(_answer(customers=f"{words} {OVERREACH}")), Check(OVERREACH)
+    # The struck sentence goes back once (test_treadle_author_rewrite.py) and is written the
+    # same way again: it goes.
+    writer = Writer(_answer(customers=f"{words} {OVERREACH}"), {"parts": {"customers": f"{words} {OVERREACH}"}})
+    check = Check(OVERREACH)
     result = _run(research=research_with_a_claim, author_model=writer, audit_model=check)
     part = result["_treadle"]["result"][author.KEY]["data"]["parts"]["customers"]
     assert OVERREACH not in part and "steady interest" in part
-    last = check.asked[-1]
-    assert last["notes"] == writer.calls[0]["notes"] and OVERREACH in last["text"]
-    assert KEPT not in last["text"]                       # the notes are what it is read against, not read again
-    record = result["_treadle"]["execution"]["author"]["check"]
-    assert record["removed"] == 1 and record["struck"][0]["quote"] == OVERREACH
+    first = next(ask for ask in check.asked if "notes" in ask)
+    assert first["notes"] == writer.calls[0]["notes"] and OVERREACH in first["text"]
+    assert KEPT not in first["text"]                       # the notes are what it is read against, not read again
+    record = result["_treadle"]["execution"]["author"]
+    assert record["removed"] == 1 and record["check"]["struck"][0]["quote"] == OVERREACH
+    assert record["rewrite"]["accepted"] == ["customers"] and "failed" not in record["rewrite"]
     # The notes' own check keeps its own record, and no reading of the notes saw the author.
     assert result["_treadle"]["execution"]["audit"]["removed"] == 0
 

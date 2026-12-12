@@ -293,8 +293,8 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
             from .compose import _model as composing_model
             compose_model = composing_model()
         if author_model is None:
-            # One author for the body (author.py), on the composing model. Off unless
-            # asked for: it is a second paid pass, tried on one report before any more.
+            # One author for the body (author.py), on the composing model: on for every
+            # report since phase 2, unless TREADLE_AUTHOR=0 switches it off.
             author_model = authoring.chosen()
         if audit_model is None:
             # The last check runs for every customer report, on the composing model: left
@@ -332,8 +332,8 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
                 report = future.result()
         # The last check: sentences the report cannot stand behind are removed (audit.py).
         report = _costed(report, "audit", lambda: audit.cleaned(report, audit_model))
-        # Then the body by one author, where one is asked for: written from the notes the
-        # check has just read, and read once itself against those notes (author.added).
+        # Then the body by one author: written from the notes the check has just read, read
+        # against those notes, what is struck sent back once, then cut (author.added).
         report = _costed(report, authoring.KEY, lambda: authoring.added(report, author_model, audit_model))
         # Then the delivery check: what the calculator could not read, and figures the
         # report states two ways, said in the report itself (delivery_check.py).

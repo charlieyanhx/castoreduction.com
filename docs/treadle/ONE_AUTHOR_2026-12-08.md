@@ -41,7 +41,9 @@ answer the whole report reads as before.
 what code made (tables, charts, money cautions) and lose their own prose and lists. The
 page and the PDF are one document, so both follow.
 
-It is off unless `TREADLE_AUTHOR=1`: a second paid pass, to be tried on one report first.
+It was off unless `TREADLE_AUTHOR=1`: a second paid pass, to be tried on one report first.
+Since phase 2 (2026-12-12, `docs/treadle/PHASE2_DESIGN_2026-12-12.md`) it writes every
+report unless `TREADLE_AUTHOR=0`, and what the last check strikes goes back to it once.
 
 ## The free test
 

@@ -43,7 +43,7 @@ Multiple perspectives are simulated analytical viewpoints, never interviews,
 surveys, observed customer reactions, or proof of demand.
 
 Return ONLY a JSON object with all of these fields:
-{"title": "nonempty section heading", "narrative": "nonempty section prose",
+{"title": "nonempty section heading", "narrative": "notes for the report's author",
  "findings": ["finding"], "assumptions": ["assumption"],
  "uncertainties": ["unresolved question"]}
 Lists may be empty. An optional metrics object may contain structured calculations.
@@ -52,10 +52,12 @@ and must follow it exactly: list only
 figures and competitors found in the supplied fetched material, each with the source
 URL it came from, or, for a figure a statistical dataset tool returned, that tool's name in
 source_tool; an item without either does not belong in metrics.
+The narrative is notes for the report's one author, who writes what a reader is shown:
+at most 120 words saying what was found, with its figures and where each came from, and
+what was looked for and not found. Plain sentences; no introduction and no conclusion.
 When context holds computed sections (sizing, pricing, competitor_count), use their
-figures as computed, cite the section, and do not recompute or contradict them.
-Set the founder's price against a rival's only as the pricing section does, or against
-the rival tier with the same name; otherwise give the rival's range of prices. A rival's
+figures as computed and do not recompute them. Set the founder's price against a
+rival's tier with the same name, or else give the rival's range of prices: a rival's
 cheapest tier is not the equivalent of the founder's offer. State a rival's price only
 when its own page in the supplied material shows it.
 Do not add status or completion claims; the backend supplies research status.
@@ -79,13 +81,9 @@ Rigor rules, each from a live report that broke it:
   in this trade takes in a year and for how many such businesses there are, and file each
   under its own kind. Do not compute TAM, SAM or SOM, do not state or assume a share the
   venture might win, and do not turn money into transaction counts; the sizing section
-  computes the market, and what a share of it would take, from metrics.figures. Other sections take market size numbers from the sizing section; when
-  it computed none, say the market size is not established.
+  computes the market, and what a share of it would take, from metrics.figures.
 - Keep each figure's period and label as given: a first-year target stays first-year,
   a per-session price stays per session.
-- When an upstream section states a fact (an address, a count, a price, or a verdict
-  such as "no verified differentiator"), use it instead of the intake's wording or your
-  own, and do not contradict it.
 - A count of businesses in the venture's own industry is its competitors, not its
   customers: give it kind other, never customer_count.
 - Compare figures only when they measure the same thing over the same period.
@@ -98,13 +96,13 @@ Rigor rules, each from a live report that broke it:
   (price, cost of one sale, margin, fixed costs, break-even, capacity, lifetime margin)
   are worked out in code: quote them as given and never work out your own. When the
   request holds revenue_plan, code worked out the
-  years: copy them into metrics.years unchanged, state them in the narrative and add no
+  years: copy them into metrics.years unchanged and add no
   other volumes or scenarios; when its years are empty, give no yearly revenue and state
   its reason. When the request holds founder_checks, state each one plainly and follow it in
   your own figures: they are places where the founder's own numbers disagree or need
   care. When one says the costs are not worked out, give no break-even. Otherwise, from the founder's price, unit cost, fixed costs,
   capacity and targets, work out break-even volume in metrics.break_even and Year 1, 2
-  and 3 figures in metrics.years, and state them in the narrative. Never say figures
+  and 3 figures in metrics.years. Never say figures
   will be determined later when the inputs to compute them are given. A year's volume no
   input states is a scenario: say so in basis and list it under assumptions. With no
   price or volume to compute from, leave years empty and name the missing input.

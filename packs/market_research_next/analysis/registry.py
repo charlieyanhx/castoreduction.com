@@ -49,7 +49,8 @@ OPTIONAL = {
 }
 
 #: Computed in code from fetched data; everything else in ANALYSIS is model analysis.
-COMPUTED = frozenset({"competitor_count", "community_discovery", "sizing"})
+#: generic_strategy since phase 2: no model writes it (docs/treadle/PHASE2_DESIGN_2026-12-12.md).
+COMPUTED = frozenset({"competitor_count", "community_discovery", "sizing", "generic_strategy"})
 
 #: Where each analysis section is shown: after the research section named here.
 SHOWN_AFTER = {

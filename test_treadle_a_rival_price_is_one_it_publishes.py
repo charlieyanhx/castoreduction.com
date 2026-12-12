@@ -101,8 +101,9 @@ def test_the_short_answer_is_sent_back_for_an_unpublished_rival_price():
 
 
 def test_writers_are_told_to_match_a_tier_or_give_the_range():
-    from packs.market_research_next import writer_prompt
-    for prompt in (writer_prompt.SYSTEM, compose._SYSTEM):
+    from packs.market_research_next import author, writer_prompt
+    # The author too, since phase 2: it writes the part on competition a reader is shown.
+    for prompt in (writer_prompt.SYSTEM, compose._SYSTEM, author._SYSTEM):
         assert "same name" in prompt and "range" in prompt
 
 
