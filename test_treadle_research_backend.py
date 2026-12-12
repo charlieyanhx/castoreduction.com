@@ -909,7 +909,6 @@ class TestRigorRules(unittest.TestCase):
                        "Never call an\n  assumed number a benchmark",
                        "Do not compute TAM, SAM or SOM",
                        "a first-year target stays first-year",
-                       "use it instead of the intake's wording",
                        "Never mention reviews, review issues, flags, checks or reconciliation"):
             self.assertIn(phrase, _SYSTEM)
 

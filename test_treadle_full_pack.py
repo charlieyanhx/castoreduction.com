@@ -20,7 +20,7 @@ from packs.market_research_next.analysis.registry import ANALYSIS, label
 from packs.market_research_next.customer_pipeline import serialize_customer_report
 from packs.market_research_next.render import render_html
 from test_treadle_analysis_strategy import (_analogs_answer, _forces_answer, _gtm_answer,
-                                            _positioning_answer, _strategy_answer)
+                                            _positioning_answer)
 from test_treadle_business_pipeline import minimal_business_model
 from test_treadle_closed_loop_report import fake_prep, fake_research
 from treadle import register, run_report
@@ -96,10 +96,6 @@ def forces_model(system, user, **kwargs):
     return _forces_answer()
 
 
-def strategy_model(system, user, **kwargs):
-    return _strategy_answer()
-
-
 def analogs_model(system, user, **kwargs):
     return _analogs_answer()
 
@@ -119,7 +115,7 @@ PRODUCERS = {
                                    model=lambda *a, **k: {"keep": ["physiotherapy"]}),
     "pricing": partial(pricing.produce, agent=no_agent_found, model=pricing_model),
     "five_forces": partial(five_forces.produce, model=forces_model),
-    "generic_strategy": partial(generic_strategy.produce, model=strategy_model),
+    "generic_strategy": generic_strategy.produce,                # no model since phase 2
     "analog_markets": partial(analog_markets.produce, model=analogs_model),
     "positioning": partial(positioning.produce, model=positioning_model),
     "go_to_market": partial(go_to_market.produce, model=gtm_model),

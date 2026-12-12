@@ -76,7 +76,15 @@ STRUCK_BECAUSE = {
     "figure": "it gives a value for something the worked-out figures or the notes give differently, or its "
               "own arithmetic does not follow from the inputs it states",
     "contradiction": "it contradicts another sentence in the text",
+    "label": "it rates a competitive force, or names a generic strategy or a market label, which nothing in "
+             "this report measures: say what the drivers and tables show, or that it is not measured",
 }
+#: The parts whose sections were held to the strategy labels' rule (analysis/labels.py, step
+#: 9): no force rated, no generic strategy picked, since code measures neither. The author
+#: writes them now. The rule's pattern is not a gate on its text (under review it caught "the
+#: main threat is low footfall in January"): a sentence it finds goes back to the author with
+#: the rule, as the check's own strikes do, and only one still found after the rewrite is cut.
+LABELLED = frozenset({"win", "launch"})
 
 _SYSTEM = """You are the one author of a venture research report. Researchers have gathered
 notes section by section, a calculator has worked out the figures, and a verdict has been
@@ -109,7 +117,9 @@ Write one text for each part named in "parts_to_write". Rules:
    with "Assumed:". Say something is the founder's only if founder_answers says it, and
    only as far as it says it. Say something was found only if the notes record it. What
    is in neither does not go in the report, however likely it seems.
-5. A rival's price is only a price the notes record that rival as publishing.
+5. A rival's price is only a price the notes record that rival as publishing. Set the
+   founder's price against a rival's tier with the same name, or else give the rival's
+   range of prices: a rival's cheapest tier is not the equivalent of the founder's offer.
 6. Third person throughout: "the founder", "the business". Never "you" or "your".
 7. Plain words and short sentences. No headings, no lists, no tables. The exhibits named
    for a part are printed after your text as they stand: refer to one by its name where
@@ -120,6 +130,10 @@ Write one text for each part named in "parts_to_write". Rules:
 8. Each part is one to three paragraphs, separated by a blank line, and no more than
    350 words. Shorter is better where there is little to say; where the research found
    nothing for a part, say so in one or two sentences and say what that leaves open.
+9. In "win" and "launch", rate no competitive force (no "rivalry is high", "low barriers"),
+   name no generic strategy (cost leadership, differentiation or focus strategy, stuck in
+   the middle) and call no market fragmented or concentrated: none of these is measured.
+   Say what the drivers and tables measure, and what they leave unmeasured.
 
 Return one JSON object and nothing else: {"parts": {"<part>": "<text>", ...}} with
 exactly the parts named in "parts_to_write"."""
@@ -382,40 +396,75 @@ def _checked(context: dict, parts: dict[str, str], model: Callable[..., dict],
     """The author's parts after the last check, and the record of it.
 
     One reading against exactly what the author was given. What it strikes goes back to the
-    author once; the rewrite, held to the author's own rules, is read once more. Then every
-    sentence either reading struck is deleted, wherever it stands, so a struck sentence
-    kept word for word in a rewrite still goes. A rewritten part stands only where it is no
-    worse than the first text with its cuts: it survives where that would, and has no more
-    sentences struck. Unread (the second reading failed), it is not shipped. A part struck
-    in every sentence is dropped, and so is one the cuts leave too short that was not
-    written short; a dropped part reads from its sections."""
+    author once, with every reason each sentence was struck; the rewrite, held to the
+    author's own rules, is read once more. Then every sentence either reading struck is
+    deleted, wherever it stands, so a struck sentence kept word for word in a rewrite still
+    goes. The strategy labels are found again on the text finally chosen, in their own part
+    only: a rewrite that drops the label keeps the rest of its sentence. A rewritten part
+    stands only where it is no worse than the first text with its cuts. Unread (the second
+    reading failed), it is not shipped. A part struck in every sentence is dropped, and so
+    is one the cuts leave too short that was not written short; a dropped part reads from
+    its sections."""
     from . import audit
 
     brief = payload(context)
-    first, failed = audit.read_against(_section(parts), brief, reader)
-    struck = {part: audit.struck_in(text, first) for part, text in parts.items()}
+    read, failed = audit.read_against(_section(parts), brief, reader)
+    struck = {part: _struck(part, text, read) for part, text in parts.items()}
     struck = {part: found for part, found in struck.items() if found}
-    record: dict = {"check": _reading(audit.reading(first, failed))}
-    findings, final = first, dict(parts)
+    record: dict = {"check": _reading(audit.reading(read, failed)), **_labels_record(parts)}
+    readings, final = read, dict(parts)
     if struck:
         rewritten, record["rewrite"] = _rewrite(context, brief, parts, struck, model)
         if rewritten:
-            second, failed_again = audit.read_against(_section({**parts, **rewritten}), brief, reader)
-            record["recheck"] = _reading(audit.reading(second, failed_again))
-            findings = first + second
+            candidate = {**parts, **rewritten}
+            read_again, failed_again = audit.read_against(_section(candidate), brief, reader)
+            record["recheck"] = {**_reading(audit.reading(read_again, failed_again)),
+                                 **_labels_record(rewritten)}
+            readings = read + read_again
             restored = [part for part, text in rewritten.items()
-                        if failed_again or not _no_worse(text, parts[part], findings)]
+                        if failed_again or not _no_worse(part, text, parts[part], readings)]
             final.update({part: text for part, text in rewritten.items() if part not in restored})
             record["rewrite"] = {**record["rewrite"], "restored": restored}
     kept, removed, dropped = {}, 0, []
     for part, text in final.items():
-        cut, gone, stays = _cut(text, findings)
+        cut, gone, stays = _cut(text, readings + _labelled(part, text))
         if not stays:
             dropped.append(part)
             continue
         kept[part] = cut
         removed += gone
     return kept, {**record, "removed": removed, **({"parts_dropped": dropped} if dropped else {})}
+
+
+def _labelled(part: str, text: str) -> list[dict]:
+    """A finding for each sentence of a LABELLED part that carries a label code does not
+    derive, in the check's own form; none for any other part."""
+    from . import audit
+    from .analysis import labels
+
+    if part not in LABELLED:
+        return []
+    return [{"quote": sentence.strip(), "kind": "label",
+             "why": f"it says {', '.join(said)}, which nothing in this report measures"}
+            for line in text.split("\n") for sentence in audit._sentences(line)
+            if (said := labels.found(sentence))]
+
+
+def _labels_record(parts: dict[str, str]) -> dict:
+    """The sentences the labels' pattern found, by part, so a run record shows what it
+    caught (and what it caught wrongly)."""
+    found = {part: [f["quote"][:240] for f in _labelled(part, text)] for part, text in parts.items()}
+    found = {part: quotes for part, quotes in found.items() if quotes}
+    return {"labelled": found} if found else {}
+
+
+def _struck(part: str, text: str, readings: list[dict]) -> list[tuple[str, dict]]:
+    """A part's struck sentences, each with the finding that struck it; a sentence struck
+    for two reasons (the check's and a label) is given once for each, so the rewrite is
+    told both."""
+    from . import audit
+
+    return audit.struck_in(text, readings) + audit.struck_in(text, _labelled(part, text))
 
 
 def _reading(record: dict) -> dict:
@@ -436,17 +485,18 @@ def _cut(text: str, findings: list[dict]) -> tuple[str, int, bool]:
     return cut, gone, not (whole or thin)
 
 
-def _no_worse(rewrite: str, written: str, findings: list[dict]) -> bool:
-    """Whether a rewrite is no worse than its first text, each cut by what both readings
-    struck (which is how the one chosen will be cut). Where only one of them would still
-    stand after its cuts, that one; otherwise the one with no more sentences struck."""
-    from . import audit
+def _no_worse(part: str, rewrite: str, written: str, readings: list[dict]) -> bool:
+    """Whether a rewrite is no worse than its first text, each cut as it would be if chosen:
+    by what both readings struck and the labels found in it. Where only one of them would
+    still stand after its cuts, that one; otherwise the one with no more sentences struck."""
+    def judged(text: str) -> tuple[bool, int]:
+        _, _, stands = _cut(text, readings + _labelled(part, text))
+        return stands, len({sentence for sentence, _ in _struck(part, text, readings)})
 
-    _, _, stands = _cut(rewrite, findings)
-    _, _, first_stands = _cut(written, findings)
+    (stands, struck), (first_stands, first_struck) = judged(rewrite), judged(written)
     if stands != first_stands:
         return stands
-    return len(audit.struck_in(rewrite, findings)) <= len(audit.struck_in(written, findings))
+    return struck <= first_struck
 
 
 def _long_enough(rewrite: str, written: str) -> None:

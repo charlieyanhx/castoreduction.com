@@ -96,13 +96,14 @@ class Sequence:
 
 
 def test_a_sections_own_check_earns_one_re_ask_and_never_fails_it():
-    fake = Sequence({"narrative": "Rivalry is high."}, {"narrative": "Five were counted."})
-    assert base.ask("s", {}, lambda raw: raw, model=fake, also=labels.problem)["narrative"] == \
-        "Five were counted."
+    # Findings, not a narrative: no strategy section asks for one since phase 2.
+    fake = Sequence({"findings": ["Rivalry is high."]}, {"findings": ["Five were counted."]})
+    assert base.ask("s", {}, lambda raw: raw, model=fake, also=labels.problem)["findings"] == \
+        ["Five were counted."]
     assert "rivalry is high" in fake.calls[1]["previous_answer_rejected"]
-    stubborn = Sequence({"narrative": "Rivalry is high."}, {"narrative": "Rivalry is high."})
-    assert base.ask("s", {}, lambda raw: raw, model=stubborn, also=labels.problem)["narrative"] == \
-        "Rivalry is high."
+    stubborn = Sequence({"findings": ["Rivalry is high."]}, {"findings": ["Rivalry is high."]})
+    assert base.ask("s", {}, lambda raw: raw, model=stubborn, also=labels.problem)["findings"] == \
+        ["Rivalry is high."]
     assert len(stubborn.calls) == 2
 
 

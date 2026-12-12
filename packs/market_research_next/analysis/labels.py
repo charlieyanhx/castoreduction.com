@@ -78,8 +78,9 @@ _NAMES = re.compile("|".join(re.escape(f) for factors in SUBFACTORS.values() for
 #: Where a sentence ends. Not after a short abbreviation ("approx.", "e.g.", "St.").
 _END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(“])")
 _ABBREVIATION = re.compile(r"(?:\b(?:approx|e\.g|i\.e|vs|Mr|Mrs|Ms|Dr|St)\.)$", re.I)
-#: The fields of an answer a founder reads as prose.
-PROSE_FIELDS = ("narrative", "findings", "assumptions", "uncertainties")
+#: The fields of an answer a founder reads as prose. Not a narrative: no strategy section asks
+#: for one since phase 2, and one sent anyway is not printed, so it costs no re-ask.
+PROSE_FIELDS = ("findings", "assumptions", "uncertainties")
 
 
 def sentences(text: str) -> list[str]:

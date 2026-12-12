@@ -70,7 +70,7 @@ Return ONLY this JSON object:
    "failure_modes": ["text"], "sources": ["text"]}],
  "lessons": [{"lesson": "In X, Y showed Z.", "analog": "analog name",
    "implication": "For this venture, this suggests W."}],
- "non_transferable": ["text"], "narrative": "nonempty prose",
+ "non_transferable": ["text"],
  "findings": ["finding"], "assumptions": ["assumption"], "uncertainties": ["question"]}
 """
 
@@ -365,9 +365,10 @@ def _limits(context: Mapping[str, Any]) -> list[str]:
 
 
 def _prose(raw: Mapping[str, Any]) -> dict:
-    _text(raw.get("narrative"), "narrative")
+    # The narrative is not asked for since phase 2: the report's one author writes the
+    # part this section sits in, and code's own sentence stands where it does not.
     given = raw.get("analogs") if isinstance(raw.get("analogs"), list) else []
-    out: dict[str, Any] = {"narrative": raw["narrative"].strip(), "analogs_given": len(given)}
+    out: dict[str, Any] = {"narrative": "", "analogs_given": len(given)}
     for field in ("findings", "assumptions", "uncertainties"):
         _texts(raw.get(field), field, nonempty=field == "findings")
         out[field] = [item.strip() for item in raw[field]]

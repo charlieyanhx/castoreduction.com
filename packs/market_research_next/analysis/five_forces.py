@@ -70,7 +70,7 @@ on no measured driver is dropped, so give none rather than one resting on judgem
 
 Return ONLY this JSON object:
 {"implications": [{"text": "one sentence", "rests_on": ["rivalry.sellers"]}],
- "narrative": "nonempty prose", "findings": ["finding naming its section"],
+ "findings": ["finding naming its section"],
  "assumptions": ["assumption"], "uncertainties": ["unresolved question"]}
 """
 
@@ -227,7 +227,8 @@ def _wording(raw: Mapping[str, Any]) -> str | None:
     a reader may not see."""
     texts = [i.get("text") for i in raw.get("implications") or [] if isinstance(i, dict)] \
         if isinstance(raw.get("implications"), list) else []
-    prose = [raw.get("narrative"), *(raw.get(f) for f in ("findings", "assumptions", "uncertainties"))]
+    # Not a narrative: none is asked for since phase 2, and one sent anyway is not printed.
+    prose = [raw.get(f) for f in ("findings", "assumptions", "uncertainties")]
     flat = [t for t in texts if isinstance(t, str)] + [
         x for p in prose for x in (p if isinstance(p, list) else [p]) if isinstance(x, str)]
     if any(_DRIVER_ID.search(t) for t in flat):
@@ -280,8 +281,9 @@ def _cleaned(items: list[str]) -> list[str]:
 
 
 def _prose(raw: Mapping[str, Any]) -> dict:
-    _text(raw.get("narrative"), "narrative")
-    out = {"narrative": raw["narrative"].strip()}
+    # The narrative is not asked for since phase 2: the report's one author writes the
+    # part this section sits in, and code's own sentence stands where it does not.
+    out = {"narrative": ""}
     for field in ("findings", "assumptions", "uncertainties"):
         items = raw.get(field)
         if not isinstance(items, list):

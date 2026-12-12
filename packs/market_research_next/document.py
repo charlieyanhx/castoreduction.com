@@ -139,14 +139,33 @@ def _section_block(key: str, block: dict, verdict: dict,
     elif data is not None and key in strategy_legacy.STORED_TITLES and not strategy_legacy.is_current(data):
         # A strategy section stored before step 9 holds a picked strategy: its old heading.
         title = strategy_legacy.STORED_TITLES[key]
-    return {"key": key, "title": title, "narrative": str(block.get("narrative") or ""),
+    shown = _in_table(key, data)
+    narrative = str(block.get("narrative") or "")
+    return {"key": key, "title": title, "narrative": "" if shown(narrative) else narrative,
             "data": data if key in analysis_registry.ANALYSIS else None,
-            "findings": _texts(block.get("findings")),
+            "findings": [f for f in _texts(block.get("findings")) if not shown(f)],
             "assumptions": _texts(block.get("assumptions")),
             "cautions": _texts(block.get("cautions")),
             # How close each rival is, a row each (analysis/rivals.py); empty for a report
             # stored before the grades.
             **({"rivals": grid} if grid and key == "competitive_landscape" else {})}
+
+
+def _in_table(key: str, data: dict | None):
+    """Whether a text is one the section's own table already prints. Since phase 2 a
+    section's findings can be the very words code wrote into its table (the price and
+    difference section has no model at all), and a part read from its sections printed
+    each of them twice."""
+    from html import escape
+
+    try:
+        html = analysis_registry.module(key).render_data(data) if key in analysis_registry.ANALYSIS and data else ""
+    except Exception as exc:  # a table that cannot be drawn here is drawn, or refused, by the layout
+        from treadle import run_files
+
+        run_files.note_exception(f"document: {key} table for the duplicate check", exc)
+        html = ""
+    return lambda text: bool(html) and bool(text.strip()) and escape(text.strip()) in html
 
 
 def _planned(report: Report, verdicts: dict) -> list[str]:
