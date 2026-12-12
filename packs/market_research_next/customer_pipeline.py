@@ -293,8 +293,8 @@ def run_customer_pipeline(description: str, *, intake: dict | None = None,
             from .compose import _model as composing_model
             compose_model = composing_model()
         if author_model is None:
-            # One author for the body (author.py), on the composing model. Off unless
-            # asked for: it is a second paid pass, tried on one report before any more.
+            # One author for the body (author.py), on the composing model: on for every
+            # report since phase 2, unless TREADLE_AUTHOR=0 switches it off.
             author_model = authoring.chosen()
         if audit_model is None:
             # The last check runs for every customer report, on the composing model: left

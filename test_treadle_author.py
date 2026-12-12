@@ -128,12 +128,18 @@ def test_the_author_is_no_step_of_the_workflow_and_a_research_section_is_never_h
         contracts.validate_section_input("pricing", {"prep": {}, "composition": _context()["composition"]})
 
 
-def test_the_author_is_a_second_paid_pass_that_is_asked_for_and_never_assumed(monkeypatch):
+def test_the_author_writes_every_customer_report_unless_switched_off(monkeypatch):
+    # Phase 2 (docs/treadle/PHASE2_DESIGN_2026-12-12.md): on by default since step 10, with
+    # one switch to turn it off, read as tiering reads LLM_TIERING.
     monkeypatch.setenv("TREADLE_PREP_MODEL", "claude-opus-5-5")
     monkeypatch.delenv("TREADLE_AUTHOR", raising=False)
-    assert author.chosen() is None
-    monkeypatch.setenv("TREADLE_AUTHOR", "1")
     assert author.chosen() is not None
+    for on in ("1", "on", "yes", ""):
+        monkeypatch.setenv("TREADLE_AUTHOR", on)
+        assert author.chosen() is not None, on
+    for off in ("0", "off", "OFF", "false", "no", " no "):
+        monkeypatch.setenv("TREADLE_AUTHOR", off)
+        assert author.chosen() is None, off
 
 
 CLAIM = "The largest rival nearby charges 64 a visit and holds nine hundred reviews."

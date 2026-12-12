@@ -20,6 +20,8 @@ no usable answer the report reads as it did before, from its sections.
 It writes after the last check (audit.py) has read the notes, and its own text is then read
 once against exactly what it was given (added). Run as a step of the workflow, before the
 check, it copied claims from the notes that the check went on to cut, and lost them twice.
+
+It writes every customer report unless switched off (TREADLE_AUTHOR=0).
 """
 from __future__ import annotations
 
@@ -56,6 +58,9 @@ _NOT_NOTES = frozenset({"prep", "brief", "site_map", "composition", "multi_persp
 MAX_WORDS = 380
 MIN_WORDS = 40
 ATTEMPTS = 2
+#: The words that turn the author off, in any case; anything else, or nothing, leaves it on.
+#: The words tiering takes for LLM_TIERING.
+OFF = frozenset({"0", "off", "false", "no"})
 
 _SYSTEM = """You are the one author of a venture research report. Researchers have gathered
 notes section by section, a calculator has worked out the figures, and a verdict has been
@@ -285,9 +290,10 @@ def validate(value: Any) -> None:
 
 
 def chosen() -> Callable[..., dict] | None:
-    """The model for this pass where it is switched on (TREADLE_AUTHOR=1), on the composing
-    model; otherwise none. It is a second paid pass: asked for, never assumed."""
-    return compose._model() if os.environ.get("TREADLE_AUTHOR", "").strip() == "1" else None
+    """The model for this pass, on the composing model; none where it is switched off
+    (TREADLE_AUTHOR=0, off, false or no). On by default since phase 2 (2026-12-12): the
+    sections' prose is the author's notes, and a report without it reads from notes."""
+    return None if os.environ.get("TREADLE_AUTHOR", "").strip().lower() in OFF else compose._model()
 
 
 def added(report: Any, model: Callable[..., dict] | None,
