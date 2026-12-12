@@ -81,6 +81,11 @@ ANSWER_PREFIX = "number_answer_"
 _ASKED_AS = {"price": "price", "unit_cost": "unit_cost", "fixed_cost": "fixed_costs", "capacity": "capacity",
              "goal_sales": "goal", "goal_pay": "goal", "goal_count": "goal", "startup_cost": "startup_costs",
              "churn": "churn", "retention": "churn", "acquisition_cost": "acquisition_cost"}
+#: The kinds of figure an answer to each question may give: the figure asked for, and for the
+#: price of a business paid a commission, its share and what one sale comes to.
+_GIVEN_BY = {key: frozenset(kind for kind, asked in _ASKED_AS.items() if asked == key) for key in ASKED}
+_GIVEN_BY["price"] = _GIVEN_BY["price"] | {"commission", "sale_value"}
+_GIVEN_BY["capacity"] = _GIVEN_BY["capacity"] | {"ceiling"}
 #: The kind of figure each survey answer is asked for: what a figure the reader gave no
 #: kind is refused as, so the founder is asked for that figure. "One zirconia disc is $90",
 #: given no kind, was refused as a "figure", matched no question, and the cost of a sale
@@ -717,6 +722,13 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     The reader proposes; where the founder's own words say otherwise, the words stand."""
     quote = _norm(q.said)
     clause = _clause(text, at, at + len(quote))
+    asked = field[len(ANSWER_PREFIX):] if field.startswith(ANSWER_PREFIX) else ""
+    if asked in ASKED and q.kind not in _GIVEN_BY.get(asked, ()) | {"count"}:
+        # Asked for one figure, the founder's answer gives that figure: "I keep about 13 shekel
+        # from one bottle", typed in answer to the price, was read as a cost of each sale and
+        # set against the price (a paid report, 2026-12-12). Anything else from it is refused,
+        # and that question stays open.
+        return f"{q.kind} in the answer about the {asked.replace('_', ' ')}, which gives that figure only"
     if field.startswith(ANSWER_PREFIX + DAYS_PREFIX) and q.kind != "fixed_cost":
         # The answer about one cost's days gives that cost and nothing else (a review).
         return f"{q.kind} in the answer about one cost's days, which gives that cost only"

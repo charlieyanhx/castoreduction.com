@@ -348,6 +348,24 @@ _SUMS = ("fixed_costs", "unit_cost", "startup_costs")
 _FAR = 0.25
 
 
+#: The reader's kinds as the founder would say them, for showing back what their words were read as.
+_SAID_AS = {"price": "a price", "unit_cost": "a cost of each sale", "fixed_cost": "a fixed cost",
+            "capacity": "what you can serve", "ceiling": "the most you can serve", "goal_sales": "a sales goal",
+            "goal_pay": "pay you keep", "goal_count": "a number of customers", "startup_cost": "a cost paid once",
+            "churn": "customers lost", "retention": "customers kept", "acquisition_cost": "a cost to win a customer",
+            "commission": "a share you keep", "sale_value": "what one sale comes to"}
+
+
+def _read_as(quote: str, why: str, what: str, instruct: bool = True) -> str:
+    """The question about a figure of another kind in the answer to one question, saying what
+    the words were read as, so the founder sees why it is asked again (a review, 2026-12-12).
+    `what` is said as it follows "not" ("your price", "what you keep from one sale"); with
+    `instruct` off, only what was read, for a question that gives its own instruction."""
+    kind = why.split(":", 1)[1] if ":" in why else ""
+    said = f"We read \"{quote[:90]}\" as {_SAID_AS.get(kind, 'another figure')}, not {what}."
+    return said + (f" Type {what} again in figures, or type \"I don't know yet\"." if instruct else "")
+
+
 def _ask_untied(what: str, mine: str, theirs: str) -> str:
     mine, theirs = mine.replace("-", " "), theirs.replace("-", " ")
     return (f"Your {what} is given per {mine}, and your price is per {theirs}. Nothing says how the two "
@@ -492,6 +510,14 @@ def _doubted(refused: Any, numbers: FounderNumbers | None = None,
             continue              # the question about that line's days is open already
         kind = head.split(" ", 1)[0]
         key = kinds.get(kind)
+        wrong = re.search(r" in the answer about the ([a-z ]+), which gives that figure only", head)
+        if wrong:
+            # A figure of another kind in the answer to one question: that question stays open,
+            # and no other is asked (a paid report, 2026-12-12).
+            asked = wrong.group(1).replace(" ", "_")
+            if asked in _KINDS and asked not in out:
+                out[asked] = (quote, False, f"kind:{kind}")
+            continue
         why = ("months" if "some months" in head else "weeks" if "weeks said in words" in head
                else "season" if "no number of months" in head else "")
         if kind in _COST_KINDS and quote.strip() and answers:
@@ -655,7 +681,8 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
             # of the same words, asked the founder about a price already read).
             quote, for_each, why = doubted[key]
             out.append({"key": key, "what": what, "doubted": True,
-                        "ask": (f"Your capacity is given for each of several (\"{quote[:90]}\"), and we could not "
+                        "ask": (_read_as(quote, why, f"your {what}") if why.startswith("kind:") else
+                                f"Your capacity is given for each of several (\"{quote[:90]}\"), and we could not "
                                 "tell how many there are. Type what the whole business can do, with the days a week "
                                 "and the weeks a year, in figures." if for_each and key == "capacity" else
                                 f"One of your costs is given for each of several (\"{quote[:90]}\"), and we "
@@ -766,8 +793,11 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
         # never the whole sale taken as its price (a pre-review, 2026-12-11). It stands in
         # place of "we could not read your price", which its share is not.
         c = numbers.commission()
+        why = doubted.get("price", ("", False, ""))
         out.append({"key": "price", "what": "price", "commission": True,
-                    "ask": (f"You keep {c.share * 100:g}% of each {(c.per or 'sale').replace('-', ' ')}. Type what you "
+                    "ask": ((_read_as(why[0], why[2], "what you keep from one sale", instruct=False) + " "
+                             if why[2].startswith("kind:")
+                             else "") + f"You keep {c.share * 100:g}% of each {(c.per or 'sale').replace('-', ' ')}. Type what you "
                             "keep from one, in figures, for example \"£80 a booking\".")})
     elif (numbers.price() is None and both.get("price") is None
           and "price" not in settled and not any(q["key"] == "price" for q in out)
