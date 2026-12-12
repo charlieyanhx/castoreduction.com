@@ -678,6 +678,9 @@
      to be ticked before the report starts (reach.py; POST /intake/{id}/reach). */
   var MILE_KM = 1.609344;
   var saveTypedReach = null;
+  /* Sent back with each way while two readings differ on a label (reach.py), so that ticks
+     saved from a page that did not show that question do not settle it. */
+  var reachSettle = null;
   var REACH_MOVES = [["customer", "They come to me (a shop, studio, stall or venue)"],
                      ["business", "I go to them (their home, office, site or event)"],
                      ["goods", "It is sent or delivered to them"],
@@ -685,6 +688,10 @@
   var REACH_WHERE = [["", "Choose where…"], ["point", "Around a place"], ["region", "Across a region"],
                      ["country", "Anywhere in a country"], ["world", "Anywhere in the world"]];
   var REACH_BUYERS = [["public", "The public"], ["business", "Businesses"], ["both", "Both"]];
+  /* Who is there to buy. Without it on the page a question about it could not be answered,
+     and saving the ticks put every way back to people who live nearby. */
+  var REACH_PRESENT = [["residents", "People who live or work nearby"], ["visitors", "Visitors passing through"],
+                       ["both", "Both"]];
 
   function reachSelect(options, value) {
     var s = el("select");
@@ -719,10 +726,16 @@
 
   function reachRow(way, rows, holder) {
     var row = el("div", "reach-row");
-    var moves = reachSelect(REACH_MOVES, way.moves || "customer");
+    /* A label two readings of the answers gave differently arrives unchosen ("open"): the
+       founder chooses it, and the page is not saved until they have (reach.py). */
+    var open = way.open || [];
+    var opened = function (label) { return open.indexOf(label) >= 0; };
+    var CHOOSE = [["", "Choose…"]];
+    var moves = reachSelect(opened("moves") ? CHOOSE.concat(REACH_MOVES) : REACH_MOVES,
+                            opened("moves") ? "" : (way.moves || "customer"));
     /* A way read without a place arrives with no "where", and a new row starts the same
        way: the founder chooses, and nothing is assumed for them. */
-    var where = reachSelect(REACH_WHERE, way.where || "");
+    var where = reachSelect(REACH_WHERE, opened("where") ? "" : (way.where || ""));
     var names = el("input"); names.type = "text";
     names.value = (way.names || []).join(", ");
     var within = el("input"); within.type = "text"; within.value = way.within || "";
@@ -731,6 +744,8 @@
     var unit = reachSelect([["mi", "miles"], ["km", "km"]], way.unit === "mi" ? "mi" : "km");
     if (way.km) far.value = String(Math.round((way.unit === "mi" ? way.km / MILE_KM : way.km) * 10) / 10);
     var buyers = reachSelect(REACH_BUYERS, way.buyers || "public");
+    var present = reachSelect(opened("present") ? CHOOSE.concat(REACH_PRESENT) : REACH_PRESENT,
+                              opened("present") ? "" : (way.present || "residents"));
     var later = el("input"); later.type = "checkbox"; later.checked = way.when === "planned";
     var farField = null;
     var tips = el("div");
@@ -760,6 +775,7 @@
     row.appendChild(tips);
     placed(); advise();
     row.appendChild(field("Who buys", [buyers]));
+    row.appendChild(field("Who is there to buy", [present]));
     var notYet = el("label", "not-known"); notYet.appendChild(later);
     notYet.appendChild(document.createTextNode(" Not yet: this is planned for later"));
     row.appendChild(notYet);
@@ -769,11 +785,12 @@
     };
     row.appendChild(remove);
     var entry = { node: row, read: function () {
-      var out = { moves: moves.value, where: where.value, buyers: buyers.value,
+      var out = { moves: moves.value, where: where.value, buyers: buyers.value, present: present.value,
                   when: later.checked ? "planned" : "now",
                   names: where.value === "world" ? [] : names.value.split(",").map(function (n) { return n.trim(); })
                     .filter(function (n) { return n; }) };
       if (where.value !== "world" && within.value.trim()) out.within = within.value.trim();
+      if (reachSettle) out.seen = reachSettle;
       var d = parseFloat(far.value);
       if (where.value === "point" && d > 0) { out.km = unit.value === "mi" ? d * MILE_KM : d; out.unit = unit.value; }
       return out;
@@ -857,6 +874,7 @@
       reach.questions.forEach(function (q) { editor.appendChild(el("p", null, q.ask)); });
     }
     reachAdviceBy = reach.advice || {};
+    reachSettle = reach.settle || null;
     var holder = el("div"), rows = [];
     var ways = (reach.ways && reach.ways.length) ? reach.ways : [{}];
     ways.forEach(function (w) { reachRow(w, rows, holder); });
@@ -870,10 +888,11 @@
     var send = async function () {
       var given = rows.map(function (r) { return r.read(); });
       var unplaced = given.filter(function (w) { return !w.where || (w.where !== "world" && !w.names.length); });
-      if (!given.length || unplaced.length) {
-        err.textContent = given.length
-          ? "Say where the customers of each way are, or remove that way."
-          : "Tick at least one way customers get this.";
+      var unchosen = given.filter(function (w) { return !w.moves || !w.present; });
+      if (!given.length || unplaced.length || unchosen.length) {
+        err.textContent = !given.length ? "Tick at least one way customers get this."
+          : unchosen.length ? "Choose how customers get it and who is there to buy for each way."
+          : "Say where the customers of each way are, or remove that way.";
         editor.scrollIntoView && editor.scrollIntoView({ behavior: "smooth", block: "center" });
         throw new Error("a way has no place");
       }
@@ -891,6 +910,14 @@
       } catch (e) {
         err.textContent = "Could not save that: " + e.message;
         save.disabled = false; save.textContent = "Save how customers get it";
+        if (/read again/.test(e.message || "")) {
+          /* The answers were read again since this page was shown: show the page afresh,
+             with what is now asked, rather than refusing the same ticks each time. */
+          try {
+            var fresh = await api("GET", "/intake/" + session + "/form");
+            if (fresh && fresh.reach) { questionnaire.reach = fresh.reach; renderReveal(); }
+          } catch (_) { /* the message above stands */ }
+        }
         throw e;
       }
     };

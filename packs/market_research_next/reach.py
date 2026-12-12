@@ -571,3 +571,176 @@ def questions(reach: Reach, words: Mapping[str, str] | None = None) -> list[dict
     return [{"key": ASKED, "what": what,
              "ask": f'One answer says "{stated[0].said}" and another says "{other.said}". '
                     "Tick each way customers get this today, and say where those customers are."}]
+
+
+# --------------------------------------------------------------------------- two readers
+# Plan item 1b (docs/treadle/SECOND_READER_2026-12-12.md). The free reader gave the same
+# answers three labels differently from one asking to the next. A second reader from another
+# provider reads them with the same instructions: a label both give stands, a label they give
+# differently is asked of the founder. Nothing here reads the founder's words: the readings
+# are compared as sets of labels, and the questions quote what the readers quoted.
+
+#: The labels, in the order they are asked: what moves first, since where and who is there
+#: are compared only under what moves in both readings.
+LABELS = ("moves", "where", "present")
+#: The checks a question about each label settles (line_set.py scores by them).
+COVERS = {"moves": ("ways", "rivals"), "where": ("ways", "method", "rivals"), "present": ("present",)}
+_WHAT = {"moves": "how customers get it", "where": "where these customers are",
+         "present": "who is there to buy"}
+#: The field on the review page each label is chosen in (web/survey.js reachRow).
+_FIELD = {"moves": "How customers get it", "where": "Where those customers are",
+          "present": "Who is there to buy"}
+_MOVES_READ = {"customer": "that customers come to you", "business": "that you go to the customer and do the work there",
+               "goods": "that it is sent or delivered to the customer",
+               "information": "that it is all delivered online, with nothing physical moving"}
+_PRESENT_READ = {"residents": "that your customers live or work nearby", "visitors": "that they are visitors passing through",
+                 "both": "that they are both people who live nearby and visitors"}
+_WHY = {"moves": "",
+        "where": " This decides whether the report counts people round a place or across a wider area.",
+        "present": " Visitors are not counted from the households nearby."}
+
+
+@dataclass(frozen=True)
+class Difference:
+    """One label two readings give differently. For "where" and "present", `moves` names
+    the way it is about; for "moves" it is empty. `first` and `second` are the values each
+    reading gave, and `ways` the ways of both readings the question is about."""
+    label: str
+    moves: str
+    first: tuple[str, ...]
+    second: tuple[str, ...]
+    ways: tuple[tuple[Way, ...], tuple[Way, ...]]
+
+
+def today(found: Reach) -> tuple[Way, ...]:
+    """The ways sold today, placed or not: what two readings are compared on."""
+    return tuple(w for w in found.ways + found.unplaced if w.when == "now")
+
+
+#: Who is there, by who it covers: a way for locals beside a way for visitors is the same
+#: reading as one way for both, split differently.
+_COVERS_PRESENT = {"residents": ("residents",), "visitors": ("visitors",), "both": ("residents", "visitors")}
+
+
+def _values(ways: tuple[Way, ...], label: str) -> tuple[str, ...]:
+    if label == "present":
+        covered = {c for w in ways for c in _COVERS_PRESENT.get(w.present, (w.present,))}
+        return ("both",) if covered == {"residents", "visitors"} else tuple(sorted(covered))
+    return tuple(sorted({getattr(w, label) or "" for w in ways}))
+
+
+def differences(first: Reach, second: Reach) -> list[Difference]:
+    """The labels two readings of the same answers give differently: the set of what
+    moves; and, under each value of it both give, the set of where and of who is there.
+    Ways are not matched one to one: that would need code to judge whether two quotes mean
+    the same, which is the judgement this leaves to the founder. Nothing when either
+    reading sells nothing today: one reading alone is no agreement and no disagreement."""
+    one, two = today(first), today(second)
+    if not one or not two:
+        return []
+    out: list[Difference] = []
+    moves_one, moves_two = _values(one, "moves"), _values(two, "moves")
+    if moves_one != moves_two:
+        odd = set(moves_one) ^ set(moves_two)
+        out.append(Difference("moves", "", moves_one, moves_two,
+                              (tuple(w for w in one if w.moves in odd), tuple(w for w in two if w.moves in odd))))
+    for label in ("where", "present"):
+        for moves in sorted(set(moves_one) & set(moves_two)):
+            here = (tuple(w for w in one if w.moves == moves), tuple(w for w in two if w.moves == moves))
+            a, b = _values(here[0], label), _values(here[1], label)
+            if label == "where" and "" in a:
+                # A way the free reading left unplaced is asked about by its own question;
+                # what it did place is still compared.
+                a, b = tuple(v for v in a if v), tuple(v for v in b if v)
+                if not a:
+                    continue
+            if a != b:
+                out.append(Difference(label, moves, a, b, here))
+    return out
+
+
+def opened(way: Way, diffs: list[Difference]) -> tuple[str, ...]:
+    """The labels of one way of the first reading that the founder has to choose: what
+    moves, when the other reading gives none of its kind; where or who is there, when the
+    readings differ on them for its kind."""
+    out = []
+    for d in diffs:
+        if d.label == "moves":
+            hit = way.moves not in d.second
+        else:
+            hit = way.moves == d.moves
+        if hit and d.label not in out:
+            out.append(d.label)
+    return tuple(out)
+
+
+def only_second(diffs: list[Difference]) -> tuple[Way, ...]:
+    """The ways only the second reading gives, of a kind the first gives none of: shown on
+    the page as rows whose kind the founder chooses, or which they remove. Left out, the
+    founder pressing on would settle the question for the first reading."""
+    return tuple(w for d in diffs if d.label == "moves" for w in d.ways[1] if w.moves not in d.first)
+
+
+def _quoted_ways(ways: tuple[Way, ...]) -> str:
+    said = list(dict.fromkeys(w.said for w in ways if w.said))
+    return " and ".join(f'"{s}"' for s in said)
+
+
+def _where_read(ways: tuple[Way, ...], where: str) -> str:
+    placed = tuple(w for w in ways if w.where == where)
+    place = place_text(placed) if where in ("point", "region", "country") else None
+    if where == "point":
+        return f"around {place}" if place else "around a place you named"
+    if where == "region":
+        return f"across the whole of {place}" if place else "across a whole region"
+    if where == "country":
+        return f"anywhere in {place}" if place else "anywhere in a country"
+    if where == "world":
+        return "anywhere in the world"
+    return "with no place said"
+
+
+def _reading(d: Difference, side: int) -> str:
+    values, ways = (d.first, d.second)[side], d.ways[side]
+    if d.label == "moves":
+        said = [_MOVES_READ[v] for v in values if v in _MOVES_READ and v not in (d.second, d.first)[side]]
+    elif d.label == "where":
+        said = [_where_read(ways, v) for v in values]
+    else:
+        said = [_PRESENT_READ.get(v, v) for v in values]
+    return " and ".join(said)
+
+
+def _label_ask(label: str, diffs: list[Difference]) -> str:
+    quoted = _quoted_ways(tuple(w for d in diffs for side in d.ways for w in side))
+    you_said = f"You said {quoted}. " if quoted else ""
+    if label == "moves":
+        d = diffs[0]
+        # The reading that has every kind the other has, and more: a way only it found.
+        wider = [s for s in (0, 1) if not set((d.second, d.first)[s]) - set((d.first, d.second)[s])]
+        if wider:
+            extra = wider[0]
+            kinds = " and ".join(_MOVES_READ[v][len("that "):] for v in (d.first, d.second)[extra]
+                                 if v not in (d.second, d.first)[extra])
+            return (f"{you_said}One reading took this as a separate way of selling: {kinds}. It is among "
+                    "the ways below, with how customers get it left for you to choose: choose it if customers "
+                    "can buy that way, or remove that way if it is part of the same sale.")
+    readings = []
+    for d in diffs:
+        readings.append(f"{_reading(d, 0)}, or {_reading(d, 1)}")
+    return (f"{you_said}We read this two ways: " + "; ".join(readings) + ". "
+            f'Choose which is true under "{_FIELD[label]}" below.' + _WHY[label])
+
+
+def label_questions(first: Reach, second: Reach) -> list[dict[str, Any]]:
+    """One question for each label two readings give differently, quoting what the founder
+    wrote, in the order of LABELS: {"key", "label", "what", "covers", "ask"}. Empty when
+    they agree. The founder answers by choosing on the review page; no reading is picked."""
+    diffs = differences(first, second)
+    out = []
+    for label in LABELS:
+        mine = [d for d in diffs if d.label == label]
+        if mine:
+            out.append({"key": ASKED, "label": label, "what": _WHAT[label], "covers": list(COVERS[label]),
+                        "ask": _label_ask(label, mine)})
+    return out
