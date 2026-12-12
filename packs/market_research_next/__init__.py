@@ -190,6 +190,22 @@ def _model_review(result: dict, verdicts: tuple,
     return tuple(out)
 
 
+def default_review() -> Callable | None:
+    """The model reviewer where one is asked for (TREADLE_REVIEW=1), otherwise none.
+
+    Off since phase 2 (docs/treadle/PHASE2_DESIGN_2026-12-12.md). It read the sections'
+    prose for contradictions and sent sections back to be written again. With one author
+    writing the body, that prose is the author's notes; the text a reader is shown is read
+    against its brief by the last check (audit.py) on the composing model, another family
+    from the free model the sections and this reviewer ran on. In the stored test runs it
+    raised something in 2 of 20 reports, both a section's own arithmetic, which code now
+    works out. A section that fails is still sent back by the frame itself. Kept behind the
+    switch until two paid runs show nothing is lost without it."""
+    import os
+
+    return consistency_review if os.environ.get("TREADLE_REVIEW", "").strip() == "1" else None
+
+
 def _render(report) -> str:
     """The pack's HTML page. Imported on use: render reads REPORT_ORDER from this module."""
     from .render import render_html
@@ -323,7 +339,7 @@ def build_report_type(*, key: str = "market_research_next", prep_model: Callable
         from_form=from_form,
         workflow=DeterministicWorkflow(
             max_workers=max_workers, max_correction_rounds=max_correction_rounds,
-            review=review if review is not None else consistency_review, repair=repair,
+            review=review if review is not None else default_review(), repair=repair,
             limits=limits, contracts=(task_contracts(extra, compose=compose)
                        if limits is not None else None),
         ),
