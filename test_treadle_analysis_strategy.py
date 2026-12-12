@@ -914,3 +914,18 @@ def test_a_p_left_short_of_actions_by_the_cut_keeps_the_section_and_says_so():
     data = go_to_market.produce(_full_context(), model=Sequence(answer, answer))["data"]
     assert data["promotion"]["actions"] == [go_to_market.ACTION_REMOVED, "Second."]
     assert "cost leadership" not in json.dumps(data).lower()
+
+
+def test_the_founders_price_said_in_words_may_be_quoted_in_the_price_p():
+    # A paid run (2026-12-11): "beard trim's another fifteen" is the founder's $15, which no
+    # currency sign marks, and every price P naming it was refused, failing the section.
+    from packs.market_research_next.analysis import go_to_market
+
+    ctx = {"prep": {"venture": {"customer_inputs": {"description": "A barber.", "intake": {
+        "facts": {"business_model": "Thirty-five a cut. Beard trim's another fifteen."},
+        "quantities": [
+            {"kind": "price", "amount": 35, "currency": "USD", "per": "cut", "said": "Thirty-five a cut",
+             "field": "business_model"},
+            {"kind": "price", "amount": 15, "currency": "USD", "per": "beard-trim", "said": "Beard trim's another fifteen",
+             "field": "business_model"}]}}}}}
+    assert 15.0 in go_to_market.price_quotes(ctx)["founder_amounts"]

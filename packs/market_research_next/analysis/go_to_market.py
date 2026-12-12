@@ -107,7 +107,18 @@ def price_quotes(context: Mapping[str, Any]) -> dict:
             # The founder's own amounts in any answer ("the average job comes out around
             # £75"): theirs to quote. 2026-11-19, the price P quoting one failed the section.
             "founder_amounts": sorted(_money(" ".join(
-                str(v) for v in base.intake_facts(context).values())))}
+                str(v) for v in base.intake_facts(context).values())) | _typed_amounts(context))}
+
+
+def _typed_amounts(context: Mapping[str, Any]) -> set[float]:
+    """The founder's own figures as the survey's reader typed them and the gate checked them
+    against their words: "beard trim's another fifteen" is $15, which no currency sign marks.
+    Left out, every price P that named it was refused (a paid run, 2026-12-11)."""
+    from ..quantity import founder_numbers
+
+    return {round(float(q.amount) * q.times, 2) for q in founder_numbers(context).quantities
+            if q.amount is not None and q.currency} | {round(float(q.amount), 2)
+            for q in founder_numbers(context).quantities if q.amount is not None and q.currency}
 
 
 def produce(context: dict, *, model: Callable[..., dict] | None = None) -> dict:
