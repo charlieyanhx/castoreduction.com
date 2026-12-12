@@ -185,3 +185,102 @@ unsupported statements in new no higher than old in any run and lower in total.
 - Reading 2 can strike what reading 1 passed. The per-part guard bounds it for rewritten
   parts.
 - Dropping the reviewer removes the only repair for a wrong writer-made metrics row.
+
+## As built (2026-12-12)
+
+What changed from the design, each from an independent review (python-reviewer on Opus)
+before its commit:
+
+- **Step 3.** A rewrite stands only where it is no worse than its first text, judged by
+  how each would actually be cut: if only one of the two survives its cuts, that one; else
+  the one with no more sentences struck. Every sentence either reading struck is cut
+  wherever it stands, so a struck sentence kept word for word in a rewrite still goes. A
+  rewrite under 50 characters (which the check cannot read) or cut short of the part it
+  replaces is refused. A part written short keeps what was not struck; only a part struck
+  whole, or cut under 40 words where it was written longer, is dropped. A check that breaks
+  leaves the author's text out (the parts read from their sections), never the report. The
+  rewrite is shown the other parts for context. The per-reading records no longer count cuts;
+  `removed` is the one count.
+- **Step 5, the tier rule.** "Set the founder's price against a rival's tier with the same
+  name, or else give the range: a cheapest tier is not the equivalent of the founder's
+  offer" is a facts guard, not a restatement rule. It stays in the notes' prompt and is now
+  in the author's rule 5; it had reached neither the author nor its part.
+- **Step 5, the strategy labels.** The step 9 pattern (analysis/labels.py) was first put on
+  the author's text as a gate. Under review it rejected sound sentences ("The main threat
+  is low footfall in January"), and a rejection cost every part a retry. It is now neither
+  a gate nor a deletion: a sentence it finds in "win" or "launch" goes back to the author
+  in the one rewrite, with the rule shown, like the check's own strikes; only a sentence
+  still labelled after the rewrite is cut. The author is also told the rule (its rule 9).
+  No strategy section asks for a narrative any more, so the pattern no longer reads one.
+- **Step 5, fallback layout.** A part read from its sections printed the price section's
+  findings twice (they are the table's own words now), and the narratives that fall back to
+  a code sentence the table also prints. `document._section_block` leaves out a narrative or
+  finding the section's own table already prints.
+
+### Free replay (step 6)
+
+Five stored test runs from `out/spectrum-1208/e2e-fix/jobs.sqlite`, one of each business
+kind (a mobile groomer, a dog day care, inspection software, frozen food sold at a market
+and to shops, a subscription box). `scripts/treadle_replay.py` ran `author.added` on
+today's code with every model call answered from a file by an in-session Opus stand-in
+that read only the exact system and user message; no paid call. The answers and requests
+are kept under `out/spectrum-1208/phase2-replay/` in the main checkout.
+
+| Run | Printed words, sections to author | First answer | Struck by the check | Rewritten | Cut | Prints |
+| --- | --- | --- | --- | --- | --- | --- |
+| Groomer | 13,558 to 10,660 | sent back (a number) | 1 | 1 | 0 | yes |
+| Day care | 12,444 to 9,512 | sent back (a number) | 1 | 1 | 0 | yes |
+| Software | 11,214 to 8,573 | sent back (a number) | 0 | 0 | 0 | yes |
+| Food | 11,800 to 9,068 | sent back (a number) | 2 | 2 | 0 | yes |
+| Subscription | 11,624 to 8,879 | accepted | 2 | 2 | 0 | yes |
+
+Every report prints; none was withheld; no part was dropped; no salvage. The second
+reading struck nothing in any rewrite. Against the first real run (14 of 123 sentences
+cut), no sentence was cut at all: each struck one was put right by the author instead.
+
+Four of five first answers were sent back by the author's own number rule, three for a
+day count the author made up for its plan ("days 31 to 60"), one for a total it worked out
+itself; each second answer passed. Each send-back is one more call on the composing model.
+
+Two things the replay showed that are not faults of the new code:
+
+- A stand-in once read another run's files and wrote about the wrong business. The number
+  rule refused it, the salvage then kept its 85 sentences with no number in them, and the
+  check struck 53. Kept as found: salvage passes prose the number rule cannot see, and the
+  check is the only guard for it. That answer was set aside and asked again.
+- A replay sets stored exhibits (the code of their day) beside today's figures; in one run
+  the author, given no break-even by today's code, wrote that none was worked out under a
+  stored key figure that gives one. An artefact of the replay.
+
+### Blind readers (step 7)
+
+Two fresh Opus readers a run, ten in all, each given the two versions as A and B (a coin
+seeded from the run and the reader), the founder's answers and the code's figures as the
+truth, and nothing else. Every quote a reader gave was found word for word in the version
+it named; none was set aside.
+
+| Across the five runs | Sections (old) | One author (new) |
+| --- | --- | --- |
+| Readers who would hand it to the founder | 0 | 10 |
+| Statements contradicting the founder or the figures | 48 | 43 |
+| Internal contradictions | 55 | 51 |
+| Unsupported claims about the outside world | 181 | 93 |
+| Filler paragraphs | 161 | 69 |
+
+Contradicting plus unsupported statements were lower in every run (58 to 30, 32 to 18, 33
+to 18, 53 to 35, 53 to 35). Internal contradictions were down in three runs, level in one,
+and up in one (10 to 12). As in December, most remaining errors sit in what both versions
+share: the tables, the 4 Ps, the open questions. The readers are models of the author's
+family, and the runs are stored test runs, not fresh reports: the plan's "fresh reports"
+needs the paid runs it already provides for.
+
+### Left open
+
+- The verdict gets no send-back (as designed); `verdict_sentences_removed` is recorded.
+- A narrative a strategy model sends unasked can still cost one free re-ask through the
+  reader checks in `analysis/base.py`, which this session does not own.
+- The deleted "say the market size is not established when sizing computed none" was
+  partly a facts guard for a fallback summary.
+- `compose` reads six findings a section; the price section can give exactly six.
+- Notes capped at 120 words may leave positioning's proof quote unfound more often.
+- What the author, its rewrite and the two readings cost on a paid run is not measured.
