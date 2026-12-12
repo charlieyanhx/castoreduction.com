@@ -100,7 +100,33 @@
     "seller_takings": 182000,
     "seller_count": 1250,
     "not_takings": []
-   }
+   },
+   "quantities": [
+    {
+     "kind": "price",
+     "amount": 9,
+     "currency": "GBP",
+     "per": "basket",
+     "said": "about £9 per basket",
+     "field": "business_model"
+    },
+    {
+     "kind": "goal_sales",
+     "amount": 90000,
+     "currency": "GBP",
+     "period": "year",
+     "said": "£90,000 in sales in the first year",
+     "field": "success_target"
+    },
+    {
+     "kind": "capacity",
+     "amount": 60,
+     "of": "basket",
+     "period": "day",
+     "said": "60 baskets a day",
+     "field": "service_capacity"
+    }
+   ]
   },
   {
    "id": "mobile-bikes",
@@ -204,7 +230,34 @@
     "seller_takings": 214000,
     "seller_count": 6900,
     "not_takings": []
-   }
+   },
+   "quantities": [
+    {
+     "kind": "price",
+     "amount": 85,
+     "currency": "USD",
+     "per": "service",
+     "said": "$85 per service",
+     "field": "business_model"
+    },
+    {
+     "kind": "goal_count",
+     "amount": 20,
+     "of": "service",
+     "period": "week",
+     "said": "20 services a week",
+     "field": "success_target"
+    },
+    {
+     "kind": "capacity",
+     "amount": 6,
+     "of": "service",
+     "period": "day",
+     "days_a_week": 5,
+     "said": "6 services a day, 5 days a week",
+     "field": "service_capacity"
+    }
+   ]
   },
   {
    "id": "clinic-software",
@@ -247,7 +300,26 @@
     "not_takings": [
      640000
     ]
-   }
+   },
+   "quantities": [
+    {
+     "kind": "price",
+     "amount": 49,
+     "currency": "USD",
+     "per": "practitioner",
+     "period": "month",
+     "said": "$49 per practitioner per month",
+     "field": "business_model"
+    },
+    {
+     "kind": "goal_count",
+     "amount": 60,
+     "of": "clinic",
+     "by": "the end of the first year",
+     "said": "60 paying clinics by the end of the first year",
+     "field": "success_target"
+    }
+   ]
   },
   {
    "id": "planner-online",
@@ -287,7 +359,33 @@
     "seller_takings": 96000,
     "seller_count": 3100,
     "not_takings": []
-   }
+   },
+   "quantities": [
+    {
+     "kind": "price",
+     "amount": 24,
+     "currency": "GBP",
+     "per": "planner",
+     "said": "£24 per planner",
+     "field": "business_model"
+    },
+    {
+     "kind": "goal_count",
+     "amount": 400,
+     "of": "planner",
+     "period": "month",
+     "said": "400 planners a month",
+     "field": "success_target"
+    },
+    {
+     "kind": "capacity",
+     "amount": 60,
+     "of": "planner",
+     "period": "day",
+     "said": "We can pack 60 planners a day",
+     "field": "service_capacity"
+    }
+   ]
   }
  ]
 }

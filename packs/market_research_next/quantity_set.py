@@ -51,11 +51,24 @@ def _words(unit: str) -> set[str]:
     return {_key(w) for w in re.findall(r"[a-z]+", str(unit).lower())}
 
 
+def _same_money(printed: str, wanted: str) -> bool:
+    """Whether a printed sign is the money the wanted one is: the same sign, or one that
+    names a currency the wanted sign could be ("CA$" is one of the dollars "$" may be). The
+    report prints a shared sign with its country by design (money.before); which dollar it
+    is, is what the currency check is for."""
+    from . import money
+
+    if printed == wanted:
+        return True
+    could = money.could_be(printed.strip())
+    return bool(could) and could <= money.could_be(wanted.strip())
+
+
 def matches(figure: str, want: Any, got: Any) -> bool:
     """Whether the figure the run would use is the expected one."""
     if figure == "price":
         return (isinstance(got, tuple) and len(got) == 3 and _close(got[0], want["amount"])
-                and got[2] == want["sign"] and _words(got[1]) == _words(want["unit"]))
+                and _same_money(got[2], want["sign"]) and _words(got[1]) == _words(want["unit"]))
     if figure == "goal":
         if not isinstance(got, tuple) or len(got) != 2:
             return False

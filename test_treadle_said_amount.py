@@ -6,7 +6,6 @@ were read rightly by the reader and refused by code that knew digits and single 
 import pytest
 
 from packs.market_research_next import said_amount
-from packs.market_research_next.analysis import revenue_plan
 from packs.market_research_next.quantity import accepted
 from packs.market_research_next.said_amount import numbers_in
 
@@ -131,10 +130,21 @@ def test_whatever_is_typed_it_never_raises():
     assert numbers_in("5\u00a0k") == {5000}
 
 
-def test_a_scale_word_is_never_the_thing_a_count_is_of():
+@pytest.mark.parametrize("said, amount, of", [
+    ("₹4.5 lakh a month in sales", 4.5, "lakh"), ("4.5 lakh a month in sales", 4.5, "lakh"),
+    ("2 crore by 2030", 2, "crore"), ("15 hundred a month", 15, "hundred")])
+def test_a_scale_word_is_never_the_thing_a_count_is_of(said, amount, of):
     # "4.5 lakh a month in sales" was read as a goal of 4 customers (the line set, 2026-12-09).
-    assert revenue_plan._customers("₹4.5 lakh a month in sales") is None
-    assert revenue_plan._customers("4.5 lakh a month in sales") is None
-    assert revenue_plan._customers("2 crore by 2030") is None and revenue_plan._customers("15 hundred a month") is None
-    assert revenue_plan._customers("300 paying instructors by the end of next year") == {"amount": 300.0, "noun": "instructors"}
+    # One reader: a typed count of a scale word is refused at the gate, since the words
+    # say another amount (the wording reader's check, revenue_plan._customers, is gone).
+    kept, _, refused = accepted([{"kind": "goal_count", "amount": amount, "of": of, "said": said,
+                                  "field": "success_target"}], {"success_target": said})
+    assert kept == [] and len(refused) == 1
+
+
+def test_a_count_of_a_thing_is_kept_and_scale_words_are_known():
+    said = "300 paying instructors by the end of next year"
+    kept, _, _ = accepted([{"kind": "goal_count", "amount": 300, "of": "instructor", "said": said,
+                            "field": "success_target"}], {"success_target": said})
+    assert [(q.amount, q.of) for q in kept] == [(300, "instructor")]
     assert said_amount.SCALE_WORDS >= {"hundred", "thousand", "lakh", "lakhs", "crore", "million", "dozen"}

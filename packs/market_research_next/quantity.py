@@ -706,7 +706,7 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         return f"{q.kind} from an answer about someone else ({field})"
     if q.kind == "capacity" and (starting := _AT_FIRST.search(clause)):
         # What the founder expects to sell to begin with is not the most they can serve:
-        # the figure's own clause says which it is (the wording reader leaves it out too).
+        # the figure's own clause says which it is.
         return f"{q.kind} said as a start, not a limit ({starting.group(0)})"
     if q.kind in ("goal_sales", "goal_pay") and q.per and _unit(q.per) not in PERIODS:
         # "I keep about £6 a sale" is a margin. Read as the goal it stood as £6 a year
@@ -727,6 +727,11 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
     # What is counted, without the words that only say they pay: "300 paying instructors"
     # counts instructors, the unit the price is per.
     of = "-".join(w for w in (q.of or "").split("-") if w not in ("paying", "active")) or q.of
+    if q.kind in _COUNT_KINDS and of and _unit(of) in {_unit(w) for w in said_amount.MONEY_WORDS | said_amount.SCALE_WORDS}:
+        # Money or a scale word is never the thing a count is of: "1,800 pounds a month" is
+        # no goal of 1,800 customers (the rewording set, 2026-12-09; the guard was the older
+        # reader's until 2026-12-11).
+        return f"{q.kind} of {of}, which is money or a scale, not a thing counted"
     by = re.sub(r"^by\s+", "", q.by.strip(), flags=re.I) if q.by else q.by
     signs = _signs_in(quote)
     if q.currency and signs and not any(q.currency.upper() in money.could_be(s) for s in signs):
@@ -816,31 +821,36 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
         per, period = (f"{per}-{period}" if per else period), None
     days, weeks = q.days_a_week, q.weeks_a_year
     if q.kind == "capacity":
-        from .analysis import revenue_plan      # the one reading of "open tuesday to saturday"
-
         from . import plain
 
-        # The patterns read the answer in its plain form: "thirty-eight weeks a year" is
-        # 38 weeks, and was a whole year of 52 (the rewording set, 2026-12-10).
+        # The days and weeks are the reader's count, checked against the answer in its plain
+        # form ("thirty-eight weeks a year" is 38 weeks; the rewording set, 2026-12-10). Code
+        # never fills one in (one reader per figure, 2026-12-11): a count its words do not
+        # bear out is left unset, and the review page asks a rate by the day for its days.
         worded = plain.plain(text)
-        heard = revenue_plan._days_a_week(worded)
-        # Code counts the days where the answer says them plainly; where it speaks of days
-        # in a way code does not count ("alternate Saturdays", "closed Mondays"), the
-        # reader's count stands; where it says nothing of days, there is none.
-        # The days named in any language, not English alone.
+        heard = day_names.days_a_week_said(worded)
+        # Where the answer says the days plainly the reader's count must be that one; where
+        # it speaks of days in a way code does not count ("alternate Saturdays", "closed
+        # Mondays"), in any language, the reader's count stands; where it says nothing of
+        # days, there is none.
         spoken = _DAYS_SAID.search(text) or day_names.named(text)
-        days = (heard if heard is not None else days if spoken else None) if period == "day" else None
-        if period == "day" and days is None and every_day_said(text):
+        days = (days if (days is not None and (days == heard if heard is not None else spoken)) else None
+                ) if period == "day" else None
+        if period == "day" and days is None and heard is None and every_day_said(text):
             days = 7          # "open every day", "open seven days a week": the founder's own words
-        weeks = revenue_plan.weeks_a_year(worded)
-        if weeks is None:
-            # Said without "a year" ("call it 30 weeks", "I work 48 weeks"): the reader's
-            # count, from any record of this answer, where the answer says that number of
-            # weeks and not as weeks off. One such number, or none is taken.
-            said = {n for n in weeks_given | ({q.weeks_a_year} if q.weeks_a_year else set())
-                    if revenue_plan.weeks_said(worded, n)}
-            weeks = said.pop() if len(said) == 1 else None
-        if weeks is None and period in ("day", "week") and not _later(field) and (
+        # The weeks: the reader's count, from any record of this answer, where the answer
+        # says that number of weeks and not as weeks off ("48 weeks a year", "call it 30
+        # weeks"), and where a number of weeks a year it says is not another. One such
+        # number, or none is taken.
+        counted = day_names.weeks_a_year_said(worded)
+        said = {n for n in weeks_given | ({q.weeks_a_year} if q.weeks_a_year else set())
+                if day_names.weeks_said(worded, n) and (counted is None or n == counted)}
+        weeks = said.pop() if len(said) == 1 else None
+        # A number of days open the words bear out is the founder's own count of the year,
+        # and makes the weeks no matter ("60 rides a day, 10 weeks a year, 60 days in all").
+        counted_days = bool(q.days_open_a_year and period == "day" and day_names.counted(text, q.days_open_a_year)
+                            and q.days_open_a_year <= 7 * (counted or 53))
+        if weeks is None and period in ("day", "week") and not _later(field) and not counted_days and (
                 other := day_names.weeks_in_other_words(text)):
             # Weeks counted in another language ("socotim 30 de saptamani"): whether they
             # are worked, shut ("cierro 3 semanas"), every other one ("cada 2 semanas") or a
@@ -848,21 +858,23 @@ def _checked(q: Quantity, text: str, at: int, field: str, vocabulary: set[str], 
             # only. Left unread the rate ran 52 weeks, in silence (the unseen sets,
             # 2026-12-10). The founder is asked; what they type in answer is their word, and
             # stands.
-            return f"capacity over {other[0]:g} weeks said in words read in English only"
-        if weeks is None and period in ("day", "week") and not _later(field) and (
+            return f"{q.kind} over {other[0]:g} weeks said in words read in English only"
+        if weeks is None and period in ("day", "week") and not _later(field) and not counted_days and (
                 placed := [v for v, _, _ in said_amount.spans(worded) if 1 <= v <= 52 and v == int(v)
-                           and revenue_plan.weeks_said(worded, int(v))]):
+                           and day_names.weeks_said(worded, int(v))]):
             # Weeks said as worked ("which I count as 30 weeks") that no reading placed: the
             # reader gave none, so the rate ran 52 weeks in silence (a fourth reading of the
             # unseen sets, 2026-12-10). Asked, as weeks said in another language are.
-            return f"capacity over {placed[0]:g} weeks said in words read in English only"
+            return f"{q.kind} over {placed[0]:g} weeks said in words read in English only"
     # The days open in the year are the founder's own number or none: one the answer never
     # says is the reader's sum of a season, and is dropped as an unsaid amount is refused.
     # It is said as a number of days ("120 seats" is not days open), and is no more than
     # the weeks worked allow.
+    # The weeks the words say bound it as a check, whether or not a reading placed them.
+    bound = weeks or (day_names.weeks_a_year_said(plain_periods(text)) if q.days_open_a_year else None)
     open_days = q.days_open_a_year if (q.kind == "capacity" and period == "day" and q.days_open_a_year is not None
                                        and day_names.counted(text, q.days_open_a_year)
-                                       and q.days_open_a_year <= 7 * (weeks or 53)) else None
+                                       and q.days_open_a_year <= 7 * (bound or 53)) else None
     vat = q.vat if q.vat and _VAT_SAID.search(text) else None
     return dataclasses.replace(q, per=per, period=period, days_a_week=days, weeks_a_year=weeks, vat=vat,
                                days_open_a_year=open_days, times=1.0, every=span[1] if span and period == span[0] else 1.0,
@@ -1163,7 +1175,7 @@ def _each(q: Quantity, quantities: list[Quantity], sentences: Mapping[tuple[str,
     cost said to be for each of several
     with no such count is not a figure for a month, and is refused, so that the founder is
     asked (fourteen new businesses, 2026-12-10: "25 hrs a week at $65 an hour" stood as $65
-    a month). A capacity with no such count stands as it is said."""
+    a month). So is a capacity (2026-12-11)."""
     if q.kind not in ("fixed_cost", "capacity") or q.amount is None:
         return q
     # The founder's clause around the quote, not the quote alone: "5 nights a week" quoted
@@ -1172,7 +1184,7 @@ def _each(q: Quantity, quantities: list[Quantity], sentences: Mapping[tuple[str,
     # each van doing 4" is a total, and the "each" belongs to the 4. Words leading into the
     # quote are not read: reading them made "fuel £300 a month" after "£400 a month each" a
     # cost for each van (two reviews, 2026-12-10). Where the reader quotes too little, the
-    # two readers disagree and the founder is asked.
+    # number left out of every quote is asked (quantity_reader._uncovered).
     whole = _own_clause(q) or q.said
     own = _upto_next_number(whole, q.amount)
     per = q.per if q.per and _unit(q.per) not in PERIODS else None
@@ -1183,9 +1195,8 @@ def _each(q: Quantity, quantities: list[Quantity], sentences: Mapping[tuple[str,
     if own != whole and _EACH_SAID.search(plain_periods(own)):
         # Another number follows in the same words, and the "each" may be its own ("12 jobs
         # a day across all of them with each van doing 4"): code cannot tell, so a capacity
-        # stands as said and a cost for each is asked (two reviews, 2026-12-10).
-        if q.kind == "capacity":
-            return q
+        # is asked, a capacity as a cost: "10 cuts a day each, the three of us" stood as 10 in
+        # silence once nothing read the words a second time (one reader per figure, 2026-12-11).
         return f"{q.kind} given for each of several, beside another figure in the same words"
     if not _EACH_SAID.search(plain_periods(own)) and not (q.kind == "fixed_cost" and per and _unit(per) == "hour"):
         # No "each" in the figure's own words. One just after the quote, naming a thing the
@@ -1221,8 +1232,18 @@ def _each(q: Quantity, quantities: list[Quantity], sentences: Mapping[tuple[str,
         counts = {float(o.amount) for o in beside if _norm(o.said) in sentence}
     if len(counts) == 1:
         return dataclasses.replace(q, times=counts.pop())
-    if q.kind == "capacity":
+    times = _CALENDAR | {"hour", "hr", "night", "minute", "min", "shift", "evening", "morning", "afternoon"}
+    said_each = {_unit(m.group(1)) for m in _EACH_OF.finditer(plain_periods(own))} | ({_unit(per)} if per else set())
+    things = {t for t in said_each if t and t not in times | _NOT_A_THING and not day_names.named(t)}
+    if q.kind == "capacity" and not things and said_each:
+        # "3 weddings each Friday", "40 covers per night", "each night we can do 40": the
+        # rate's own time, not one for each of several things. Only where no each or per names
+        # a thing: "each groomer does 6 dogs per shift" and "per van we do 12 drops each
+        # morning" are for each of several (two reviews, 2026-12-11).
         return q
+    # With no one count beside it, a capacity for each of several is asked as a cost is:
+    # "each chair can do 8 cuts a day" with the chairs counted in another answer, or "14 a
+    # day each, me and Robin", stood as said for one once nothing read the words again.
     of = f"each {per}" if per else "each of several"
     return f"{q.kind} given for {of}, with no one count of them beside it"
 
@@ -1244,7 +1265,7 @@ def _latest(items: list[Quantity]) -> Quantity | None:
     answers = [q for q in items if _is_answer(q)]
     corrected = [q for q in items if _is_correction(q)]
     later = answers or corrected
-    return max(later, key=lambda q: q.order) if later else next(iter(items), None)
+    return max(later, key=lambda q: q.order) if later else min(items, key=lambda q: q.order, default=None)
 
 
 #: Words a correction uses to speak of the figure itself, which name no line of it.
@@ -1385,14 +1406,47 @@ def _said_once(costs: list[Quantity]) -> list[Quantity]:
     return [q for q in costs if any(q is k for k in kept)]
 
 
+def _items(priced: list[Quantity], answered: bool) -> list[Quantity]:
+    """The fixed costs that stand as items, from the two answers that give them. Not the
+    founder's total of the others; in the answer asking what a month costs in all, not a
+    lone amount beside items given in the other answer (their whole figure, which the review
+    page sets against the items) that the items make up, nor an amount the other answer
+    gives again. Every other line of that answer is a cost: "utilities and the rest $2,500",
+    said only there, was dropped (2026-12-11); a lone amount the items do not make up stands
+    beside them, and the review page asks which is right. And a total said straight after a
+    rate is the founder's own month of it: "$25 a Sunday, so $100" is one cost of $100."""
+    listed = [q for q in priced if q.field != "monthly_cost_estimate"]
+    estimate = [q for q in priced if q.field == "monthly_cost_estimate"]
+
+    def kept(q: Quantity) -> bool:
+        if (q.total and _sums(q, priced)) or _unnamed_total(q, priced):
+            return False
+        if q.field == "monthly_cost_estimate" and not answered and listed:
+            month = sum(o.month() for o in listed)
+            if len(estimate) == 1 and abs(q.month() - month) <= 0.05 * max(q.month(), month, 1.0):
+                return False            # the founder's whole figure, which the items make up
+            if any(abs(o.month() - q.month()) <= 0.005 * max(o.month(), q.month(), 1.0) for o in listed):
+                return False
+        return True
+
+    items = [q for q in priced if kept(q)]
+    for q in [q for q in items if q.total]:
+        if not any(q is o for o in items):
+            continue
+        # The rate's own clause may hold the "so" too: what is before is by place alone.
+        before = [o for o in items if o is not q and o.field == q.field and o.order < q.order]
+        last = max(before, key=lambda o: o.order, default=None)
+        if last is not None and abs(last.month() - q.month()) <= 0.25 * q.month():
+            items = [o for o in items if o is not last]
+    return items
+
+
 @dataclasses.dataclass(frozen=True)
 class FounderNumbers:
     """The accepted quantities of one founder, with the questions the calculator asks."""
     quantities: tuple[Quantity, ...] = ()
     ratios: tuple[Ratio, ...] = ()
     refused: tuple[str, ...] = ()
-    #: What the founder says a sale comes to on average, when they say it (`_stated_average`).
-    average: Quantity | None = None
 
     def __bool__(self) -> bool:
         return bool(self.quantities)
@@ -1433,13 +1487,6 @@ class FounderNumbers:
             # listed is only the first ("blow dry 120, mani-pedi 150, average bill per
             # visit 180", 2026-12-10).
             return summed_up[0]
-        if (self.average is not None and len(listed) > 1 and min(listed) <= self.average.amount <= max(listed)
-                and not any(q.period or _is_correction(q) for q in main)):
-            # Several prices listed, and the founder's own word on what a sale comes to:
-            # their summary is the answer to which price to use. The first listed was
-            # taken, and nothing said so, for 12 founders in 25 (2026-12-07). A price they
-            # corrected is their latest word; a price billed by the month is not averaged.
-            return self.average
         return _latest(main)
 
     def prices(self) -> list[Quantity]:
@@ -1610,8 +1657,7 @@ class FounderNumbers:
             # In the survey's own answer the items stand over the founder's total of them
             # ("rent 800, insurance 300, so £1,100 in all") and over their overall estimate.
             priced = [q for q in costs if q.amount is not None]
-            items = [q for q in priced if (answered or q.field != "monthly_cost_estimate")
-                     and not (q.total and _sums(q, priced)) and not _unnamed_total(q, priced)]
+            items = _items(priced, answered)
             if items:
                 costs = [q for q in costs if q.amount is None or any(q is item for item in items)]
         return [(q, (first[id(q)].label if id(q) in first else None) or q.label or q.said) for q in costs]
@@ -1774,9 +1820,9 @@ def says_not_known(text: Any) -> bool:
 def not_known(context: Mapping[str, Any], key: str) -> bool:
     """Whether the founder, asked for this figure on the review page, said they do not
     know it yet. A check question has to be answered before a report starts (2026-12-07):
-    the two readers disagreed, and an unanswered question left one reading in use as if it
-    were settled. "I don't know" is an answer, and the honest reading of it is that the
-    figure is not stated: the calculator works out nothing from it, from either reader."""
+    a figure in question, unanswered, was used as if it were settled. "I don't know" is an
+    answer, and the honest reading of it is that the figure is not stated: the calculator
+    works out nothing from it."""
     return says_not_known(founder_words(context).get(ANSWER_PREFIX + key))
 
 
@@ -1812,11 +1858,9 @@ def founder_numbers(context: Mapping[str, Any]) -> FounderNumbers:
     # Units the founder said are one sale, when asked: code reads the sentence they agreed
     # to, so it does not rest on the reader finding it again.
     ratios += [r for r in _said_same(words) if not any({r.unit, r.per} == {o.unit, o.per} for o in ratios)]
-    average = _stated_average(words)
     own = currency_of_the_business(context)
     quantities = [_in_its_currency(q, own) for q in quantities]
-    return FounderNumbers(tuple(quantities), tuple(ratios), tuple(refused),
-                          _in_its_currency(average, own) if average else None)
+    return FounderNumbers(tuple(quantities), tuple(ratios), tuple(refused))
 
 
 def currency_of_the_business(context: Mapping[str, Any]) -> str | None:
@@ -1850,30 +1894,6 @@ _SAID_AS_AVERAGE = re.compile(r"\b(?:average|on\s+average|averag(?:es|ed|ing)|ty
 #: Or sum up themselves from a price beside it: "£8 a foot ... so think of it as £48 a tree".
 #: The words alone say little ("delivery comes to £5"), so the sum is checked (`_summed_up`).
 _SUMS_UP = re.compile(r"\b(?:think\s+of\s+it\s+as|call\s+it|works?\s+out\s+(?:at|to|as)|comes?\s+(?:out\s+)?(?:to|at))\b", re.I)
-#: What a sale comes to on average, in the founder's own words: "the average job comes out
-#: around £75", "average order is about $30" (economics._AVERAGE reads the same words).
-_AVERAGE_SAID = re.compile(r"\baverage\s+([a-z]+)\s+(?:is|costs?|comes\s+(?:out\s+)?(?:to|at)?|"
-                           r"works\s+out\s+(?:to|at)?)\s*(?:about\s+|around\s+|roughly\s+)?"
-                           r"([$£€])(\d[\d,]*(?:\.\d+)?)", re.I)
-
-
-def _code_of(written: str) -> str:
-    """The currency a sign in the founder's words stands for until the business's own is
-    known: the one the world at large means by it (founder_numbers then says which)."""
-    return money.principal(written) or sorted(money.could_be(written))[0]
-
-
-def _stated_average(words: Mapping[str, str]) -> Quantity | None:
-    """The founder's own average for one sale, as a price; None when they give none."""
-    for field in ("unit_economics", "business_model", "pricing"):
-        found = _AVERAGE_SAID.search(str(words.get(field) or ""))
-        if found:
-            return Quantity(kind="price", amount=float(found.group(3).replace(",", "")),
-                            currency=_code_of(found.group(2)),
-                            per=_unit(found.group(1)), said=found.group(0), field=field)
-    return None
-
-
 # --------------------------------------------------------------------------- the survey's side
 #: What the survey's reader must return: one list of objects, each a Quantity or a Ratio.
 #: A price per use is "per" the thing used ("dog-day", "session"); "period" is only for a
@@ -1936,6 +1956,18 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
     for q in [p for p in [main, *(numbers.price(c) for c in channels)] if p is not None]:
         each = f"{_money(q)} per {(q.per or 'sale').replace('-', ' ')}" + (f" per {q.period}" if q.period else "")
         vat = {"included": ", VAT included", "excluded": ", plus VAT"}.get(q.vat or "", "")
+        # Only where the first said was taken for being first: not a price the founder called
+        # the usual one, one worked out from a commission, or one they typed (a review).
+        others = [o for o in numbers.prices() if not o.channel and o is not q and not q.channel
+                  and not _is_correction(q) and not q.usual and q.label != WORKED_OUT
+                  and o.amount != q.amount]
+        if others:
+            # Several prices for different things and none called the usual one: the first the
+            # founder said stands for every sale, and the line says so with the others, so the
+            # founder can see that a quote given as an example became the price (sets C and D).
+            each += (f", the first of {len(others) + 1} prices you gave (also "
+                     + ", ".join(f"{_money(o)} per {(o.per or 'sale').replace('-', ' ')}" for o in others[:3])
+                     + "); used for every sale")
         line(f"{q.channel.capitalize()} price" if q.channel else "Price", each + vat, q.said)
     for q in numbers.unit_costs():
         read = (f"{q.share * 100:.2f}".rstrip("0").rstrip(".") + "% of each sale") if q.share is not None else \
@@ -1971,7 +2003,13 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
         each = (f" ({q.times:g} {_plural(q.per, q.times)} at {q.amount:,g} each)" if q.times != 1 and q.per
                 else f" ({q.times:g} at {q.amount:,g} each)" if q.times != 1 else "")
         total = (q.amount or 0) * q.times
-        line("Capacity", f"{total:,g} {_plural(q.of, total or 2)} a {q.period}{days}{each}", q.said)
+        # The year it comes to, so a rate for one of several read as the whole ("280 a day"
+        # from "6 shearers x 280 a day") shows as the year the report will use.
+        if used is not None and used.get("days_a_week") != q.days_a_week:
+            q = dataclasses.replace(q, days_a_week=used.get("days_a_week"), weeks_a_year=used.get("weeks_a_year", q.weeks_a_year))
+        year = q.yearly() or 0          # in the capacity's own unit, all of them, over its days
+        a_year = f", so {year:,.0f} a year" if year and q.period != "year" else ""
+        line("Capacity", f"{total:,g} {_plural(q.of, total or 2)} a {q.period}{days}{each}{a_year}", q.said)
     for q in numbers.of_kind("ceiling"):
         line("Most you can serve", f"{q.amount:,g} {_plural(q.of, q.amount or 2)}", q.said)
     for r in numbers.ratios:
@@ -1979,7 +2017,11 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
              if r.amount != 1 else f"one {r.unit.replace('-', ' ')} is one {r.per.replace('-', ' ')}", r.said)
     q = numbers.goal()
     if q is not None:
-        if q.kind == "goal_count":
+        if q.kind == "goal_count" and q.period:
+            # A rate of sales, not a count of customers: "20 services a week".
+            read = (f"{q.amount:,g} {_plural(q.of, q.amount or 2)} a {q.period} of sales "
+                    f"({q.amount * PER_YEAR[q.period] / q.every:,.0f} a year)")
+        elif q.kind == "goal_count":
             read = f"{q.amount:,g} paying {_plural(q.of, q.amount or 2)}" + (f" by {q.by}" if q.by else "")
         else:
             what = "kept as pay, after costs" if q.kind == "goal_pay" else "in sales"

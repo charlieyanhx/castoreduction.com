@@ -450,9 +450,9 @@
   },
   {
    "case": "jam-maker",
-   "why": "The reader lists the wholesale price first and gives it no channel: which price is the price is then asked, not guessed.",
+   "why": "The reader lists the wholesale price first and gives it no channel: the price is the first the founder said ($9 at the market), never the first the reader listed, and which is the price is still asked (2026-12-11).",
    "expect": {
-    "price": "asked"
+    "price": "right"
    },
    "reading": {
     "quantities": [

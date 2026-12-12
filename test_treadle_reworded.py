@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from packs.market_research_next import line_set, quantity_reader, reworded, said_amount
-from packs.market_research_next.analysis import revenue_plan
+from packs.market_research_next import day_names, line_set, quantity_reader, reworded, said_amount
 from packs.market_research_next.quantity import accepted
 
 HOME = Path(__file__).parent / "tests" / "treadle" / "lines"
@@ -116,31 +115,39 @@ def test_a_range_marked_with_a_code_is_refused_as_a_price():
     assert not kept and len(refused) == 2 and all("range" in r for r in refused)
 
 
-def test_money_is_never_the_thing_a_count_is_of():
-    assert revenue_plan._customers("I want to take home 1,800 pounds a month") is None
-    assert revenue_plan._customers("900 dollars a week") is None and revenue_plan._customers("40 euros") is None
-    assert revenue_plan._customers("120 homes paying by the end of next year")["noun"] == "homes"
+def test_a_count_of_homes_is_a_count():
+    said = "120 homes paying by the end of next year"
+    kept, _, _ = accepted([{"kind": "goal_count", "amount": 120, "of": "home", "said": said}], {"success_target": said})
+    assert [(q.amount, q.of) for q in kept] == [(120, "home")]
+
+
+@pytest.mark.parametrize("said, amount, of", [
+    ("I want to take home 1,800 pounds a month", 1800, "pound"), ("900 dollars a week", 900, "dollar"),
+    ("40 euros", 40, "euro")])
+def test_money_is_never_the_thing_a_count_is_of(said, amount, of):
+    kept, _, _ = accepted([{"kind": "goal_count", "amount": amount, "of": of, "said": said}], {"success_target": said})
+    assert kept == []
 
 
 @pytest.mark.parametrize("text, weeks", [
     ("38 weeks a year", 38), ("38 weeks every year", 38), ("38 weeks per year", 38), ("38 weeks of the year", 38),
     ("38 weeks in the year", 38), ("38 weeks yearly", 38), ("38 weeks/year", 38), ("48 working weeks each year", 48)])
 def test_weeks_of_the_year_are_read_however_the_year_is_said(text, weeks):
-    assert int(revenue_plan._WEEKS_A_YEAR.search(text).group(1)) == weeks
+    assert int(day_names._WEEKS_A_YEAR.search(text).group(1)) == weeks
 
 
 def test_weeks_that_are_not_weeks_of_the_year():
     for text in ("3 weeks ago", "every 2 weeks", "38 weeks pregnant", "a year of 6 weeks' notice"):
-        assert revenue_plan._WEEKS_A_YEAR.search(text) is None, text
+        assert day_names._WEEKS_A_YEAR.search(text) is None, text
 
 
 def test_weeks_not_worked_are_not_the_weeks_worked():
     # "closed 4 weeks of the year" read as four weeks' work cut a year to a thirteenth (review, 2026-12-09).
     for text in ("closed 4 weeks of the year", "2 weeks every year we shut", "6 weeks a year off", "holiday 5 weeks per year",
                  "59 weeks a year", "0 weeks a year"):
-        assert revenue_plan.weeks_a_year(text) is None, text
-    assert revenue_plan.weeks_a_year("open 48 weeks a year, closed 4 weeks") == 48
-    assert revenue_plan.weeks_a_year("8 clubs a week, in term time only, which is 38 weeks every year") == 38
+        assert day_names.weeks_a_year_said(text) is None, text
+    assert day_names.weeks_a_year_said("open 48 weeks a year, closed 4 weeks") == 48
+    assert day_names.weeks_a_year_said("8 clubs a week, in term time only, which is 38 weeks every year") == 38
     rate = {"kind": "capacity", "amount": 30, "of": "cut", "period": "week", "said": "30 cuts a week"}
     kept, _, _ = accepted([rate], "30 cuts a week. Closed 4 weeks of the year.")
     assert kept[0].weeks_a_year is None and kept[0].yearly() == 30 * 52

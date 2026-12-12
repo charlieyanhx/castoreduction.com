@@ -103,6 +103,9 @@ def context(case: Mapping[str, Any]) -> dict:
     """The run's context a case stands for: the survey's record and, when the case has one,
     the map count."""
     intake = {"facts": dict(case["facts"]), "reach": {"ways": list(case["ways"])}}
+    if case.get("quantities"):
+        # The typed reading a survey run holds: the one reader of the founder's figures.
+        intake["quantities"] = list(case["quantities"])
     ctx: dict[str, Any] = {"prep": {"venture": {
         "attributes": _attributes(case),
         "customer_inputs": {"description": case["description"], "intake": intake}}}}

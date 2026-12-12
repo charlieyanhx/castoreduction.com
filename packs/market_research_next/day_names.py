@@ -194,3 +194,89 @@ def part_of_the_year(text: str) -> bool:
 def month_span(text: str) -> bool:
     """Whether `text` names a span of months that is part of the year."""
     return part_of_the_year(text)
+
+
+#: How a capacity's days and weeks are said, for the gate (quantity._checked) to check the
+#: reader's count against: "5 days a week", "Tuesday to Saturday", "48 working weeks a year".
+#: Code never fills a count in from these: a reader's count that they do not agree with is
+#: left unset, and the review page asks.
+_DAYS_A_WEEK = re.compile(r"\b([1-7]|one|two|three|four|five|six|seven)\s+days?\s+(?:a|per|each)\s+week\b",
+                          re.I)
+_DAY_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7}
+_WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+#: A weekday by its name or its usual short forms, never any word that starts like one:
+#: "month to month" was read as Monday to Monday, one day a week (review, 2026-12-06).
+_DAY = r"(mon|tue|wed|thu|fri|sat|sun)(?:s|days?|sdays?|nesdays?|rs?|rsdays?|urdays?)?"
+_DAY_RANGE = re.compile(rf"\b{_DAY}\s*(?:to|through|thru|until|-|–)\s*{_DAY}\b", re.I)
+#: The same said other ways: "a 5-day week", "weekdays only", "weekends", "Mon, Wed and Fri".
+#: Unread, the capacity ran over every day of the year (second review, 2026-12-06).
+_DAY_WEEK = re.compile(r"\b([1-7]|one|two|three|four|five|six|seven)[\s-]day\s+week\b", re.I)
+_WEEKDAYS_ONLY = re.compile(r"\bweekdays\b|\bmidweek\b", re.I)
+_WEEKENDS_ONLY = re.compile(r"\bweekends\b", re.I)
+_DAY_NAMED = re.compile(rf"\b{_DAY}\b", re.I)
+_DAY_LIST = re.compile(rf"\b{_DAY}(?:\s*(?:,|and|&|\+)\s*(?:and\s+)?{_DAY})+\b", re.I)
+_DAYS_NOT_COUNTED = re.compile(r"\b(?:no|not|never|closed|shut|except|excluding|apart\s+from|busiest|quietest)\b", re.I)
+
+
+def days_a_week_said(sentence: str) -> int | None:
+    """The days worked a week, said as a count ("5 days a week", "five days a week") or as
+    the days themselves ("open tuesday to saturday"). Only digits were read until
+    2026-12-01, so a shop open five days was given 365 days of capacity."""
+    said = _DAYS_A_WEEK.search(sentence)
+    if said:
+        word = said.group(1).lower()
+        return _DAY_WORDS.get(word) or int(word)
+    week = _DAY_WEEK.search(sentence)
+    if week:
+        word = week.group(1).lower()
+        return _DAY_WORDS.get(word) or int(word)
+    # A range is the days worked whatever else is said: "Monday to Friday, no weekends".
+    span = _DAY_RANGE.search(sentence)
+    if span:
+        first, last = (_WEEKDAYS.index(span.group(i).lower()) for i in (1, 2))
+        return (last - first) % 7 + 1
+    if _DAYS_NOT_COUNTED.search(sentence):
+        # "closed Mondays", "no weekends", "busiest on Saturdays": days are named, and not
+        # as the days worked. Counted, "6 a day, but no weekends" was a two-day week.
+        return None
+    weekdays, weekends = _WEEKDAYS_ONLY.search(sentence), _WEEKENDS_ONLY.search(sentence)
+    named = {m.group(1).lower() for m in _DAY_NAMED.finditer(sentence)}
+    if weekdays and weekends:
+        return 7
+    if weekdays or weekends:
+        return None if named else 5 if weekdays else 2      # "weekdays plus Saturday" is not five
+    # The days listed together: "Mon, Wed and Fri" is three. Days named apart ("I open on
+    # Monday 3rd and the pilot ends Friday") are dates, not the days worked.
+    listed = _DAY_LIST.search(sentence)
+    return len({d.lower() for d in _DAY_NAMED.findall(listed.group(0))}) if listed else None
+
+
+#: "38 weeks a year", said any of the ways a year is said after a number of weeks. With
+#: "every year" unread, a term-time club was given all 52 (the rewording set, 2026-12-09).
+_WEEKS_A_YEAR = re.compile(r"\b([1-5]?\d)\s+(?:working\s+)?weeks?\s*(?:(?:a|per|each|every|in\s+(?:a|the|each|every)|"
+                           r"of\s+(?:the|each|every)|out\s+of\s+(?:the|each|every))\s+year\b|/\s*year\b|yearly\b|annually\b)",
+                           re.I)
+#: Words that make a number of weeks the weeks not worked: "closed 4 weeks of the year".
+_WEEKS_NOT_WORKED = re.compile(r"\b(?:no|not|never|closed?|shuts?|off|holidays?|breaks?|away|vacation|except|"
+                               r"excluding|apart\s+from)\b", re.I)
+_CLAUSE = re.compile(r"[^.;:!?()\n,]+")
+
+
+def weeks_a_year_said(text: str) -> int | None:
+    """The weeks worked a year, where the words say them: "48 weeks a year", "38 weeks of
+    the year". Not the weeks the same words say are not worked: "closed 4 weeks of the
+    year" read as four weeks' work cut a year's capacity to a thirteenth (review,
+    2026-12-09). Those are left unread, and the year stands whole."""
+    for clause in _CLAUSE.finditer(text or ""):
+        said = _WEEKS_A_YEAR.search(clause.group(0))
+        if said and 1 <= int(said.group(1)) <= 52 and not _WEEKS_NOT_WORKED.search(clause.group(0)):
+            return int(said.group(1))
+    return None
+
+
+def weeks_said(text: str, weeks: int) -> bool:
+    """Whether `text` says `weeks` as a number of weeks, and not of weeks off: "call it 30
+    weeks", "I work 48 weeks". Not "every 2 weeks", "3 weeks ago" or "6 weeks ahead"."""
+    said = re.compile(rf"(?<![\d.,])(?<!every\s){int(weeks)}\s+(?:working\s+|full\s+)?weeks\b"
+                      r"(?!\s+(?:ago|ahead|before|later|after|notice|old|out|in\s+advance)\b|')", re.I)
+    return any(said.search(c.group(0)) and not _WEEKS_NOT_WORKED.search(c.group(0)) for c in _CLAUSE.finditer(text or ""))

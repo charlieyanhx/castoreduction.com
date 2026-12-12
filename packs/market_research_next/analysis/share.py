@@ -295,16 +295,15 @@ def _other_currency(context: Mapping[str, Any], currency: str | None) -> str | N
     the market's currency is one of them."""
     from .. import money
     from ..quantity import founder_numbers
-    from . import revenue_plan
 
     if not currency:
         return None
     typed = founder_numbers(dict(context)).goal()
-    if typed is not None and money.code(typed.currency):
+    if typed is None:
+        return None
+    if money.code(typed.currency):
         return money.code(typed.currency) if money.code(typed.currency) != money.code(currency) else None
-    # Read here and not through goal_of, which would enter the goal in the run's record twice.
-    read = revenue_plan.read_target(revenue_plan.answer_to(dict(context), "success_target")) or {}
-    sign = str((typed.sign if typed is not None else None) or read.get("sign") or "")
+    sign = str(typed.sign or "")
     could = money.could_be(sign)
     if not could or money.code(currency) in could:
         return None

@@ -154,7 +154,7 @@ def test_the_readback_says_each_number_as_the_calculator_will_use_it():
     assert read["Price"] == "£45 per guest night, VAT included"
     assert read["Fixed costs"] == "£1,245 a month across 2 items"
     assert read["Not priced yet"].startswith("council tax")
-    assert read["Capacity"] == "200 guest nights a month"
+    assert read["Capacity"] == "200 guest nights a month, so 2,400 a year"
     assert read["Goal"] == "£6,000 a month in sales (£72,000 a year)"
 
 
@@ -272,12 +272,18 @@ def test_a_cost_paid_once_is_not_a_monthly_cost_and_another_currency_is_not_the_
 
 
 def test_working_days_and_the_vat_basis_come_from_the_answer_not_the_tag():
+    answers = {"service_capacity": "8 houses a day, 5 days a week, 48 weeks a year", "business_model": "£50 a house"}
+    rate = {"kind": "capacity", "amount": 8, "of": "house", "period": "day", "said": "8 houses a day"}
     kept, _, _ = accepted([
-        {"kind": "capacity", "amount": 8, "of": "house", "period": "day", "days_a_week": 7, "said": "8 houses a day"},
+        {**rate, "days_a_week": 5, "weeks_a_year": 48},
         {"kind": "price", "amount": 50, "currency": "GBP", "per": "house", "vat": "included", "said": "£50 a house"}],
-        {"service_capacity": "8 houses a day, 5 days a week, 48 weeks a year", "business_model": "£50 a house"})
+        answers)
     assert (kept[0].days_a_week, kept[0].weeks_a_year, kept[0].yearly()) == (5, 48, 8 * 5 * 48)
     assert kept[1].vat is None and kept[1].field == "business_model"
+    # The reader's days and weeks stand only where the answer agrees; code never fills them
+    # in (one reader per figure). A wrong tag with the weeks left out is refused, and asked.
+    kept, _, refused = accepted([{**rate, "days_a_week": 7}], answers)
+    assert kept == [] and "48 weeks" in refused[0]
 
 
 def test_a_ratio_of_one_needs_both_its_units_in_the_quote():
@@ -303,7 +309,7 @@ def test_the_founders_own_total_is_not_added_to_the_parts_it_sums():
 
 def test_capacity_is_the_founders_own_total_whichever_line_the_reader_listed_first():
     answer = "6 dogs a day, 5 days a week. so like 120 dogs a month"
-    rate = {"kind": "capacity", "amount": 6, "of": "dog", "period": "day", "said": "6 dogs a day"}
+    rate = {"kind": "capacity", "amount": 6, "of": "dog", "period": "day", "days_a_week": 5, "said": "6 dogs a day"}
     total = {"kind": "capacity", "amount": 120, "of": "dog", "period": "month", "said": "so like 120 dogs a month"}
     for order in ([rate, total], [total, rate]):
         assert founder_numbers(words(service_capacity=answer, quantities=order)).capacity("dog")["yearly"] == 1440
@@ -516,11 +522,16 @@ def test_a_recurring_cost_said_with_once_or_upfront_is_still_recurring():
     assert "paid once" in _one({**weekly, "amount": 400, "label": "sign", "said": "sign £400 one-off"}, "sign £400 one-off")
 
 
-def test_the_days_worked_are_read_however_they_are_said():
-    rate = {"kind": "capacity", "amount": 6, "of": "dog", "period": "day", "days_a_week": 7, "said": "6 dogs a day"}
+def test_the_days_worked_are_checked_however_they_are_said():
+    # One reader: the reader's count of the days stands where the words agree with it, and a
+    # count they do not say is dropped. Code never fills the days in from the words.
+    rate = {"kind": "capacity", "amount": 6, "of": "dog", "period": "day", "said": "6 dogs a day"}
     for answer, days in (("6 dogs a day, weekdays only", 5), ("6 dogs a day on Mon, Wed and Fri", 3),
-                         ("6 dogs a day, weekends", 2), ("6 dogs a day, a 5-day week", 5), ("6 dogs a day", None)):
-        assert _one(rate, answer).days_a_week == days, answer
+                         ("6 dogs a day, weekends", 2), ("6 dogs a day, a 5-day week", 5)):
+        assert _one({**rate, "days_a_week": days}, answer).days_a_week == days, answer
+        assert _one({**rate, "days_a_week": 7}, answer).days_a_week is None, answer
+        assert _one(rate, answer).days_a_week is None, answer
+    assert _one({**rate, "days_a_week": 7}, "6 dogs a day").days_a_week is None
     # Where the answer speaks of days and code cannot count them, the reader's count stands.
     assert _one({**rate, "days_a_week": 2}, "6 dogs a day, alternate Saturdays and bank holidays").days_a_week == 2
 
@@ -597,19 +608,20 @@ def test_a_correction_finds_its_line_by_part_of_its_name_or_by_being_the_only_on
 
 def test_a_capacity_said_by_the_day_meets_a_price_for_a_day_of_the_thing():
     ctx_quantities = [{"kind": "price", "amount": 32, "currency": "GBP", "per": "dog", "period": "day", "said": "£32 a day per dog"},
-                      {"kind": "capacity", "amount": 6, "of": "dog", "period": "day", "said": "6 dogs a day"}]
+                      {"kind": "capacity", "amount": 6, "of": "dog", "period": "day", "days_a_week": 5,
+                       "said": "6 dogs a day"}]
     numbers = founder_numbers(words(business_model="£32 a day per dog", service_capacity="6 dogs a day, weekdays only",
                                     quantities=ctx_quantities))
     assert numbers.price().per == "dog-day" and numbers.capacity("dog-day")["yearly"] == 6 * 5 * 52
 
 
 def test_days_that_are_named_but_not_as_the_days_worked_are_left_to_the_reader():
-    from packs.market_research_next.analysis import revenue_plan
+    from packs.market_research_next.day_names import days_a_week_said
     for answer in ("6 dogs a day, but no weekends", "closed Sundays and Mondays", "open every day. Busiest on Saturdays and Sundays",
                    "I open on Monday 3rd and the pilot ends Friday", "weekdays plus Saturday"):
-        assert revenue_plan._days_a_week(answer) is None, answer
-    assert revenue_plan._days_a_week("weekdays and weekends") == 7
-    assert revenue_plan._days_a_week("5 days a week, closed Sundays") == 5
+        assert days_a_week_said(answer) is None, answer
+    assert days_a_week_said("weekdays and weekends") == 7
+    assert days_a_week_said("5 days a week, closed Sundays") == 5
     rate = {"kind": "capacity", "amount": 6, "of": "dog", "period": "day", "days_a_week": 5, "said": "6 dogs a day"}
     assert _one(rate, "6 dogs a day, but no weekends").days_a_week == 5         # the reader's count stands
 
@@ -668,7 +680,7 @@ def test_one_more_cost_of_a_sale_typed_with_so_is_added_not_made_the_whole_cost(
 
 
 def test_a_corrected_rate_keeps_the_days_of_the_line_it_corrects():
-    read = [{"kind": "capacity", "amount": 6, "of": "visit", "period": "day", "said": "6 visits a day"},
+    read = [{"kind": "capacity", "amount": 6, "of": "visit", "period": "day", "days_a_week": 5, "said": "6 visits a day"},
             {"kind": "capacity", "amount": 8, "of": "visit", "period": "day", "said": "8 visits a day", "field": "number_corrections"}]
     numbers = founder_numbers(words(service_capacity="6 visits a day, 5 days a week",
                                     number_corrections="actually I can do 8 visits a day", quantities=read))
