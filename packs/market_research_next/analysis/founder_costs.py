@@ -82,7 +82,7 @@ def stated_total(numbers) -> tuple[float, float, str] | None:
     the latest amount their words say is a total, unused by the calculator, that the items of
     its own answer do not make up (a subtotal of its own answer agrees with itself, 2026-12-11).
     None where there is no such total, or no items."""
-    from ..quantity import _sums
+    from ..quantity import ANSWER_PREFIX, DAYS_PREFIX, _sums
 
     lines = [q for q, _ in numbers.fixed_cost_lines() if q.amount is not None]
     estimate = [q for q in numbers.of_kind("fixed_cost") if q.amount and q.field == "monthly_cost_estimate"]
@@ -90,7 +90,10 @@ def stated_total(numbers) -> tuple[float, float, str] | None:
     if len(estimate) == 1 and listed:
         return round(estimate[0].month(), 2), round(sum(q.month() for q in listed), 2), estimate[0].said
     used = {id(q) for q in lines}
-    every = [q for q in numbers.of_kind("fixed_cost") if q.amount and q.field != "scalability"]
+    # Never an answer about one line's days as a total: it is that line's ("…, so TOP 34,200
+    # a year", a review, 2026-12-11).
+    every = [q for q in numbers.of_kind("fixed_cost") if q.amount and q.field != "scalability"
+             and not q.field.startswith(ANSWER_PREFIX + DAYS_PREFIX)]
     whole = [q for q in every if id(q) not in used and q.total
              and not _sums(q, [o for o in every if o.field == q.field])]
     if not whole or not lines:

@@ -2056,6 +2056,12 @@ def _corrections_still_standing(session: dict, answers: dict) -> tuple[list, dic
         return corrections, answered
     changed = {f for f in set(seen) | set(answers) if seen.get(f) != answers.get(f)}
     figures = {key for key, fields in quantity_reader._ANSWERS_FOR.items() if changed & set(fields)}
+    # An answer about one cost's days is named by the answer that cost is in: when that
+    # answer changes, the line it was about may be another (quantity.day_key).
+    lines = {k for k in answered if any(k.startswith(f"{quantity.DAYS_PREFIX}{f}_") for f in changed)}
+    if lines:
+        answered = {k: v for k, v in answered.items() if k not in lines}
+        session["number_answers"] = answered
     if not figures:
         return corrections, answered
     stale = {q.get("context") for q in session.get("quantities") or []
