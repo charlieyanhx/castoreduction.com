@@ -940,7 +940,12 @@ def _after_amount(text: str, at: int, quote: str, figure: float | None) -> str:
     the words of the figures beside it ("Rent £600, plus the pitch £80 from April")."""
     place = _amount_place(figure, text, at, quote)
     start = place[1] if place else at + len(quote)
-    end = _NEXT_AMOUNT.search(text, start)
+    # A span said straight after the amount is its own ("300 every 2 months, March to
+    # October"): its number is no next amount, or the months after it went unread (a review,
+    # 2026-12-11).
+    lead = re.match(r"[\s,]*", text[start:]).end()
+    span = _EVERY.match(text, start + lead)
+    end = _NEXT_AMOUNT.search(text, span.end() if span else start)
     return text[start:end.start() if end else len(text)]
 
 

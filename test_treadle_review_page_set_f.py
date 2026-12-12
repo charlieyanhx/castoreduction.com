@@ -128,3 +128,15 @@ def test_a_cost_said_for_a_season_asks_for_the_months_costs_in_all():
                   said="Two students every season, TOP 1,750 between them", field="fixed_costs")]
     asked = _asked(answers, items)
     assert "in a month in all" in asked["fixed_costs"]["ask"] and "for a whole year" not in asked["fixed_costs"]["ask"]
+
+
+def test_months_named_after_a_span_are_read_when_the_reader_gives_none():
+    said = "Pest control TOP 300 every 2 months, March to October only."
+    record = dict(kind="fixed_cost", amount=300, currency="TOP", period="month", label="pest control",
+                  said="Pest control TOP 300 every 2 months", field="fixed_costs")
+    _, refused = _numbers({"fixed_costs": said}, [record])
+    assert refused and "some months" in refused[0]
+    # A span over the whole year with nothing named after it stands, as before.
+    record = dict(record, said="Pest control TOP 300 every 2 months")
+    numbers, refused = _numbers({"fixed_costs": "Pest control TOP 300 every 2 months."}, [record])
+    assert not refused and round(numbers.fixed_costs()[0][0]["amount"]) == 150
