@@ -276,8 +276,19 @@ class Quantity:
             return self.amount * self.times * 7 * self.weeks_a_year / self.every
         if self.period == "week" and self.weeks_a_year:
             return self.amount * self.times * self.weeks_a_year / self.every
-        part = self.months_a_year / 12 if self.months_a_year and self.period in ("week", "month") else 1.0
+        # Months a year only for a cost said by the month in some months; "1,500 every 3 months"
+        # is four times a year by its span, and the reader's months a year (4) on top of it
+        # divided it twice (set F, 2026-12-11).
+        part = (self.months_a_year / 12 if self.months_a_year and self.period in ("week", "month")
+                and not self.whole_year_by_span() else 1.0)
         return self.amount * self.times * PER_YEAR[self.period] * part / self.every
+
+    def whole_year_by_span(self) -> bool:
+        """Whether a cost said every few months has months a year that are only its payments
+        over the whole year ("every 3 months", four times): its span says it already. Months
+        that with the span do not make a year ("every 2 months, March to October") are a
+        season, and stand (a review, 2026-12-11)."""
+        return self.every != 1 and bool(self.months_a_year) and abs(self.months_a_year * self.every - 12) <= 0.5
 
     def monthly(self) -> float | None:
         year = self.yearly()
@@ -994,6 +1005,13 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
             [f for f in found if _later(f[1])] if _later(hint) else [])
         order, field, text, at = (max(later, key=lambda f: (_later(f[1]), f[0])) if later
                                   else next((f for f in found if f[1] == hint), found[0]))
+        if (field.startswith(ANSWER_PREFIX + UNITS_PREFIX) and item.get("kind") in ("capacity", "count", "ceiling")
+                and item.get("of") and item.get("per") and not item.get("period") and item.get("amount")):
+            # Asked whether one of the unit sold is one of another, "No. One tour carries up to
+            # 11 heads" says how many of the one are in the other: that conversion, never a
+            # capacity with no period (set F, 2026-12-11).
+            item = {"ratio": True, "amount": item["amount"], "unit": item["of"], "per": item["per"], "said": said,
+                    "field": field}
         try:
             if item.get("ratio") or ("unit" in item and "per" in item and "kind" not in item):
                 ratio = Ratio.from_dict({**item, "field": field})
@@ -1059,7 +1077,8 @@ def accepted(raw: Iterable[Mapping[str, Any]], founder_text: Any) -> tuple[list[
         if isinstance(checked, str):
             refused.append(f"{checked}: {said[:80]!r}")
             continue
-        if checked.kind == "fixed_cost" and checked.period in ("week", "month") and not _later(field) and (
+        if checked.kind == "fixed_cost" and checked.period in ("week", "month") and not _later(field) and not (
+                checked.whole_year_by_span() and not day_names.part_of_the_year(_after_amount(text, at, quote, figure))) and (
                 checked.months_a_year or day_names.part_of_the_year(_after_amount(text, at, quote, figure))):
             # A cost by the month paid in some months only ("FB ads 15k a month during the
             # season, Feb to May and Aug to Nov") was counted for twelve (the unseen sets,
@@ -1571,7 +1590,8 @@ class FounderNumbers:
             return None
         return Quantity(kind="price", amount=round(c.share * value.amount, 2), currency=value.currency,
                         per=value.per or c.per or "sale", period=value.period, label=WORKED_OUT,
-                        said=f"{c.said}; {value.said}", field="", order=max(c.order, value.order))
+                        said=c.said if c.said == value.said else f"{c.said}; {value.said}", field="",
+                        order=max(c.order, value.order))
 
     def paid_by_commission(self) -> bool:
         """Whether the business is paid a share of each sale: then the price is the typed
@@ -2082,9 +2102,14 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
     if unknown:
         line("Not priced yet", ", ".join(unknown) + " (left out until you have a figure)")
     used = numbers.capacity(main.per) if main is not None and main.per else None
+    # The founder's own answer or correction stands for the capacity, even where it cannot be
+    # put in the unit sold: shown alone, never beside the line it replaced (set F, 2026-12-11).
+    latest = numbers.answered("capacity") or numbers.corrected("capacity")
     for q in numbers.of_kind("capacity"):
         if used is not None and q.said != used["said"]:
             continue                # the line the calculator uses, not every rate beside it
+        if used is None and latest and q not in latest:
+            continue
         worked = used["days_a_week"] if used is not None else q.days_a_week
         season = used["days_open_a_year"] if used is not None else q.days_open_a_year
         days = f", {season} days a year" if season else f", {worked} days a week" if worked else ""
@@ -2099,7 +2124,8 @@ def readback(numbers: FounderNumbers) -> list[dict[str, str]]:
             q = dataclasses.replace(q, days_a_week=used.get("days_a_week"), weeks_a_year=used.get("weeks_a_year", q.weeks_a_year))
         year = q.yearly() or 0          # in the capacity's own unit, all of them, over its days
         a_year = f", so {year:,.0f} a year" if year and q.period != "year" else ""
-        line("Capacity", f"{total:,g} {_plural(q.of, total or 2)} a {q.period}{days}{each}{a_year}", q.said)
+        when = f" a {q.period}" if q.period else f" per {q.per.replace('-', ' ')}" if q.per else ""
+        line("Capacity", f"{total:,g} {_plural(q.of, total or 2)}{when}{days}{each}{a_year}", q.said)
     for q in numbers.of_kind("ceiling"):
         line("Most you can serve", f"{q.amount:,g} {_plural(q.of, q.amount or 2)}", q.said)
     for r in numbers.ratios:

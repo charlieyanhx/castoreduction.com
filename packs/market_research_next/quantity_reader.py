@@ -492,7 +492,8 @@ def _doubted(refused: Any, numbers: FounderNumbers | None = None,
             continue              # the question about that line's days is open already
         kind = head.split(" ", 1)[0]
         key = kinds.get(kind)
-        why = "months" if "some months" in head else "weeks" if "weeks said in words" in head else ""
+        why = ("months" if "some months" in head else "weeks" if "weeks said in words" in head
+               else "season" if "no number of months" in head else "")
         if kind in _COST_KINDS and quote.strip() and answers:
             # A cost refused in the answer about another sum leaves that sum short, whatever
             # kind the reader gave it: "One zirconia disc is $90", read as a cost paid once
@@ -664,6 +665,12 @@ def questions(answers: Mapping[str, str], description: str, numbers: FounderNumb
                                 "Type each cost with the months a year you pay it, in figures." if why == "months" else
                                 f"We could not tell how many weeks a year \"{quote[:90]}\" is for. Type it again "
                                 "with the days a week and the weeks a year you are open, in figures." if why == "weeks" else
+                                f"Your {what} is said for a season (\"{quote[:90]}\"), and we cannot tell how many months "
+                                "that is. Type it for a whole year, in figures (for example \"60,000 a year\"), or type "
+                                "\"I don't know yet\"." if why == "season" and key == "goal" else
+                                f"One of your costs is said for a season (\"{quote[:90]}\"), and we cannot tell how many "
+                                "months that is. Type what your fixed costs come to in a month in all, in figures."
+                                if why == "season" and key == "fixed_costs" else
                                 f"We could not check a figure for your {what} against your words: "
                                 f"\"{quote[:90]}\". Type it in figures, with what it is per and how often.")})
             continue
