@@ -23,10 +23,37 @@ YEARS = [{"year": "1", "units": 100, "unit": "sale", "price": 10.0, "revenue": 1
 def test_every_number_shown_is_in_the_tables():
     for country in survival.HELD:
         row = survival.beside_forecast(country)
-        held = {f"{v:g}" for v in survival.figures(row["source"]["key"])}
-        shown = set(re.findall(r"\d+(?:\.\d+)?", row["value"] + " " + row["note"]))
+        held = survival.figures(row["source"]["key"])
+        shown = {float(n) for n in re.findall(r"\d+(?:\.\d+)?", row["value"] + " " + row["note"])}
         assert shown and shown <= held, (country, shown - held)
         assert row["source"]["url"].startswith("https://") and row["source"]["name"]
+
+
+def test_the_united_kingdom_rates_are_the_workbooks_own():
+    # ONS, Business demography, UK: 2025, reference tables (published 19 November 2026),
+    # table 4.1, row "Total" under 2020, the only birth year with five years recorded.
+    # Every rate is the workbook's percent, which is its rounded count of survivors over
+    # its rounded count of births.
+    assert survival.UK == {"born": 2020, "after": {1: 92.9, 2: 71.3, 3: 53.0, 4: 44.0, 5: 37.6}}
+    births, *alive = survival.UK_COUNTS
+    for years, rate in survival.UK["after"].items():
+        assert round(100 * alive[years - 1] / births, 1) == rate, years
+    assert "datasets/businessdemographyreferencetable" in survival.SOURCES["ons"].url
+    assert "table 4.1" in survival.SOURCES["ons"].name
+
+
+def test_the_united_kingdom_row_gives_one_to_five_years_for_one_group():
+    row = survival.beside_forecast("GB")
+    assert row["value"] == ("92.9% after one year, 71.3% after two years, 53.0% after three years, "
+                            "44.0% after four years and 37.6% after five years")
+    assert re.findall(r"after (\w+) years?", survival.beside_forecast("US")["value"]) == ["one", "two", "three"]
+    # One group of businesses, named once, so no line that prints the row mixes two.
+    assert "born in 2020" in row["note"] and "2021" not in row["value"] + row["note"]
+    from packs.market_research_next.analysis import structure
+
+    rows = {r["id"]: r for r in structure.drivers(_context("GB"))}
+    said = structure.said(rows["entry.survival"])
+    assert "44.0% after four years and 37.6% after five years" in said
 
 
 def test_nothing_is_said_for_a_country_with_nothing_held():
@@ -60,7 +87,8 @@ def test_the_numbers_table_shows_it_under_the_years_with_its_source():
     held = survival.beside_forecast("GB")
     html = render.key_figures({"revenue": {"metrics": {"years": YEARS, "survival": held}}})
     assert html.index("Year 1 revenue") < html.index("New businesses still trading")
-    assert "37.6% after five years" in html and held["source"]["url"] in html and "Sourced" in html
+    assert "92.9% after one year" in html and "37.6% after five years" in html
+    assert held["source"]["url"] in html and "Sourced" in html
     # A report made before the record was kept shows the table as it was.
     assert "still trading" not in render.key_figures({"revenue": {"metrics": {"years": YEARS}}})
 
