@@ -2,7 +2,7 @@
  "guesthouse": [
   {
    "price": "right",
-   "unit_cost": "right",
+   "unit_cost": "asked",
    "fixed_costs": "right",
    "capacity": "right",
    "goal": "right"

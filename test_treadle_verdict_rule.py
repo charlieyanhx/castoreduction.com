@@ -297,12 +297,26 @@ def test_no_number_in_the_reasons_is_one_the_figures_do_not_give(path):
 
 
 # --------------------------------------------------------------------------- the real calculator
-def _business(**facts) -> dict:
-    return {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+def _business(quantities, **facts) -> dict:
+    """The answers and the typed records a reader gives for them, each quoting the answer
+    verbatim: the calculator reads its figures from these alone (one reader per figure)."""
+    from packs.market_research_next import quantity_reader as qr
+
+    return qr._context(facts, "", quantities)
+
+
+def _usd(kind, amount, said, field, **more):
+    return {"kind": kind, "amount": amount, "currency": "USD", "said": said, "field": field, **more}
 
 
 def test_a_studio_the_calculator_works_out_is_judged_on_its_own_figures():
-    result = _business(business_model="Studio hire, $40 an hour.",
+    result = _business([_usd("price", 40, "$40 an hour", "business_model", per="hour"),
+                        _usd("unit_cost", 5, "About $5 per hour to run", "unit_economics", per="hour"),
+                        _usd("fixed_cost", 2100, "Rent $2,100", "fixed_costs", label="rent"),
+                        _usd("fixed_cost", 1400, "staff $1,400", "fixed_costs", label="staff"),
+                        {"kind": "capacity", "amount": 50, "of": "hour", "period": "week",
+                         "said": "Open 50 hours a week", "field": "service_capacity"}],
+                       business_model="Studio hire, $40 an hour.",
                        unit_economics="About $5 per hour to run. We charge $40 per hour.",
                        fixed_costs="Rent $2,100, staff $1,400.", monthly_cost_estimate="About $3,500 a month.",
                        service_capacity="Open 50 hours a week.")
@@ -311,7 +325,11 @@ def test_a_studio_the_calculator_works_out_is_judged_on_its_own_figures():
 
 
 def test_a_subscription_the_calculator_works_out_has_no_capacity_to_test():
-    result = _business(business_model="Subscription, $30 a month.",
+    result = _business([_usd("price", 30, "Subscription, $30 a month", "business_model", period="month"),
+                        _usd("unit_cost", 20, "Each box costs $20 to make and ship", "unit_economics"),
+                        _usd("fixed_cost", 1500, "Rent $1,500", "fixed_costs", label="rent"),
+                        _usd("fixed_cost", 500, "software $500", "fixed_costs", label="software")],
+                       business_model="Subscription, $30 a month.",
                        unit_economics="Each box costs $20 to make and ship.",
                        monthly_cost_estimate="About $2,000 a month.", fixed_costs="Rent $1,500, software $500.")
     v = V.of(result, PAID)
@@ -319,17 +337,30 @@ def test_a_subscription_the_calculator_works_out_has_no_capacity_to_test():
 
 
 def test_a_cost_above_the_price_the_calculator_drops_is_never_proceed():
-    result = _business(business_model="Lessons at $50 per lesson.", unit_economics="Each lesson costs us about $60.",
+    result = _business([_usd("price", 50, "$50 per lesson", "business_model", per="lesson"),
+                        _usd("unit_cost", 60, "Each lesson costs us about $60", "unit_economics", per="lesson"),
+                        _usd("fixed_cost", 3000, "Rent $3,000", "fixed_costs", label="rent")],
+                       business_model="Lessons at $50 per lesson.", unit_economics="Each lesson costs us about $60.",
                        fixed_costs="Rent $3,000.", monthly_cost_estimate="About $3,000 a month.")
     assert V.of(result, PAID)["row"] == 1
 
 
-def test_a_membership_the_calculator_works_out_reaches_the_rule():
-    # Break-even on sessions alone, 200 a month, is beyond 40 sessions a week; with the
-    # member target it is 100, within it.
-    result = _business(business_model="Pay per session. Membership $10 a month for 50% off.",
+def test_a_membership_the_calculator_works_out_is_judged_on_sessions_alone():
+    # One reader: a membership is no typed figure, so the calculator gives no member
+    # break-even and the rule never reaches "members_needed". Break-even on sessions alone,
+    # 200 a month, is beyond 40 sessions a week (about 173 a month): do not proceed.
+    # (While the wording reader stood, the member target brought it to 100, within capacity.)
+    result = _business([_usd("price", 10, "Membership $10 a month", "business_model", per="membership", period="month"),
+                        _usd("price", 12, "Average session is about $12", "unit_economics", per="session"),
+                        _usd("unit_cost", 2, "Each session costs us about $2", "unit_economics", per="session"),
+                        _usd("fixed_cost", 1500, "Rent $1,500", "fixed_costs", label="rent"),
+                        _usd("fixed_cost", 500, "staff $500", "fixed_costs", label="staff"),
+                        {"kind": "capacity", "amount": 40, "of": "session", "period": "week",
+                         "said": "We can run 40 sessions a week", "field": "service_capacity"}],
+                       business_model="Pay per session. Membership $10 a month for 50% off.",
                        unit_economics="Each session costs us about $2. Average session is about $12.",
                        fixed_costs="Rent $1,500, staff $500.", monthly_cost_estimate="About $2,000 a month.",
                        success_target="100 members in the first year.", service_capacity="We can run 40 sessions a week.")
     v = V.of(result, PAID)
-    assert v["economics"]["state"] == V.WITHIN and "members_needed" in _codes(v)
+    assert v["economics"]["state"] == V.BEYOND and v["verdict"] == V.DO_NOT
+    assert "members_needed" not in _codes(v)

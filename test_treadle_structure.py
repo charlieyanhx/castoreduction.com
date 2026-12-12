@@ -20,6 +20,32 @@ COFFEE = {"pricing": "£4 per coffee",
           "fixed_costs": "Pitch fee £300 a month, insurance £60 a month"}
 
 
+def _gbp(kind, amount, said, **more):
+    return {"kind": kind, "amount": amount, "currency": "GBP", "said": said, **more}
+
+
+#: What the survey's reader types for each answer below that states a figure, quoting the
+#: founder's words verbatim. The figures are read only from these records (one reader per
+#: figure, 2026-12-11): words alone give none.
+READ = {
+    "£4 per coffee": [_gbp("price", 4, "£4 per coffee", per="coffee")],
+    "$4 per coffee": [{"kind": "price", "amount": 4, "currency": "USD", "said": "$4 per coffee", "per": "coffee"}],
+    "Each coffee costs £1.20 in beans and milk.": [_gbp("unit_cost", 1.2, "Each coffee costs £1.20", per="coffee")],
+    "Pitch fee £300 a month, insurance £60 a month": [
+        _gbp("fixed_cost", 300, "Pitch fee £300 a month", period="month", label="pitch fee"),
+        _gbp("fixed_cost", 60, "insurance £60 a month", period="month", label="insurance")],
+    "Starter £29 a month, Team £79 a month": [
+        _gbp("price", 29, "Starter £29 a month", period="month", label="Starter"),
+        _gbp("price", 79, "Team £79 a month", period="month", label="Team")],
+    "£29 a month": [_gbp("price", 29, "£29 a month", period="month")],
+}
+
+
+def _read(facts):
+    """The reader's records for the survey's answers, each naming the answer it came from."""
+    return [{**record, "field": name} for name, text in facts.items() for record in READ.get(text, [])]
+
+
 def judged(name, need="same", offer="same", buyers="same", channel="in_person"):
     return {"name": name, "url": f"https://{name.split()[0].lower()}.example", "channel": channel,
             "need": need, "offer": offer, "buyers": buyers, "why": "It sells coffee to passers-by.",
@@ -41,7 +67,8 @@ def priced(name, *tiers, verified=True):
 def context(facts=COFFEE, listed=(), competitors=None, share=None, ways=SHOP, country="GB",
             currency="GBP", pricing=None):
     reach = {"ways": ways, "currency": currency, "country": country} if ways else None
-    intake = {"facts": dict(facts), **({"reach": reach} if reach else {})}
+    typed = _read(facts)
+    intake = {"facts": dict(facts), **({"reach": reach} if reach else {}), **({"quantities": typed} if typed else {})}
     ctx = {"prep": {"venture": {"customer_inputs": {"intake": intake}}},
            "competitive_landscape": {"metrics": {"competitors": list(listed)}}}
     if competitors is not None or pricing is not None:

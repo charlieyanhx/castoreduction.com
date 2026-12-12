@@ -134,6 +134,10 @@ def _analog_context():
     intake["reach"] = {"ways": [{"moves": "customer", "where": "point", "names": ["Marlow Cross"],
                                  "source": "ticked"}], "currency": "USD", "country": "US"}
     intake["facts"] = {**intake["facts"], "pricing": "$49 a month"}
+    # The price as the survey's reader types it: figures are read only from typed records.
+    intake["quantities"] = [*intake.get("quantities", []),
+                            {"kind": "price", "amount": 49, "currency": "USD", "period": "month",
+                             "said": "$49 a month", "field": "pricing"}]
     return context
 
 

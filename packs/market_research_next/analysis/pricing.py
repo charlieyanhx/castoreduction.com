@@ -600,7 +600,6 @@ def _business_plans(competitors: list[dict], *, business: bool) -> list[dict]:
 #: A plan priced by the year, shown per month: not the monthly price when one is listed.
 _YEARLY = re.compile(r"\b(?:annual(?:ly)?|yearly|per\s+year|billed\s+year)", re.I)
 _CODES = {"$": "USD", "£": "GBP", "€": "EUR"}
-_PER_MONTH = re.compile(r"[$£€]\s?\d[\d,.]*\s+(?:per|a|an|each)\s+[a-z]+\s+(?:per|a)\s+month\b", re.I)
 
 
 def _money(sign: str, value: float) -> str:
@@ -617,15 +616,8 @@ def _against_founder(context: dict, competitors: list[dict], median: float | Non
     in the same currency, and against the category median. Monthly prices only: a price
     per visit or per item has no plan to set it against.
     """
-    from . import economics
-
-    plans = revenue_plan.monthly_tiers(context)
-    if not plans:
-        priced = economics.price(context)
-        model = revenue_plan.answer_to(context, "business_model") or ""
-        # "$39 per practitioner per month" is a monthly price per seat.
-        monthly = priced and (priced[1] == "month" or _PER_MONTH.search(model))
-        plans = [("price", priced[0], priced[2])] if monthly else []
+    # The founder's typed prices billed by the month ("$39 per practitioner per month").
+    plans = revenue_plan.monthly_prices(context)
     if not plans:
         return []
     name, price, sign = min(plans, key=lambda plan: plan[1])

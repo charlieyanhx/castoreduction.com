@@ -62,11 +62,42 @@ def signed(*responses):
     return Session(Resp({"access_token": "tok"}), *responses)
 
 
-def context(attrs=None, facts=None, description="A place.", place=None, reach=None, **upstream):
+def _price(amount, said, per=None, period=None):
+    """A price as the survey's reader types it (quantity_reader.SYSTEM), quoting the
+    founder's words verbatim."""
+    return {"kind": "price", "amount": amount, "currency": "USD", "said": said,
+            **({"per": per} if per else {}), **({"period": period} if period else {})}
+
+
+#: What the survey's reader gives for each answer below that states a price. The figures
+#: are read only from these typed records (one reader per figure): words alone give none.
+READ = {
+    "Subscription: $150 per month.": [_price(150, "$150 per month", period="month")],
+    "$10 per month": [_price(10, "$10 per month", period="month")],
+    "$10 per clinic per month": [_price(10, "$10 per clinic per month", "clinic", "month")],
+    "$39 per practitioner per month": [_price(39, "$39 per practitioner per month", "practitioner", "month")],
+    "$39 a seat a month": [_price(39, "$39 a seat a month", "seat", "month")],
+    "$120 per clinic per year": [_price(120, "$120 per clinic per year", "clinic", "year")],
+    "$39 per clinic per month": [_price(39, "$39 per clinic per month", "clinic", "month")],
+    "$5 per latte, about 300 a week": [
+        _price(5, "$5 per latte", "latte"),
+        {"kind": "count", "amount": 300, "of": "latte", "period": "week", "said": "about 300 a week"}],
+}
+
+
+def _typed(facts):
+    """The reader's records for the survey's answers, each naming the answer it came from."""
+    return [{**record, "field": name} for name, text in (facts or {}).items()
+            if isinstance(text, str) for record in READ.get(text, [])]
+
+
+def context(attrs=None, facts=None, description="A place.", place=None, reach=None, quantities=None,
+            **upstream):
     """A venture as a section is given it. How it reaches customers is the survey's typed
     record (reach.py), as in a real run: `reach` gives it whole; `place`, or else the
     geography attribute, makes it a business customers come to at that place. A venture
-    given neither has no record, and the tools then do nothing local."""
+    given neither has no record, and the tools then do nothing local. The figures in the
+    survey's answers are the reader's typed records (`READ`), unless `quantities` are given."""
     attributes = {name: {"value": None, "basis": "unknown", "source_fields": []}
                   for name in VENTURE_FIELDS}
     for name, value in (attrs or {}).items():
@@ -78,7 +109,9 @@ def context(attrs=None, facts=None, description="A place.", place=None, reach=No
         # nothing is counted round it (service_area.areas).
         reach = {"ways": [{"moves": "customer", "where": "point", "names": [where], "km": 3,
                            "source": "ticked"}]}
-    intake = {"facts": facts or {}, "unknowns": [], **({"reach": reach} if reach else {})}
+    typed = _typed(facts) if quantities is None else list(quantities)
+    intake = {"facts": facts or {}, "unknowns": [], **({"reach": reach} if reach else {}),
+              **({"quantities": typed} if typed else {})}
     prep = {"venture": {"attributes": attributes, "customer_inputs": {
         "description": description, "intake": intake}}}
     return {"prep": prep, **upstream}
@@ -1007,9 +1040,6 @@ def test_inferred_price_and_unit_economics_are_not_the_founders_price():
     ctx = context({"pricing": "$20 per month"}, {"unit_economics": "Costs $3 per user per month."})
     ctx["prep"]["venture"]["attributes"]["pricing"]["basis"] = "inferred"
     assert sizing.founder_price(ctx)[0] is None
-    slot = context({"pricing": {"value": 10.0, "period": "month", "kind": "price",
-                                "currency": "USD", "unit": "seat", "source": "form"}})
-    assert sizing.founder_price(slot)[0] == 120.0
     assert sizing.founder_price(context({}, {"pricing": "$5 or $8 per month"}))[0] is None
 
 
@@ -1039,14 +1069,6 @@ def test_no_count_of_sellers_gives_no_split_rather_than_assuming_none():
     assert block["sellers"] is None and block["even"] is None and block["per_seller"] is None
     assert "No count of the sellers" in section["narrative"]
     assert size(*FIGURES, competitor_count=places(4))["data"]["share"]["even"]["one_in"] == 5
-
-@pytest.mark.parametrize("text,annual", [
-    ("$5 per latte, about 300 a week", None), ("$40 per class, 2 classes a week", None),
-    ("$39 per practitioner per month", 468.0), ("$29/month", 348.0), ("$29 a month", 348.0),
-    ("$49 monthly", 588.0), ("$1,200 per year", 1200.0)])
-def test_a_founder_price_is_annualised_only_by_its_own_period(text, annual):
-    assert sizing._price_from(text)[0] == annual
-
 
 def test_an_empty_competitor_list_is_no_count():
     from packs.market_research_next.analysis import share

@@ -49,7 +49,7 @@ def test_a_short_period_after_a_slash_is_the_period():
     ("started 3 weeks ago", 3, False), ("130 weeks", 30, False), ("46 weeks", 30, False),
 ])
 def test_weeks_said_without_a_year_are_weeks_worked_only_as_they_are_said(text, weeks, said):
-    assert revenue_plan.weeks_said(text, weeks) is said
+    assert day_names.weeks_said(text, weeks) is said
 
 
 def _hours(answer, weeks):
@@ -127,9 +127,11 @@ def test_a_capacity_for_each_of_several_is_that_for_all_of_them():
     kept, _, refused = accepted(items, said)
     capacity = next(q for q in kept if q.kind == "capacity")
     assert not refused and capacity.times == 3 and capacity.yearly() == 3 * 4 * 52
-    # With no count of boats it stands as it is said: a capacity is not refused for it.
+    # With no count of boats it is asked, as a cost for each of several is: standing as said
+    # for one boat it was wrong in silence once nothing read the words a second time
+    # (one reader per figure, 2026-12-11).
     kept, _, refused = accepted(items[1:], "Each boat is out about 4 trips a week.")
-    assert not refused and kept[0].times == 1
+    assert not kept and refused[0].startswith("capacity given for each boat")
 
 
 # --- a figure for several of its periods
@@ -180,20 +182,22 @@ def test_a_figure_the_gate_refused_is_asked_and_not_filled_from_the_wording():
     assert asked["goal"].startswith("We could not check a figure for your") and "Forty big ones" in asked["goal"]
 
 
-def test_a_refused_cost_is_not_asked_when_the_founders_own_total_agrees():
+def test_a_refused_cost_is_asked_even_where_the_founders_own_total_would_agree():
+    # One reader per figure: no second reading of the words counts the two leases, so the
+    # founder's "about £3,200" settles nothing. The refused lease is asked, and the sum is
+    # the lines read, never filled in.
     answers = {"fixed_costs": "Two van leases at £420 each, wages £2,250, insurance £140",
                "monthly_cost_estimate": "About £3,200 a month once both vans are going"}
     read = [_cost(420, "Two van leases at £420 each"), _cost(2250, "wages £2,250"), _cost(140, "insurance £140")]
-    figures, asked, _ = _read(answers, read)
-    assert figures["fixed_costs"] == 3230 and "fixed_costs" not in asked
-    _, asked, _ = _read({**answers, "monthly_cost_estimate": ""}, read)
-    assert "given for each of several" in asked["fixed_costs"]
+    for estimate in (answers["monthly_cost_estimate"], ""):
+        figures, asked, _ = _read({**answers, "monthly_cost_estimate": estimate}, read)
+        assert figures["fixed_costs"] == 2390 and "given for each of several" in asked["fixed_costs"]
 
 
-def test_a_figure_only_the_older_reader_gives_is_asked():
-    # The typed reader read the same answer and gave no price: one reader's word is not two.
+def test_a_figure_the_reader_did_not_give_is_asked_and_not_read_from_the_words():
+    # The typed reader read the answer and gave no price: there is no price, and it is asked.
     figures, asked, _ = _read({"business_model": "We charge £35 a visit."}, [])
-    assert figures["price"] and "from the wording of your answer" in asked["price"]
+    assert figures["price"] is None and "could not read a figure" in asked["price"]
 
 
 # --- what an independent review of the batch found (2026-12-10)
@@ -295,8 +299,8 @@ def test_a_number_beside_the_money_in_a_quote_is_not_the_money():
 
 def test_the_answer_to_how_much_can_be_served_stands_over_a_rate_from_another_answer():
     items = [{"kind": "price", "amount": 35, "currency": "USD", "per": "cut", "said": "$35 a cut", "field": "business_model"},
-             {"kind": "capacity", "amount": 14, "of": "cut", "period": "day", "said": "14 cuts on a full day",
-              "field": "service_capacity"},
+             {"kind": "capacity", "amount": 14, "of": "cut", "period": "day", "days_a_week": 5,
+              "said": "14 cuts on a full day", "field": "service_capacity"},
              {"days_a_week": 5, "said": "Tuesday through Saturday", "field": "service_capacity"},
              {"kind": "capacity", "amount": 50, "of": "cut", "period": "week", "said": "about 50 cuts a week",
               "field": "customer_evidence"}]
@@ -415,11 +419,13 @@ def test_a_rate_by_the_day_with_no_days_said_is_asked():
     ask = _asked_of_days("I can do 16 cuts a day.", [rate])
     assert "every day of the year" in ask and "16 cuts a day" in ask and "We could not tell" in ask
     # Said with its days, or said to be every day, nothing is left to ask.
-    assert not _asked_of_days("I can do 16 cuts a day, Tuesday to Saturday.", [rate])
-    assert not _asked_of_days("I can do 16 cuts a day, five days a week.", [rate])
+    # The days are the reader's count (days_a_week), checked against the words.
+    assert not _asked_of_days("I can do 16 cuts a day, Tuesday to Saturday.", [{**rate, "days_a_week": 5}])
+    assert not _asked_of_days("I can do 16 cuts a day, five days a week.", [{**rate, "days_a_week": 5}])
     assert not _asked_of_days("I can do 16 cuts a day and we are open every day.", [rate])
     # "All year round" says the weeks, not the days of the week: still asked.
     assert _asked_of_days("I can do 16 cuts a day, all year round.", [rate])
+    assert _asked_of_days("I can do 16 cuts a day, all year round.", [{**rate, "days_a_week": 7}])
     assert _asked_of_days("I can do 16 cuts a day. Dye takes 7 days to set.", [rate])
     # "Daily" is the rate, and "every day" inside the rate's own words is the rate too.
     daily = {**rate, "said": "16 cuts"}
@@ -509,8 +515,9 @@ def test_weeks_alone_do_not_say_the_days():
 
 
 def test_the_founder_saying_every_day_is_seven_days():
+    # The reader gives the weeks it was told; the days it leaves out are the founder's words.
     rate = {"kind": "capacity", "amount": 16, "of": "cut", "period": "day", "said": "16 cuts a day",
-            "field": "service_capacity"}
+            "weeks_a_year": 50, "field": "service_capacity"}
     answers = {"service_capacity": "I can do 16 cuts a day and we are open every day, 50 weeks a year."}
     ctx = {"prep": {"venture": {"customer_inputs": {"description": "A barber.", "intake": {"facts": answers, "quantities": [rate]}}}}}
     cap = founder_numbers(ctx).capacity("cut")
@@ -611,8 +618,10 @@ def test_each_outside_the_figures_own_words_multiplies_nothing():
     read = [{"kind": "count", "amount": 4, "of": "van", "said": "4 vans", "field": "service_capacity"},
             {"kind": "capacity", "amount": 12, "of": "job", "period": "day",
              "said": "12 jobs a day across all of them with each van doing 4", "field": "service_capacity"}]
-    kept, _, _ = accepted(read, {"service_capacity": "4 vans, 12 jobs a day across all of them with each van doing 4."})
-    assert [q.times for q in kept if q.kind == "capacity"] == [1.0]
+    # Code cannot tell that "each" from the one in "10 cuts a day each, the three of us": a
+    # capacity is asked, never multiplied and never kept for one in silence (2026-12-11).
+    kept, _, refused = accepted(read, {"service_capacity": "4 vans, 12 jobs a day across all of them with each van doing 4."})
+    assert not [q for q in kept if q.kind == "capacity"] and refused[0].startswith("capacity given for each")
 
 
 # --- the review of start-up costs (2026-12-10)

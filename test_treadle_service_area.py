@@ -26,11 +26,13 @@ FOUR_MILES = 6.437376
 
 
 def venture(*names, km=FOUR_MILES, unit="mi", each=None, description="A mobile repair van", target=None,
-            model=None, buyers="public"):
+            model=None, buyers="public", quantities=None):
     """A venture that goes to its customers in the places named. How it reaches them is
     the survey's typed record (reach.py), which is what the area tools read: the places and
     the distance are given outright, as the survey's ticks give them. `each` gives every
-    place a way of its own with that distance, in place of one distance round them all."""
+    place a way of its own with that distance, in place of one distance round them all.
+    `quantities` are the survey reader's typed records of the figures in `model`: the
+    calculators read figures from those only."""
     place = ", ".join(names)
     attrs = {"product": {"value": description, "basis": "customer_stated"},
              "geography": {"value": place, "basis": "customer_stated"},
@@ -43,7 +45,8 @@ def venture(*names, km=FOUR_MILES, unit="mi", each=None, description="A mobile r
             else [{**way, "names": list(names), "km": km, "unit": unit}])
     record = {"ways": ways, "spots": {n: list(POINTS[n]) for n in names}}
     return {"prep": {"venture": {"attributes": attrs, "customer_inputs": {
-        "description": description, "intake": {"facts": facts, "reach": record}}}}}
+        "description": description, "intake": {"facts": facts, "reach": record,
+                                               **({"quantities": quantities} if quantities else {})}}}}}
 
 
 # --------------------------------------------------------------------------- counts
@@ -133,18 +136,6 @@ def test_us_households_sum_every_county_the_circles_touch(monkeypatch):
 
 
 # --------------------------------------------------------------------------- price range
-@pytest.mark.parametrize("model, expected", [
-    ("Priced by how much of the van it fills. Maybe $150 for a small load, full van "
-     "probably $600ish", (150.0, 600.0, "job", "$")),
-    # A cost and a rate are not prices.
-    ("Jobs from £40 to £90. Fuel costs about £15 a day", (40.0, 90.0, "job", "£")),
-    ("Membership £30 a month or £5 a visit", None),
-    ("About $200 a job", None),
-    ("$100 here, £80 there", None)])
-def test_a_stated_price_range_is_read_from_the_founders_words(model, expected):
-    assert sizing.stated_price_range(venture("Elm Park", model=model)) == expected
-
-
 def test_a_stated_price_range_is_used_at_its_middle_and_says_so():
     found = compose.estimate(
         {"customers": 1000.0, "unit": "households", "geography": "", "citations": [],
@@ -166,7 +157,11 @@ def test_a_price_per_item_is_not_a_yearly_spend_per_customer(per, item):
 def test_business_sites_times_a_price_per_item_is_not_a_market_size():
     # 2026-11-20: 3,940 offices x "£4 per plant per month" (£48 a year) was a £189K TAM.
     context = venture("Riverside", "Old Town", "the Docks",
-                      model="£4 per plant per month, minimum 15 plants.")
+                      model="£4 per plant per month, minimum 15 plants.", quantities=[
+                          {"kind": "price", "amount": 4, "currency": "GBP", "per": "plant", "period": "month",
+                           "said": "£4 per plant per month", "field": "business_model"},
+                          {"kind": "count", "amount": 15, "of": "plant", "said": "minimum 15 plants",
+                           "field": "business_model"}])
     context["market_size"] = {"metrics": {"figures": [{
         "name": "Business sites (local units) in Northtown", "kind": "customer_count",
         "value": 3940, "unit": "businesses", "geography": "Northtown", "year": None,

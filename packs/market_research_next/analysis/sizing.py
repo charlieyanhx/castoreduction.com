@@ -45,7 +45,6 @@ NO_SHARE = ("No published source gave the share of this market the business can 
 SOURCE_TYPES = frozenset({"web", "founder", "section"})
 CONFIDENCES = ("high", "medium", "low", None)
 _PERIOD = ((12, r"month|\bmo\b|/mo"), (1, r"year|annual|\byr\b|/yr"), (52, r"week"))
-_SLOT_PERIOD = {"month": 12, "year": 1, "week": 52}
 _SCALE = {"thousand": 1e3, "million": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9, "trillion": 1e12}
 #: Sizing works in the business's own currency, whatever that is (money.py). It was dollars
 #: or pounds until 2026-12-08: a euro business was sized in dollars and its own euro
@@ -73,28 +72,6 @@ def _markers(text: str, prose: bool = False) -> list[str]:
     return [code for _, code in sorted(found)]
 
 
-def _amounts(currency: str) -> re.Pattern:
-    """An amount of this currency written sign or code first: "$39", "CHF 39", "CA$39". A
-    bare "$" is this currency when it is a dollar."""
-    written = {currencies.sign(currency), currency} | {
-        s for s in ("$", "£", "€", "¥", "₹") if currency in currencies.could_be(s)}
-    signs = "|".join(sorted((re.escape(w) for w in written if w), key=len, reverse=True))
-    return re.compile(rf"(?:{signs})\s?(\d[\d,]*(?:\.\d+)?)", re.I)
-#: The billing period written right after a founder's amount: "$29/month", "$29 a month",
-#: "$29 per month", "$29 monthly". A period elsewhere in the sentence is not the price's:
-#: "$5 per latte, about 300 a week" is a per-item price and a volume, not $260 a year.
-_ADJACENT_PERIOD = re.compile(
-    r"\s*(?:usd\s*)?(?:/|per\s+|a\s+|an\s+|each\s+)?(month|mo|year|yr|annum|week|wk)\b"
-    r"|\s*(?:usd\s*)?(monthly|annually|yearly|weekly)\b", re.I)
-_PERIOD_WORD = {"month": 12, "mo": 12, "monthly": 12, "year": 1, "yr": 1, "annum": 1,
-                "annually": 1, "yearly": 1, "week": 52, "wk": 52, "weekly": 52}
-#: The unit between a founder's amount and its period: "$39 per practitioner per month".
-#: Up to three words: "per inspector seat per month" went unread until 2026-12-01, and the
-#: report sized its market on a rival's price instead.
-_UNIT_THEN_PERIOD = re.compile(
-    r"\s*(?:usd\s*)?(?:/|per\s+|a\s+|an\s+|each\s+)(?!(?:month|mo|year|yr|annum|week|wk)\b)"
-    r"[a-z]+(?:[\s-](?!(?:per|a|an|each)\b)[a-z]+){0,2}(?=\s*/|\s+(?:per|a|an|each)\s)", re.I)
-_PER_WORD = re.compile(r"\b(?:per|a|an|each)\s+([a-z]+)", re.I)
 #: The model sometimes returns digits as text. "50,883" is that number; "about 5k" is not.
 _PLAIN_NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
 #: What a count or a price counts. Figures in different families are never averaged: the
@@ -389,94 +366,15 @@ def founder_price(context: dict, currency: str = "USD") -> tuple[float | None, d
         cite = {"url": "", "title": "Founder's answer (pricing)", "retrieved_at": None, "source_type": "founder"}
         return annual, cite, (f"Founder price {money(typed.amount, currency)} annualized to "
                               f"{money(annual, currency)}.")
-    for label, value in _price_sources(context):
-        annual, amount = _price_from(value, currency)
-        if annual is not None:
-            lineage.read("price", annual, pattern=_amounts(currency), field=label, note="a year of the price",
-                         text=str(value.get("value") if isinstance(value, dict) else value)[:200])
-            # The reader's words: "survey business_model" was printed in the sources list.
-            cite = {"url": "", "title": f"Founder's answer ({label.replace('_', ' ')})", "retrieved_at": None,
-                    "source_type": "founder"}
-            return annual, cite, (f"Founder price {money(amount, currency)} annualized to "
-                                  f"{money(annual, currency)}.")
     return None, None, "The founder stated no single recurring price that can be annualized."
 
 
-def _price_sources(context: dict) -> list[tuple[str, Any]]:
-    facts = base.intake_facts(context)
-    sources = []
-    for name in ("pricing", "business_model"):
-        record = base.attribute(context, name)
-        if record.get("basis") == "customer_stated":
-            sources.append((f"{name} attribute", record.get("value")))
-        sources.append((f"survey {name}", facts.get(name)))
-    return sources
-
-
 def priced_per(context: dict, currency: str = "USD") -> str | None:
-    """What the founder's price buys one of ("practitioner"), when the wording says."""
+    """What the founder's price billed by the calendar buys one of ("practitioner"), as typed."""
     from ..quantity import founder_numbers
 
     typed = founder_numbers(context).price()
-    if typed is not None and typed.period and typed.per:
-        return typed.per
-    for _, value in _price_sources(context):
-        if _price_from(value, currency)[0] is not None:
-            text = str((value.get("unit") if isinstance(value, dict) else value) or "")
-            # The last word of the unit says what is bought: "per inspector seat" is a seat.
-            # Read as "inspector", the price was taken for one item's and dropped from the
-            # market size (2026-12-01).
-            amount = next(_amounts(currency).finditer(text), None)
-            unit = _UNIT_THEN_PERIOD.match(text, amount.end()) if amount else None
-            if unit:
-                return re.findall(r"[a-z]+", unit.group(0).lower())[-1]
-            words = [w.lower() for w in _PER_WORD.findall(text)]
-            return next((w for w in words if w not in _PERIOD_WORD), None)
-    return None
-
-
-def _price_from(value: Any, currency: str = "USD") -> tuple[float | None, float | None]:
-    if isinstance(value, dict) and value.get("kind") == "price":
-        amount, mult = base.finite_number(value.get("value")), _SLOT_PERIOD.get(value.get("period"))
-        if amount and mult and value.get("currency") in (None, currency):
-            return amount * mult, amount
-        return None, None
-    if not isinstance(value, str) or any(
-            named != currency and not _same_sign(named, currency, value) for named in _markers(value, prose=True)):
-        return None, None
-    matches = list(_amounts(currency).finditer(value))
-    if not matches:
-        return None, None
-    said = [_annualised(value, m) for m in matches]
-    first = said[0]
-    if first is None:
-        return None, None
-    # Several amounts are one price only when each is that price billed another way:
-    # "$29 a month, or $290 a year up front". Tiers ("$39 ... $99 a month") are not.
-    # An amount with no period of its own is read as a year's ("$390 a seat if they pay for
-    # the year"): it is the same price only if it is close to twelve months of the first.
-    years = [a[0] if a is not None else float(m.group(1).replace(",", ""))
-             for a, m in zip(said[1:], matches[1:])]
-    if len({m.group(1) for m in matches}) > 1 and any(
-            abs(year - first[0]) > _SAME_PRICE * first[0] for year in years):
-        return None, None
-    return first
-
-
-#: Two amounts whose years are this close are one price billed two ways (an up-front year
-#: is usually a month or two off twelve months).
-_SAME_PRICE = 0.25
-
-
-def _annualised(value: str, match: re.Match) -> tuple[float, float] | None:
-    """(a year of it, the amount) for an amount followed by its period, else None."""
-    unit = _UNIT_THEN_PERIOD.match(value, match.end())
-    period = _ADJACENT_PERIOD.match(value, unit.end() if unit else match.end())
-    if period is None:
-        return None
-    mult = _PERIOD_WORD[(period.group(1) or period.group(2)).lower()]
-    amount = float(match.group(1).replace(",", ""))
-    return (amount * mult, amount) if amount > 0 else None
+    return typed.per if typed is not None and typed.period and typed.per else None
 
 
 def _latest_per_source(figures: list[dict]) -> list[dict]:
@@ -619,9 +517,10 @@ def estimate_base(context: dict, customers: list[dict], currency: str) -> dict |
     assumptions; code does the arithmetic. None without both."""
     from . import economics
 
+    from ..quantity import founder_numbers
+
     priced = economics.price(context)
-    low, high, per, sign = ((priced[0], priced[0], priced[1], priced[2]) if priced
-                            else stated_price_range(context) or (None, None, None, None))
+    low, high, per, sign = (priced[0], priced[0], priced[1], priced[2]) if priced else (None, None, None, None)
     if not customers or low is None or str(sign).strip() not in (currencies.sign(currency), *(
             s for s in ("$", "£", "€", "¥", "₹") if currency in currencies.could_be(s))):
         return None
@@ -632,46 +531,7 @@ def estimate_base(context: dict, customers: list[dict], currency: str) -> dict |
             "unit": customers[0]["unit"], "geography": customers[0]["geography"],
             "citations": [f["citation"] for f in customers],
             "price": (low + high) / 2, "price_range": [low, high] if high != low else None,
-            "per": per, "period": _billed_every(context, per), "currency": currency}
-
-
-def _billed_every(context: dict, per: str | None) -> str | None:
-    """The period the founder bills each item over, when they say one: "£4 per plant per
-    month" -> "month"."""
-    from . import revenue_plan
-
-    text = revenue_plan.answer_to(context, "business_model") or ""
-    match = re.search(rf"\b{re.escape(per or '')}s?\s+(?:per|a|an|each)\s+(month|week|year)\b",
-                      text, re.I) if per else None
-    return match.group(1).lower() if match else None
-
-
-#: Amounts in the founder's business-model answer, with the words around them.
-_SAID_AMOUNT = re.compile(r"([$£])\s?(\d[\d,]*(?:\.\d+)?)\s*(k\b)?", re.I)
-_SAID_RATE = re.compile(r"\s*(?:ish\s*)?(?:a|an|per|each|/)\s*(?:day|week|month|year|hour)\b",
-                        re.I)
-
-
-def stated_price_range(context: dict) -> tuple[float, float, str, str] | None:
-    """The lowest and highest prices the founder states for one job, when they give a
-    range instead of one price ("maybe $150 for a small load, full truck probably $600").
-
-    Read from their business-model answer only, in one currency; an amount in a sentence
-    about what they spend, or charged by the hour, day or month, is not a price here."""
-    from . import revenue_plan
-
-    text = revenue_plan.answer_to(context, "business_model") or ""
-    amounts, signs = [], set()
-    for match in _SAID_AMOUNT.finditer(text):
-        if revenue_plan._in_a_cost(text, match.start()) or _SAID_RATE.match(text, match.end()):
-            continue
-        value = float(match.group(2).replace(",", "")) * (1000 if match.group(3) else 1)
-        if value > 0:
-            amounts.append(value)
-            signs.add(match.group(1))
-    if len(set(amounts)) < 2 or len(signs) != 1:
-        return None
-    return min(amounts), max(amounts), "job", signs.pop()
+            "per": per, "period": getattr(founder_numbers(context).price(), "period", None), "currency": currency}
 
 
 # --------------------------------------------------------------------------- produce
@@ -840,15 +700,6 @@ def money(value: float | None, currency: str = "USD") -> str:
         if abs(value) >= floor:
             return f"{sign}{value / floor:.1f}".rstrip("0").rstrip(".") + suffix
     return f"{sign}{value:,.0f}"
-
-
-def _same_sign(named: str, currency: str, text: str) -> bool:
-    """Whether a currency a text seems to name is only the business's own, written with a
-    sign several currencies share: "$39" names US dollars to the world and Canadian
-    dollars to a Canadian."""
-    from ..quantity import _signs_in
-
-    return any({named, currency} <= currencies.could_be(s) for s in _signs_in(text))
 
 
 def ceiling_text(limit: dict, currency: str = "USD") -> str:

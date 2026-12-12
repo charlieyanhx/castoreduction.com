@@ -16,8 +16,9 @@ PRICED = [_fig("price", 40.0, "$ per session", "founder"), _fig("unit_cost", 4.0
           _fig("break_even_month", 56, "sessions"), _fig("capacity_year", 2000.0, "sessions per year")]
 
 
-def report(facts, figures=PRICED, years=()):
-    result = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}},
+def report(facts, figures=PRICED, years=(), quantities=None):
+    intake = {"facts": facts, **({"quantities": list(quantities)} if quantities else {})}
+    result = {"prep": {"venture": {"customer_inputs": {"intake": intake}}},
               "revenue": {"title": "Revenue", "narrative": "", "metrics": {"economics": list(figures),
                                                                            "years": list(years)}}}
     return Report(type="t", result=result, sections=None)
@@ -48,9 +49,19 @@ def test_a_price_the_calculator_could_not_read_is_said_with_the_founders_words()
 
 
 def test_costs_the_founder_says_are_not_worked_out_are_not_called_unread():
-    facts = {**FACTS, "fixed_costs": "not sure yet, the lease is like $900", "monthly_cost_estimate": ""}
+    # One reader per figure (2026-12-11): "not sure yet" beside an amount is no longer read
+    # from the words as costs not worked out; the reader types the $900 line and the review
+    # page shows it back. Asked there, the founder says they do not know yet: the costs are
+    # not worked out, no break-even is given, and the answer is not called unread.
+    from packs.market_research_next.quantity import ANSWER_PREFIX, NOT_KNOWN
+
+    facts = {**FACTS, "fixed_costs": "not sure yet, the lease is like $900", "monthly_cost_estimate": "",
+             ANSWER_PREFIX + "fixed_costs": NOT_KNOWN}
+    lease = {"kind": "fixed_cost", "amount": 900, "currency": "USD", "label": "lease",
+             "said": "the lease is like $900", "field": "fixed_costs"}
     figures = [f for f in PRICED if f["key"] != "fixed_costs_month"]
-    assert "unread_monthly_costs" not in codes(delivery_check.check(report(facts, figures), text=""))
+    found = codes(delivery_check.check(report(facts, figures, quantities=[lease]), text=""))
+    assert "unread_monthly_costs" not in found
 
 
 def test_revenue_rows_that_count_another_unit_than_the_price_are_flagged_with_the_ratio():

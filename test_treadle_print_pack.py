@@ -42,6 +42,42 @@ def load(slug: str, **changes) -> tuple[Report, str]:
     return Report(**raw), fixture["date"]
 
 
+def _gbp(kind: str, amount: float, said: str, field: str, **more) -> dict:
+    return {"kind": kind, "amount": amount, "currency": "GBP", "said": said, "field": field, **more}
+
+
+#: The bike repair fixture's figures as the survey's reader types them, quoting its answers
+#: verbatim. The fixture was stored before typed records were kept with a run, and figures
+#: are read only from them (one reader per figure, 2026-12-11).
+BIKE_READ = [
+    _gbp("price", 45, "Basic tune £45", "business_model", per="job", label="basic tune"),
+    _gbp("price", 85, "full service £85", "business_model", per="job", label="full service"),
+    _gbp("price", 95, "e-bike service £95", "business_model", per="job", label="e-bike service"),
+    _gbp("price", 25, "puncture call-out £25", "business_model", per="job", label="puncture call-out"),
+    _gbp("price", 75, "Average job comes out around £75", "unit_economics", per="job"),
+    _gbp("unit_cost", 16, "Parts average about £16 a job", "unit_economics", per="job"),
+    _gbp("unit_cost", 4, "fuel maybe £4 a job", "unit_economics", per="job"),
+    {"kind": "unit_cost", "share": 0.0175, "said": "card fees 1.75%", "field": "unit_economics"},
+    {"kind": "count", "amount": 2, "of": "van lease", "said": "Two van leases", "field": "fixed_costs"},
+    _gbp("fixed_cost", 420, "Two van leases at £420 each", "fixed_costs", label="van leases"),
+    _gbp("fixed_cost", 2250, "mechanic's wages £2,250", "fixed_costs", label="mechanic's wages"),
+    _gbp("fixed_cost", 140, "insurance £140", "fixed_costs", label="insurance"),
+    _gbp("fixed_cost", 35, "booking app £35", "fixed_costs", label="booking app"),
+    _gbp("fixed_cost", 25, "phone £25", "fixed_costs", label="phone"),
+    _gbp("fixed_cost", 180, "lock-up for parts £180", "fixed_costs", label="lock-up"),
+    _gbp("fixed_cost", 3500, "About £3,500 a month once both vans are going", "monthly_cost_estimate", period="month"),
+    {"kind": "capacity", "amount": 5, "of": "job", "period": "day", "days_a_week": 5, "weeks_a_year": 48,
+     "said": "Each van can do 5 jobs a day, 5 days a week, 48 working weeks a year", "field": "service_capacity"},
+    _gbp("goal_sales", 110000, "£110k turnover in year two", "success_target", period="year"),
+]
+
+
+def typed(report: Report, quantities: list[dict]) -> Report:
+    """The stored report with its survey's typed records."""
+    report.result["prep"]["venture"]["customer_inputs"]["intake"]["quantities"] = list(quantities)
+    return report
+
+
 def slugs() -> list[str]:
     return sorted(p.name.removesuffix(".json.gz") for p in FIXTURES.glob("*.json.gz"))
 
@@ -135,19 +171,23 @@ class Content(unittest.TestCase):
     def test_conditions_print_once_in_their_own_panel(self):
         from packs.market_research_next import compose
         report, date = load("bike-repair-leeds")
+        typed(report, BIKE_READ)
         demand = {"rung": "letter", "state": "read", "quote": "a signed letter from a cycling club", "buyers": "known",
                   "read_from": "x"}
         decided = compose.rule.of(report.result, demand)
         self.assertEqual(decided["verdict"], "Proceed with conditions")
         report, date = load("bike-repair-leeds", composition={
             **compose.by_code(decided), "rule": compose.kept_rule(decided), "rule_version": decided["rule_version"]})
+        typed(report, BIKE_READ)
         doc = to_print(report, date=date)
         panels = [b for b in doc.lead.blocks if getattr(b, "title", "") == "Conditions"]
         self.assertEqual(len(panels), 1)
         first = decided["conditions"][0]["text"]
         self.assertNotIn(first, doc.lead.blocks[0].body)
         html = print_html(report, date=date, test_brief=True, rules=LOOSE)[0]
-        self.assertEqual(html.count(first.split(",")[0]), 1)
+        # As the page writes it: "founder's" is "founder&#x27;s" in the HTML.
+        from html import escape
+        self.assertEqual(html.count(escape(first.split(",")[0])), 1)
 
     def test_a_kept_rule_that_is_not_whole_prints_no_verdict_and_no_table(self):
         from packs.market_research_next import compose

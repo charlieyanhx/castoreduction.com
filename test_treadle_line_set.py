@@ -210,14 +210,11 @@ def test_a_case_in_the_wrong_shape_is_said_and_a_calculator_that_raises_is_a_fin
 def test_a_reader_that_could_not_be_reached_is_a_tools_fault_and_never_a_misreading():
     got = verdicts(line_set.run(CASE, {"reach": None, "quantity": None}))
     assert got["reach / ways"] == ("missing", "tool") and got["country / country"] == ("missing", "tool")
-    # The figures are still read from the founder's words by code: right, with no reader.
-    assert got["how charged / price"] == ("right", None)
-    # In words too, since the patterns read every answer in its plain form (plain.py).
-    worded = {**CASE, "answers": {**CASE["answers"], "business_model": "Four pounds a pie."}}
-    assert verdicts(line_set.run(worded, {"reach": None, "quantity": None}))["how charged / price"] == ("right", None)
-    # Said in a way no pattern knows, and with no reader to read it: missing, and the tool's.
-    silent = {**CASE, "answers": {**CASE["answers"], "business_model": "A fiver a pie, give or take."}}
-    assert verdicts(line_set.run(silent, {"reach": None, "quantity": None}))["how charged / price"] == ("missing", "tool")
+    # One reader per figure: with no reader, no figure is read from the words by code, and
+    # the figure missing is the tool's fault, however plainly the founder said it.
+    for said in (CASE["answers"]["business_model"], "Four pounds a pie.", "A fiver a pie, give or take."):
+        case = {**CASE, "answers": {**CASE["answers"], "business_model": said}}
+        assert verdicts(line_set.run(case, {"reach": None, "quantity": None}))["how charged / price"] == ("missing", "tool"), said
 
 
 def test_a_figure_that_should_not_be_made_is_wrong_when_one_is_made():

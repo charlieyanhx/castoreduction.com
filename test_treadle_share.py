@@ -16,7 +16,52 @@ import pytest
 from packs.market_research_next import contracts, prep, research
 from packs.market_research_next.analysis import (analog_markets, five_forces, generic_strategy,
                                                  positioning, revenue_plan, rivals, share, sizing)
-from test_treadle_analysis_market import NOW, REACH_AREA, checked, context, fig, market, places
+from test_treadle_analysis_market import NOW, REACH_AREA, checked, fig, market, places
+from test_treadle_analysis_market import context as _venture
+
+
+def _usd(kind, amount, said, **more):
+    return {"kind": kind, "amount": amount, "currency": "USD", "said": said, **more}
+
+
+def _count(kind, amount, said, of, **more):
+    return {"kind": kind, "amount": amount, "said": said, "of": of, **more}
+
+
+#: What the survey's reader types for each answer below that states a figure, quoting the
+#: founder's words verbatim. The figures are read only from these records (one reader per
+#: figure, 2026-12-11): words alone give none.
+READ = {
+    "Subscription: $20 per month.": [_usd("price", 20, "$20 per month", period="month")],
+    "We charge $5 per drink.": [_usd("price", 5, "$5 per drink", per="drink")],
+    "We charge $5 per coffee.": [_usd("price", 5, "$5 per coffee", per="coffee")],
+    "I charge $85 per service.": [_usd("price", 85, "$85 per service", per="service")],
+    "We charge $40 per repair.": [_usd("price", 40, "$40 per repair", per="repair")],
+    "300 paying customers in the first year": [_count("goal_count", 300, "300 paying customers", "customer")],
+    "900,000 paying customers in the first year": [_count("goal_count", 900_000, "900,000 paying customers", "customer")],
+    "12,000 paying customers in the first year": [_count("goal_count", 12_000, "12,000 paying customers", "customer")],
+    "4,700 paying customers in the first year": [_count("goal_count", 4_700, "4,700 paying customers", "customer")],
+    "300 patients in the first year": [_count("goal_count", 300, "300 patients", "patient")],
+    "200 drinks a day": [_count("goal_count", 200, "200 drinks a day", "drink", period="day")],
+    "200 customers a day": [_count("goal_count", 200, "200 customers a day", "customer", period="day")],
+    "20 services a week": [_count("goal_count", 20, "20 services a week", "service", period="week")],
+    "20 repairs a week": [_count("goal_count", 20, "20 repairs a week", "repair", period="week")],
+    "$120,000 in year one": [_usd("goal_sales", 120_000, "$120,000 in year one", period="year")],
+    "$94,000 in year one": [_usd("goal_sales", 94_000, "$94,000 in year one", period="year")],
+    "30 repairs a week.": [_count("capacity", 30, "30 repairs a week", "repair", period="week")],
+    "5 customers a week.": [_count("capacity", 5, "5 customers a week", "customer", period="week")],
+}
+
+
+def _read(facts):
+    """The reader's records for the survey's answers, each naming the answer it came from."""
+    return [{**record, "field": name} for name, text in (facts or {}).items()
+            if isinstance(text, str) for record in READ.get(text, [])]
+
+
+def context(attrs=None, facts=None, *args, quantities=None, **upstream):
+    """A venture as test_treadle_analysis_market builds it, with its answers' typed records."""
+    return _venture(attrs, facts, *args, quantities=_read(facts) if quantities is None else quantities, **upstream)
 
 PAGE = "https://haldenrefills.example/about"
 HOUSEHOLDS = fig("customer_count", 9_400, "https://census.example/h", unit="households",

@@ -688,10 +688,28 @@ def _rival(name, *tiers):
         for t, p, b in tiers]}
 
 
+def _price(amount, said, currency="USD", **more):
+    return {"kind": "price", "amount": amount, "currency": currency, "said": said, **more}
+
+
+#: What the survey's reader types for each answer below that states a price, quoting the
+#: founder's words verbatim. Prices are read only from these records (one reader per
+#: figure, 2026-12-11): words alone give none.
+READ = {
+    "Starter $39 a month, Pro $99 a month.": [_price(39, "Starter $39 a month", period="month", label="Starter"),
+                                              _price(99, "Pro $99 a month", period="month", label="Pro")],
+    "£39 a month.": [_price(39, "£39 a month", "GBP", period="month")],
+    "$39 per practitioner per month.": [_price(39, "$39 per practitioner per month", per="practitioner",
+                                               period="month")],
+}
+
+
 def _founder(buyers=None, **facts):
-    """A founder's answers. Who buys is the survey's typed record (reach.py), given here as
-    `buyers`; with none, the survey does not say, and nobody is supposed to be a firm."""
-    intake = {"facts": facts}
+    """A founder's answers, with the reader's typed records for them. Who buys is the
+    survey's typed record (reach.py), given here as `buyers`; with none, the survey does not
+    say, and nobody is supposed to be a firm."""
+    typed = [{**record, "field": name} for name, text in facts.items() for record in READ.get(text, [])]
+    intake = {"facts": facts, **({"quantities": typed} if typed else {})}
     if buyers:
         intake["reach"] = {"ways": [{"moves": "information", "where": "country", "names": ["US"],
                                      "buyers": buyers, "source": "ticked"}]}

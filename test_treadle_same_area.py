@@ -200,8 +200,16 @@ GOAL = {"business_model": "Subscription: $20 per month.",
         "success_target": "300 paying customers in the first year"}
 
 
+#: What the survey's reader types for GOAL, quoting the founder's words verbatim: the goal
+#: and the price are read only from these records (one reader per figure, 2026-12-11).
+GOAL_READ = [{"kind": "price", "amount": 20, "currency": "USD", "period": "month", "said": "$20 per month",
+              "field": "business_model"},
+             {"kind": "goal_count", "amount": 300, "of": "customer", "said": "300 paying customers",
+              "field": "success_target"}]
+
+
 def size(*figures, **upstream):
-    ctx = context({}, GOAL, place="Marlow Cross", market_size=market(*figures), **upstream)
+    ctx = context({}, GOAL, place="Marlow Cross", market_size=market(*figures), quantities=GOAL_READ, **upstream)
     return checked(sizing, sizing.produce(ctx, now=NOW))
 
 

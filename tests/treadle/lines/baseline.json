@@ -1,7 +1,7 @@
 {
  "totals": {
-  "right": 375,
-  "asked": 33,
+  "right": 377,
+  "asked": 31,
   "missing": 0,
   "wrong": 1
  },
@@ -89,7 +89,7 @@
     "money / currency": "right",
     "money / figure_currency": "right",
     "buyer size / buyers": "right",
-    "how charged / price": "asked",
+    "how charged / price": "right",
     "what the founder wants / goal": "right"
    }
   ],
@@ -339,7 +339,7 @@
     "how charged / unit_cost": "right",
     "money / fixed_costs": "right",
     "rhythm / capacity": "right",
-    "what the founder wants / goal": "right"
+    "what the founder wants / goal": "asked"
    }
   ],
   "hurl-maker": [
@@ -364,7 +364,7 @@
     "money / currency": "right",
     "money / figure_currency": "right",
     "buyer size / buyers": "right",
-    "how charged / price": "asked",
+    "how charged / price": "right",
     "how charged / unit_cost": "right",
     "money / fixed_costs": "asked",
     "what the founder wants / goal": "right"
@@ -460,7 +460,7 @@
     "country / area_data": "right",
     "money / currency": "right",
     "money / figure_currency": "right",
-    "how charged / price": "asked",
+    "how charged / price": "right",
     "stage / fixed_costs": "right",
     "what the founder wants / goal": "right"
    }
@@ -511,7 +511,7 @@
     "money / currency": "right",
     "country / area_data": "right",
     "money / price": "right",
-    "money / unit_cost": "right",
+    "money / unit_cost": "asked",
     "money / fixed_costs": "right",
     "rhythm / capacity": "wrong",
     "what the founder wants / goal": "right"
@@ -577,7 +577,7 @@
     "country / country": "right",
     "country / area_data": "right",
     "money / currency": "right",
-    "how charged / price": "asked",
+    "how charged / price": "right",
     "how charged / unit_cost": "asked",
     "money / fixed_costs": "right",
     "scale / capacity": "right",

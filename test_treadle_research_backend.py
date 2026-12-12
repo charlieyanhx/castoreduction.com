@@ -620,9 +620,19 @@ class TestResearchBackend(unittest.TestCase):
         self.assertEqual(kept["metrics"]["break_even"], [row])
 
     def test_the_revenue_writer_gets_the_vat_and_unknown_cost_checks(self):
+        # One reader per figure (2026-12-11): "not sure yet" beside an amount is not read
+        # from the words; the reader types the lease, and the founder, shown it back on the
+        # review page, says the costs are not known yet.
+        from packs.market_research_next.quantity import ANSWER_PREFIX, NOT_KNOWN
+
         facts = {"business_model": "£30 per visit plus VAT.",
-                 "monthly_cost_estimate": "not sure yet, the lease is like £700"}
-        context = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+                 "monthly_cost_estimate": "not sure yet, the lease is like £700",
+                 ANSWER_PREFIX + "fixed_costs": NOT_KNOWN}
+        typed = [{"kind": "price", "amount": 30, "currency": "GBP", "per": "visit", "vat": "excluded",
+                  "said": "£30 per visit plus VAT", "field": "business_model"},
+                 {"kind": "fixed_cost", "amount": 700, "currency": "GBP", "label": "lease",
+                  "said": "the lease is like £700", "field": "monthly_cost_estimate"}]
+        context = {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts, "quantities": typed}}}}}
         given = LocalResearchBackend(lambda **_: {})._inputs("revenue", context)
         self.assertTrue(given.costs_unknown)
         self.assertTrue(any("before VAT" in t for t in given.told))

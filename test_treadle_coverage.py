@@ -10,14 +10,15 @@ from packs.market_research_next.print import disclosures
 from test_treadle_trade_area import Tools
 
 
-def business(country=None, currency=None, where="point", moves="customer", **facts):
+def business(country=None, currency=None, where="point", moves="customer", quantities=None, **facts):
     # A place comes with how far its customers are and where the survey found it on the map.
     record = {"ways": [{"moves": moves, "where": where, "names": ["Mill Lane, a town"], "source": "ticked",
                         **({"km": 2} if where == "point" else {})}],
               "currency": currency, "country": country, "spots": {"Mill Lane, a town": [45.5, -122.7]}}
     return {"prep": {"venture": {"attributes": {"product": {"value": "Coffee shop", "basis": "customer_stated"}},
                                  "customer_inputs": {"description": "A coffee shop.",
-                                                     "intake": {"facts": facts, "reach": record}}}}}
+                                                     "intake": {"facts": facts, "reach": record,
+                                                                **({"quantities": quantities} if quantities else {})}}}}}
 
 
 def test_the_country_is_the_one_on_the_survey_record_and_nothing_else():
@@ -64,8 +65,16 @@ def test_with_no_country_on_record_the_currency_then_the_founders_pound_sign_dec
 
 def test_a_business_over_the_uk_threshold_in_another_country_is_not_told_the_uk_rule():
     said = {"business_model": "£30 a cut, all in.", "success_target": "£150,000 a year in sales"}
-    assert any("£90,000" in t for t in vat.checks(business("GB", "GBP", **said)))
-    assert vat.checks(business("GI", "GIP", **said)) == []
+
+    def read(currency):
+        # The figures as the survey's reader types them, in the business's own pound.
+        return [{"kind": "price", "amount": 30, "currency": currency, "per": "cut", "vat": "included",
+                 "said": "£30 a cut, all in", "field": "business_model"},
+                {"kind": "goal_sales", "amount": 150000, "currency": currency, "period": "year",
+                 "said": "£150,000 a year in sales", "field": "success_target"}]
+
+    assert any("£90,000" in t for t in vat.checks(business("GB", "GBP", quantities=read("GBP"), **said)))
+    assert vat.checks(business("GI", "GIP", quantities=read("GIP"), **said)) == []
 
 
 def test_what_is_not_held_for_a_country_is_said_plainly():

@@ -167,13 +167,6 @@ def test_a_sourced_figure_is_kept_when_it_is_in_the_business_currency_whatever_t
     assert sizing.read_figure(francs, "CHF")[0] and sizing.read_figure(francs, "EUR")[0] is None
 
 
-def test_a_price_in_the_founders_words_is_read_in_any_currency_written_before_the_amount():
-    assert sizing._price_from("CHF 39 a month", "CHF")[1] == 39
-    assert sizing._price_from("₹499 per month", "INR")[1] == 499
-    assert sizing._price_from("$39 a month", "CAD")[1] == 39                 # a Canadian's dollar
-    assert sizing._price_from("£39 a month", "CAD") == (None, None)          # not the business's currency
-
-
 # --- an amount as the report prints it
 from packs.market_research_next import delivery_check, render                      # noqa: E402
 from packs.market_research_next.print import adapter, charts                       # noqa: E402
@@ -290,8 +283,6 @@ def test_a_standard_code_counts_in_a_founders_sentence_only_beside_a_number_and_
     # "ALL", "TRY" and "TOP" are the codes of the lek, the lira and the pa'anga.
     said = _cafe("{} a coffee, TRY our ALL day menu".format, "USD", "US", reach=False)
     assert sizing.venture_currency(said) == "USD"
-    assert sizing._price_from("ALL welcome. $39 a month", "USD")[1] == 39
-    assert sizing._price_from("CHF 39 a month", "CHF")[1] == 39 and sizing._price_from("39 CHF a month", "USD") == (None, None)
     assert sizing._currency_of("CHF per household per year") == "CHF"            # in a unit, anywhere
     assert sizing._markers("DEM 39 a month", prose=True) == []                   # the mark is not in use
 

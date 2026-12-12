@@ -6,11 +6,24 @@ registration threshold was never said to lose a sixth to VAT.
 """
 from __future__ import annotations
 
+from packs.market_research_next import quantity_reader as qr
 from packs.market_research_next.analysis import vat
 
 
-def context(**facts):
-    return {"prep": {"venture": {"customer_inputs": {"intake": {"facts": facts}}}}}
+def context(quantities=None, **facts):
+    """The answers, and the typed records a reader gives for them: the price and the goal
+    the threshold is set against are read from these alone (plan item "one reader per figure")."""
+    return qr._context(facts, "", quantities)
+
+
+def price(amount, per, said, **more):
+    return {"kind": "price", "amount": amount, "currency": "GBP", "per": per, "said": said,
+            "field": "business_model", **more}
+
+
+def goal(amount, said, period="year"):
+    return {"kind": "goal_sales", "amount": amount, "currency": "GBP", "period": period, "said": said,
+            "field": "success_target"}
 
 
 def test_a_price_before_vat_is_named_and_the_vat_is_not_income():
@@ -22,7 +35,9 @@ def test_a_price_before_vat_is_named_and_the_vat_is_not_income():
 
 
 def test_an_all_in_price_above_the_threshold_loses_a_sixth_to_vat():
-    facts = context(business_model="The average visit is about £60. Those are the prices people pay, all in.",
+    facts = context([price(60, "visit", "The average visit is about £60", vat="included"),
+                     goal(120000, "£120k turnover in year two")],
+                    business_model="The average visit is about £60. Those are the prices people pay, all in.",
                     success_target="£120k turnover in year two.",
                     constraints="I'm not VAT registered yet.")
     assert vat.basis(facts) == "included"
@@ -38,7 +53,8 @@ def test_below_the_threshold_nothing_is_said():
 
 
 def test_a_registered_business_with_vat_in_its_prices_is_told_the_net():
-    facts = context(business_model="£48 per class including VAT.",
+    facts = context([price(48, "class", "£48 per class including VAT", vat="included")],
+                    business_model="£48 per class including VAT.",
                     constraints="We are VAT registered.")
     told = " ".join(vat.checks(facts))
     assert "a sixth" in told and "£40.00" in told
@@ -103,7 +119,9 @@ def test_a_yearly_figure_with_vat_in_it_is_found_too():
 
 # --- 2026-11-19 journey check: a refill shop's £178,850 a year said nothing of VAT
 def test_a_uk_venture_above_the_threshold_with_no_price_basis_is_told():
-    facts = context(business_model="Pay per item. The average basket is about £14.",
+    facts = context([price(14, "basket", "The average basket is about £14"),
+                     goal(130000, "maybe £130k in the first year")],
+                    business_model="Pay per item. The average basket is about £14.",
                     unit_economics="Stock costs about half, so a £14 basket costs about £7.",
                     success_target="About 35 sales a day, so maybe £130k in the first year.")
     told = " ".join(vat.checks(facts))
@@ -127,7 +145,9 @@ def test_a_stale_threshold_the_founder_gives_is_corrected():
 
 def test_a_monthly_sales_target_is_set_against_the_yearly_threshold():
     # "£9k a month" was dropped as a target, so the threshold went unmentioned.
-    facts = context(business_model="£40 a session, VAT included.",
+    facts = context([price(40, "session", "£40 a session, VAT included", vat="included"),
+                     goal(9000, "£9k a month coming in by year two", period="month")],
+                    business_model="£40 a session, VAT included.",
                     success_target="£9k a month coming in by year two.")
     assert any("£108,000" in t and "£90,000" in t for t in vat.checks(facts))
 

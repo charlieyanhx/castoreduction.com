@@ -12,11 +12,25 @@ from treadle.run import Report
 NOTE = {"findings": [], "assumptions": [], "uncertainties": [], "metrics": {}}
 
 
+#: The founder's figures as the survey's reader types them, quoting the answers verbatim:
+#: figures are read only from these records (one reader per figure, 2026-12-11).
+TYPED = [
+    {"kind": "price", "amount": 34, "currency": "USD", "per": "candle", "said": "Retail $34 a candle",
+     "field": "business_model"},
+    {"kind": "unit_cost", "amount": 10, "currency": "USD", "per": "candle", "said": "Wax and jar cost about $10 a candle",
+     "field": "unit_economics"},
+    {"kind": "fixed_cost", "amount": 1800, "currency": "USD", "period": "month", "label": "studio",
+     "said": "Studio $1,800 a month", "field": "fixed_costs"},
+    {"kind": "fixed_cost", "amount": 95, "currency": "USD", "period": "month", "label": "insurance",
+     "said": "insurance $95 a month", "field": "fixed_costs"},
+]
+
+
 def _context() -> dict:
     return {"prep": {"venture": {"customer_inputs": {"intake": {"facts": {
                 "business_model": "Retail $34 a candle, sold at markets.",
                 "unit_economics": "Wax and jar cost about $10 a candle.",
-                "fixed_costs": "Studio $1,800 a month, insurance $95 a month."}}}}},
+                "fixed_costs": "Studio $1,800 a month, insurance $95 a month."}, "quantities": TYPED}}}},
             "pricing": {**NOTE, "title": "Pricing", "narrative": "Rivals sell at $28 and $40.",
                         "findings": ["Two rivals publish prices."]},
             "target_personas": {**NOTE, "title": "Personas", "narrative": "Gift buyers at weekend markets."},

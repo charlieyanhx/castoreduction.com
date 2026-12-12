@@ -107,7 +107,8 @@ def test_days_open_a_year_stand_only_when_the_answer_says_that_number():
     assert _one(rate, "About 60 rides a day, open a hundred and twenty days a year.").days_open_a_year == 120
     # The number said of something else is not days open, and neither is one the weeks worked rule out.
     assert _one(rate, "About 60 rides a day, 120 seats on the big wheel.").days_open_a_year is None
-    assert _one(rate, "About 60 rides a day, 10 weeks a year, 120 days in all.").days_open_a_year is None
+    # 120 days cannot be in 10 weeks, and no reading placed the weeks: asked.
+    assert isinstance(_one(rate, "About 60 rides a day, 10 weeks a year, 120 days in all."), str)
     assert _one({**rate, "days_open_a_year": 60}, "About 60 rides a day, 10 weeks a year, 60 days in all.").yearly() == 3600
     # In the founder's language: the word for days is the published one for every language.
     assert _one(rate, "About 60 rides a day. Abierto 120 días al año.").days_open_a_year == 120
@@ -128,7 +129,7 @@ def test_the_capacity_used_and_its_read_back_show_the_days_open():
     cap = numbers.capacity("ride")
     assert cap["yearly"] == 7200 and cap["days_a_year"] == 120
     line = next(l for l in readback(numbers) if l["what"] == "Capacity")
-    assert line["read"] == "60 rides a day, 120 days a year"
+    assert line["read"] == "60 rides a day, 120 days a year, so 7,200 a year"
 
 
 # --- a cost for each of several

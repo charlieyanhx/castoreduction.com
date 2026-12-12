@@ -3,6 +3,7 @@ without a figure on 2026-12-02, typed, gives the figure."""
 from __future__ import annotations
 
 from packs.market_research_next.analysis import economics, founder_costs, revenue_plan, sizing, vat
+from packs.market_research_next.quantity import founder_numbers
 
 
 def context(said, quantities, **facts):
@@ -96,10 +97,14 @@ def test_a_typed_take_home_goal_is_pay_not_sales():
     assert found["sales_for_take_home"]["value"] == 59 and "target_revenue" not in found      # 58.75, as whole sales
 
 
-def test_a_refused_quantity_leaves_the_words_to_be_read_as_before():
+def test_a_refused_quantity_gives_no_figure_and_is_never_read_from_the_words_instead():
+    # One reader per figure: a typed amount its own quote does not hold is refused, and the
+    # words are not read a second time to stand in for it (the review page asks).
     said = "$90 a visit"
     typed = [{"kind": "price", "amount": 95, "currency": "USD", "per": "visit", "said": "$90 a visit"}]   # wrong amount
-    assert economics.price(context(said, typed, business_model="$90 a visit")) == (90.0, "visit", "$")
+    ctx = context(said, typed, business_model="$90 a visit")
+    assert economics.price(ctx) is None
+    assert founder_numbers(ctx).refused
 
 
 # --- review 2026-12-06

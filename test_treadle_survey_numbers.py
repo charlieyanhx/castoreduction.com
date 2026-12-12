@@ -359,15 +359,26 @@ def test_the_other_figures_can_be_declared_not_known_too():
     assert not quantity.not_known(context(fixed_costs="not sure, about £900 a month"), "fixed_costs")
 
 
-def test_the_founders_own_figure_for_a_month_of_costs_settles_which_reading_stands():
-    # The reader missed the insurance: £1,200 typed, £1,250 from the wording. The founder
-    # said "about £1,300 a month all told", which the wording agrees with: no question.
+def test_a_cost_the_reader_missed_is_asked_and_the_answer_is_the_figure_used():
+    # The reader missed the insurance: £1,200 typed. Nothing reads the words a second time
+    # to fill it in (one reader per figure), and the founder's "about £1,300 a month all
+    # told" does not stand in for it: the amount in the cost answer that no record quotes
+    # is asked about.
     session = _session()
     first = intake.read_quantities(session, model=Model(MISSED))
-    assert first["questions"] == []
-    # And the read-back shows the figure the report will use, not the reading set aside.
+    (asked,) = first["questions"]
+    assert asked["key"] == "fixed_costs" and asked["uncovered"]
+    assert "rent £1,200 a month, insurance £600 a year" in asked["ask"]
     (line,) = [l for l in first["lines"] if l["what"] == "Fixed costs"]
-    assert line["read"].startswith("£1,250 a month") and "your own figure" in line["read"]
+    assert line["read"].startswith("£1,200 a month")
+    # The founder types each item, as asked; the answer is read and is the figure used.
+    answer = "rent £1,200 a month, insurance £600 a year"
+    after = intake.add_number_corrections(session, [{"key": "fixed_costs", "text": answer}], model=Model({"quantities": [
+        {"kind": "fixed_cost", "amount": 1200, "currency": "GBP", "period": "month", "label": "rent",
+         "said": "rent £1,200 a month", "field": "number_corrections"},
+        {"kind": "fixed_cost", "amount": 600, "currency": "GBP", "period": "year", "label": "insurance",
+         "said": "insurance £600 a year", "field": "number_corrections"}]}))
+    assert after["questions"] == []
     intake.mark_confirmed(session)
     context = {"prep": {"venture": {"customer_inputs": {"description": DESCRIPTION, "intake": session["intake_record"]}}}}
     assert {f["key"]: f["value"] for f in economics.figures(context)["figures"]}["fixed_costs_month"] == 1250

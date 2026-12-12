@@ -35,8 +35,8 @@ def us_spend():
             "source_url": "https://www.bls.gov/cex/", "trade_area": False}
 
 
-def sized(*figures, facts, **upstream):
-    ctx = context({}, facts, market_size=market(*figures), **upstream)
+def sized(*figures, facts, quantities=None, **upstream):
+    ctx = context({}, facts, market_size=market(*figures), quantities=quantities, **upstream)
     return checked(sizing, sizing.produce(ctx, now=NOW))
 
 
@@ -54,6 +54,9 @@ def test_a_pound_venture_gets_a_ceiling_in_pounds_from_uk_figures():
 
 def test_a_pound_price_gives_a_tam_in_pounds():
     section = sized(homes(), spend(), facts={"business_model": "Members pay £12 per month."},
+                    quantities=[{"kind": "price", "amount": 12, "currency": "GBP", "per": "member",
+                                 "period": "month", "said": "Members pay £12 per month",
+                                 "field": "business_model"}],
                     competitor_count=places(4))
     data = section["data"]
     assert data["anchor_method"] == "bottom_up"

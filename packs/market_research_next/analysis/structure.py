@@ -161,9 +161,8 @@ def _founder_currency(context: Mapping[str, Any], sign: str) -> str | None:
 
 
 def _founder_price(context: Mapping[str, Any]) -> dict | None:
-    """The founder's price as economics.py reads it (the checked, typed figure first). Monthly
-    plans read from the words ("Starter £29 a month") stand in only where it finds none, and
-    then the lowest plan is the price."""
+    """The founder's price as economics.py reads it: the typed figure, checked against their
+    words. The plan it is, where the reader named one of their monthly prices."""
     from .. import quantity
     from . import economics, revenue_plan
 
@@ -171,17 +170,12 @@ def _founder_price(context: Mapping[str, Any]) -> dict | None:
         # The founder's share of a sale is not a price customers compare with a rival's.
         return None
     priced = economics.price(dict(context))
-    # The founder said on the review page that the price is not known yet: then no plan
-    # read from the words stands in for it either.
-    plans = [] if quantity.not_known(context, "price") else revenue_plan.monthly_tiers(dict(context))
-    if priced:
-        amount, unit, sign = priced
-        plan = next((name for name, value, _ in plans if unit == "month" and abs(value - amount) < 0.005), None)
-        return {"amount": amount, "unit": unit, "sign": sign, "plan": plan}
-    if plans:
-        name, amount, sign = min(plans, key=lambda plan: plan[1])
-        return {"amount": amount, "unit": "month", "sign": sign, "plan": name}
-    return None
+    if not priced:
+        return None
+    amount, unit, sign = priced
+    plan = next((name for name, value, _ in revenue_plan.monthly_prices(dict(context))
+                 if name != "price" and unit == "month" and abs(value - amount) < 0.005), None)
+    return {"amount": amount, "unit": unit, "sign": sign, "plan": plan}
 
 
 def _fold(name: Any) -> str:

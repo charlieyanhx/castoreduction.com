@@ -1,8 +1,8 @@
 """One plain form for a founder's figures: the patterns read it, the founder is quoted as typed."""
 import pytest
 
-from packs.market_research_next import delivery_check, plain, quantity_reader
-from packs.market_research_next.analysis import base, revenue_plan
+from packs.market_research_next import day_names, delivery_check, plain, quantity_reader
+from packs.market_research_next.analysis import base
 
 
 @pytest.mark.parametrize("said, read", [
@@ -60,9 +60,17 @@ def test_only_the_answers_read_for_a_figure_are_restated():
     assert base.founder_words(ctx)["business_model"] == "twelve pounds a head"
 
 
-def test_the_older_reader_reads_weeks_and_rates_said_in_words():
-    assert revenue_plan.weeks_a_year(plain.plain("we work forty-six weeks a year")) == 46
-    ctx = _context(business_model="Twelve pounds a cut.", service_capacity="Fifteen cuts a day, five days a week, forty-six weeks every year.")
+def test_weeks_and_rates_said_in_words_are_read_and_checked():
+    # The weeks check moved to day_names; the figures are the typed reading of the words,
+    # each quote checked against the founder's own spelling of the numbers.
+    assert day_names.weeks_a_year_said(plain.plain("we work forty-six weeks a year")) == 46
+    answers = {"business_model": "Twelve pounds a cut.",
+               "service_capacity": "Fifteen cuts a day, five days a week, forty-six weeks every year."}
+    ctx = quantity_reader._context(answers, "", [
+        {"kind": "price", "amount": 12, "currency": "GBP", "per": "cut", "said": "Twelve pounds a cut",
+         "field": "business_model"},
+        {"kind": "capacity", "amount": 15, "of": "cut", "period": "day", "days_a_week": 5, "weeks_a_year": 46,
+         "said": "Fifteen cuts a day, five days a week, forty-six weeks every year", "field": "service_capacity"}])
     figures = quantity_reader._figures(ctx)
     assert figures["price"] == (12.0, "cut", "£")
     assert figures["capacity"] == 15 * 5 * 46

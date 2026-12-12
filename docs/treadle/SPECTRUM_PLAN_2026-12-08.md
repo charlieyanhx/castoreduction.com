@@ -932,6 +932,49 @@ its fixes for parts 1 to 3. Every critical, high and medium finding was fixed an
 what is left is in the list below, under 9. Part 4's fixes were written as failing tests
 first.
 
+## One reader per figure (plan item 1a, 2026-12-11)
+
+**The rule.** Every figure the calculators use is the typed reading of the founder's words,
+checked against those words by the gate (quantity.py), with one recogniser of an amount
+(said_amount.py). Nothing reads the words a second time, to stand in for a figure the
+typed reading lacks or to be compared with it. With no typed reading there is no figure,
+and the review page asks.
+
+**What changed.**
+
+- **The older wording reader is deleted as a source of figures**: the price, cost, fixed
+  cost, capacity and goal patterns in economics.py, founder_costs.py and revenue_plan.py,
+  the price readers in sizing.py, and the copy of the "average" pattern inside quantity.py.
+  The calculators read `FounderNumbers` only. The words "5 days a week", "Tuesday to
+  Saturday" and "48 weeks a year" are now read only to check the reader's count of days and
+  weeks (day_names.py): a count they do not bear out is left unset and asked, never filled in.
+- **The review page asks from the one reading**, never from a second one: a figure the gate
+  refused; two figures for one thing (now across all the survey's own answers, so a price
+  in the description or someone else's goal is a rival, whichever the reader listed first);
+  a unit nothing ties to the price's; a rate by the day with no days; the founder's total
+  that the items beside it do not add up to; an amount in a cost answer that no reading
+  quotes (a line the reader left out, or the "two" of "two van leases at £420 each"); a
+  correction that moves a sum more than a quarter from the first reading, also while the
+  sum is still asked; and an answer with a number and no figure read from it. "We read your
+  figure two ways" and "from the wording" are gone. A goal read as sales or as pay is shown
+  back spelled out for the founder to confirm.
+- **Figures with no typed kind are no longer made**: the starting estimate ("maybe 40 a
+  week at first"), a membership beside a per-use price, the mix of sales between two
+  channels and the blended margin, the marketplace's cut read from the channel's sentence,
+  a price per client built from "a typical client has 20 tanks", a mix of tiers, a range of
+  prices for a market estimate, and "at 50 clients" on a planned hire. The second channel's
+  price and the planned hire itself come from typed records.
+
+**Measured, all free.** Before and after on the kept sets: line set 375 right, 33 asked,
+1 wrong became 377 right, 31 asked, 1 wrong (the same one); quantity set 71 right became 70
+right and 1 asked; 627 of 627 rewordings hold before and after; rivals and sizing unchanged
+(the sizing cases now carry the typed reading a survey run holds). Three figures the wording
+alone had read are now asked (a cost "a guest" beside a price per guest night, a cost "a
+head" beside a price per cut, a goal "a season"); four prices asked only because the two
+readers wrote "$" and "CA$" are no longer asked. An independent reviewer listed the
+phrasings where the second reading was the only guard; each is now asked from the one
+reading, with a test (test_treadle_one_reader.py).
+
 ## Open items, every step (as of 2026-12-11)
 
 One list, so that nothing is carried only in a paragraph. "By design" means it is the rule
@@ -976,6 +1019,9 @@ working and is not planned to change.
 | 6 | A founder who cannot estimate a distance is held at the review page | Closed 2026-12-09, the user's decision: the distance stays required, and the survey shows what is published about a sensible one beside the question (`reach_advice.py`) |
 | 6 | A name the map puts in the wrong town is counted round the wrong town | Closed as far as the map allows, 2026-12-09. The map gives one town for a name several towns share and never lists the others (asked 2026-12-09: one answer for a name several towns carry). So a town is now shown with the county and country the map puts it in, and a name held to nothing but a country is asked about once. A list of every town of a name needs a gazetteer: step 11 |
 | 6 | The open-points table labels every market size point "No published figure", including one that says the survey gives no distance | Open: the label is older than this work |
+| 1a | Figures with no typed kind are not made: the starting estimate, a membership beside a per-use price, the mix of sales between channels and the blended margin, a channel's own marketplace cut, a price per client from a typical count, a mix of tiers, a range of prices for a market estimate, a planned hire's "at 50 clients" | Open: each needs a kind or a field in the reader's instructions, tested on both serving models, before it can come back |
+| 1a | A reading that could not be made (no Gemini key, a throttle that outlasts the waits, a session from before the survey, a run started without the survey) gives no figures, where the words used to be read | By design, the rule; the review page asks nothing when the reader could not be reached, so a report then has no economics. Open: whether the review page should hold the report until a reading is made |
+| 1a | Word lists still deciding something: "every day" (`every_day_said`), "I don't know yet" (`says_not_known`), the founder's total words (`_TOTAL`), a hedged answer, the days and weeks checks (day_names.py) | Open: each is a check or an ask, not a source of a figure; listed so none is mistaken for structure |
 | 1 to 6 | No paid report has run on any of this | Closed 2026-12-09: two paid test reports, one local and one online (the section above) |
 | 1 to 6 | The branch was only on this machine | Closed 2026-12-09: pushed through `26b7534`; later commits are local until a push is asked for |
 | Paid run | A pricing answer cut off at its length limit failed the section three times | Closed 2026-12-09: a cut-off answer is asked once more with twice the room, up to 20,000. Not yet seen working on a live run |
@@ -1042,11 +1088,11 @@ working and is not planned to change.
 | 10 | Steps and plan items left out for naming another verdict are not counted | Open, minor |
 | 10 | Disagreement between sizing methods is not read as inconsistency | Open: needs a tolerance, a convention to state |
 | 10 | No paid run has exercised any of this | Open until one is asked for |
-| Unseen sets C and D | A cost by the day with no days said runs over 365 days ("diesel 380 for the day", a boat out 6 days a week for 15 weeks) | Open: a refusal dropped the cost from an answer the founder had given, with nothing asked; the fix is to ask a cost's days as a capacity's are (review, 2026-12-11) |
-| Unseen sets C and D | A count multiplied into a figure ("6 shearers x 280 a day", "2 cleaners x £1,800") | Open: a rule for the sign refused correct sizes and missed real products; asked by the reader's label or the founder's read-back instead |
-| Unseen sets C and D | Prices quoted on sight, given as examples ("£350 a one-bed flat, £1,200 a house") | Open: the first stands, as decided for several prices; the reader should not label examples as prices |
-| Unseen sets C and D | Weeks shut said in another language ("4 vko"), and a business paid in one currency that spends in another | Open |
-| Unseen sets C and D | A current-sales figure in hours hides the question tying jobs to hours, and share and plan count jobs over 365 days | Open (review, 2026-12-11) |
+| Unseen sets C and D | A cost by the day with no days said runs over 365 days ("diesel 380 for the day", a boat out 6 days a week for 15 weeks; set F's "two agronomists, each 3 days a week, 15 000 a day") | Open, tried twice. Asked under the fixed costs, the answer naming one cost stood for all of them; asked under a key of its own (2026-12-11), an independent review found four ways it was still wrong in silence: an answer that did not repeat the cost's name was added beside the line, a days-only answer read no figure, a whole fixed-costs answer already given swallowed it, and only the first such cost was asked. What it needs: a question per line that carries the line's identity, with the answer applied to that line (its amount kept, its days and weeks taken from the answer) and the question kept open until days are read; the weeks and months questions for one cost belong on the same per-line key. That touches the review page's answer fields, a change of its own |
+| Unseen sets C and D | A count multiplied into a figure ("6 shearers x 280 a day", "2 cleaners x £1,800") | Closed 2026-12-11 by structure and read-back, no rule for the sign. A number in the capacity answer, or in a cost answer, that no reading quotes is asked (the "6" when the reader quoted only "280/day"); the capacity's read-back line now says the year it comes to ("280 sheep a day, 120 days a year, so 33,600 a year"), so a count the reader read apart is in front of the founder; a capacity "for each" of several with no one count beside it is asked, as a cost is |
+| Unseen sets C and D | Prices quoted on sight, given as examples ("£350 a one-bed flat, £1,200 a house") | Closed 2026-12-11 by read-back: the first stands, as decided, and the price line now says it is "the first of 2 prices you gave (also £1,200 per house); used for every sale". "First" is where the founder said it, never the reader's order of listing (set E: a sachet at 10 listed before the block at 250 made the price 10). The reader is not yet told examples are not prices: a change to its instructions, to be tested on both serving models |
+| Unseen sets C and D | Weeks shut said in another language ("4 vko"), and a business paid in one currency that spends in another | Closed 2026-12-11. Weeks: by structure, not by a list of words: a number in the capacity answer that no reading quotes ("4 vko + joulu 1 vko") is asked. Currency: a figure in another currency than the business's ("540 USD a student" beside costs and a goal in dinars) is asked for in the business's money, which is the survey record's currency, else the one the other figures are in; which rate to convert at is the founder's. A price said in two moneys ("£40 a kit, about €46") is not asked for that |
+| Unseen sets C and D | A current-sales figure in hours hides the question tying jobs to hours, and share and plan count jobs over 365 days | Open: the business it was seen on is not in sets C to F, and no case was rebuilt. A capacity in hours with a price per job is already asked as a unit (`units_`); a rate by the day with no days is asked. What is left is the share and the plan using a daily capacity over 365 days while its days are asked, which belongs to revenue_rows.py and share.py's use of a figure still in question |
 
 ## The ten lines with no place in the record (2026-12-10)
 
