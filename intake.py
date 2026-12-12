@@ -1904,18 +1904,34 @@ def _read_second(session: dict, answers: dict, description: str, stamp: str, mod
              "tries": tries + 1}
     session["reach_reading"] = {**reading, "second": claim}
     save_session(session)
+    # What every try for these words cost, added up on the reading: three paid tries that
+    # gave nothing are three calls paid for.
+    before = kept.get("spent") if isinstance(kept, dict) and kept.get("read_from") == stamp else None
     try:
         got = reach_reader.read(answers, description, model=model or reach_reader.haiku_model)
     except Exception:
-        session["reach_reading"] = {**reading, "second": {**claim, "pending": False}}
+        spent = _added(before, reach_reader.second_spent())
+        session["reach_reading"] = {**reading, "second": {**claim, "pending": False,
+                                                          **({"spent": spent} if spent else {})}}
         save_session(session)
         raise
+    spent = _added(before, reach_reader.second_spent())
     usable = got.available and bool(reach.today(reach.accepted(got.reach, words)))
     _kept_meanwhile(session)
     session["reach_reading"] = {**reading, "second": {**got.as_dict(), "usable": usable,
-                                                      "tried_at": claim["tried_at"], "tries": tries + 1}}
+                                                      "tried_at": claim["tried_at"], "tries": tries + 1,
+                                                      **({"spent": spent} if spent else {})}}
     save_session(session)
     return True
+
+
+def _added(before: Any, now: dict) -> dict:
+    if not isinstance(before, dict) or not before:
+        return now
+    if not now:
+        return dict(before)
+    return {"in": int(before.get("in") or 0) + now["in"], "out": int(before.get("out") or 0) + now["out"],
+            "usd": round(float(before.get("usd") or 0) + now["usd"], 6)}
 
 
 #: What the founder may save about how customers get it while a second reading is under way

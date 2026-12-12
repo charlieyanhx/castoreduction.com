@@ -125,6 +125,16 @@ SWITCH = "TREADLE_SECOND_READER"
 _SECOND = threading.local()
 
 
+def second_spent() -> dict:
+    """What the last call `haiku_model` made on this thread cost, {"in", "out", "usd"}, an
+    answer or not; read once; {} when no call was made. Kept with the reading it bought, and
+    on the process's total as well, where the operator's meter (GET /usage) reads every paid
+    call."""
+    spent = getattr(_SECOND, "spent", None) or {}
+    _SECOND.spent = {}
+    return dict(spent)
+
+
 def second_served_by() -> str:
     """The model behind the last answer `haiku_model` gave on this thread, read once; ""
     when there was none."""
@@ -140,9 +150,9 @@ def second_on() -> bool:
 def haiku_model(system: str, user: str) -> dict | None:
     """One JSON answer from the second reader, or None: no key, an outage, or no object.
     Never another model in its place: a stand-in would be a third reader, not the second."""
-    from treadle.llm import _call_anthropic, _parse_payload_ex, _served, backend_configured, get_usage
+    from treadle.llm import _call_anthropic, _parse_payload_ex, _served, backend_configured, cost_usd, get_usage
 
-    _SECOND.model = ""
+    _SECOND.model, _SECOND.spent = "", {}
     if not backend_configured("anthropic") or not second_on():
         return None
     try:
@@ -151,7 +161,15 @@ def haiku_model(system: str, user: str) -> dict | None:
         _log.warning("reach reader (second): %s unavailable: %s", SECOND_MODEL, type(exc).__name__)
         return None
     served = _served(SECOND_MODEL)
-    get_usage().add(served, int(in_tok or 0), int(out_tok or 0))
+    in_tok, out_tok = int(in_tok or 0), int(out_tok or 0)
+    # Priced as the model asked for when the name served is a dated one the table lacks.
+    from treadle.llm import PRICING
+    priced = served if served in PRICING else SECOND_MODEL
+    _SECOND.spent = {"in": in_tok, "out": out_tok, "usd": round(cost_usd(priced, in_tok, out_tok), 6)}
+    # On the process's total, like every paid call. Known: a report running in this process
+    # prices its audit and author steps by the change in that total (customer_pipeline._costed),
+    # so a survey call made meanwhile is counted there too (docs/treadle/SECOND_READER_2026-12-12.md).
+    get_usage().add(priced, in_tok, out_tok)
     obj, error, _ = _parse_payload_ex(text or "")
     if not isinstance(obj, dict):
         _log.warning("reach reader (second): no JSON object (%s)", (error or "")[:120])
@@ -172,7 +190,7 @@ def read(answers: Mapping[str, str], description: str,
             + json.dumps({"description": description or "", "answers": answers}, ensure_ascii=False, indent=1))
     from .quantity_reader import served_by
 
-    served_by(), second_served_by()           # nothing left over from another reader's call
+    served_by(), second_served_by(), second_spent()   # nothing left over from another call
     raw = (model or gemini_model)(SYSTEM, user)
     read_by = served_by() or second_served_by()
     if raw is None:

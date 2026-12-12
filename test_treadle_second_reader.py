@@ -33,15 +33,18 @@ def test_the_second_reader_asks_haiku_with_the_same_words_and_counts_what_it_cos
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-not-a-real-key")
     monkeypatch.setattr(llm, "_call_anthropic", answer)
-    before = llm.get_usage().calls
+    before = llm.get_usage().summary()
     assert reach_reader.haiku_model("the rules", "the answers") == {"ways": []}
     assert asked == [("the rules", "the answers", 6000, "claude-haiku-5-5", True)]
     assert reach_reader.SECOND_MODEL == "claude-haiku-5-5"
-    # Which model served it is kept for the reading, and the call is priced.
+    # Which model served it is kept for the reading, and the call is priced on it.
     assert reach_reader.second_served_by() == "claude-haiku-5-5-20261101"
     assert reach_reader.second_served_by() == ""                    # read once
-    slot = llm.get_usage().by_model["claude-haiku-5-5-20261101"]
-    assert llm.get_usage().calls == before + 1 and slot["in"] >= 2000 and slot["out"] >= 600
+    spent = reach_reader.second_spent()
+    assert spent["in"] == 2000 and spent["out"] == 600 and spent["usd"] == round(2000 * 0.1e-6 + 600 * 0.5e-6, 6)
+    assert reach_reader.second_spent() == {}                        # read once
+    # And on the process's total, where the operator's meter (GET /usage) reads every paid call.
+    assert llm.get_usage().calls == before["calls"] + 1
 
 
 def test_an_outage_or_no_json_from_haiku_is_no_second_reading(monkeypatch):
@@ -220,6 +223,7 @@ def test_the_second_reader_is_asked_once_for_the_same_words(survey):
     assert second.calls == 1 and first.calls == 2           # force reads the free reader again only
     kept = survey["reach_reading"]["second"]
     assert kept["available"] and kept["usable"] and kept["read_by"] == "claude-haiku-5-5"
+    assert "spent" not in kept                       # a stand-in reader costs nothing to record
     assert kept["read_from"] == survey["reach_reading"]["read_from"]
     # The same labels: nothing is asked, and the run is told both readers agreed.
     assert not [q for q in intake.reach_payload(survey)["questions"] if q.get("label")]
@@ -543,3 +547,29 @@ def test_what_the_founder_saved_during_the_second_reading_is_not_written_over(tm
     intake.read_reach(session, model=Reader(_reading()), second=meanwhile)
     stored = intake.get_session(session["id"])
     assert stored["reach_money"]["currency"] == "EUR" and stored["reach_reading"]["second"]["available"]
+
+
+def test_what_the_second_reading_cost_is_kept_with_it(survey):
+    def paid(system, user):
+        reach_reader._SECOND.model = "claude-haiku-5-5"
+        reach_reader._SECOND.spent = {"in": 1700, "out": 700, "usd": 0.00052}
+        return _reading()
+
+    intake.read_reach(survey, model=Reader(_reading()), second=paid)
+    assert survey["reach_reading"]["second"]["spent"] == {"in": 1700, "out": 700, "usd": 0.00052}
+
+
+def test_every_paid_try_is_counted_on_the_reading(survey):
+    def unusable(system, user):
+        reach_reader._SECOND.spent = {"in": 1000, "out": 100, "usd": 0.00015}
+        return None
+
+    def raising(system, user):
+        reach_reader._SECOND.spent = {"in": 1000, "out": 100, "usd": 0.00015}
+        raise RuntimeError("answered, then could not be handled")
+
+    intake.read_reach(survey, model=Reader(_reading()), second=unusable)
+    survey["reach_reading"]["second"]["tried_at"] = 0
+    intake.read_reach(survey, model=Reader(_reading()), second=raising)
+    kept = survey["reach_reading"]["second"]
+    assert kept["tries"] == 2 and kept["spent"] == {"in": 2000, "out": 200, "usd": 0.0003}
