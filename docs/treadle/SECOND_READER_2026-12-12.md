@@ -201,6 +201,10 @@ The free side is the free reader's recorded answer (tests/treadle/lines/answers.
 - Right labels asked anyway: 4 businesses (what moves twice, where twice). By each case's own point on the line, three further questions about who is there (not scored) caught a wrong free label.
 - 101 calls, 190,745 tokens in and 94,082 out, $0.066; none unreachable. About $0.0007 for one founder's survey.
 
+Then the free reader was asked three more times for each business (free; 300 readings, all served by gemini-3.6-flash), and each of the four askings scored against the same Haiku reading: 752 label checks, 37 wrong with the free reader alone, 17 of them became questions, 20 stayed wrong, 27 right checks asked anyway (about 7 an asking, as above). Only two checks flip between askings (a stay read as both or as visitors; papers by courier as an extra goods way): every one of their five wrong askings became a question. The 20 that stayed are three businesses wrong on every asking with both readers: a second reader catches a reader's noise, not a definition both readers follow the same way.
+
+The cost of each Haiku reading is kept on it (`reach_reading["second"]["spent"]`, added up over tries) and on the process's total, where the operator's meter reads every paid call. With one report at a time a report runs in the survey server's process, and its audit and author steps are priced by the change in that total (`customer_pipeline._costed`), so a survey call made during those steps is counted in that step's cost, as the attachment reader's calls already are. That is the step's way of measuring, not this reader's, and is left open.
+
 ## What is not done
 
 - No tie is broken by code, a third reader, or a word list. The founder breaks it.
