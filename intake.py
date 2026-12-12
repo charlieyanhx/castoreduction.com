@@ -1160,6 +1160,8 @@ def intake_record(session: dict) -> dict:
             # How the business reaches its customers, as a typed record (read_reach): there
             # only while it is a reading of the answers as they stand.
             **({"reach": found} if (found := _current_reach(session)) else {}),
+            # Which readers made it, and whether a label they differed on was settled.
+            **({"reach_readers": readers} if (readers := _reach_readers(session)) else {}),
             "confirmed": bool((session or {}).get("confirmed")),
             # The founder's choice of report shape. Always present, so the run and the
             # synthesis layer read one key and never guess: absent on the form means full.
@@ -1661,6 +1663,8 @@ def reach_payload(session: dict) -> dict | None:
     if (session or {}).get("survey_version") != SURVEY_VERSION:
         return None
     words = {"description": _original_description(session), **_founder_answers(session)}
+    diffs: list = []
+    extra: tuple = ()
     ticked = session.get("reach_ticked")
     reading = session.get("reach_reading")
     if isinstance(ticked, dict) and ticked.get("ways"):
@@ -1674,6 +1678,18 @@ def reach_payload(session: dict) -> dict | None:
             reading.get("read_from") == reach_reader.digest(_founder_answers(session), _original_description(session))
         found = reach.accepted(reading.get("reach") if current else {}, words)
         asked, available = reach.questions(found, words), True
+        # A second reader's labels against the free reader's: what they give differently
+        # is asked, in the founder's words, and left unchosen on the page (reach.py).
+        second = _second_reach(session, words) if current else None
+        if current and _second_pending(reading.get("second")) and reading["second"].get("read_from") == \
+                reading.get("read_from"):
+            asked = asked + [{"key": reach.ASKED, "what": "how the business reaches its customers",
+                              "ask": "Your answers are still being read. Wait a few seconds, then press "
+                                     "Run again."}]
+        if second is not None:
+            diffs = reach.differences(found, second)
+            asked = asked + reach.label_questions(found, second)
+            extra = reach.only_second(diffs)
     if not asked:
         # Every way has its place: is each one a place the map knows?
         looked = _places_kept(session, "reach_places")
@@ -1723,9 +1739,30 @@ def reach_payload(session: dict) -> dict | None:
             # page to show under a distance field. The founder gives the figure: none is
             # supplied for them.
             "advice": reach_advice.by_move(shown["country"]),
-            "ways": [w.as_dict() for w in found.ways] + [
-                {**w.as_dict(), "where": None} for w in found.unplaced if w.when == "now"],
+            # A label two readers gave differently arrives unchosen ("open"): the founder
+            # chooses it, and the page is not saved until they have.
+            "ways": [_open(w.as_dict(), reach.opened(w, diffs)) for w in found.ways] + [
+                _open({**w.as_dict(), "where": None}, reach.opened(w, diffs))
+                for w in found.unplaced if w.when == "now"] + [_open(w.as_dict(), ("moves",)) for w in extra],
+            # What the page sends back with its ticks, so that ticks saved from a page that
+            # did not show these questions do not settle them (set_reach).
+            **({"settle": _settle_token(session, labels)} if (labels := [q["label"] for q in asked
+                                                                          if q.get("label")]) else {}),
             "sells": found.sells, "questions": asked}
+
+
+def _settle_token(session: dict, labels: list) -> str:
+    """Which questions about labels the page was shown, for these readings."""
+    import hashlib
+    reading = (session or {}).get("reach_reading") or {}
+    second = reading.get("second") if isinstance(reading.get("second"), dict) else {}
+    body = json.dumps([reading.get("read_from"), reading.get("reach"), second.get("read_from"),
+                       second.get("tried_at"), second.get("reach"), list(labels)], sort_keys=True, default=str)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
+
+
+def _open(way: dict, labels: tuple) -> dict:
+    return {**way, "open": list(labels)} if labels else way
 
 
 def _places_found(session: dict) -> list[dict]:
@@ -1750,10 +1787,27 @@ def set_reach(session: dict, ways: list, sells: str | None = None) -> dict | Non
     before = _current_reach(session) or {}
     # A place the founder was asked about and has left as it was is the place they meant.
     called = _places_kept(session, "reach_places_found")
-    confirmed = {key: called[key] for q in (reach_payload(session) or {}).get("questions") or []
+    reading = session.get("reach_reading") if isinstance(session.get("reach_reading"), dict) else {}
+    if _second_pending(reading.get("second")) and reading["second"].get("read_from") == reading.get("read_from"):
+        # Saved now, the ticks would be the free reading, settled before the other reading
+        # could be compared with it.
+        raise ValueError("Your answers are still being read. Wait a few seconds, then save again.")
+    shown = reach_payload(session) or {}
+    open_questions = shown.get("questions") or []
+    confirmed = {key: called[key] for q in open_questions
                  for key in q.get("places") or [] if key in called}
     if any(not w.get("where") for w in ways if isinstance(w, dict)):
         raise ValueError("Say where the customers of each way are, or remove that way.")
+    settled = [q["label"] for q in open_questions if q.get("label")]
+    if settled and any(w.get("seen") != shown.get("settle") for w in ways if isinstance(w, dict)):
+        # Two readings differ on a label the page sending these ticks did not ask about (it
+        # was shown before the second reading came): saving them would pick a reading.
+        raise ValueError("The answers were read again since this page was shown: check the ways below, "
+                         "choose where a choice is left open, and save once more.")
+    if "present" in settled and any(not w.get("present") for w in ways if isinstance(w, dict)):
+        # Two readings gave who is there differently: a way sent without a choice would
+        # become people who live nearby, a reading picked for the founder.
+        raise ValueError("Choose who is there to buy for each way.")
     found = reach.accepted({"ways": [{**w, "source": "ticked"} for w in ways if isinstance(w, dict)],
                             "sells": (sells or "").strip() or before.get("sells"),
                             "currency": before.get("currency"), "country": before.get("country")})
@@ -1762,6 +1816,8 @@ def set_reach(session: dict, ways: list, sells: str | None = None) -> dict | Non
     if not found.known():
         raise ValueError("Tick at least one way customers get this today.")
     session["reach_ticked"] = found.as_dict()
+    if settled:
+        session["reach_settled"] = {"labels": settled, "at": time.time()}
     # Only a place still in what was saved: one whose name or county was changed is a new
     # question for the map, and its answer a new one for the founder.
     kept = {_place_key(name, way) for way in session["reach_ticked"].get("ways") or []
@@ -1773,26 +1829,146 @@ def set_reach(session: dict, ways: list, sells: str | None = None) -> dict | Non
     return reach_payload(session)
 
 
-def read_reach(session: dict, model=None, force: bool = False) -> dict | None:
+def read_reach(session: dict, model=None, force: bool = False, second=None) -> dict | None:
     """Read how the business reaches its customers into the typed record and keep it on
     the session (packs/market_research_next/reach.py, reach_reader.py).
 
     Free when nothing changed: the reading is stamped with a digest of the words it was
     made from. A reader that cannot be reached leaves no record, and the run reads the
-    answers as it did before; nothing is guessed in its place."""
+    answers as it did before; nothing is guessed in its place.
+
+    A second reader from another provider then reads the same words (`second`, Claude
+    Haiku when not given; docs/treadle/SECOND_READER_2026-12-12.md): where the two give a
+    label differently the founder is asked (reach_payload). It is paid, so it is asked once
+    for the same words, `force` or not, and only when its reading could change something."""
     from packs.market_research_next import reach_reader
     if session.get("survey_version") != SURVEY_VERSION:
         return None
     answers, description = _founder_answers(session), _original_description(session)
     stamp = reach_reader.digest(answers, description)
     last = session.get("reach_reading")
-    if not force and isinstance(last, dict) and last.get("read_from") == stamp and (
-            last.get("available", True) or time.time() - float(last.get("tried_at") or 0) < _RETRY_AFTER_S):
-        return last
-    reading = reach_reader.read(answers, description, model=model)
-    session["reach_reading"] = {**reading.as_dict(), "tried_at": time.time()}
-    save_session(session)
+    fresh = not force and isinstance(last, dict) and last.get("read_from") == stamp and (
+        last.get("available", True) or time.time() - float(last.get("tried_at") or 0) < _RETRY_AFTER_S)
+    if not fresh:
+        reading = reach_reader.read(answers, description, model=model)
+        kept = last.get("second") if isinstance(last, dict) else None
+        session["reach_reading"] = {**reading.as_dict(), "tried_at": time.time(),
+                                    **({"second": kept} if isinstance(kept, dict) and kept.get("read_from") == stamp
+                                       else {})}
+    if not fresh:
+        save_session(session)
+    try:
+        _read_second(session, answers, description, stamp, second)
+    except Exception as exc:                                 # noqa: BLE001
+        # The free reading stands, and the try is counted (_read_second claims it first).
+        log.warning("reach: the second reading could not be kept: %s", type(exc).__name__)
     return session["reach_reading"]
+
+
+#: How many times a second reader that could not be reached is tried for the same words.
+_SECOND_TRIES = 3
+#: How long a try under way holds off another: as long as its call may take (the request's
+#: own timeout), so that a slow answer is not paid for twice.
+_SECOND_CLAIM_S = 300.0
+
+
+def _second_pending(kept: Any) -> bool:
+    return isinstance(kept, dict) and bool(kept.get("pending")) and \
+        time.time() - float(kept.get("tried_at") or 0) < _SECOND_CLAIM_S
+
+
+def _read_second(session: dict, answers: dict, description: str, stamp: str, model=None) -> bool:
+    """Ask the second reader for the reading of these words, when that could change
+    something; whether it was asked. Not when the free reading is missing or sells nothing
+    today (one reading alone is no agreement), not when the founder has ticked (their ticks
+    stand over any reading), and not again once it answered for the same words."""
+    from packs.market_research_next import reach, reach_reader
+    reading = session.get("reach_reading")
+    ticked = session.get("reach_ticked")
+    if not isinstance(reading, dict) or not reading.get("available", True) or (
+            isinstance(ticked, dict) and ticked.get("ways")):
+        return False
+    words = {"description": description, **answers}
+    if not reach.today(reach.accepted(reading.get("reach") or {}, words)):
+        return False
+    kept = reading.get("second")
+    tries = 0
+    if isinstance(kept, dict) and kept.get("read_from") == stamp:
+        tries = int(kept.get("tries") or 1)
+        if kept.get("available", True) or tries >= _SECOND_TRIES or _second_pending(kept) or \
+                time.time() - float(kept.get("tried_at") or 0) < _RETRY_AFTER_S:
+            return False
+    # Claimed before the paid call and saved: a request that comes in meanwhile, or a fault
+    # after the answer, finds a try under way and does not pay again within the wait.
+    claim = {"read_from": stamp, "available": False, "usable": False, "pending": True, "tried_at": time.time(),
+             "tries": tries + 1}
+    session["reach_reading"] = {**reading, "second": claim}
+    save_session(session)
+    try:
+        got = reach_reader.read(answers, description, model=model or reach_reader.haiku_model)
+    except Exception:
+        session["reach_reading"] = {**reading, "second": {**claim, "pending": False}}
+        save_session(session)
+        raise
+    usable = got.available and bool(reach.today(reach.accepted(got.reach, words)))
+    _kept_meanwhile(session)
+    session["reach_reading"] = {**reading, "second": {**got.as_dict(), "usable": usable,
+                                                      "tried_at": claim["tried_at"], "tries": tries + 1}}
+    save_session(session)
+    return True
+
+
+#: What the founder may save about how customers get it while a second reading is under way
+#: (another request): kept, since this one writes the whole session when its answer comes.
+_SAVED_MEANWHILE = ("reach_ticked", "reach_settled", "reach_money", "reach_places_seen")
+
+
+def _kept_meanwhile(session: dict) -> None:
+    stored = get_session(session["id"]) if session.get("id") else None
+    for key in _SAVED_MEANWHILE:
+        if isinstance(stored, dict) and key in stored and stored[key] != session.get(key):
+            session[key] = stored[key]
+
+
+def _second_reach(session: dict, words: dict):
+    """The second reader's record of the answers as they stand, when it read something
+    usable; None otherwise, and the free reader's labels then stand alone."""
+    from packs.market_research_next import reach, reach_reader
+    reading = (session or {}).get("reach_reading")
+    second = reading.get("second") if isinstance(reading, dict) else None
+    if not isinstance(second, dict) or not (second.get("available", True) and second.get("usable")):
+        return None
+    try:
+        current = second.get("read_from") == reading.get("read_from") == reach_reader.digest(
+            _founder_answers(session), _original_description(session))
+    except Exception:                                        # noqa: BLE001
+        current = False
+    return reach.accepted(second.get("reach") or {}, words) if current else None
+
+
+def _reach_readers(session: dict) -> dict | None:
+    """Which readers made the reach record, for the run's record: the model behind each
+    reading, whether the second was missing, the labels they gave differently, and who
+    settled them ("readers" when nothing differed, "founder" once ticked, "open" while a
+    difference waits for the founder). None without a reading of the answers as they stand."""
+    from packs.market_research_next import reach, reach_reader
+    reading = (session or {}).get("reach_reading")
+    if not isinstance(reading, dict) or not reading.get("available", True):
+        return None
+    try:
+        if reading.get("read_from") != reach_reader.digest(_founder_answers(session), _original_description(session)):
+            return None
+    except Exception:                                        # noqa: BLE001
+        return None
+    words = {"description": _original_description(session), **_founder_answers(session)}
+    second = _second_reach(session, words)
+    kept = reading.get("second") if isinstance(reading.get("second"), dict) else {}
+    differed = [] if second is None else list(dict.fromkeys(
+        d.label for d in reach.differences(reach.accepted(reading.get("reach") or {}, words), second)))
+    ticked = session.get("reach_ticked")
+    by = "founder" if isinstance(ticked, dict) and ticked.get("ways") else "open" if differed else "readers"
+    return {"first": reading.get("read_by") or "", "second": kept.get("read_by") or "",
+            "second_missing": second is None, "differed": differed, "settled_by": by}
 
 
 def _founder_answers(session: dict) -> dict[str, str]:

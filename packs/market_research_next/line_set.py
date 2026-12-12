@@ -184,9 +184,12 @@ def problems(cases: list[Mapping[str, Any]]) -> list[str]:
 
 # --------------------------------------------------------------------------- one case read
 def read(case: Mapping[str, Any], reach_model: Callable[[str, str], dict | None],
-         quantity_model: Callable[[str, str], dict | None]) -> dict:
+         quantity_model: Callable[[str, str], dict | None],
+         second_model: Callable[[str, str], dict | None] | None = None) -> dict:
     """The two readings of one case, as the survey makes them: {"reach", "quantity"}, each
-    the reader's raw answer, or None when the reader could not be reached."""
+    the reader's raw answer, or None when the reader could not be reached. With
+    `second_model`, the second reader's reach answer too, as "reach_second"
+    (docs/treadle/SECOND_READER_2026-12-12.md); None there is a second reader not reached."""
     kept: dict[str, Any] = {}
 
     def keeping(name: str, model: Callable) -> Callable:
@@ -200,8 +203,14 @@ def read(case: Mapping[str, Any], reach_model: Callable[[str, str], dict | None]
     numbers = quantity_reader.read(answers, description, [], model=keeping("quantity", quantity_model), answered={})
     # Which model made each reading, kept beside it: the same words were read two ways by
     # two models under one name (2026-12-09), and a recording has to say whose it is.
-    by = {name: reading.read_by for name, reading in (("reach", where), ("quantity", numbers)) if reading.read_by}
-    return {"reach": kept.get("reach"), "quantity": kept.get("quantity"), **({"read_by": by} if by else {})}
+    readings = [("reach", where), ("quantity", numbers)]
+    if second_model is not None:
+        readings.append(("reach_second", reach_reader.read(answers, description, model=keeping("reach_second",
+                                                                                                   second_model))))
+    by = {name: reading.read_by for name, reading in readings if reading.read_by}
+    return {"reach": kept.get("reach"), "quantity": kept.get("quantity"),
+            **({"reach_second": kept.get("reach_second")} if second_model is not None else {}),
+            **({"read_by": by} if by else {})}
 
 
 def seen(case: Mapping[str, Any], raws: Mapping[str, Any]) -> dict:
@@ -220,9 +229,15 @@ def seen(case: Mapping[str, Any], raws: Mapping[str, Any]) -> dict:
         figures, raised = quantity_reader._figures(context), ""
     except Exception as exc:                  # a calculator that raises is a finding of the set
         shown, figures, raised = {"questions": []}, {}, f"{type(exc).__name__}: {str(exc)[:160]}"
+    asked = reach.questions(found, words) if reading.available else []
+    if reading.available and raws.get("reach_second") is not None:
+        # The second reader, as the review page uses it: a label it gives differently is asked.
+        other = reach_reader.read(answers, description, model=lambda s, u: raws.get("reach_second"))
+        second = reach.accepted(other.reach, words) if other.available else reach.Reach()
+        asked = asked + reach.label_questions(found, second)
     return {
         "reach": found, "reach_available": reading.available, "reach_refused": list(reading.refused),
-        "reach_asked": reach.questions(found, words) if reading.available else [],
+        "reach_asked": asked,
         "figures": figures, "figures_raised": raised, "figures_available": numbers.available,
         "figures_refused": list(numbers.refused),
         "figures_asked": [k for q in shown["questions"] for k in (q.get("covers") or [q["key"]])],
@@ -296,6 +311,11 @@ def _km(a: Any, b: Any) -> float:
     return 2 * 6371.0 * asin(sqrt(h))
 
 
+def questioned(check: str, state: Mapping[str, Any]) -> bool:
+    """Whether a reach question on the review page covers this check."""
+    return any(check in (q.get("covers") or ("ways",) + ROUTE_CHECKS) for q in state["reach_asked"])
+
+
 def judged(check: str, want: Any, got: Any, state: Mapping[str, Any]) -> str:
     """The verdict on one expectation."""
     if check in FIGURE_CHECKS:
@@ -306,8 +326,9 @@ def judged(check: str, want: Any, got: Any, state: Mapping[str, Any]) -> str:
             want = {**want, "sign": got[2]}
         return quantity_set.judged(check, want, got, check in state["figures_asked"])
     # The review page's question about how customers are reached settles the ways, and the
-    # method that follows from them. It does not settle a country or a currency.
-    asked = bool(state["reach_asked"]) and check in ("ways",) + ROUTE_CHECKS
+    # method that follows from them. It does not settle a country or a currency. A question
+    # about one label two readers gave differently settles the checks it names.
+    asked = questioned(check, state)
     if check == "ways":
         right = _ways_match({tuple(g) for g in got}, want)
         empty = not got
@@ -420,6 +441,11 @@ def run(case: Mapping[str, Any], raws: Mapping[str, Any], live: Mapping[str, Any
             verdict = judged(check, want, got, state)
         entry = {"line": line, "check": check, "want": want, "got": list(got) if isinstance(got, tuple) else got,
                  "verdict": verdict}
+        if raws.get("reach_second") is not None and any(
+                q.get("label") and check in q["covers"] for q in state["reach_asked"]):
+            # A right label asked about anyway is a question the founder did not need: the
+            # verdict says right, and this says what it cost.
+            entry["questioned"] = True
         if verdict not in ("right", "asked"):
             entry["layer"] = layer(check, want, state, raws, line, live, ways_wanted)
         if item.get("why"):

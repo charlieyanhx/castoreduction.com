@@ -11,12 +11,16 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
+import os
 import re
+import threading
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
 
 from . import reach
 
+_log = logging.getLogger(__name__)
 _KM = {"km": 1.0, "kilometres": 1.0, "kilometers": 1.0, "miles": 1.609344, "mile": 1.609344, "mi": 1.609344}
 _MINUTES = {"minutes": 1.0, "minute": 1.0, "min": 1.0, "hours": 60.0, "hour": 60.0}
 
@@ -109,6 +113,53 @@ def gemini_model(system: str, user: str) -> dict | None:
     return ask_gemini(system, user, "reach reader")
 
 
+#: The second reader (plan item 1b): another provider, so that it does not share the free
+#: reader's mistakes. Two readers of one family read the same answer the same wrong way.
+SECOND_MODEL = "claude-haiku-5-5"
+#: Room for the answer: Haiku thinks before it answers, and its thinking is counted here
+#: (llm._call_anthropic adds room for it on top).
+SECOND_MAX_TOKENS = 6000
+#: Switched off with TREADLE_SECOND_READER=0. Not llm.paid_backend_allowed: that rule keeps a
+#: throttled free chain off the paid key, and a survey server need not run with it on.
+SWITCH = "TREADLE_SECOND_READER"
+_SECOND = threading.local()
+
+
+def second_served_by() -> str:
+    """The model behind the last answer `haiku_model` gave on this thread, read once; ""
+    when there was none."""
+    name = getattr(_SECOND, "model", "") or ""
+    _SECOND.model = ""
+    return name
+
+
+def second_on() -> bool:
+    return os.environ.get(SWITCH, "").strip().lower() not in ("0", "false", "no", "off")
+
+
+def haiku_model(system: str, user: str) -> dict | None:
+    """One JSON answer from the second reader, or None: no key, an outage, or no object.
+    Never another model in its place: a stand-in would be a third reader, not the second."""
+    from treadle.llm import _call_anthropic, _parse_payload_ex, _served, backend_configured, get_usage
+
+    _SECOND.model = ""
+    if not backend_configured("anthropic") or not second_on():
+        return None
+    try:
+        text, in_tok, out_tok = _call_anthropic(system, user, SECOND_MAX_TOKENS, SECOND_MODEL, json_mode=True)
+    except Exception as exc:  # noqa: BLE001  an outage, a refusal, a timeout: the free reading stands
+        _log.warning("reach reader (second): %s unavailable: %s", SECOND_MODEL, type(exc).__name__)
+        return None
+    served = _served(SECOND_MODEL)
+    get_usage().add(served, int(in_tok or 0), int(out_tok or 0))
+    obj, error, _ = _parse_payload_ex(text or "")
+    if not isinstance(obj, dict):
+        _log.warning("reach reader (second): no JSON object (%s)", (error or "")[:120])
+        return None
+    _SECOND.model = served
+    return obj
+
+
 def read(answers: Mapping[str, str], description: str,
          model: Callable[[str, str], dict | None] | None = None) -> Reading:
     """Read the founder's answers into the reach record. `model` takes (system, user) and
@@ -121,9 +172,9 @@ def read(answers: Mapping[str, str], description: str,
             + json.dumps({"description": description or "", "answers": answers}, ensure_ascii=False, indent=1))
     from .quantity_reader import served_by
 
-    served_by()                               # nothing left over from another reader's call
+    served_by(), second_served_by()           # nothing left over from another reader's call
     raw = (model or gemini_model)(SYSTEM, user)
-    read_by = served_by()
+    read_by = served_by() or second_served_by()
     if raw is None:
         return Reading({"ways": []}, read_from=stamp, available=False, read_by=read_by)
     items = raw.get("ways") if isinstance(raw, dict) else None
